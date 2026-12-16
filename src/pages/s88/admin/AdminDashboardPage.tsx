@@ -30,6 +30,11 @@ import {
 interface IAdminStatsResponse {
 	stats: {
 		total_orders: number;
+		smm_orders?: number;
+		smm_revenue?: number;
+		resource_orders?: number;
+		resource_revenue?: number;
+		resource_stock?: number;
 		active_orders: number;
 		completed_orders: number;
 		total_revenue: number;
@@ -42,6 +47,7 @@ interface IAdminStatsResponse {
 		open_tickets: number;
 		total_services: number;
 		active_services: number;
+		provider_count?: number;
 		provider_mode: 'demo' | 'live';
 		has_provider_key: boolean;
 	};
@@ -50,6 +56,23 @@ interface IAdminStatsResponse {
 		revenue: number[];
 		profit: number[];
 	};
+	providers_summary?: {
+		id: number;
+		name: string;
+		api_url: string;
+		mode: string;
+		last_balance: number;
+		last_balance_currency: string;
+		has_key: number;
+		active_services: number;
+		is_active: number;
+	}[];
+	low_stock_resources?: {
+		id: number;
+		name: string;
+		category: string;
+		available_stock: number;
+	}[];
 	recent_orders: ISmmOrder[];
 	pending_deposits: IDeposit[];
 }
@@ -143,7 +166,8 @@ const AdminDashboardPage = () => {
 												{formatVnd(st?.total_revenue)}
 											</div>
 											<div className='small text-muted'>
-												Giá vốn nguồn: {formatVnd(st?.total_cost)}
+												SMM: {formatVnd(st?.smm_revenue || 0)} • Kho:{' '}
+												{formatVnd(st?.resource_revenue || 0)}
 											</div>
 										</div>
 										<div className='p-3 rounded-3 bg-l10-primary'>
@@ -338,6 +362,137 @@ const AdminDashboardPage = () => {
 															}>
 															Duyệt
 														</Button>
+													</div>
+												))}
+											</div>
+										)}
+									</CardBody>
+								</Card>
+							</div>
+						</div>
+
+						{/* Multi-Provider Status & Low Stock Alerts */}
+						<div className='row g-4 mb-4'>
+							<div className='col-lg-7'>
+								<Card stretch className='mb-0 border-0 shadow-sm'>
+									<CardHeader borderSize={1}>
+										<CardLabel icon='SyncAlt' iconColor='primary'>
+											<CardTitle>
+												Các Nguồn API đang kết nối (
+												{data?.providers_summary?.length || 0})
+											</CardTitle>
+										</CardLabel>
+										<CardActions>
+											<Button
+												size='sm'
+												color='primary'
+												isLight
+												icon='Add'
+												onClick={() => navigate('/admin/provider')}>
+												Quản lý / Thêm nguồn
+											</Button>
+										</CardActions>
+									</CardHeader>
+									<CardBody>
+										<div className='table-responsive'>
+											<table className='table table-modern table-sm align-middle mb-0'>
+												<thead>
+													<tr>
+														<th>Nguồn API</th>
+														<th>Chế độ</th>
+														<th>Số dư nguồn</th>
+														<th>Dịch vụ mở</th>
+													</tr>
+												</thead>
+												<tbody>
+													{(data?.providers_summary || []).map((p) => (
+														<tr key={p.id}>
+															<td>
+																<div className='fw-bold small'>
+																	{p.name}
+																</div>
+																<div className='small text-muted'>
+																	<code>{p.api_url}</code>
+																</div>
+															</td>
+															<td>
+																<span
+																	className={`badge ${
+																		p.mode === 'live' &&
+																		p.has_key
+																			? 'bg-l10-success text-success'
+																			: 'bg-l10-warning text-warning'
+																	}`}>
+																	{p.mode === 'live' && p.has_key
+																		? 'LIVE'
+																		: 'DEMO'}
+																</span>
+															</td>
+															<td className='fw-bold text-success small'>
+																{formatNumber(p.last_balance)}{' '}
+																{p.last_balance_currency}
+															</td>
+															<td className='small fw-semibold'>
+																{formatNumber(p.active_services)}{' '}
+																gói
+															</td>
+														</tr>
+													))}
+												</tbody>
+											</table>
+										</div>
+									</CardBody>
+								</Card>
+							</div>
+
+							<div className='col-lg-5'>
+								<Card stretch className='mb-0 border-0 shadow-sm'>
+									<CardHeader borderSize={1}>
+										<CardLabel icon='Warning' iconColor='warning'>
+											<CardTitle>
+												Kho Tài Nguyên sắp hết (
+												{data?.low_stock_resources?.length || 0})
+											</CardTitle>
+										</CardLabel>
+										<CardActions>
+											<Button
+												size='sm'
+												color='success'
+												isLight
+												icon='PlaylistAdd'
+												onClick={() => navigate('/admin/resources')}>
+												Nhập kho
+											</Button>
+										</CardActions>
+									</CardHeader>
+									<CardBody>
+										{!data?.low_stock_resources ||
+										data.low_stock_resources.length === 0 ? (
+											<div className='text-center py-4 text-success small fw-semibold'>
+												Tất cả sản phẩm Kho Tài Nguyên đều còn đủ tồn kho!
+											</div>
+										) : (
+											<div className='d-flex flex-column gap-2'>
+												{data.low_stock_resources.map((item) => (
+													<div
+														key={item.id}
+														className='p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center'>
+														<div>
+															<div className='fw-semibold small'>
+																{item.name}
+															</div>
+															<div className='small text-muted'>
+																{item.category}
+															</div>
+														</div>
+														<span
+															className={`badge ${
+																item.available_stock === 0
+																	? 'bg-danger'
+																	: 'bg-l10-warning text-warning'
+															}`}>
+															Còn {item.available_stock}
+														</span>
 													</div>
 												))}
 											</div>

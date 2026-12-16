@@ -12,6 +12,12 @@ import Button from '../../../components/bootstrap/Button';
 import Icon from '../../../components/icon/Icon';
 import Input from '../../../components/bootstrap/forms/Input';
 import Spinner from '../../../components/bootstrap/Spinner';
+import Modal, {
+	ModalBody,
+	ModalFooter,
+	ModalHeader,
+	ModalTitle,
+} from '../../../components/bootstrap/Modal';
 import showNotification from '../../../components/extras/showNotification';
 import {
 	apiRequest,
@@ -20,6 +26,7 @@ import {
 	IAnnouncement,
 	IDeposit,
 	ISmmUser,
+	ITransaction,
 } from '../../../services/api';
 
 const AdminUsersPage = () => {
@@ -33,6 +40,12 @@ const AdminUsersPage = () => {
 	const [adjustUserId, setAdjustUserId] = useState<number>(0);
 	const [adjustAmount, setAdjustAmount] = useState<number>(100000);
 	const [adjustReason, setAdjustReason] = useState<string>('Admin cộng tiền tài khoản');
+	const [userSearch, setUserSearch] = useState<string>('');
+
+	// User transaction ledger modal
+	const [ledgerUser, setLedgerUser] = useState<ISmmUser | null>(null);
+	const [ledgerRows, setLedgerRows] = useState<ITransaction[]>([]);
+	const [loadingLedger, setLoadingLedger] = useState<boolean>(false);
 
 	// New announcement form
 	const [annTitle, setAnnTitle] = useState<string>('');
@@ -91,6 +104,39 @@ const AdminUsersPage = () => {
 			await loadAll();
 		} catch (err: any) {
 			showNotification('Lỗi đổi cấp bậc', err.message, 'danger');
+		}
+	};
+
+	const handleToggleLockUser = async (u: ISmmUser) => {
+		try {
+			await apiRequest(`/api/admin/users/${u.id}`, {
+				method: 'PATCH',
+				body: { is_active: !u.is_active },
+			});
+			showNotification(
+				u.is_active ? 'Đã khóa tài khoản' : 'Đã mở khóa tài khoản',
+				`@${u.username}`,
+				u.is_active ? 'warning' : 'success',
+			);
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi cập nhật tài khoản', err.message, 'danger');
+		}
+	};
+
+	const openUserLedger = async (u: ISmmUser) => {
+		setLedgerUser(u);
+		setLedgerRows([]);
+		setLoadingLedger(true);
+		try {
+			const res = await apiRequest<{ transactions: ITransaction[] }>(
+				`/api/admin/users/${u.id}/transactions`,
+			);
+			setLedgerRows(res.transactions || []);
+		} catch (err: any) {
+			showNotification('Lỗi tải sổ cái thành viên', err.message, 'danger');
+		} finally {
+			setLoadingLedger(false);
 		}
 	};
 
@@ -279,6 +325,21 @@ const AdminUsersPage = () => {
 
 								<div className='col-12'>
 									<Card className='border-0 shadow-sm'>
+										<CardHeader borderSize={1}>
+											<CardLabel icon='People' iconColor='primary'>
+												<CardTitle>
+													Danh sách thành viên ({users.length})
+												</CardTitle>
+											</CardLabel>
+											<Input
+												placeholder='Tìm username, tên, email...'
+												value={userSearch}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => setUserSearch(e.target.value)}
+												style={{ maxWidth: 250 }}
+											/>
+										</CardHeader>
 										<CardBody>
 											<div className='table-responsive'>
 												<table className='table table-modern table-hover align-middle mb-0'>
@@ -289,79 +350,137 @@ const AdminUsersPage = () => {
 															<th>Số dư</th>
 															<th>Tổng nạp / Tiêu</th>
 															<th>Cấp bậc</th>
-															<th>Vai trò</th>
-															<th>Ngày tạo</th>
+															<th>Trạng thái</th>
+															<th className='text-end'>Thao tác</th>
 														</tr>
 													</thead>
 													<tbody>
-														{users.map((u) => (
-															<tr key={u.id}>
-																<td>#{u.id}</td>
-																<td>
-																	<div className='fw-bold'>
-																		@{u.username}
-																	</div>
-																	<div className='small text-muted'>
-																		{u.full_name} • {u.email}
-																	</div>
-																</td>
-																<td className='fw-bold text-primary'>
-																	{formatVnd(u.balance)}
-																</td>
-																<td className='small'>
-																	<div className='text-success'>
-																		Nạp:{' '}
-																		{formatVnd(
-																			u.total_deposited,
-																		)}
-																	</div>
-																	<div className='text-muted'>
-																		Tiêu:{' '}
-																		{formatVnd(u.total_spent)}
-																	</div>
-																</td>
-																<td>
-																	<select
-																		className='form-select form-select-sm'
-																		style={{ width: 150 }}
-																		value={u.tier}
-																		onChange={(e) =>
-																			handleChangeTier(
-																				u.id,
-																				e.target.value,
-																			)
-																		}>
-																		<option value='member'>
-																			Thành viên (0%)
-																		</option>
-																		<option value='ctv'>
-																			Cộng tác viên (-3%)
-																		</option>
-																		<option value='agency'>
-																			Đại lý (-6%)
-																		</option>
-																		<option value='npp'>
-																			Nhà phân phối (-10%)
-																		</option>
-																	</select>
-																</td>
-																<td>
-																	<span
-																		className={`badge ${
-																			u.role === 'admin'
-																				? 'bg-l10-warning text-warning'
-																				: 'bg-l10-info text-info'
-																		}`}>
-																		{u.role === 'admin'
-																			? 'Admin'
-																			: 'Khách'}
-																	</span>
-																</td>
-																<td className='small text-muted'>
-																	{formatDateTime(u.created_at)}
-																</td>
-															</tr>
-														))}
+														{users
+															.filter((u) => {
+																const q = userSearch
+																	.trim()
+																	.toLowerCase();
+																if (!q) return true;
+																return (
+																	u.username
+																		.toLowerCase()
+																		.includes(q) ||
+																	(u.full_name || '')
+																		.toLowerCase()
+																		.includes(q) ||
+																	(u.email || '')
+																		.toLowerCase()
+																		.includes(q)
+																);
+															})
+															.map((u) => (
+																<tr key={u.id}>
+																	<td>#{u.id}</td>
+																	<td>
+																		<div className='fw-bold'>
+																			@{u.username}{' '}
+																			{u.role === 'admin' && (
+																				<span className='badge bg-l10-warning text-warning ms-1'>
+																					Admin
+																				</span>
+																			)}
+																		</div>
+																		<div className='small text-muted'>
+																			{u.full_name} •{' '}
+																			{u.email}
+																		</div>
+																	</td>
+																	<td className='fw-bold text-primary'>
+																		{formatVnd(u.balance)}
+																	</td>
+																	<td className='small'>
+																		<div className='text-success'>
+																			Nạp:{' '}
+																			{formatVnd(
+																				u.total_deposited,
+																			)}
+																		</div>
+																		<div className='text-muted'>
+																			Tiêu:{' '}
+																			{formatVnd(
+																				u.total_spent,
+																			)}
+																		</div>
+																	</td>
+																	<td>
+																		<select
+																			className='form-select form-select-sm'
+																			style={{ width: 145 }}
+																			value={u.tier}
+																			onChange={(e) =>
+																				handleChangeTier(
+																					u.id,
+																					e.target.value,
+																				)
+																			}>
+																			<option value='member'>
+																				Thành viên (0%)
+																			</option>
+																			<option value='ctv'>
+																				Cộng tác viên (-3%)
+																			</option>
+																			<option value='agency'>
+																				Đại lý (-6%)
+																			</option>
+																			<option value='npp'>
+																				Nhà phân phối (-10%)
+																			</option>
+																		</select>
+																	</td>
+																	<td>
+																		<span
+																			className={`badge ${
+																				u.is_active
+																					? 'bg-l10-success text-success'
+																					: 'bg-l10-danger text-danger'
+																			}`}>
+																			{u.is_active
+																				? 'Hoạt động'
+																				: 'Đã khóa'}
+																		</span>
+																	</td>
+																	<td className='text-end'>
+																		<div className='d-flex justify-content-end gap-1'>
+																			<Button
+																				size='sm'
+																				color='info'
+																				isLight
+																				icon='ReceiptLong'
+																				onClick={() =>
+																					openUserLedger(
+																						u,
+																					)
+																				}>
+																				Sổ cái
+																			</Button>
+																			{u.role !== 'admin' && (
+																				<Button
+																					size='sm'
+																					color={
+																						u.is_active
+																							? 'danger'
+																							: 'success'
+																					}
+																					isLight
+																					onClick={() =>
+																						handleToggleLockUser(
+																							u,
+																						)
+																					}>
+																					{u.is_active
+																						? 'Khóa'
+																						: 'Mở'}
+																				</Button>
+																			)}
+																		</div>
+																	</td>
+																</tr>
+															))}
 													</tbody>
 												</table>
 											</div>
@@ -602,6 +721,82 @@ const AdminUsersPage = () => {
 					</>
 				)}
 			</Page>
+
+			{/* User Transaction Ledger Modal */}
+			<Modal
+				isOpen={Boolean(ledgerUser)}
+				setIsOpen={(open) => {
+					if (!open) setLedgerUser(null);
+				}}
+				size='xl'
+				isCentered
+				titleId='user-ledger-modal'>
+				<ModalHeader
+					setIsOpen={(open) => {
+						if (!open) setLedgerUser(null);
+					}}>
+					<ModalTitle id='user-ledger-modal'>
+						Sổ cái giao dịch — @{ledgerUser?.username} (Số dư:{' '}
+						{formatVnd(ledgerUser?.balance)})
+					</ModalTitle>
+				</ModalHeader>
+				<ModalBody>
+					{loadingLedger ? (
+						<div className='text-center py-4'>
+							<Spinner color='primary' />
+						</div>
+					) : ledgerRows.length === 0 ? (
+						<div className='text-center py-4 text-muted small'>
+							Tài khoản này chưa phát sinh giao dịch nào.
+						</div>
+					) : (
+						<div
+							className='table-responsive'
+							style={{ maxHeight: 420, overflowY: 'auto' }}>
+							<table className='table table-modern table-sm align-middle mb-0'>
+								<thead>
+									<tr>
+										<th>Mã GD</th>
+										<th>Biến động</th>
+										<th>Số dư trước → sau</th>
+										<th>Mô tả</th>
+										<th>Thời gian</th>
+									</tr>
+								</thead>
+								<tbody>
+									{ledgerRows.map((tx) => (
+										<tr key={tx.id}>
+											<td className='small'>
+												<code>{tx.ref_id || `TX-${tx.id}`}</code>
+											</td>
+											<td
+												className={`fw-bold ${
+													tx.amount > 0 ? 'text-success' : 'text-danger'
+												}`}>
+												{tx.amount > 0 ? '+' : ''}
+												{formatVnd(tx.amount)}
+											</td>
+											<td className='small'>
+												{formatVnd(tx.balance_before)} →{' '}
+												<strong>{formatVnd(tx.balance_after)}</strong>
+											</td>
+											<td className='small'>{tx.description}</td>
+											<td className='small text-muted'>
+												{formatDateTime(tx.created_at)}
+											</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					)}
+				</ModalBody>
+				<ModalFooter>
+					<Button color='light' onClick={() => setLedgerUser(null)}>
+						Đóng
+					</Button>
+				</ModalFooter>
+			</Modal>
 		</PageWrapper>
 	);
 };

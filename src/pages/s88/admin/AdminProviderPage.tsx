@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import PageWrapper from '../../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../../layout/SubHeader/SubHeader';
 import Page from '../../../layout/Page/Page';
@@ -13,19 +13,26 @@ import Button from '../../../components/bootstrap/Button';
 import Icon from '../../../components/icon/Icon';
 import Input from '../../../components/bootstrap/forms/Input';
 import Spinner from '../../../components/bootstrap/Spinner';
+import Modal, {
+	ModalBody,
+	ModalFooter,
+	ModalHeader,
+	ModalTitle,
+} from '../../../components/bootstrap/Modal';
 import showNotification from '../../../components/extras/showNotification';
-import { apiRequest, BANK_OPTIONS, buildVietQrUrl, formatVnd } from '../../../services/api';
+import {
+	apiRequest,
+	BANK_OPTIONS,
+	buildVietQrUrl,
+	formatNumber,
+	formatVnd,
+	getPlatformMeta,
+	IApiProvider,
+	IFetchedRemoteService,
+	PLATFORM_LIST,
+} from '../../../services/api';
 
-interface ISystemSettings {
-	site_name: string;
-	site_tagline: string;
-	provider_api_url: string;
-	provider_api_key_masked: string;
-	has_provider_key: boolean;
-	provider_mode: 'demo' | 'live';
-	provider_currency: 'VND' | 'USD';
-	usd_to_vnd: number;
-	default_markup_percent: number;
+interface IBankSettings {
 	bank_id: string;
 	bank_name: string;
 	bank_account_no: string;
@@ -33,485 +40,1261 @@ interface ISystemSettings {
 	deposit_prefix: string;
 	deposit_bonus_percent: number;
 	deposit_min_amount: number;
-	support_zalo: string;
-	support_telegram: string;
-	support_facebook: string;
-	support_hours: string;
 }
 
-const AdminProviderPage = () => {
-	const [settings, setSettings] = useState<ISystemSettings | null>(null);
-	const [newApiKey, setNewApiKey] = useState<string>('');
-	const [loading, setLoading] = useState<boolean>(true);
-	const [saving, setSaving] = useState<boolean>(false);
-	const [testing, setTesting] = useState<boolean>(false);
-	const [syncing, setSyncing] = useState<boolean>(false);
-	const [providerBalance, setProviderBalance] = useState<string>('');
+interface IProviderForm {
+	id?: number;
+	name: string;
+	api_url: string;
+	api_key: string;
+	mode: 'demo' | 'live';
+	currency: 'VND' | 'USD';
+	exchange_rate: number;
+	default_markup: number;
+	note: string;
+	is_active: boolean;
+}
 
-	const loadSettings = useCallback(async () => {
+const EMPTY_PROVIDER: IProviderForm = {
+	name: '',
+	api_url: 'https://example-smm.com/api/v2',
+	api_key: '',
+	mode: 'demo',
+	currency: 'VND',
+	exchange_rate: 27000,
+	default_markup: 25,
+	note: '',
+	is_active: true,
+};
+
+const AdminProviderPage = () => {
+	const [activeTab, setActiveTab] = useState<'providers' | 'import' | 'vietqr'>('providers');
+
+	// Providers state
+	const [providers, setProviders] = useState<IApiProvider[]>([]);
+	const [bankSettings, setBankSettings] = useState<IBankSettings | null>(null);
+	const [loading, setLoading] = useState<boolean>(true);
+	const [busyProviderId, setBusyProviderId] = useState<number | null>(null);
+
+	// Provider modal state
+	const [provModalOpen, setProvModalOpen] = useState<boolean>(false);
+	const [provForm, setProvForm] = useState<IProviderForm>(EMPTY_PROVIDER);
+	const [savingProv, setSavingProv] = useState<boolean>(false);
+
+	// Service Browser / Price-Compare Importer state
+	const [selectedImportProviderId, setSelectedImportProviderId] = useState<number>(1);
+	const [importMarkup, setImportMarkup] = useState<number>(25);
+	const [fetchingRemote, setFetchingRemote] = useState<boolean>(false);
+	const [remoteServices, setRemoteServices] = useState<IFetchedRemoteService[]>([]);
+	const [remoteMode, setRemoteMode] = useState<string>('');
+	const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
+	const [importing, setImporting] = useState<boolean>(false);
+	const [impPlatform, setImpPlatform] = useState<string>('all');
+	const [impSearch, setImpSearch] = useState<string>('');
+	const [impSort, setImpSort] = useState<'cheapest' | 'expensive' | 'default'>('cheapest');
+	const [impOnlyNew, setImpOnlyNew] = useState<boolean>(false);
+	const [impRefillOnly, setImpRefillOnly] = useState<boolean>(false);
+
+	// VietQR Save state
+	const [savingBank, setSavingBank] = useState<boolean>(false);
+
+	const loadAll = useCallback(async () => {
+		setLoading(true);
 		try {
-			const res = await apiRequest<{ settings: ISystemSettings }>('/api/admin/provider');
-			setSettings(res.settings);
+			const [pRes, bRes] = await Promise.all([
+				apiRequest<{ providers: IApiProvider[] }>('/api/admin/providers'),
+				apiRequest<{ settings: IBankSettings }>('/api/admin/provider'),
+			]);
+			const pList = pRes.providers || [];
+			setProviders(pList);
+			setBankSettings(bRes.settings);
+			if (pList.length > 0 && !pList.some((p) => p.id === selectedImportProviderId)) {
+				setSelectedImportProviderId(pList[0].id);
+				setImportMarkup(pList[0].default_markup || 25);
+			}
 		} catch (err: any) {
-			showNotification('Lỗi tải cấu hình', err.message, 'danger');
+			showNotification('Lỗi tải dữ liệu nguồn API', err.message, 'danger');
 		} finally {
 			setLoading(false);
 		}
-	}, []);
+	}, [selectedImportProviderId]);
 
 	useEffect(() => {
-		loadSettings();
-	}, [loadSettings]);
+		loadAll();
+	}, [loadAll]);
 
-	const updateField = <K extends keyof ISystemSettings>(key: K, value: ISystemSettings[K]) => {
-		setSettings((prev) => (prev ? { ...prev, [key]: value } : prev));
+	// --- Provider CRUD ---
+	const openAddProvider = () => {
+		setProvForm(EMPTY_PROVIDER);
+		setProvModalOpen(true);
 	};
 
-	const handleSave = async (e: React.FormEvent) => {
+	const openEditProvider = (p: IApiProvider) => {
+		setProvForm({
+			id: p.id,
+			name: p.name,
+			api_url: p.api_url,
+			api_key: '',
+			mode: p.mode,
+			currency: p.currency,
+			exchange_rate: p.exchange_rate,
+			default_markup: p.default_markup,
+			note: p.note,
+			is_active: p.is_active,
+		});
+		setProvModalOpen(true);
+	};
+
+	const handleSaveProvider = async (e: React.FormEvent) => {
 		e.preventDefault();
-		if (!settings) return;
-		setSaving(true);
+		setSavingProv(true);
 		try {
-			const res = await apiRequest<{ message: string }>('/api/admin/provider', {
-				method: 'PUT',
-				body: {
-					...settings,
-					provider_api_key: newApiKey.trim() || undefined,
-				},
-			});
-			showNotification('Lưu cấu hình thành công', res.message, 'success');
-			setNewApiKey('');
-			await loadSettings();
+			if (provForm.id) {
+				const res = await apiRequest<{ message: string }>(
+					`/api/admin/providers/${provForm.id}`,
+					{
+						method: 'PUT',
+						body: {
+							...provForm,
+							api_key: provForm.api_key.trim() || undefined,
+						},
+					},
+				);
+				showNotification('Đã cập nhật nguồn API', res.message, 'success');
+			} else {
+				const res = await apiRequest<{ message: string }>('/api/admin/providers', {
+					method: 'POST',
+					body: provForm,
+				});
+				showNotification('Thêm nguồn API mới thành công', res.message, 'success');
+			}
+			setProvModalOpen(false);
+			await loadAll();
 		} catch (err: any) {
-			showNotification('Lỗi lưu cấu hình', err.message, 'danger');
+			showNotification('Lỗi lưu nguồn API', err.message, 'danger');
 		} finally {
-			setSaving(false);
+			setSavingProv(false);
 		}
 	};
 
-	const handleTestConnection = async () => {
-		setTesting(true);
+	const handleDeleteProvider = async (p: IApiProvider) => {
+		try {
+			const res = await apiRequest<{ message: string }>(`/api/admin/providers/${p.id}`, {
+				method: 'DELETE',
+			});
+			showNotification('Xóa / Tắt nguồn API', res.message, 'info');
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Không thể xóa nguồn', err.message, 'danger');
+		}
+	};
+
+	const handleTestBalance = async (p: IApiProvider) => {
+		setBusyProviderId(p.id);
+		try {
+			const res = await apiRequest<{
+				balance: string;
+				currency: string;
+				mode: string;
+				message: string;
+			}>(`/api/admin/providers/${p.id}/test`, { method: 'POST' });
+			showNotification(
+				`Số dư ${p.name}`,
+				`${Number(res.balance).toLocaleString('vi-VN')} ${
+					res.currency
+				} (${res.mode.toUpperCase()}) — ${res.message}`,
+				'success',
+			);
+			await loadAll();
+		} catch (err: any) {
+			showNotification(`Lỗi kết nối ${p.name}`, err.message, 'danger');
+		} finally {
+			setBusyProviderId(null);
+		}
+	};
+
+	const handleSyncPrices = async (p: IApiProvider) => {
+		setBusyProviderId(p.id);
+		try {
+			const res = await apiRequest<{ message: string }>(
+				`/api/admin/providers/${p.id}/sync-prices`,
+				{
+					method: 'POST',
+				},
+			);
+			showNotification('Đồng bộ giá hoàn tất', res.message, 'success');
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi đồng bộ giá', err.message, 'danger');
+		} finally {
+			setBusyProviderId(null);
+		}
+	};
+
+	// --- Price-Compare Selective Service Browser / Importer ---
+	const fetchRemoteServices = async (providerId: number, markupVal: number) => {
+		setFetchingRemote(true);
+		setSelectedIds({});
 		try {
 			const res = await apiRequest<{
 				mode: string;
-				balance: string;
-				currency: string;
-				message: string;
-			}>('/api/admin/provider/test', { method: 'POST' });
-			setProviderBalance(
-				`${Number(res.balance).toLocaleString('vi-VN')} ${
-					res.currency
-				} (${res.mode.toUpperCase()})`,
+				total: number;
+				services: IFetchedRemoteService[];
+			}>(`/api/admin/providers/${providerId}/fetch-services`, {
+				method: 'POST',
+				body: { markup_percent: markupVal },
+			});
+			setRemoteServices(res.services || []);
+			setRemoteMode(res.mode);
+			showNotification(
+				'Đã tải bảng giá nguồn',
+				`Tìm thấy ${res.total} dịch vụ (${
+					res.mode === 'live' ? 'Dữ liệu thật từ API' : 'Bảng giá mẫu Demo'
+				}). Sắp xếp sẵn từ rẻ đến đắt!`,
+				'info',
 			);
-			showNotification('Kiểm tra API nguồn', res.message, 'success');
 		} catch (err: any) {
-			showNotification('Kiểm tra API thất bại', err.message, 'danger');
+			showNotification('Không tải được dịch vụ từ nguồn', err.message, 'danger');
 		} finally {
-			setTesting(false);
+			setFetchingRemote(false);
 		}
 	};
 
-	const handleSyncServices = async () => {
-		if (!settings) return;
-		setSyncing(true);
+	const openImporterForProvider = (p: IApiProvider) => {
+		setSelectedImportProviderId(p.id);
+		setImportMarkup(p.default_markup || 25);
+		setActiveTab('import');
+		fetchRemoteServices(p.id, p.default_markup || 25);
+	};
+
+	const filteredRemote = useMemo(() => {
+		const q = impSearch.trim().toLowerCase();
+		const list = remoteServices.filter((s) => {
+			if (impPlatform !== 'all' && s.platform !== impPlatform) return false;
+			if (impOnlyNew && s.already_imported) return false;
+			if (impRefillOnly && !s.refill) return false;
+			if (
+				q &&
+				!s.name.toLowerCase().includes(q) &&
+				!s.category.toLowerCase().includes(q) &&
+				!s.remote_service_id.toLowerCase().includes(q)
+			) {
+				return false;
+			}
+			return true;
+		});
+		if (impSort === 'cheapest') {
+			return [...list].sort((a, b) => a.cost_vnd - b.cost_vnd);
+		}
+		if (impSort === 'expensive') {
+			return [...list].sort((a, b) => b.cost_vnd - a.cost_vnd);
+		}
+		return list;
+	}, [remoteServices, impPlatform, impSearch, impSort, impOnlyNew, impRefillOnly]);
+
+	const selectedCount = useMemo(
+		() => Object.values(selectedIds).filter(Boolean).length,
+		[selectedIds],
+	);
+
+	const toggleSelectAllVisible = () => {
+		const allSelected =
+			filteredRemote.length > 0 &&
+			filteredRemote.every((s) => selectedIds[s.remote_service_id]);
+		const next = { ...selectedIds };
+		filteredRemote.forEach((s) => {
+			next[s.remote_service_id] = !allSelected;
+		});
+		setSelectedIds(next);
+	};
+
+	const handleImportSelected = async () => {
+		const chosen = remoteServices.filter((s) => selectedIds[s.remote_service_id]);
+		if (chosen.length === 0) {
+			showNotification(
+				'Chưa chọn dịch vụ',
+				'Hãy tích chọn ít nhất 1 dịch vụ rẻ muốn nhập.',
+				'warning',
+			);
+			return;
+		}
+		setImporting(true);
 		try {
-			const res = await apiRequest<{
-				total: number;
-				created: number;
-				updated: number;
-				message: string;
-			}>('/api/admin/provider/sync', {
-				method: 'POST',
-				body: {
-					markup_percent: settings.default_markup_percent,
-					usd_to_vnd: settings.usd_to_vnd,
-					provider_currency: settings.provider_currency,
+			const res = await apiRequest<{ message: string }>(
+				`/api/admin/providers/${selectedImportProviderId}/import-services`,
+				{
+					method: 'POST',
+					body: {
+						markup_percent: importMarkup,
+						services: chosen,
+					},
 				},
-			});
-			showNotification('Đồng bộ dịch vụ Baostar thành công', res.message, 'success');
+			);
+			showNotification('Nhập dịch vụ thành công', res.message, 'success');
+			setSelectedIds({});
+			await loadAll();
+			await fetchRemoteServices(selectedImportProviderId, importMarkup);
 		} catch (err: any) {
-			showNotification('Đồng bộ thất bại', err.message, 'danger');
+			showNotification('Lỗi nhập dịch vụ', err.message, 'danger');
 		} finally {
-			setSyncing(false);
+			setImporting(false);
+		}
+	};
+
+	// --- VietQR Bank Save ---
+	const handleSaveBank = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!bankSettings) return;
+		setSavingBank(true);
+		try {
+			const res = await apiRequest<{ message: string }>('/api/admin/provider', {
+				method: 'PUT',
+				body: bankSettings,
+			});
+			showNotification('Đã lưu ngân hàng VietQR', res.message, 'success');
+		} catch (err: any) {
+			showNotification('Lỗi lưu ngân hàng', err.message, 'danger');
+		} finally {
+			setSavingBank(false);
 		}
 	};
 
 	return (
-		<PageWrapper requireAdmin title='Kết nối API Nguồn Baostar & VietQR'>
+		<PageWrapper requireAdmin title='Quản lý Đa Nguồn API ngoài & VietQR'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='SyncAlt' size='2x' color='primary' className='me-2' />
 					<div>
 						<div className='fw-bold fs-5'>
-							Kết nối API nguồn smm.baostar.net & Cấu hình VietQR
+							Trung tâm Kết nối Đa Nguồn API SMM & Ngân hàng VietQR
 						</div>
 						<div className='small text-muted'>
-							API Key được lưu bảo mật hoàn toàn trong database SQLite phía server,
-							không bao giờ lộ ra trình duyệt
+							Gắn không giới hạn nhà cung cấp chuẩn API V2 — so sánh giá gốc, chọn gói
+							rẻ nhất nhập về bán tự động
 						</div>
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<Button
-						color='info'
-						isLight
-						icon='Bolt'
-						isDisable={testing}
-						onClick={handleTestConnection}>
-						{testing && <Spinner isSmall inButton isGrow />}
-						Kiểm tra số dư nguồn
-					</Button>
-					<Button
-						color='success'
-						icon='Sync'
-						isDisable={syncing}
-						onClick={handleSyncServices}>
-						{syncing && <Spinner isSmall inButton isGrow />}
-						Đồng bộ dịch vụ Baostar
+					<Button color='primary' icon='Add' onClick={openAddProvider}>
+						Thêm Nguồn API mới
 					</Button>
 				</SubHeaderRight>
 			</SubHeader>
 
 			<Page>
-				{loading || !settings ? (
+				{/* Main 3 Tabs */}
+				<div className='d-flex flex-wrap gap-2 mb-4'>
+					<Button
+						color={activeTab === 'providers' ? 'primary' : 'light'}
+						isLight={activeTab !== 'providers'}
+						icon='SyncAlt'
+						onClick={() => setActiveTab('providers')}>
+						1. Danh sách Nguồn API ({providers.length})
+					</Button>
+					<Button
+						color={activeTab === 'import' ? 'success' : 'light'}
+						isLight={activeTab !== 'import'}
+						icon='Search'
+						onClick={() => setActiveTab('import')}>
+						2. Duyệt & Nhập dịch vụ giá rẻ từ Nguồn
+					</Button>
+					<Button
+						color={activeTab === 'vietqr' ? 'info' : 'light'}
+						isLight={activeTab !== 'vietqr'}
+						icon='QrCode2'
+						onClick={() => setActiveTab('vietqr')}>
+						3. Cấu hình Ngân hàng VietQR
+					</Button>
+				</div>
+
+				{loading ? (
 					<div className='text-center py-5'>
 						<Spinner color='primary' size='3rem' />
 					</div>
 				) : (
-					<form onSubmit={handleSave}>
-						<div className='row g-4 mb-4'>
-							{/* Left: Baostar API V2 Configuration */}
-							<div className='col-lg-7'>
-								<Card stretch className='border-0 shadow-sm mb-0'>
-									<CardHeader borderSize={1}>
-										<CardLabel icon='SyncAlt' iconColor='primary'>
-											<CardTitle>
-												1. Kết nối API V2 (smm.baostar.net)
-											</CardTitle>
-											<CardSubTitle>
-												Lấy API Key tại mục Cài đặt tài khoản trên
-												smm.baostar.net rồi dán vào đây
-											</CardSubTitle>
-										</CardLabel>
-									</CardHeader>
-									<CardBody className='row g-3'>
-										<div className='col-12'>
-											<label
-												htmlFor='api-url'
-												className='form-label small fw-bold'>
-												API Endpoint URL
-											</label>
-											<Input
-												id='api-url'
-												value={settings.provider_api_url}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) =>
-													updateField('provider_api_url', e.target.value)
-												}
-											/>
-										</div>
-
-										<div className='col-12'>
-											<label
-												htmlFor='api-key'
-												className='form-label small fw-bold'>
-												API Key nguồn Baostar{' '}
-												{settings.has_provider_key && (
-													<span className='badge bg-l10-success text-success ms-2'>
-														Đã lưu: {settings.provider_api_key_masked}
+					<>
+						{/* TAB 1: MULTI-PROVIDER MANAGER */}
+						{activeTab === 'providers' && (
+							<div className='row g-4'>
+								{providers.map((p) => (
+									<div className='col-lg-6' key={p.id}>
+										<Card stretch className='border-0 shadow-sm mb-0'>
+											<CardHeader borderSize={1}>
+												<CardLabel
+													icon='SyncAlt'
+													iconColor={
+														p.mode === 'live' && p.has_key
+															? 'success'
+															: 'warning'
+													}>
+													<CardTitle className='fs-5'>
+														#{p.id} — {p.name}
+													</CardTitle>
+													<CardSubTitle>
+														<code>{p.api_url}</code>
+													</CardSubTitle>
+												</CardLabel>
+												<div className='d-flex gap-1'>
+													<span
+														className={`badge ${
+															p.mode === 'live' && p.has_key
+																? 'bg-l10-success text-success'
+																: 'bg-l10-warning text-warning'
+														}`}>
+														{p.mode === 'live' && p.has_key
+															? 'LIVE API'
+															: 'DEMO'}
 													</span>
-												)}
-											</label>
-											<Input
-												id='api-key'
-												type='password'
-												placeholder={
-													settings.has_provider_key
-														? 'Để trống nếu giữ nguyên Key hiện tại, hoặc dán Key mới...'
-														: 'Dán API Key từ smm.baostar.net vào đây...'
-												}
-												value={newApiKey}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) => setNewApiKey(e.target.value)}
-											/>
-										</div>
-
-										<div className='col-sm-6'>
-											<label
-												htmlFor='prov-mode'
-												className='form-label small fw-bold'>
-												Chế độ vận hành đặt đơn
-											</label>
-											<select
-												id='prov-mode'
-												className='form-select'
-												value={settings.provider_mode}
-												onChange={(e) =>
-													updateField(
-														'provider_mode',
-														e.target.value as 'demo' | 'live',
-													)
-												}>
-												<option value='demo'>
-													Chế độ Demo (Mô phỏng, không trừ tiền thật)
-												</option>
-												<option value='live'>
-													Chế độ Live (Đặt đơn thật qua smm.baostar.net)
-												</option>
-											</select>
-										</div>
-
-										<div className='col-sm-6'>
-											<label
-												htmlFor='prov-markup'
-												className='form-label small fw-bold'>
-												% Lợi nhuận cộng thêm mặc định
-											</label>
-											<Input
-												id='prov-markup'
-												type='number'
-												min={0}
-												max={500}
-												value={settings.default_markup_percent}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) =>
-													updateField(
-														'default_markup_percent',
-														Number(e.target.value),
-													)
-												}
-											/>
-										</div>
-
-										<div className='col-sm-6'>
-											<label
-												htmlFor='prov-currency'
-												className='form-label small fw-bold'>
-												Đơn vị giá trả về từ nguồn
-											</label>
-											<select
-												id='prov-currency'
-												className='form-select'
-												value={settings.provider_currency}
-												onChange={(e) =>
-													updateField(
-														'provider_currency',
-														e.target.value as 'VND' | 'USD',
-													)
-												}>
-												<option value='VND'>VND (Việt Nam Đồng)</option>
-												<option value='USD'>
-													USD (Tự nhân tỉ giá sang VNĐ)
-												</option>
-											</select>
-										</div>
-
-										<div className='col-sm-6'>
-											<label
-												htmlFor='prov-rate'
-												className='form-label small fw-bold'>
-												Tỉ giá quy đổi 1 USD → VNĐ
-											</label>
-											<Input
-												id='prov-rate'
-												type='number'
-												value={settings.usd_to_vnd}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) =>
-													updateField(
-														'usd_to_vnd',
-														Number(e.target.value),
-													)
-												}
-											/>
-										</div>
-
-										{providerBalance && (
-											<div className='col-12'>
-												<div className='alert alert-success mb-0 d-flex align-items-center'>
-													<Icon
-														icon='AccountBalanceWallet'
-														className='me-2'
-													/>
-													<span>
-														Số dư nguồn hiện tại:{' '}
-														<strong>{providerBalance}</strong>
+													<span
+														className={`badge ${
+															p.is_active
+																? 'bg-l10-primary text-primary'
+																: 'bg-l10-danger text-danger'
+														}`}>
+														{p.is_active ? 'Hoạt động' : 'Đang tắt'}
 													</span>
 												</div>
-											</div>
-										)}
-									</CardBody>
-								</Card>
-							</div>
+											</CardHeader>
+											<CardBody className='d-flex flex-column justify-content-between'>
+												<div>
+													<div className='row g-2 mb-3'>
+														<div className='col-4'>
+															<div className='p-2 rounded-3 bg-l10-success'>
+																<div className='small text-muted'>
+																	Số dư nguồn
+																</div>
+																<div className='fw-bold text-success'>
+																	{formatNumber(p.last_balance)}{' '}
+																	{p.last_balance_currency}
+																</div>
+															</div>
+														</div>
+														<div className='col-4'>
+															<div className='p-2 rounded-3 bg-l10-primary'>
+																<div className='small text-muted'>
+																	Dịch vụ đã nhập
+																</div>
+																<div className='fw-bold text-primary'>
+																	{formatNumber(p.service_count)}{' '}
+																	gói
+																</div>
+															</div>
+														</div>
+														<div className='col-4'>
+															<div className='p-2 rounded-3 bg-l10-info'>
+																<div className='small text-muted'>
+																	Lãi mặc định
+																</div>
+																<div className='fw-bold text-info'>
+																	+{p.default_markup}% (
+																	{p.currency})
+																</div>
+															</div>
+														</div>
+													</div>
 
-							{/* Right: VietQR Bank Config + Preview */}
-							<div className='col-lg-5'>
-								<Card stretch className='border-0 shadow-sm mb-0'>
-									<CardHeader borderSize={1}>
-										<CardLabel icon='QrCode2' iconColor='success'>
-											<CardTitle>2. Cấu hình Ngân hàng VietQR</CardTitle>
-										</CardLabel>
-									</CardHeader>
-									<CardBody className='row g-3'>
-										<div className='col-12'>
+													<div className='small text-muted mb-3'>
+														API Key:{' '}
+														<strong>
+															{p.has_key
+																? p.api_key_masked
+																: 'Chưa nhập (đang chạy Demo)'}
+														</strong>
+														{p.currency === 'USD' && (
+															<>
+																{' '}
+																• Tỉ giá: 1 USD ={' '}
+																{formatVnd(p.exchange_rate)}
+															</>
+														)}
+														{p.note && (
+															<div className='mt-1 fst-italic'>
+																{p.note}
+															</div>
+														)}
+													</div>
+												</div>
+
+												<div className='d-flex flex-wrap gap-2 pt-3 border-top'>
+													<Button
+														size='sm'
+														color='success'
+														icon='Search'
+														onClick={() => openImporterForProvider(p)}>
+														Duyệt & Nhập gói rẻ
+													</Button>
+													<Button
+														size='sm'
+														color='info'
+														isLight
+														icon='Bolt'
+														isDisable={busyProviderId === p.id}
+														onClick={() => handleTestBalance(p)}>
+														{busyProviderId === p.id && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														Check số dư
+													</Button>
+													<Button
+														size='sm'
+														color='warning'
+														isLight
+														icon='Sync'
+														isDisable={
+															busyProviderId === p.id ||
+															p.service_count === 0
+														}
+														onClick={() => handleSyncPrices(p)}>
+														Cập nhật giá
+													</Button>
+													<Button
+														size='sm'
+														color='primary'
+														isLight
+														icon='Edit'
+														onClick={() => openEditProvider(p)}>
+														Sửa
+													</Button>
+													{p.id !== 1 && (
+														<Button
+															size='sm'
+															color='danger'
+															isLight
+															icon='Delete'
+															onClick={() => handleDeleteProvider(p)}
+														/>
+													)}
+												</div>
+											</CardBody>
+										</Card>
+									</div>
+								))}
+							</div>
+						)}
+
+						{/* TAB 2: SERVICE BROWSER & PRICE-COMPARE SELECTIVE IMPORTER */}
+						{activeTab === 'import' && (
+							<Card className='border-0 shadow-sm'>
+								<CardHeader borderSize={1}>
+									<CardLabel icon='Search' iconColor='success'>
+										<CardTitle>
+											Duyệt & So sánh giá dịch vụ từ Nguồn API ngoài
+										</CardTitle>
+										<CardSubTitle>
+											Kéo bảng giá về → Sắp xếp từ rẻ nhất → Tích chọn đúng
+											gói ngon để thêm vào S88
+										</CardSubTitle>
+									</CardLabel>
+								</CardHeader>
+								<CardBody>
+									{/* Fetch Bar */}
+									<div className='row g-3 align-items-end p-3 rounded-3 bg-l10-primary mb-4'>
+										<div className='col-md-4'>
 											<label
-												htmlFor='bank-select'
+												htmlFor='imp-prov'
 												className='form-label small fw-bold'>
-												Ngân hàng nhận tiền
+												Chọn Nguồn API muốn lấy dịch vụ
 											</label>
 											<select
-												id='bank-select'
+												id='imp-prov'
 												className='form-select'
-												value={settings.bank_id}
+												value={selectedImportProviderId}
 												onChange={(e) => {
-													const b = BANK_OPTIONS.find(
-														(x) => x.id === e.target.value,
+													const pid = Number(e.target.value);
+													setSelectedImportProviderId(pid);
+													const found = providers.find(
+														(x) => x.id === pid,
 													);
-													updateField('bank_id', e.target.value);
-													if (b) updateField('bank_name', b.name);
+													if (found)
+														setImportMarkup(found.default_markup || 25);
 												}}>
-												{BANK_OPTIONS.map((b) => (
-													<option key={b.id} value={b.id}>
-														{b.id} — {b.name}
+												{providers.map((p) => (
+													<option key={p.id} value={p.id}>
+														#{p.id} — {p.name} (
+														{p.mode === 'live' && p.has_key
+															? 'LIVE'
+															: 'DEMO'}
+														)
 													</option>
 												))}
 											</select>
 										</div>
-
-										<div className='col-sm-6'>
+										<div className='col-md-2'>
 											<label
-												htmlFor='bank-no'
+												htmlFor='imp-markup'
 												className='form-label small fw-bold'>
-												Số tài khoản
+												% Lãi cộng thêm
 											</label>
 											<Input
-												id='bank-no'
-												value={settings.bank_account_no}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) => updateField('bank_account_no', e.target.value)}
-											/>
-										</div>
-
-										<div className='col-sm-6'>
-											<label
-												htmlFor='bank-owner'
-												className='form-label small fw-bold'>
-												Tên chủ tài khoản
-											</label>
-											<Input
-												id='bank-owner'
-												value={settings.bank_account_name}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) =>
-													updateField('bank_account_name', e.target.value)
-												}
-											/>
-										</div>
-
-										<div className='col-sm-4'>
-											<label
-												htmlFor='dep-prefix'
-												className='form-label small fw-bold'>
-												Cú pháp nạp
-											</label>
-											<Input
-												id='dep-prefix'
-												value={settings.deposit_prefix}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) => updateField('deposit_prefix', e.target.value)}
-											/>
-										</div>
-
-										<div className='col-sm-4'>
-											<label
-												htmlFor='dep-bonus'
-												className='form-label small fw-bold'>
-												Thưởng nạp (%)
-											</label>
-											<Input
-												id='dep-bonus'
+												id='imp-markup'
 												type='number'
 												min={0}
-												max={100}
-												value={settings.deposit_bonus_percent}
+												max={500}
+												value={importMarkup}
 												onChange={(
 													e: React.ChangeEvent<HTMLInputElement>,
-												) =>
-													updateField(
-														'deposit_bonus_percent',
-														Number(e.target.value),
-													)
-												}
+												) => setImportMarkup(Number(e.target.value))}
 											/>
 										</div>
-
-										<div className='col-sm-4'>
-											<label
-												htmlFor='dep-min'
-												className='form-label small fw-bold'>
-												Nạp tối thiểu
-											</label>
-											<Input
-												id='dep-min'
-												type='number'
-												step={10000}
-												value={settings.deposit_min_amount}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) =>
-													updateField(
-														'deposit_min_amount',
-														Number(e.target.value),
+										<div className='col-md-3'>
+											<Button
+												color='primary'
+												icon='Sync'
+												className='w-100 fw-bold'
+												isDisable={fetchingRemote}
+												onClick={() =>
+													fetchRemoteServices(
+														selectedImportProviderId,
+														importMarkup,
 													)
-												}
-											/>
-										</div>
-
-										<div className='col-12 text-center pt-2'>
-											<div className='small text-muted mb-2'>
-												Xem trước mã VietQR ({formatVnd(100000)} •{' '}
-												{settings.deposit_prefix} DEMO):
-											</div>
-											<img
-												src={buildVietQrUrl(
-													settings.bank_id,
-													settings.bank_account_no,
-													settings.bank_account_name,
-													100000,
-													`${settings.deposit_prefix} DEMO`,
+												}>
+												{fetchingRemote && (
+													<Spinner isSmall inButton isGrow />
 												)}
-												alt='Preview VietQR'
-												className='rounded-3 border bg-white p-2'
-												style={{ maxWidth: 160 }}
-											/>
+												Tải bảng giá từ nguồn
+											</Button>
 										</div>
-									</CardBody>
-								</Card>
-							</div>
-						</div>
+										<div className='col-md-3'>
+											<Button
+												color='success'
+												icon='PlaylistAdd'
+												className='w-100 fw-bold'
+												isDisable={importing || selectedCount === 0}
+												onClick={handleImportSelected}>
+												{importing && <Spinner isSmall inButton isGrow />}
+												Nhập {selectedCount} gói đã chọn
+											</Button>
+										</div>
+									</div>
 
-						<div className='d-flex justify-content-end'>
-							<Button
-								type='submit'
-								color='primary'
-								size='lg'
-								icon='CheckCircle'
-								className='px-5 fw-bold'
-								isDisable={saving}>
-								{saving && <Spinner isSmall inButton isGrow />}
-								Lưu toàn bộ cấu hình
-							</Button>
-						</div>
-					</form>
+									{/* Filter & Sort Controls */}
+									{remoteServices.length > 0 && (
+										<>
+											<div className='row g-2 align-items-center mb-3'>
+												<div className='col-md-4'>
+													<Input
+														placeholder='Tìm tên dịch vụ (VD: Follow TikTok, View, Like...)'
+														value={impSearch}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setImpSearch(e.target.value)}
+													/>
+												</div>
+												<div className='col-md-3'>
+													<select
+														className='form-select'
+														value={impSort}
+														onChange={(e) =>
+															setImpSort(
+																e.target.value as
+																	| 'cheapest'
+																	| 'expensive'
+																	| 'default',
+															)
+														}>
+														<option value='cheapest'>
+															Sắp xếp: Giá vốn Rẻ → Đắt
+														</option>
+														<option value='expensive'>
+															Sắp xếp: Giá vốn Đắt → Rẻ
+														</option>
+														<option value='default'>
+															Sắp xếp: Theo thứ tự nguồn
+														</option>
+													</select>
+												</div>
+												<div className='col-md-5 d-flex gap-2 flex-wrap justify-content-md-end'>
+													<Button
+														size='sm'
+														color='info'
+														isLight={!impOnlyNew}
+														onClick={() => setImpOnlyNew(!impOnlyNew)}>
+														Chỉ hiện gói chưa nhập
+													</Button>
+													<Button
+														size='sm'
+														color='success'
+														isLight={!impRefillOnly}
+														onClick={() =>
+															setImpRefillOnly(!impRefillOnly)
+														}>
+														Chỉ gói có Bảo hành
+													</Button>
+													<span className='badge bg-l10-warning text-warning align-self-center px-2 py-2'>
+														{remoteMode === 'live'
+															? 'Dữ liệu LIVE'
+															: 'Dữ liệu mẫu DEMO'}
+													</span>
+												</div>
+											</div>
+
+											<div className='d-flex flex-wrap gap-2 mb-3'>
+												{PLATFORM_LIST.map((p) => (
+													<Button
+														key={p.key}
+														size='sm'
+														color={
+															impPlatform === p.key
+																? 'primary'
+																: 'light'
+														}
+														isLight={impPlatform !== p.key}
+														icon={p.icon}
+														onClick={() => setImpPlatform(p.key)}>
+														{p.label}
+													</Button>
+												))}
+											</div>
+
+											<div className='table-responsive'>
+												<table className='table table-modern table-hover align-middle mb-0'>
+													<thead>
+														<tr>
+															<th style={{ width: 42 }}>
+																<input
+																	type='checkbox'
+																	className='form-check-input'
+																	checked={
+																		filteredRemote.length > 0 &&
+																		filteredRemote.every(
+																			(s) =>
+																				selectedIds[
+																					s
+																						.remote_service_id
+																				],
+																		)
+																	}
+																	onChange={
+																		toggleSelectAllVisible
+																	}
+																/>
+															</th>
+															<th>ID nguồn</th>
+															<th>Dịch vụ & Danh mục</th>
+															<th>Giá vốn (/1k)</th>
+															<th>Giá bán +{importMarkup}%</th>
+															<th>Min – Max</th>
+															<th>Trạng thái</th>
+														</tr>
+													</thead>
+													<tbody>
+														{filteredRemote.map((s) => {
+															const pm = getPlatformMeta(s.platform);
+															const previewSell = Math.max(
+																100,
+																Math.ceil(
+																	s.cost_vnd *
+																		(1 + importMarkup / 100),
+																),
+															);
+															const isChecked = Boolean(
+																selectedIds[s.remote_service_id],
+															);
+															return (
+																<tr
+																	key={s.remote_service_id}
+																	className={
+																		isChecked
+																			? 'table-active'
+																			: ''
+																	}>
+																	<td>
+																		<input
+																			type='checkbox'
+																			className='form-check-input'
+																			checked={isChecked}
+																			onChange={(e) =>
+																				setSelectedIds(
+																					(prev) => ({
+																						...prev,
+																						[s.remote_service_id]:
+																							e.target
+																								.checked,
+																					}),
+																				)
+																			}
+																		/>
+																	</td>
+																	<td>
+																		<code>
+																			#{s.remote_service_id}
+																		</code>
+																	</td>
+																	<td>
+																		<div className='d-flex align-items-center gap-2'>
+																			<Icon
+																				icon={pm.icon}
+																				color={pm.color}
+																			/>
+																			<div>
+																				<div className='fw-semibold small'>
+																					{s.name}
+																				</div>
+																				<div className='small text-muted'>
+																					{s.category}
+																					{s.refill && (
+																						<span className='badge bg-l10-success text-success ms-2'>
+																							Bảo hành
+																						</span>
+																					)}
+																				</div>
+																			</div>
+																		</div>
+																	</td>
+																	<td className='fw-bold text-success'>
+																		{formatVnd(s.cost_vnd)}
+																	</td>
+																	<td className='fw-bold text-primary'>
+																		{formatVnd(previewSell)}
+																	</td>
+																	<td className='small text-muted'>
+																		{formatNumber(s.min_qty)} –{' '}
+																		{formatNumber(s.max_qty)}
+																	</td>
+																	<td>
+																		{s.already_imported ? (
+																			<span className='badge bg-l10-info text-info'>
+																				Đã nhập (
+																				{formatVnd(
+																					s.current_sell_rate,
+																				)}
+																				)
+																			</span>
+																		) : (
+																			<span className='badge bg-l10-light text-muted'>
+																				Chưa nhập
+																			</span>
+																		)}
+																	</td>
+																</tr>
+															);
+														})}
+													</tbody>
+												</table>
+											</div>
+										</>
+									)}
+
+									{remoteServices.length === 0 && !fetchingRemote && (
+										<div className='text-center py-5 text-muted'>
+											Chọn một Nguồn API bên trên rồi bấm{' '}
+											<strong>“Tải bảng giá từ nguồn”</strong> để xem, sắp xếp
+											từ rẻ nhất và chọn lọc các dịch vụ muốn bán trên S88.
+										</div>
+									)}
+								</CardBody>
+							</Card>
+						)}
+
+						{/* TAB 3: VIETQR BANK CONFIG */}
+						{activeTab === 'vietqr' && bankSettings && (
+							<form onSubmit={handleSaveBank}>
+								<div className='row g-4'>
+									<div className='col-lg-7'>
+										<Card stretch className='border-0 shadow-sm mb-0'>
+											<CardHeader borderSize={1}>
+												<CardLabel
+													icon='AccountBalance'
+													iconColor='success'>
+													<CardTitle>
+														Cấu hình tài khoản Ngân hàng nhận tiền
+														(VietQR)
+													</CardTitle>
+												</CardLabel>
+											</CardHeader>
+											<CardBody className='row g-3'>
+												<div className='col-12'>
+													<label
+														htmlFor='bank-select'
+														className='form-label small fw-bold'>
+														Ngân hàng nhận tiền
+													</label>
+													<select
+														id='bank-select'
+														className='form-select'
+														value={bankSettings.bank_id}
+														onChange={(e) => {
+															const b = BANK_OPTIONS.find(
+																(x) => x.id === e.target.value,
+															);
+															setBankSettings((prev) =>
+																prev
+																	? {
+																			...prev,
+																			bank_id: e.target.value,
+																			bank_name: b
+																				? b.name
+																				: prev.bank_name,
+																	  }
+																	: prev,
+															);
+														}}>
+														{BANK_OPTIONS.map((b) => (
+															<option key={b.id} value={b.id}>
+																{b.id} — {b.name}
+															</option>
+														))}
+													</select>
+												</div>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='bank-no'
+														className='form-label small fw-bold'>
+														Số tài khoản
+													</label>
+													<Input
+														id='bank-no'
+														value={bankSettings.bank_account_no}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setBankSettings((prev) =>
+																prev
+																	? {
+																			...prev,
+																			bank_account_no:
+																				e.target.value,
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='bank-owner'
+														className='form-label small fw-bold'>
+														Tên chủ tài khoản
+													</label>
+													<Input
+														id='bank-owner'
+														value={bankSettings.bank_account_name}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setBankSettings((prev) =>
+																prev
+																	? {
+																			...prev,
+																			bank_account_name:
+																				e.target.value,
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+												<div className='col-sm-4'>
+													<label
+														htmlFor='dep-prefix'
+														className='form-label small fw-bold'>
+														Cú pháp nội dung nạp
+													</label>
+													<Input
+														id='dep-prefix'
+														value={bankSettings.deposit_prefix}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setBankSettings((prev) =>
+																prev
+																	? {
+																			...prev,
+																			deposit_prefix:
+																				e.target.value,
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+												<div className='col-sm-4'>
+													<label
+														htmlFor='dep-bonus'
+														className='form-label small fw-bold'>
+														Khuyến mãi nạp (%)
+													</label>
+													<Input
+														id='dep-bonus'
+														type='number'
+														min={0}
+														max={100}
+														value={bankSettings.deposit_bonus_percent}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setBankSettings((prev) =>
+																prev
+																	? {
+																			...prev,
+																			deposit_bonus_percent:
+																				Number(
+																					e.target.value,
+																				),
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+												<div className='col-sm-4'>
+													<label
+														htmlFor='dep-min'
+														className='form-label small fw-bold'>
+														Nạp tối thiểu (VNĐ)
+													</label>
+													<Input
+														id='dep-min'
+														type='number'
+														step={10000}
+														value={bankSettings.deposit_min_amount}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setBankSettings((prev) =>
+																prev
+																	? {
+																			...prev,
+																			deposit_min_amount:
+																				Number(
+																					e.target.value,
+																				),
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+												<div className='col-12 pt-2'>
+													<Button
+														type='submit'
+														color='primary'
+														size='lg'
+														icon='CheckCircle'
+														isDisable={savingBank}>
+														{savingBank && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														Lưu cấu hình Ngân hàng VietQR
+													</Button>
+												</div>
+											</CardBody>
+										</Card>
+									</div>
+									<div className='col-lg-5'>
+										<Card stretch className='border-0 shadow-sm mb-0'>
+											<CardHeader borderSize={1}>
+												<CardLabel icon='QrCode2' iconColor='primary'>
+													<CardTitle>
+														Xem trước mã VietQR trực tiếp
+													</CardTitle>
+												</CardLabel>
+											</CardHeader>
+											<CardBody className='text-center'>
+												<img
+													src={buildVietQrUrl(
+														bankSettings.bank_id,
+														bankSettings.bank_account_no,
+														bankSettings.bank_account_name,
+														100000,
+														`${bankSettings.deposit_prefix} DEMO`,
+													)}
+													alt='VietQR Preview'
+													className='rounded-3 border bg-white p-2 shadow-sm'
+													style={{ maxWidth: 230 }}
+												/>
+												<div className='small text-muted mt-3'>
+													Mẫu hiển thị cho giao dịch{' '}
+													<strong>100.000 đ</strong> với nội dung{' '}
+													<code>{bankSettings.deposit_prefix} DEMO</code>
+												</div>
+											</CardBody>
+										</Card>
+									</div>
+								</div>
+							</form>
+						)}
+					</>
 				)}
 			</Page>
+
+			{/* Add / Edit External SMM Provider Modal */}
+			<Modal
+				isOpen={provModalOpen}
+				setIsOpen={setProvModalOpen}
+				size='lg'
+				isCentered
+				titleId='prov-modal'>
+				<ModalHeader setIsOpen={setProvModalOpen}>
+					<ModalTitle id='prov-modal'>
+						{provForm.id
+							? `Chỉnh sửa nguồn API #${provForm.id}`
+							: 'Thêm Nguồn API SMM mới'}
+					</ModalTitle>
+				</ModalHeader>
+				<form onSubmit={handleSaveProvider}>
+					<ModalBody className='row g-3'>
+						<div className='col-sm-6'>
+							<label htmlFor='pf-name' className='form-label small fw-bold'>
+								Tên nhà cung cấp (VD: Baostar, Subgiare, JAP...)
+							</label>
+							<Input
+								id='pf-name'
+								placeholder='VD: SubGiaRe SMM'
+								value={provForm.name}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProvForm((f) => ({ ...f, name: e.target.value }))
+								}
+								required
+							/>
+						</div>
+						<div className='col-sm-6'>
+							<label htmlFor='pf-url' className='form-label small fw-bold'>
+								API Endpoint URL (chuẩn /api/v2)
+							</label>
+							<Input
+								id='pf-url'
+								placeholder='https://smm.baostar.net/api/v2'
+								value={provForm.api_url}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProvForm((f) => ({ ...f, api_url: e.target.value }))
+								}
+								required
+							/>
+						</div>
+						<div className='col-12'>
+							<label htmlFor='pf-key' className='form-label small fw-bold'>
+								API Key bảo mật{' '}
+								{provForm.id
+									? '(để trống nếu giữ nguyên Key cũ)'
+									: '(có thể để trống chạy Demo trước)'}
+							</label>
+							<Input
+								id='pf-key'
+								type='password'
+								placeholder='Dán API Key từ trang nguồn vào đây...'
+								value={provForm.api_key}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProvForm((f) => ({ ...f, api_key: e.target.value }))
+								}
+							/>
+						</div>
+						<div className='col-sm-4'>
+							<label htmlFor='pf-mode' className='form-label small fw-bold'>
+								Chế độ chạy đơn
+							</label>
+							<select
+								id='pf-mode'
+								className='form-select'
+								value={provForm.mode}
+								onChange={(e) =>
+									setProvForm((f) => ({
+										...f,
+										mode: e.target.value as 'demo' | 'live',
+									}))
+								}>
+								<option value='demo'>Demo (Mô phỏng thử nghiệm)</option>
+								<option value='live'>Live (Đặt đơn thật lên nguồn)</option>
+							</select>
+						</div>
+						<div className='col-sm-4'>
+							<label htmlFor='pf-cur' className='form-label small fw-bold'>
+								Tiền tệ nguồn trả về
+							</label>
+							<select
+								id='pf-cur'
+								className='form-select'
+								value={provForm.currency}
+								onChange={(e) =>
+									setProvForm((f) => ({
+										...f,
+										currency: e.target.value as 'VND' | 'USD',
+									}))
+								}>
+								<option value='VND'>VND (Việt Nam Đồng)</option>
+								<option value='USD'>USD (Tự nhân tỉ giá)</option>
+							</select>
+						</div>
+						<div className='col-sm-4'>
+							<label htmlFor='pf-rate' className='form-label small fw-bold'>
+								Tỉ giá USD → VNĐ
+							</label>
+							<Input
+								id='pf-rate'
+								type='number'
+								value={provForm.exchange_rate}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProvForm((f) => ({
+										...f,
+										exchange_rate: Number(e.target.value),
+									}))
+								}
+							/>
+						</div>
+						<div className='col-sm-4'>
+							<label htmlFor='pf-mk' className='form-label small fw-bold'>
+								% Lãi mặc định nguồn này
+							</label>
+							<Input
+								id='pf-mk'
+								type='number'
+								min={0}
+								max={500}
+								value={provForm.default_markup}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProvForm((f) => ({
+										...f,
+										default_markup: Number(e.target.value),
+									}))
+								}
+							/>
+						</div>
+						<div className='col-sm-8'>
+							<label htmlFor='pf-note' className='form-label small fw-bold'>
+								Ghi chú nguồn (VD: nguồn này mạnh TikTok rẻ)
+							</label>
+							<Input
+								id='pf-note'
+								value={provForm.note}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProvForm((f) => ({ ...f, note: e.target.value }))
+								}
+							/>
+						</div>
+						<div className='col-12'>
+							<div className='form-check'>
+								<input
+									id='pf-active'
+									type='checkbox'
+									className='form-check-input'
+									checked={provForm.is_active}
+									onChange={(e) =>
+										setProvForm((f) => ({ ...f, is_active: e.target.checked }))
+									}
+								/>
+								<label
+									htmlFor='pf-active'
+									className='form-check-label small fw-semibold'>
+									Kích hoạt nguồn API này
+								</label>
+							</div>
+						</div>
+					</ModalBody>
+					<ModalFooter>
+						<Button color='light' onClick={() => setProvModalOpen(false)}>
+							Đóng
+						</Button>
+						<Button
+							type='submit'
+							color='primary'
+							icon='CheckCircle'
+							isDisable={savingProv}>
+							{savingProv && <Spinner isSmall inButton isGrow />}
+							{provForm.id ? 'Lưu thay đổi' : 'Thêm nguồn API'}
+						</Button>
+					</ModalFooter>
+				</form>
+			</Modal>
 		</PageWrapper>
 	);
 };

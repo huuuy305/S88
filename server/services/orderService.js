@@ -1,13 +1,29 @@
-const { get, all, run, execTransaction, getAllSettings } = require('../db');
+const { get, all, run, execTransaction } = require('../db');
 const { getEffectiveRate } = require('../middleware/auth');
 const baostarClient = require('./baostarClient');
 
+function resolveProviderForService(providerId) {
+	if (providerId) {
+		const p = get('SELECT * FROM api_providers WHERE id = ?', [Number(providerId)]);
+		if (p) return p;
+	}
+	return get('SELECT * FROM api_providers ORDER BY id ASC LIMIT 1');
+}
+
 /**
- * Place a single SMM order for a user, handling atomic balance deduction,
- * calling Baostar API V2 in live mode (or simulating in demo mode),
- * and automatically refunding if provider rejects the order.
+ * Place a single SMM order for a user, automatically routing to the exact
+ * external API provider assigned to the service (or demo mode if provider is demo/no key),
+ * with atomic balance deduction and automatic refund on provider rejection.
  */
-async function placeOrder({ userId, serviceId, providerServiceId, link, quantity, comments = '', note = '' }) {
+async function placeOrder({
+	userId,
+	serviceId,
+	providerServiceId,
+	link,
+	quantity,
+	comments = '',
+	note = '',
+}) {
 	const qty = Number(quantity);
 	if (!Number.isInteger(qty) || qty <= 0) {
 		throw Object.assign(new Error('Số lượng phải là số nguyên dương.'), { status: 400 });
@@ -30,7 +46,9 @@ async function placeOrder({ userId, serviceId, providerServiceId, link, quantity
 	if (qty < service.min_qty || qty > service.max_qty) {
 		throw Object.assign(
 			new Error(
-				`Số lượng phải nằm trong khoảng từ ${service.min_qty.toLocaleString('vi-VN')} đến ${service.max_qty.toLocaleString('vi-VN')}.`,
+				`Số lượng phải nằm trong khoảng từ ${service.min_qty.toLocaleString(
+					'vi-VN',
+				)} đến ${service.max_qty.toLocaleString('vi-VN')}.`,
 			),
 			{ status: 400 },
 		);
@@ -41,8 +59,12 @@ async function placeOrder({ userId, serviceId, providerServiceId, link, quantity
 		throw Object.assign(new Error('Tài khoản không hợp lệ.'), { status: 401 });
 	}
 
-	const settings = getAllSettings();
-	const mode = settings.provider_mode === 'live' && settings.provider_api_key ? 'live' : 'demo';
+	const provider = resolveProviderForService(service.provider_id);
+	const mode =
+		provider && provider.is_active && provider.mode === 'live' && provider.api_key ? 'live' : 'demo';
+	const providerId = provider ? provider.id : 1;
+	const providerName = provider ? provider.name : 'Nội bộ / Demo';
+	const remoteServiceId = service.remote_service_id || service.provider_service_id;
 
 	const unitRate = getEffectiveRate(service.sell_rate, user.tier);
 	const charge = Math.max(1, Math.round((unitRate * qty) / 1000));
@@ -51,7 +73,9 @@ async function placeOrder({ userId, serviceId, providerServiceId, link, quantity
 	if (Number(user.balance) < charge) {
 		throw Object.assign(
 			new Error(
-				`Số dư không đủ. Cần ${charge.toLocaleString('vi-VN')} đ, hiện có ${Math.floor(user.balance).toLocaleString('vi-VN')} đ.`,
+				`Số dư không đủ. Cần ${charge.toLocaleString('vi-VN')} đ, hiện có ${Math.floor(
+					user.balance,
+				).toLocaleString('vi-VN')} đ.`,
 			),
 			{ status: 400 },
 		);
@@ -72,13 +96,15 @@ async function placeOrder({ userId, serviceId, providerServiceId, link, quantity
 
 		const orderRes = run(
 			`INSERT INTO orders (
-				user_id, service_id, provider_service_id, provider_order_id, platform, service_name,
-				link, quantity, comments, note, unit_rate, provider_cost, charge,
+				user_id, service_id, provider_id, provider_name, provider_service_id, provider_order_id,
+				platform, service_name, link, quantity, comments, note, unit_rate, provider_cost, charge,
 				start_count, remains, status, refill_available, mode
-			) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'Pending', ?, ?)`,
+			) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'Pending', ?, ?)`,
 			[
 				userId,
 				service.id,
+				providerId,
+				providerName,
 				service.provider_service_id,
 				service.platform,
 				service.name,
@@ -113,19 +139,15 @@ async function placeOrder({ userId, serviceId, providerServiceId, link, quantity
 		return orderRes.lastInsertRowid;
 	});
 
-	// Step 2: Dispatch to Baostar API V2 (Live) or simulate Demo dispatch
-	if (mode === 'live') {
+	// Step 2: Dispatch to exact assigned external SMM V2 provider (Live) or simulate Demo dispatch
+	if (mode === 'live' && provider) {
 		try {
-			const providerRes = await baostarClient.createOrder(
-				settings.provider_api_url,
-				settings.provider_api_key,
-				{
-					service: service.provider_service_id,
-					link: cleanLink,
-					quantity: qty,
-					comments,
-				},
-			);
+			const providerRes = await baostarClient.createOrder(provider.api_url, provider.api_key, {
+				service: remoteServiceId,
+				link: cleanLink,
+				quantity: qty,
+				comments,
+			});
 			const providerOrderId = String(providerRes.order || '');
 			run(
 				`UPDATE orders SET provider_order_id = ?, status = 'Processing', updated_at = datetime('now') WHERE id = ?`,
@@ -144,7 +166,7 @@ async function placeOrder({ userId, serviceId, providerServiceId, link, quantity
 				);
 				run(
 					`UPDATE orders SET status = 'Canceled', note = ?, updated_at = datetime('now') WHERE id = ?`,
-					[`Lỗi nguồn API: ${providerErr.message}`, createdOrderId],
+					[`Lỗi nguồn ${providerName}: ${providerErr.message}`, createdOrderId],
 					{ skipSave: true },
 				);
 				run(
@@ -155,16 +177,19 @@ async function placeOrder({ userId, serviceId, providerServiceId, link, quantity
 						charge,
 						balanceBefore,
 						balanceAfter,
-						`Hoàn tiền tự động đơn #${createdOrderId} do lỗi kết nối nhà cung cấp`,
+						`Hoàn tiền tự động đơn #${createdOrderId} do lỗi kết nối nguồn ${providerName}`,
 						`REFUND-${createdOrderId}`,
 					],
 					{ skipSave: true },
 				);
 			});
-			throw Object.assign(new Error(`Không thể đặt đơn lên API nguồn: ${providerErr.message}`), { status: 502 });
+			throw Object.assign(
+				new Error(`Không thể đặt đơn lên nguồn ${providerName}: ${providerErr.message}`),
+				{ status: 502 },
+			);
 		}
 	} else {
-		const fakeProviderId = `DEMO-${100000 + createdOrderId}`;
+		const fakeProviderId = `P${providerId}-DEMO-${100000 + createdOrderId}`;
 		const fakeStartCount = Math.floor(50 + Math.random() * 450);
 		run(
 			`UPDATE orders SET provider_order_id = ?, start_count = ?, status = 'In progress', updated_at = datetime('now') WHERE id = ?`,
@@ -176,36 +201,70 @@ async function placeOrder({ userId, serviceId, providerServiceId, link, quantity
 }
 
 /**
- * Sync status for one or multiple orders from Baostar API (or simulate progress in demo mode).
+ * Sync status for one or multiple orders grouped by their respective API provider.
  */
 async function syncOrders(ordersList) {
 	if (!ordersList || ordersList.length === 0) return [];
-	const settings = getAllSettings();
 	const updatedIds = [];
 
-	const liveOrders = ordersList.filter((o) => o.mode === 'live' && o.provider_order_id);
-	const demoOrders = ordersList.filter((o) => o.mode !== 'live');
+	const liveByProvider = {};
+	const demoOrders = [];
 
-	// Live sync via Baostar multi-status endpoint
-	if (liveOrders.length > 0 && settings.provider_api_key) {
-		const providerIds = liveOrders.map((o) => o.provider_order_id);
-		const map =
-			providerIds.length === 1
-				? { [providerIds[0]]: await baostarClient.getOrderStatus(settings.provider_api_url, settings.provider_api_key, providerIds[0]) }
-				: await baostarClient.getMultipleOrderStatus(settings.provider_api_url, settings.provider_api_key, providerIds);
+	ordersList.forEach((o) => {
+		if (o.mode === 'live' && o.provider_order_id) {
+			const pid = Number(o.provider_id || 1);
+			if (!liveByProvider[pid]) liveByProvider[pid] = [];
+			liveByProvider[pid].push(o);
+		} else {
+			demoOrders.push(o);
+		}
+	});
 
-		liveOrders.forEach((order) => {
-			const res = map[order.provider_order_id] || map[String(order.provider_order_id)];
-			if (!res || res.error) return;
-			const newStatus = res.status || order.status;
-			const startCount = Number.isFinite(Number(res.start_count)) ? Number(res.start_count) : order.start_count;
-			const remains = Number.isFinite(Number(res.remains)) ? Math.max(0, Number(res.remains)) : order.remains;
-			run(
-				`UPDATE orders SET status = ?, start_count = ?, remains = ?, updated_at = datetime('now') WHERE id = ?`,
-				[newStatus, startCount, remains, order.id],
-			);
-			updatedIds.push(order.id);
-		});
+	// Multi-provider live sync
+	const providerIds = Object.keys(liveByProvider);
+	for (let i = 0; i < providerIds.length; i += 1) {
+		const pid = Number(providerIds[i]);
+		const provider = resolveProviderForService(pid);
+		if (!provider || !provider.api_key) continue;
+
+		const groupOrders = liveByProvider[pid];
+		const extIds = groupOrders.map((o) => o.provider_order_id);
+		try {
+			// eslint-disable-next-line no-await-in-loop
+			const map =
+				extIds.length === 1
+					? {
+							[extIds[0]]: await baostarClient.getOrderStatus(
+								provider.api_url,
+								provider.api_key,
+								extIds[0],
+							),
+					  }
+					: await baostarClient.getMultipleOrderStatus(
+							provider.api_url,
+							provider.api_key,
+							extIds,
+					  );
+
+			groupOrders.forEach((order) => {
+				const res = map[order.provider_order_id] || map[String(order.provider_order_id)];
+				if (!res || res.error) return;
+				const newStatus = res.status || order.status;
+				const startCount = Number.isFinite(Number(res.start_count))
+					? Number(res.start_count)
+					: order.start_count;
+				const remains = Number.isFinite(Number(res.remains))
+					? Math.max(0, Number(res.remains))
+					: order.remains;
+				run(
+					`UPDATE orders SET status = ?, start_count = ?, remains = ?, updated_at = datetime('now') WHERE id = ?`,
+					[newStatus, startCount, remains, order.id],
+				);
+				updatedIds.push(order.id);
+			});
+		} catch (err) {
+			// Continue syncing other providers even if one provider temporarily fails
+		}
 	}
 
 	// Demo mode realistic progression
@@ -241,7 +300,7 @@ async function syncOrders(ordersList) {
 }
 
 /**
- * Request warranty refill for an eligible order.
+ * Request warranty refill on the exact external provider of this order.
  */
 async function requestOrderRefill(order) {
 	if (!order.refill_available) {
@@ -251,11 +310,11 @@ async function requestOrderRefill(order) {
 		throw Object.assign(new Error('Chỉ có thể yêu cầu bảo hành khi đơn hàng đã hoàn thành.'), { status: 400 });
 	}
 
-	const settings = getAllSettings();
-	if (order.mode === 'live' && settings.provider_api_key && order.provider_order_id) {
+	const provider = resolveProviderForService(order.provider_id);
+	if (order.mode === 'live' && provider && provider.api_key && order.provider_order_id) {
 		const res = await baostarClient.requestRefill(
-			settings.provider_api_url,
-			settings.provider_api_key,
+			provider.api_url,
+			provider.api_key,
 			order.provider_order_id,
 		);
 		const refillId = String(res.refill || '');
@@ -275,6 +334,7 @@ async function requestOrderRefill(order) {
 }
 
 module.exports = {
+	resolveProviderForService,
 	placeOrder,
 	syncOrders,
 	requestOrderRefill,

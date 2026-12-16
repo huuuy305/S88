@@ -77,6 +77,22 @@ router.get('/stats', (_req, res) => {
 	const pendingDeposits = all(
 		`SELECT d.*, u.username, u.full_name FROM deposits d JOIN users u ON u.id = d.user_id WHERE d.status = 'pending' ORDER BY d.id DESC LIMIT 10`,
 	);
+	const providersSummary = all(
+		`SELECT p.id, p.name, p.api_url, p.mode, p.currency, p.last_balance, p.last_balance_currency, p.is_active,
+		        CASE WHEN p.api_key != '' THEN 1 ELSE 0 END AS has_key,
+		        (SELECT COUNT(*) FROM services s WHERE s.provider_id = p.id AND s.is_active = 1) AS active_services
+		 FROM api_providers p
+		 ORDER BY p.id ASC`,
+	);
+	const lowStockResources = all(
+		`SELECT p.id, p.name, p.category,
+		        (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = p.id AND s.status = 'available') AS available_stock
+		 FROM resource_products p
+		 WHERE p.is_active = 1
+		   AND (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = p.id AND s.status = 'available') < 8
+		 ORDER BY available_stock ASC
+		 LIMIT 8`,
+	);
 
 	const settings = getAllSettings();
 	const smmRevenue = Number(orderTotals?.total_revenue || 0);
@@ -88,6 +104,7 @@ router.get('/stats', (_req, res) => {
 		stats: {
 			total_orders: Number(orderTotals?.total_orders || 0) + Number(resourceStats?.total_orders || 0),
 			smm_orders: Number(orderTotals?.total_orders || 0),
+			smm_revenue: smmRevenue,
 			resource_orders: Number(resourceStats?.total_orders || 0),
 			resource_products: Number(resourceStats?.active_products || 0),
 			resource_stock: Number(resourceStats?.available_stock || 0),
@@ -104,14 +121,21 @@ router.get('/stats', (_req, res) => {
 			open_tickets: Number(openTickets),
 			total_services: Number(serviceStats?.total || 0),
 			active_services: Number(serviceStats?.active || 0),
-			provider_mode: settings.provider_mode === 'live' && settings.provider_api_key ? 'live' : 'demo',
-			has_provider_key: !!settings.provider_api_key,
+			provider_count: providersSummary.length,
+			provider_mode: providersSummary.some((p) => p.mode === 'live' && p.has_key)
+				? 'live'
+				: settings.provider_mode === 'live' && settings.provider_api_key
+				? 'live'
+				: 'demo',
+			has_provider_key: providersSummary.some((p) => p.has_key) || !!settings.provider_api_key,
 		},
 		chart: {
 			categories,
 			revenue: revenueSeries,
 			profit: profitSeries,
 		},
+		providers_summary: providersSummary,
+		low_stock_resources: lowStockResources,
 		recent_orders: recentOrders,
 		pending_deposits: pendingDeposits,
 	});
@@ -383,23 +407,556 @@ router.post('/provider/sync', async (req, res) => {
 	}
 });
 
-// 3. Services Management
+// 2B. Multi-Provider SMM API Manager (Add unlimited external cheap SMM sources & cherry-pick services)
+function sanitizeProvider(p) {
+	return {
+		id: p.id,
+		name: p.name,
+		api_url: p.api_url,
+		api_key_masked: maskSecret(p.api_key || ''),
+		has_key: !!(p.api_key || ''),
+		mode: p.mode || 'demo',
+		currency: p.currency || 'VND',
+		exchange_rate: Number(p.exchange_rate || 27000),
+		default_markup: Number(p.default_markup || 25),
+		last_balance: Number(p.last_balance || 0),
+		last_balance_currency: p.last_balance_currency || p.currency || 'VND',
+		last_synced_at: p.last_synced_at || '',
+		note: p.note || '',
+		is_active: !!p.is_active,
+		service_count: Number(p.service_count || 0),
+		order_count: Number(p.order_count || 0),
+		created_at: p.created_at,
+	};
+}
+
+function buildDemoCatalogForProvider(provider) {
+	const factor = provider.id === 1 ? 1 : Math.max(0.65, 0.9 - (provider.id % 3) * 0.08);
+	const tag = provider.name.split(' ')[0] || `P${provider.id}`;
+	return [
+		{
+			service: String(1000 + provider.id * 10 + 1),
+			category: `Facebook - Like bài viết (${tag})`,
+			name: `[${tag}] Like bài viết Facebook Siêu rẻ [Lên nhanh]`,
+			type: 'Default',
+			rate: String(Math.round(13500 * factor)),
+			min: '50',
+			max: '100000',
+			refill: true,
+			cancel: true,
+			desc: `Dịch vụ nguồn ${provider.name}, tốc độ cao, giá gốc siêu cạnh tranh.`,
+		},
+		{
+			service: String(1000 + provider.id * 10 + 2),
+			category: `Facebook - Follow & Fanpage (${tag})`,
+			name: `[${tag}] Follow Trang cá nhân / Fanpage Việt [Bảo hành 30 ngày]`,
+			type: 'Default',
+			rate: String(Math.round(28000 * factor)),
+			min: '100',
+			max: '100000',
+			refill: true,
+			cancel: true,
+			desc: `Follow ổn định từ nguồn ${provider.name}, có bảo hành Refill.`,
+		},
+		{
+			service: String(1000 + provider.id * 10 + 3),
+			category: `TikTok - View & Tim (${tag})`,
+			name: `[${tag}] View Video TikTok Giá Sỉ [Siêu rẻ - Tức thì]`,
+			type: 'Default',
+			rate: String(Math.round(1200 * factor)),
+			min: '1000',
+			max: '10000000',
+			refill: false,
+			cancel: false,
+			desc: `View đề xuất cực rẻ từ nguồn ${provider.name}.`,
+		},
+		{
+			service: String(1000 + provider.id * 10 + 4),
+			category: `TikTok - Follow kênh (${tag})`,
+			name: `[${tag}] Follow TikTok Mở Live + Giỏ Hàng [Bảo hành 30 ngày]`,
+			type: 'Default',
+			rate: String(Math.round(38000 * factor)),
+			min: '100',
+			max: '100000',
+			refill: true,
+			cancel: true,
+			desc: `Follow chất lượng cao từ ${provider.name}, ít tụt.`,
+		},
+		{
+			service: String(1000 + provider.id * 10 + 5),
+			category: `Instagram - Follow & Like (${tag})`,
+			name: `[${tag}] Follow Instagram Quốc Tế [Bảo hành 30 ngày]`,
+			type: 'Default',
+			rate: String(Math.round(22000 * factor)),
+			min: '100',
+			max: '200000',
+			refill: true,
+			cancel: true,
+			desc: `Nguồn ${provider.name} hỗ trợ refill tự động.`,
+		},
+		{
+			service: String(1000 + provider.id * 10 + 6),
+			category: `YouTube - View & Sub (${tag})`,
+			name: `[${tag}] View YouTube Bảo hành trọn đời [Không tụt]`,
+			type: 'Default',
+			rate: String(Math.round(41000 * factor)),
+			min: '500',
+			max: '500000',
+			refill: true,
+			cancel: true,
+			desc: `View chất lượng cao từ ${provider.name}.`,
+		},
+		{
+			service: String(1000 + provider.id * 10 + 7),
+			category: `Telegram - Member Channel (${tag})`,
+			name: `[${tag}] Member Channel/Group Telegram Không tụt [30D]`,
+			type: 'Default',
+			rate: String(Math.round(31000 * factor)),
+			min: '100',
+			max: '100000',
+			refill: true,
+			cancel: true,
+			desc: `Thành viên thật từ ${provider.name}.`,
+		},
+		{
+			service: String(1000 + provider.id * 10 + 8),
+			category: `Shopee - Follow Shop (${tag})`,
+			name: `[${tag}] Follow Gian hàng Shopee Việt [Giá sỉ]`,
+			type: 'Default',
+			rate: String(Math.round(44000 * factor)),
+			min: '100',
+			max: '50000',
+			refill: true,
+			cancel: false,
+			desc: `Tăng uy tín gian hàng Shopee từ nguồn ${provider.name}.`,
+		},
+	];
+}
+
+router.get('/providers', (_req, res) => {
+	const rows = all(
+		`SELECT p.*,
+		        (SELECT COUNT(*) FROM services s WHERE s.provider_id = p.id) AS service_count,
+		        (SELECT COUNT(*) FROM orders o WHERE o.provider_id = p.id) AS order_count
+		 FROM api_providers p
+		 ORDER BY p.id ASC`,
+	);
+	return res.json({ providers: rows.map(sanitizeProvider) });
+});
+
+router.post('/providers', (req, res) => {
+	try {
+		const name = String(req.body.name || '').trim();
+		const apiUrl = String(req.body.api_url || '').trim();
+		if (!name || !apiUrl) {
+			return res.status(400).json({ error: 'Vui lòng nhập tên nhà cung cấp và API URL.' });
+		}
+		const r = run(
+			`INSERT INTO api_providers (name, api_url, api_key, mode, currency, exchange_rate, default_markup, note, is_active)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			[
+				name,
+				apiUrl,
+				String(req.body.api_key || '').trim(),
+				req.body.mode === 'live' ? 'live' : 'demo',
+				String(req.body.currency || 'VND').toUpperCase() === 'USD' ? 'USD' : 'VND',
+				Number(req.body.exchange_rate || 27000),
+				Number(req.body.default_markup ?? 25),
+				String(req.body.note || '').trim(),
+				req.body.is_active === false ? 0 : 1,
+			],
+		);
+		const created = get('SELECT * FROM api_providers WHERE id = ?', [r.lastInsertRowid]);
+		return res.status(201).json({
+			provider: sanitizeProvider(created),
+			message: `Đã thêm nguồn API "${name}" thành công!`,
+		});
+	} catch (err) {
+		return res.status(400).json({ error: err.message });
+	}
+});
+
+router.put('/providers/:id', (req, res) => {
+	const id = Number(req.params.id);
+	const existing = get('SELECT * FROM api_providers WHERE id = ?', [id]);
+	if (!existing) return res.status(404).json({ error: 'Không tìm thấy nguồn API.' });
+
+	const nextKey =
+		req.body.clear_api_key === true
+			? ''
+			: typeof req.body.api_key === 'string' && req.body.api_key.trim() !== ''
+			? req.body.api_key.trim()
+			: existing.api_key;
+	const nextMode =
+		req.body.clear_api_key === true
+			? 'demo'
+			: req.body.mode !== undefined
+			? req.body.mode === 'live'
+				? 'live'
+				: 'demo'
+			: existing.mode;
+
+	run(
+		`UPDATE api_providers
+		 SET name = ?, api_url = ?, api_key = ?, mode = ?, currency = ?, exchange_rate = ?,
+		     default_markup = ?, note = ?, is_active = ?, updated_at = datetime('now')
+		 WHERE id = ?`,
+		[
+			req.body.name !== undefined ? String(req.body.name).trim() : existing.name,
+			req.body.api_url !== undefined ? String(req.body.api_url).trim() : existing.api_url,
+			nextKey,
+			nextMode,
+			req.body.currency !== undefined
+				? String(req.body.currency).toUpperCase() === 'USD'
+					? 'USD'
+					: 'VND'
+				: existing.currency,
+			req.body.exchange_rate !== undefined
+				? Number(req.body.exchange_rate)
+				: existing.exchange_rate,
+			req.body.default_markup !== undefined
+				? Number(req.body.default_markup)
+				: existing.default_markup,
+			req.body.note !== undefined ? String(req.body.note).trim() : existing.note,
+			req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,
+			id,
+		],
+	);
+
+	// Keep legacy settings in sync if provider #1 updated
+	if (id === 1) {
+		setSetting('provider_api_url', req.body.api_url ?? existing.api_url);
+		setSetting('provider_api_key', nextKey);
+		setSetting('provider_mode', nextMode);
+	}
+
+	const updated = get('SELECT * FROM api_providers WHERE id = ?', [id]);
+	return res.json({
+		provider: sanitizeProvider(updated),
+		message: `Đã lưu cấu hình nguồn "${updated.name}"!`,
+	});
+});
+
+router.delete('/providers/:id', (req, res) => {
+	const id = Number(req.params.id);
+	if (id === 1) {
+		return res.status(400).json({ error: 'Không thể xóa nguồn mặc định #1 (có thể tắt hoạt động nếu không dùng).' });
+	}
+	const existing = get('SELECT * FROM api_providers WHERE id = ?', [id]);
+	if (!existing) return res.status(404).json({ error: 'Không tìm thấy nguồn API.' });
+
+	const svcRef = get('SELECT COUNT(*) AS count FROM services WHERE provider_id = ?', [id]);
+	if (svcRef && svcRef.count > 0) {
+		run("UPDATE api_providers SET is_active = 0, updated_at = datetime('now') WHERE id = ?", [id]);
+		return res.json({
+			archived: true,
+			message: `Nguồn đang gắn ${svcRef.count} dịch vụ nên đã chuyển sang tạm tắt thay vì xóa.`,
+		});
+	}
+
+	run('DELETE FROM api_providers WHERE id = ?', [id]);
+	return res.json({ archived: false, message: `Đã xóa nguồn API "${existing.name}".` });
+});
+
+router.post('/providers/:id/test', async (req, res) => {
+	try {
+		const id = Number(req.params.id);
+		const provider = get('SELECT * FROM api_providers WHERE id = ?', [id]);
+		if (!provider) return res.status(404).json({ error: 'Không tìm thấy nguồn API.' });
+
+		if (!provider.api_key) {
+			const demoBal = provider.currency === 'USD' ? 250 : 12500000;
+			run(
+				`UPDATE api_providers SET last_balance = ?, last_balance_currency = ?, updated_at = datetime('now') WHERE id = ?`,
+				[demoBal, provider.currency, id],
+			);
+			return res.json({
+				mode: 'demo',
+				balance: String(demoBal),
+				currency: provider.currency,
+				message: `Nguồn "${provider.name}" đang ở chế độ Demo (chưa nhập API Key thật).`,
+			});
+		}
+
+		const balanceRes = await baostarClient.getBalance(provider.api_url, provider.api_key);
+		const numBal = Number(balanceRes.balance || 0);
+		const cur = balanceRes.currency || provider.currency || 'VND';
+		run(
+			`UPDATE api_providers SET last_balance = ?, last_balance_currency = ?, updated_at = datetime('now') WHERE id = ?`,
+			[numBal, cur, id],
+		);
+		return res.json({
+			mode: 'live',
+			balance: String(balanceRes.balance),
+			currency: cur,
+			message: `Kết nối "${provider.name}" thành công!`,
+		});
+	} catch (err) {
+		return res.status(502).json({ error: `Lỗi kết nối nguồn API: ${err.message}` });
+	}
+});
+
+// Preview remote services from a provider for price comparison & selective cherry-pick import
+router.post('/providers/:id/fetch-services', async (req, res) => {
+	try {
+		const id = Number(req.params.id);
+		const provider = get('SELECT * FROM api_providers WHERE id = ?', [id]);
+		if (!provider) return res.status(404).json({ error: 'Không tìm thấy nguồn API.' });
+
+		const markupPercent = Number(req.body.markup_percent ?? provider.default_markup ?? 25);
+		const isDemoFetch = !provider.api_key;
+		const remoteList = isDemoFetch
+			? buildDemoCatalogForProvider(provider)
+			: await baostarClient.getServices(provider.api_url, provider.api_key);
+
+		const existingRows = all(
+			'SELECT remote_service_id, provider_service_id, sell_rate FROM services WHERE provider_id = ?',
+			[id],
+		);
+		const existingMap = {};
+		existingRows.forEach((r) => {
+			existingMap[String(r.remote_service_id || r.provider_service_id)] = r;
+		});
+
+		const preview = remoteList.map((item) => {
+			const remoteId = String(item.service);
+			const name = String(item.name || `Service #${remoteId}`);
+			const category = String(item.category || 'Dịch vụ khác');
+			const platform = baostarClient.detectPlatform(category, name);
+			const rawRate = Number(item.rate || 0);
+			const costVnd =
+				provider.currency === 'USD'
+					? Math.round(rawRate * Number(provider.exchange_rate || 27000))
+					: Math.round(rawRate);
+			const suggestedSellVnd = Math.max(100, Math.ceil(costVnd * (1 + markupPercent / 100)));
+			const existing = existingMap[remoteId];
+
+			return {
+				remote_service_id: remoteId,
+				platform,
+				category,
+				name,
+				type: String(item.type || 'Default'),
+				description: String(item.desc || item.description || ''),
+				raw_rate: rawRate,
+				cost_vnd: costVnd,
+				suggested_sell_vnd: suggestedSellVnd,
+				min_qty: Number(item.min || 100),
+				max_qty: Number(item.max || 50000),
+				refill: Boolean(item.refill),
+				cancel: Boolean(item.cancel),
+				already_imported: Boolean(existing),
+				current_sell_rate: existing ? Number(existing.sell_rate) : null,
+			};
+		});
+
+		return res.json({
+			mode: isDemoFetch ? 'demo' : 'live',
+			provider: sanitizeProvider(provider),
+			total: preview.length,
+			services: preview,
+		});
+	} catch (err) {
+		return res.status(502).json({ error: `Không thể lấy danh sách dịch vụ từ nguồn: ${err.message}` });
+	}
+});
+
+// Selectively import chosen cheap services from a provider into S88 catalog
+router.post('/providers/:id/import-services', (req, res) => {
+	try {
+		const providerId = Number(req.params.id);
+		const provider = get('SELECT * FROM api_providers WHERE id = ?', [providerId]);
+		if (!provider) return res.status(404).json({ error: 'Không tìm thấy nguồn API.' });
+
+		const items = Array.isArray(req.body.services) ? req.body.services : [];
+		const markupPercent = Number(req.body.markup_percent ?? provider.default_markup ?? 25);
+		if (items.length === 0) {
+			return res.status(400).json({ error: 'Vui lòng tích chọn ít nhất 1 dịch vụ để nhập.' });
+		}
+
+		let created = 0;
+		let updated = 0;
+
+		execTransaction(() => {
+			items.forEach((item, idx) => {
+				const remoteId = String(item.remote_service_id || item.service || '').trim();
+				if (!remoteId) return;
+
+				const name = String(item.name || `Service #${remoteId}`).trim();
+				const category = String(item.category || 'Dịch vụ khác').trim();
+				const platform = item.platform || baostarClient.detectPlatform(category, name);
+				const costVnd = Math.max(0, Math.round(Number(item.cost_vnd ?? item.provider_rate ?? 0)));
+				const sellVnd =
+					item.custom_sell_rate && Number(item.custom_sell_rate) > 0
+						? Math.round(Number(item.custom_sell_rate))
+						: Math.max(100, Math.ceil(costVnd * (1 + markupPercent / 100)));
+				const effMarkup =
+					costVnd > 0 ? Math.round(((sellVnd - costVnd) / costVnd) * 100) : markupPercent;
+
+				const existing = get(
+					'SELECT id FROM services WHERE provider_id = ? AND remote_service_id = ?',
+					[providerId, remoteId],
+				);
+
+				if (existing) {
+					run(
+						`UPDATE services
+						 SET platform = ?, category = ?, name = ?, description = CASE WHEN ? != '' THEN ? ELSE description END,
+						     type = ?, provider_rate = ?, sell_rate = ?, markup_percent = ?,
+						     min_qty = ?, max_qty = ?, refill = ?, cancel = ?, updated_at = datetime('now')
+						 WHERE id = ?`,
+						[
+							platform,
+							category,
+							name,
+							String(item.description || ''),
+							String(item.description || ''),
+							String(item.type || 'Default'),
+							costVnd,
+							sellVnd,
+							effMarkup,
+							Number(item.min_qty || 100),
+							Number(item.max_qty || 50000),
+							item.refill ? 1 : 0,
+							item.cancel ? 1 : 0,
+							existing.id,
+						],
+						{ skipSave: true },
+					);
+					updated += 1;
+				} else {
+					// Avoid unique collision on provider_service_id across multiple providers
+					let displayCode = providerId === 1 ? remoteId : `P${providerId}-${remoteId}`;
+					const clash = get('SELECT id FROM services WHERE provider_service_id = ?', [displayCode]);
+					if (clash) {
+						displayCode = `P${providerId}-${remoteId}-${Date.now().toString().slice(-3)}`;
+					}
+
+					run(
+						`INSERT INTO services (
+							provider_id, remote_service_id, provider_service_id, platform, category, name,
+							description, type, provider_rate, sell_rate, markup_percent,
+							min_qty, max_qty, refill, cancel, is_active, sort_order
+						) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+						[
+							providerId,
+							remoteId,
+							displayCode,
+							platform,
+							category,
+							name,
+							String(item.description || ''),
+							String(item.type || 'Default'),
+							costVnd,
+							sellVnd,
+							effMarkup,
+							Number(item.min_qty || 100),
+							Number(item.max_qty || 50000),
+							item.refill ? 1 : 0,
+							item.cancel ? 1 : 0,
+							100 + idx,
+						],
+						{ skipSave: true },
+					);
+					created += 1;
+				}
+			});
+			run(`UPDATE api_providers SET last_synced_at = datetime('now') WHERE id = ?`, [providerId], {
+				skipSave: true,
+			});
+		});
+
+		return res.json({
+			created,
+			updated,
+			message: `Đã nhập xong dịch vụ từ "${provider.name}" (Thêm mới: ${created}, Cập nhật: ${updated})!`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
+// Sync prices for ONLY already-imported services from this provider
+router.post('/providers/:id/sync-prices', async (req, res) => {
+	try {
+		const providerId = Number(req.params.id);
+		const provider = get('SELECT * FROM api_providers WHERE id = ?', [providerId]);
+		if (!provider) return res.status(404).json({ error: 'Không tìm thấy nguồn API.' });
+
+		const localServices = all('SELECT * FROM services WHERE provider_id = ?', [providerId]);
+		if (localServices.length === 0) {
+			return res.status(400).json({ error: 'Nguồn này chưa có dịch vụ nào được nhập vào S88.' });
+		}
+
+		const remoteList = !provider.api_key
+			? buildDemoCatalogForProvider(provider)
+			: await baostarClient.getServices(provider.api_url, provider.api_key);
+		const remoteMap = {};
+		remoteList.forEach((r) => {
+			remoteMap[String(r.service)] = r;
+		});
+
+		let updated = 0;
+		execTransaction(() => {
+			localServices.forEach((svc) => {
+				const remote = remoteMap[String(svc.remote_service_id || svc.provider_service_id)];
+				if (!remote) return;
+				const rawRate = Number(remote.rate || 0);
+				const costVnd =
+					provider.currency === 'USD'
+						? Math.round(rawRate * Number(provider.exchange_rate || 27000))
+						: Math.round(rawRate);
+				const markup = Number(svc.markup_percent ?? provider.default_markup ?? 25);
+				const newSell = Math.max(100, Math.ceil(costVnd * (1 + markup / 100)));
+				run(
+					`UPDATE services SET provider_rate = ?, sell_rate = ?, min_qty = ?, max_qty = ?, updated_at = datetime('now') WHERE id = ?`,
+					[costVnd, newSell, Number(remote.min || svc.min_qty), Number(remote.max || svc.max_qty), svc.id],
+					{ skipSave: true },
+				);
+				updated += 1;
+			});
+			run(`UPDATE api_providers SET last_synced_at = datetime('now') WHERE id = ?`, [providerId], {
+				skipSave: true,
+			});
+		});
+
+		return res.json({
+			updated,
+			message: `Đã cập nhật giá vốn & giá bán mới nhất cho ${updated} dịch vụ thuộc nguồn "${provider.name}"!`,
+		});
+	} catch (err) {
+		return res.status(502).json({ error: `Lỗi đồng bộ giá: ${err.message}` });
+	}
+});
+
+// 3. Services Management (Multi-Provider aware)
 router.get('/services', (req, res) => {
 	const platform = String(req.query.platform || '').trim().toLowerCase();
+	const providerId = String(req.query.provider_id || '').trim();
 	const search = String(req.query.q || '').trim().toLowerCase();
 	const clauses = ['1=1'];
 	const params = [];
 	if (platform && platform !== 'all') {
-		clauses.push('platform = ?');
+		clauses.push('s.platform = ?');
 		params.push(platform);
 	}
+	if (providerId && providerId !== 'all') {
+		clauses.push('s.provider_id = ?');
+		params.push(Number(providerId));
+	}
 	if (search) {
-		clauses.push('(LOWER(name) LIKE ? OR LOWER(category) LIKE ? OR LOWER(provider_service_id) LIKE ?)');
+		clauses.push(
+			'(LOWER(s.name) LIKE ? OR LOWER(s.category) LIKE ? OR LOWER(s.provider_service_id) LIKE ? OR LOWER(s.remote_service_id) LIKE ?)',
+		);
 		const like = `%${search}%`;
-		params.push(like, like, like);
+		params.push(like, like, like, like);
 	}
 	const services = all(
-		`SELECT * FROM services WHERE ${clauses.join(' AND ')} ORDER BY sort_order ASC, id ASC`,
+		`SELECT s.*, COALESCE(p.name, 'Thủ công / Nội bộ') AS provider_name
+		 FROM services s
+		 LEFT JOIN api_providers p ON p.id = s.provider_id
+		 WHERE ${clauses.join(' AND ')}
+		 ORDER BY s.sort_order ASC, s.id ASC`,
 		params,
 	);
 	return res.json({ services });
@@ -408,6 +965,8 @@ router.get('/services', (req, res) => {
 router.post('/services', (req, res) => {
 	try {
 		const {
+			provider_id,
+			remote_service_id,
 			provider_service_id,
 			platform,
 			category,
@@ -421,17 +980,21 @@ router.post('/services', (req, res) => {
 			cancel,
 			average_time,
 		} = req.body;
-		if (!provider_service_id || !name || !category) {
+		const remoteId = String(remote_service_id || provider_service_id || '').trim();
+		const displayCode = String(provider_service_id || remoteId).trim();
+		if (!displayCode || !name || !category) {
 			return res.status(400).json({ error: 'Vui lòng nhập ID nguồn, tên dịch vụ và danh mục.' });
 		}
 		const pRate = Number(provider_rate || 0);
 		const sRate = Number(sell_rate || pRate);
 		const markup = pRate > 0 ? Math.round(((sRate - pRate) / pRate) * 100) : 25;
 		const r = run(
-			`INSERT INTO services (provider_service_id, platform, category, name, description, provider_rate, sell_rate, markup_percent, min_qty, max_qty, refill, cancel, average_time, is_active)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+			`INSERT INTO services (provider_id, remote_service_id, provider_service_id, platform, category, name, description, provider_rate, sell_rate, markup_percent, min_qty, max_qty, refill, cancel, average_time, is_active)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
 			[
-				String(provider_service_id).trim(),
+				Number(provider_id || 1),
+				remoteId,
+				displayCode,
 				platform || baostarClient.detectPlatform(category, name),
 				String(category).trim(),
 				String(name).trim(),
@@ -463,12 +1026,16 @@ router.put('/services/:id', (req, res) => {
 
 	run(
 		`UPDATE services
-		 SET name = ?, category = ?, platform = ?, description = ?,
+		 SET provider_id = ?, remote_service_id = ?, name = ?, category = ?, platform = ?, description = ?,
 		     provider_rate = ?, sell_rate = ?, markup_percent = ?,
 		     min_qty = ?, max_qty = ?, refill = ?, cancel = ?, is_active = ?, average_time = ?,
 		     updated_at = datetime('now')
 		 WHERE id = ?`,
 		[
+			req.body.provider_id !== undefined ? Number(req.body.provider_id) : existing.provider_id,
+			req.body.remote_service_id !== undefined
+				? String(req.body.remote_service_id).trim()
+				: existing.remote_service_id,
 			req.body.name ?? existing.name,
 			req.body.category ?? existing.category,
 			req.body.platform ?? existing.platform,
@@ -508,11 +1075,25 @@ router.delete('/services/:id', (req, res) => {
 
 router.post('/services/bulk-markup', (req, res) => {
 	const markupPercent = Number(req.body.markup_percent);
+	const providerId = req.body.provider_id && req.body.provider_id !== 'all' ? Number(req.body.provider_id) : null;
+	const platform = req.body.platform && req.body.platform !== 'all' ? String(req.body.platform).toLowerCase() : null;
+
 	if (!Number.isFinite(markupPercent) || markupPercent < 0 || markupPercent > 500) {
 		return res.status(400).json({ error: 'Phần trăm lợi nhuận phải từ 0% đến 500%.' });
 	}
+	let affected = 0;
 	execTransaction(() => {
-		const rows = all('SELECT id, provider_rate FROM services WHERE provider_rate > 0');
+		const clauses = ['provider_rate > 0'];
+		const params = [];
+		if (providerId) {
+			clauses.push('provider_id = ?');
+			params.push(providerId);
+		}
+		if (platform) {
+			clauses.push('platform = ?');
+			params.push(platform);
+		}
+		const rows = all(`SELECT id, provider_rate FROM services WHERE ${clauses.join(' AND ')}`, params);
 		rows.forEach((s) => {
 			const newSell = Math.max(100, Math.ceil(Number(s.provider_rate) * (1 + markupPercent / 100)));
 			run(
@@ -520,21 +1101,32 @@ router.post('/services/bulk-markup', (req, res) => {
 				[newSell, markupPercent, s.id],
 				{ skipSave: true },
 			);
+			affected += 1;
 		});
-		setSetting('default_markup_percent', markupPercent, { skipSave: true });
+		if (!providerId && !platform) {
+			setSetting('default_markup_percent', markupPercent, { skipSave: true });
+		}
 	});
-	return res.json({ message: `Đã cập nhật đồng loạt mức lãi +${markupPercent}% cho toàn bộ bảng giá!` });
+	return res.json({
+		affected,
+		message: `Đã cập nhật mức lãi +${markupPercent}% cho ${affected} dịch vụ phù hợp bộ lọc!`,
+	});
 });
 
-// 4. Orders Management
+// 4. Orders Management (Multi-Provider filter + Partial refund)
 router.get('/orders', (req, res) => {
 	const status = String(req.query.status || '').trim();
+	const providerId = String(req.query.provider_id || '').trim();
 	const search = String(req.query.q || '').trim().toLowerCase();
 	const clauses = ['1=1'];
 	const params = [];
 	if (status && status !== 'all') {
 		clauses.push('LOWER(o.status) = LOWER(?)');
 		params.push(status);
+	}
+	if (providerId && providerId !== 'all') {
+		clauses.push('o.provider_id = ?');
+		params.push(Number(providerId));
 	}
 	if (search) {
 		clauses.push('(CAST(o.id AS TEXT) LIKE ? OR LOWER(u.username) LIKE ? OR LOWER(o.link) LIKE ? OR LOWER(o.provider_order_id) LIKE ?)');
@@ -549,6 +1141,63 @@ router.get('/orders', (req, res) => {
 		params,
 	);
 	return res.json({ orders });
+});
+
+router.post('/orders/:id/partial-refund', (req, res) => {
+	try {
+		const id = Number(req.params.id);
+		const order = get('SELECT * FROM orders WHERE id = ?', [id]);
+		if (!order) return res.status(404).json({ error: 'Không tìm thấy đơn hàng.' });
+		if (['Canceled', 'Partial'].includes(order.status)) {
+			return res.status(400).json({ error: 'Đơn này đã được hủy hoặc hoàn 1 phần trước đó.' });
+		}
+
+		const remains = Math.round(Number(req.body.remains ?? order.remains));
+		if (!Number.isFinite(remains) || remains <= 0 || remains > order.quantity) {
+			return res.status(400).json({
+				error: `Số lượng còn thiếu phải từ 1 đến ${order.quantity}.`,
+			});
+		}
+
+		const refundAmount = Math.round((Number(order.charge) * remains) / Number(order.quantity));
+
+		execTransaction(() => {
+			run(
+				`UPDATE orders SET status = 'Partial', remains = ?, updated_at = datetime('now') WHERE id = ?`,
+				[remains, id],
+				{ skipSave: true },
+			);
+			const user = get('SELECT * FROM users WHERE id = ?', [order.user_id]);
+			const balanceBefore = Number(user.balance);
+			const balanceAfter = balanceBefore + refundAmount;
+			run(
+				'UPDATE users SET balance = ?, total_spent = MAX(0, total_spent - ?) WHERE id = ?',
+				[balanceAfter, refundAmount, order.user_id],
+				{ skipSave: true },
+			);
+			run(
+				`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id)
+				 VALUES (?, 'refund', ?, ?, ?, ?, ?)`,
+				[
+					order.user_id,
+					refundAmount,
+					balanceBefore,
+					balanceAfter,
+					`Hoàn 1 phần đơn #${order.id} (thiếu ${remains.toLocaleString('vi-VN')}/${order.quantity.toLocaleString('vi-VN')})`,
+					`PARTIAL-${order.id}`,
+				],
+				{ skipSave: true },
+			);
+		});
+
+		return res.json({
+			refund_amount: refundAmount,
+			order: get('SELECT * FROM orders WHERE id = ?', [id]),
+			message: `Đã chuyển đơn #${id} sang Hoàn 1 phần và hoàn ${refundAmount.toLocaleString('vi-VN')} đ cho khách!`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
 });
 
 router.patch('/orders/:id', (req, res) => {
@@ -620,6 +1269,17 @@ router.post('/orders/sync-all', async (_req, res) => {
 router.get('/users', (_req, res) => {
 	const users = all('SELECT * FROM users ORDER BY id DESC').map(sanitizeUser);
 	return res.json({ users });
+});
+
+router.get('/users/:id/transactions', (req, res) => {
+	const userId = Number(req.params.id);
+	const user = get('SELECT * FROM users WHERE id = ?', [userId]);
+	if (!user) return res.status(404).json({ error: 'Không tìm thấy thành viên.' });
+	const transactions = all(
+		'SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 100',
+		[userId],
+	);
+	return res.json({ user: sanitizeUser(user), transactions });
 });
 
 router.post('/users/:id/adjust-balance', (req, res) => {

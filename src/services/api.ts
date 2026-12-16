@@ -22,6 +22,9 @@ export interface ISmmUser {
 
 export interface ISmmService {
 	id: number;
+	provider_id?: number;
+	provider_name?: string;
+	remote_service_id?: string;
 	provider_service_id: string;
 	platform: string;
 	category: string;
@@ -42,12 +45,52 @@ export interface ISmmService {
 	is_active?: boolean | number;
 }
 
+export interface IApiProvider {
+	id: number;
+	name: string;
+	api_url: string;
+	api_key_masked: string;
+	has_key: boolean;
+	mode: 'demo' | 'live';
+	currency: 'VND' | 'USD';
+	exchange_rate: number;
+	default_markup: number;
+	last_balance: number;
+	last_balance_currency: string;
+	last_synced_at: string;
+	note: string;
+	is_active: boolean;
+	service_count: number;
+	order_count: number;
+	created_at?: string;
+}
+
+export interface IFetchedRemoteService {
+	remote_service_id: string;
+	platform: string;
+	category: string;
+	name: string;
+	type: string;
+	description: string;
+	raw_rate: number;
+	cost_vnd: number;
+	suggested_sell_vnd: number;
+	min_qty: number;
+	max_qty: number;
+	refill: boolean;
+	cancel: boolean;
+	already_imported: boolean;
+	current_sell_rate: number | null;
+}
+
 export interface ISmmOrder {
 	id: number;
 	user_id: number;
 	username?: string;
 	full_name?: string;
 	service_id: number;
+	provider_id?: number;
+	provider_name?: string;
 	provider_service_id: string;
 	provider_order_id: string;
 	platform: string;

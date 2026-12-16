@@ -12,6 +12,12 @@ import Button from '../../../components/bootstrap/Button';
 import Icon from '../../../components/icon/Icon';
 import Input from '../../../components/bootstrap/forms/Input';
 import Spinner from '../../../components/bootstrap/Spinner';
+import Modal, {
+	ModalBody,
+	ModalFooter,
+	ModalHeader,
+	ModalTitle,
+} from '../../../components/bootstrap/Modal';
 import showNotification from '../../../components/extras/showNotification';
 import {
 	apiRequest,
@@ -19,32 +25,43 @@ import {
 	formatNumber,
 	formatVnd,
 	getOrderStatusMeta,
+	IApiProvider,
 	ISmmOrder,
 } from '../../../services/api';
 
 const AdminOrdersPage = () => {
 	const [orders, setOrders] = useState<ISmmOrder[]>([]);
+	const [providers, setProviders] = useState<IApiProvider[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [syncingAll, setSyncingAll] = useState<boolean>(false);
 	const [statusFilter, setStatusFilter] = useState<string>('all');
+	const [providerFilter, setProviderFilter] = useState<string>('all');
 	const [search, setSearch] = useState<string>('');
+
+	// Partial refund modal
+	const [partialOrder, setPartialOrder] = useState<ISmmOrder | null>(null);
+	const [partialRemains, setPartialRemains] = useState<number>(0);
+	const [savingPartial, setSavingPartial] = useState<boolean>(false);
 
 	const loadOrders = useCallback(async () => {
 		setLoading(true);
 		try {
 			const params = new URLSearchParams();
 			if (statusFilter !== 'all') params.set('status', statusFilter);
+			if (providerFilter !== 'all') params.set('provider_id', providerFilter);
 			if (search.trim()) params.set('q', search.trim());
-			const res = await apiRequest<{ orders: ISmmOrder[] }>(
-				`/api/admin/orders?${params.toString()}`,
-			);
-			setOrders(res.orders || []);
+			const [ordRes, provRes] = await Promise.all([
+				apiRequest<{ orders: ISmmOrder[] }>(`/api/admin/orders?${params.toString()}`),
+				apiRequest<{ providers: IApiProvider[] }>('/api/admin/providers'),
+			]);
+			setOrders(ordRes.orders || []);
+			setProviders(provRes.providers || []);
 		} catch (err: any) {
 			showNotification('Lỗi tải đơn hàng', err.message, 'danger');
 		} finally {
 			setLoading(false);
 		}
-	}, [statusFilter, search]);
+	}, [statusFilter, providerFilter, search]);
 
 	useEffect(() => {
 		loadOrders();
@@ -78,23 +95,57 @@ const AdminOrdersPage = () => {
 		}
 	};
 
+	const openPartialModal = (o: ISmmOrder) => {
+		setPartialOrder(o);
+		setPartialRemains(o.remains > 0 ? o.remains : Math.max(1, Math.round(o.quantity * 0.5)));
+	};
+
+	const handlePartialRefund = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!partialOrder) return;
+		setSavingPartial(true);
+		try {
+			const res = await apiRequest<{ message: string }>(
+				`/api/admin/orders/${partialOrder.id}/partial-refund`,
+				{
+					method: 'POST',
+					body: { remains: partialRemains },
+				},
+			);
+			showNotification('Hoàn 1 phần thành công', res.message, 'success');
+			setPartialOrder(null);
+			await loadOrders();
+		} catch (err: any) {
+			showNotification('Lỗi hoàn 1 phần', err.message, 'danger');
+		} finally {
+			setSavingPartial(false);
+		}
+	};
+
+	const previewPartialRefund =
+		partialOrder && partialOrder.quantity > 0
+			? Math.round(
+					(partialOrder.charge * Math.max(0, partialRemains)) / partialOrder.quantity,
+			  )
+			: 0;
+
 	return (
 		<PageWrapper requireAdmin title='Quản lý Đơn hàng toàn hệ thống'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='Assignment' size='2x' color='primary' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>Quản lý toàn bộ Đơn hàng khách đặt</div>
+						<div className='fw-bold fs-5'>Quản lý toàn bộ Đơn hàng SMM Đa Nguồn</div>
 						<div className='small text-muted'>
-							Đồng bộ trạng thái hàng loạt với Baostar API, hoàn thành hoặc hủy + hoàn
-							tiền cho khách
+							Lọc theo nguồn API, đồng bộ tiến độ hàng loạt, hoàn tiền 1 phần
+							(Partial) hoặc hủy + hoàn 100%
 						</div>
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
 					<Button color='info' icon='Sync' isDisable={syncingAll} onClick={handleSyncAll}>
 						{syncingAll && <Spinner isSmall inButton isGrow />}
-						Đồng bộ trạng thái tất cả đơn
+						Đồng bộ tất cả nguồn
 					</Button>
 				</SubHeaderRight>
 			</SubHeader>
@@ -108,7 +159,19 @@ const AdminOrdersPage = () => {
 						<div className='d-flex gap-2 flex-wrap'>
 							<select
 								className='form-select'
-								style={{ width: 170 }}
+								style={{ width: 190 }}
+								value={providerFilter}
+								onChange={(e) => setProviderFilter(e.target.value)}>
+								<option value='all'>Tất cả Nguồn API</option>
+								{providers.map((p) => (
+									<option key={p.id} value={String(p.id)}>
+										#{p.id} — {p.name}
+									</option>
+								))}
+							</select>
+							<select
+								className='form-select'
+								style={{ width: 165 }}
 								value={statusFilter}
 								onChange={(e) => setStatusFilter(e.target.value)}>
 								<option value='all'>Tất cả trạng thái</option>
@@ -116,6 +179,7 @@ const AdminOrdersPage = () => {
 								<option value='Processing'>Đang xử lý</option>
 								<option value='In progress'>Đang chạy</option>
 								<option value='Completed'>Hoàn thành</option>
+								<option value='Partial'>Hoàn 1 phần</option>
 								<option value='Canceled'>Đã hủy</option>
 							</select>
 							<Input
@@ -124,7 +188,7 @@ const AdminOrdersPage = () => {
 								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
 									setSearch(e.target.value)
 								}
-								style={{ width: 240 }}
+								style={{ width: 220 }}
 							/>
 						</div>
 					</CardHeader>
@@ -138,7 +202,7 @@ const AdminOrdersPage = () => {
 								<table className='table table-modern table-hover align-middle mb-0'>
 									<thead>
 										<tr>
-											<th>#ID / Nguồn</th>
+											<th>#ID / Nguồn API</th>
 											<th>Khách</th>
 											<th>Dịch vụ & Link</th>
 											<th>SL / Còn lại</th>
@@ -154,6 +218,10 @@ const AdminOrdersPage = () => {
 												<tr key={o.id}>
 													<td>
 														<div className='fw-bold'>#{o.id}</div>
+														<div className='small text-info fw-semibold'>
+															{o.provider_name ||
+																`Nguồn #${o.provider_id || 1}`}
+														</div>
 														<div className='small text-muted'>
 															{o.provider_order_id || o.mode}
 														</div>
@@ -172,7 +240,7 @@ const AdminOrdersPage = () => {
 														</div>
 														<div
 															className='small text-muted text-truncate'
-															style={{ maxWidth: 230 }}
+															style={{ maxWidth: 220 }}
 															title={o.link}>
 															{o.link}
 														</div>
@@ -199,8 +267,12 @@ const AdminOrdersPage = () => {
 													</td>
 													<td className='text-end'>
 														<div className='d-flex justify-content-end gap-1 flex-wrap'>
-															{o.status !== 'Completed' &&
-																o.status !== 'Canceled' && (
+															{![
+																'Completed',
+																'Canceled',
+																'Partial',
+															].includes(o.status) && (
+																<>
 																	<Button
 																		size='sm'
 																		color='success'
@@ -211,10 +283,22 @@ const AdminOrdersPage = () => {
 																				'Completed',
 																			)
 																		}>
-																		Hoàn thành
+																		Xong
 																	</Button>
-																)}
-															{o.status !== 'Canceled' && (
+																	<Button
+																		size='sm'
+																		color='warning'
+																		isLight
+																		onClick={() =>
+																			openPartialModal(o)
+																		}>
+																		Hoàn 1 phần
+																	</Button>
+																</>
+															)}
+															{!['Canceled', 'Partial'].includes(
+																o.status,
+															) && (
 																<Button
 																	size='sm'
 																	color='danger'
@@ -226,7 +310,7 @@ const AdminOrdersPage = () => {
 																			true,
 																		)
 																	}>
-																	Hủy & Hoàn tiền
+																	Hủy & Hoàn
 																</Button>
 															)}
 														</div>
@@ -241,6 +325,69 @@ const AdminOrdersPage = () => {
 					</CardBody>
 				</Card>
 			</Page>
+
+			{/* Partial Refund Modal */}
+			<Modal
+				isOpen={Boolean(partialOrder)}
+				setIsOpen={(open) => {
+					if (!open) setPartialOrder(null);
+				}}
+				isCentered
+				titleId='partial-modal'>
+				<ModalHeader
+					setIsOpen={(open) => {
+						if (!open) setPartialOrder(null);
+					}}>
+					<ModalTitle id='partial-modal'>
+						Hoàn tiền 1 phần (Partial) — Đơn #{partialOrder?.id}
+					</ModalTitle>
+				</ModalHeader>
+				<form onSubmit={handlePartialRefund}>
+					<ModalBody>
+						{partialOrder && (
+							<>
+								<div className='small text-muted mb-3'>
+									Tổng đặt: <strong>{formatNumber(partialOrder.quantity)}</strong>{' '}
+									• Khách đã thanh toán:{' '}
+									<strong>{formatVnd(partialOrder.charge)}</strong>
+								</div>
+								<div className='mb-3'>
+									<label htmlFor='part-rem' className='form-label small fw-bold'>
+										Số lượng còn thiếu (Remains) cần hoàn lại
+									</label>
+									<Input
+										id='part-rem'
+										type='number'
+										min={1}
+										max={partialOrder.quantity}
+										value={partialRemains}
+										onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+											setPartialRemains(Number(e.target.value))
+										}
+										required
+									/>
+								</div>
+								<div className='p-3 rounded-3 bg-l10-warning'>
+									Số tiền tự động hoàn lại vào ví khách{' '}
+									<strong>@{partialOrder.username}</strong>:{' '}
+									<span className='fw-bold text-primary fs-5'>
+										{formatVnd(previewPartialRefund)}
+									</span>
+								</div>
+							</>
+						)}
+					</ModalBody>
+					<ModalFooter>
+						<Button color='light' onClick={() => setPartialOrder(null)}>
+							Đóng
+						</Button>
+						<Button type='submit' color='warning' isDisable={savingPartial}>
+							{savingPartial && <Spinner isSmall inButton isGrow />}
+							Xác nhận hoàn 1 phần
+						</Button>
+					</ModalFooter>
+				</form>
+			</Modal>
 		</PageWrapper>
 	);
 };

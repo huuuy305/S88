@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import PageWrapper from '../../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../../layout/SubHeader/SubHeader';
 import Page from '../../../layout/Page/Page';
@@ -24,12 +25,15 @@ import {
 	formatNumber,
 	formatVnd,
 	getPlatformMeta,
+	IApiProvider,
 	ISmmService,
 	PLATFORM_LIST,
 } from '../../../services/api';
 
 interface IServiceForm {
 	id?: number;
+	provider_id: number;
+	remote_service_id: string;
 	provider_service_id: string;
 	platform: string;
 	category: string;
@@ -46,6 +50,8 @@ interface IServiceForm {
 }
 
 const EMPTY_FORM: IServiceForm = {
+	provider_id: 1,
+	remote_service_id: '',
 	provider_service_id: '',
 	platform: 'facebook',
 	category: 'Facebook - Like bài viết',
@@ -62,9 +68,13 @@ const EMPTY_FORM: IServiceForm = {
 };
 
 const AdminServicesPage = () => {
+	const navigate = useNavigate();
 	const [services, setServices] = useState<ISmmService[]>([]);
+	const [providers, setProviders] = useState<IApiProvider[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [platform, setPlatform] = useState<string>('all');
+	const [providerFilter, setProviderFilter] = useState<string>('all');
+	const [sortBy, setSortBy] = useState<'default' | 'cost_asc' | 'sell_asc'>('default');
 	const [search, setSearch] = useState<string>('');
 	const [bulkMarkup, setBulkMarkup] = useState<number>(25);
 	const [applyingBulk, setApplyingBulk] = useState<boolean>(false);
@@ -79,26 +89,46 @@ const AdminServicesPage = () => {
 		try {
 			const params = new URLSearchParams();
 			if (platform !== 'all') params.set('platform', platform);
+			if (providerFilter !== 'all') params.set('provider_id', providerFilter);
 			if (search.trim()) params.set('q', search.trim());
-			const res = await apiRequest<{ services: ISmmService[] }>(
-				`/api/admin/services?${params.toString()}`,
-			);
-			setServices(res.services || []);
+			const [svcRes, provRes] = await Promise.all([
+				apiRequest<{ services: ISmmService[] }>(`/api/admin/services?${params.toString()}`),
+				apiRequest<{ providers: IApiProvider[] }>('/api/admin/providers'),
+			]);
+			setServices(svcRes.services || []);
+			setProviders(provRes.providers || []);
 		} catch (err: any) {
 			showNotification('Lỗi tải danh sách dịch vụ', err.message, 'danger');
 		} finally {
 			setLoading(false);
 		}
-	}, [platform, search]);
+	}, [platform, providerFilter, search]);
 
 	useEffect(() => {
 		loadServices();
 	}, [loadServices]);
 
+	const sortedServices = useMemo(() => {
+		if (sortBy === 'cost_asc') {
+			return [...services].sort(
+				(a, b) => Number(a.provider_rate || 0) - Number(b.provider_rate || 0),
+			);
+		}
+		if (sortBy === 'sell_asc') {
+			return [...services].sort(
+				(a, b) => Number(a.sell_rate || 0) - Number(b.sell_rate || 0),
+			);
+		}
+		return services;
+	}, [services, sortBy]);
+
 	const openCreateModal = () => {
+		const nextCode = String(900 + services.length + 1);
 		setForm({
 			...EMPTY_FORM,
-			provider_service_id: String(900 + services.length + 1),
+			provider_id: providers[0]?.id || 1,
+			remote_service_id: nextCode,
+			provider_service_id: nextCode,
 		});
 		setModalOpen(true);
 	};
@@ -106,6 +136,8 @@ const AdminServicesPage = () => {
 	const openEditModal = (svc: ISmmService) => {
 		setForm({
 			id: svc.id,
+			provider_id: Number(svc.provider_id || 1),
+			remote_service_id: svc.remote_service_id || svc.provider_service_id,
 			provider_service_id: svc.provider_service_id,
 			platform: svc.platform,
 			category: svc.category,
@@ -170,7 +202,11 @@ const AdminServicesPage = () => {
 		try {
 			const res = await apiRequest<{ message: string }>('/api/admin/services/bulk-markup', {
 				method: 'POST',
-				body: { markup_percent: bulkMarkup },
+				body: {
+					markup_percent: bulkMarkup,
+					provider_id: providerFilter,
+					platform,
+				},
 			});
 			showNotification('Cập nhật lãi đồng loạt', res.message, 'success');
 			await loadServices();
@@ -196,24 +232,31 @@ const AdminServicesPage = () => {
 	};
 
 	return (
-		<PageWrapper requireAdmin title='Quản lý Dịch vụ & Bảng giá'>
+		<PageWrapper requireAdmin title='Quản lý Dịch vụ SMM & Đa Nguồn'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='Tune' size='2x' color='primary' className='me-2' />
 					<div>
 						<div className='fw-bold fs-5'>
-							Quản lý Dịch vụ & Bảng giá (Thêm / Sửa / Xóa)
+							Quản lý Dịch vụ SMM & So sánh giá Đa Nguồn
 						</div>
 						<div className='small text-muted'>
-							Thêm server mới, sửa mô tả/giá/min-max/bảo hành, ẩn hoặc áp % lợi nhuận
-							đồng loạt
+							Gắn dịch vụ với bất kỳ nguồn API nào, sắp xếp tìm giá rẻ nhất và áp %
+							lãi theo từng nguồn/nền tảng
 						</div>
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
 					<div className='d-flex align-items-center gap-2 flex-wrap'>
+						<Button
+							color='success'
+							isLight
+							icon='SyncAlt'
+							onClick={() => navigate('/admin/provider')}>
+							Nhập gói từ Nguồn API
+						</Button>
 						<Button color='primary' icon='Add' onClick={openCreateModal}>
-							Thêm dịch vụ mới
+							Thêm thủ công
 						</Button>
 						<Input
 							type='number'
@@ -223,7 +266,7 @@ const AdminServicesPage = () => {
 							onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
 								setBulkMarkup(Number(e.target.value))
 							}
-							style={{ width: 80 }}
+							style={{ width: 78 }}
 						/>
 						<Button
 							color='warning'
@@ -232,7 +275,7 @@ const AdminServicesPage = () => {
 							isDisable={applyingBulk}
 							onClick={handleBulkMarkup}>
 							{applyingBulk && <Spinner isSmall inButton isGrow />}
-							Áp +{bulkMarkup}% lãi
+							Áp +{bulkMarkup}% theo lọc
 						</Button>
 					</div>
 				</SubHeaderRight>
@@ -242,16 +285,41 @@ const AdminServicesPage = () => {
 				<Card className='border-0 shadow-sm'>
 					<CardHeader borderSize={1}>
 						<CardLabel icon='ListAlt' iconColor='primary'>
-							<CardTitle>Toàn bộ dịch vụ ({services.length})</CardTitle>
+							<CardTitle>Toàn bộ dịch vụ ({sortedServices.length})</CardTitle>
 						</CardLabel>
-						<Input
-							placeholder='Tìm theo ID, tên gói, danh mục...'
-							value={search}
-							onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-								setSearch(e.target.value)
-							}
-							style={{ maxWidth: 260 }}
-						/>
+						<div className='d-flex gap-2 flex-wrap'>
+							<select
+								className='form-select'
+								style={{ width: 200 }}
+								value={providerFilter}
+								onChange={(e) => setProviderFilter(e.target.value)}>
+								<option value='all'>Tất cả Nguồn API</option>
+								{providers.map((p) => (
+									<option key={p.id} value={String(p.id)}>
+										#{p.id} — {p.name}
+									</option>
+								))}
+							</select>
+							<select
+								className='form-select'
+								style={{ width: 190 }}
+								value={sortBy}
+								onChange={(e) =>
+									setSortBy(e.target.value as 'default' | 'cost_asc' | 'sell_asc')
+								}>
+								<option value='default'>Sắp xếp: Mặc định</option>
+								<option value='cost_asc'>Giá vốn: Rẻ → Đắt</option>
+								<option value='sell_asc'>Giá bán: Rẻ → Đắt</option>
+							</select>
+							<Input
+								placeholder='Tìm theo ID, tên gói...'
+								value={search}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setSearch(e.target.value)
+								}
+								style={{ width: 210 }}
+							/>
+						</div>
 					</CardHeader>
 					<CardBody>
 						<div className='d-flex flex-wrap gap-2 mb-4'>
@@ -277,7 +345,7 @@ const AdminServicesPage = () => {
 								<table className='table table-modern table-hover align-middle mb-0'>
 									<thead>
 										<tr>
-											<th>ID nguồn</th>
+											<th>Mã / Nguồn API</th>
 											<th>Dịch vụ</th>
 											<th>Giá vốn / Giá bán (/1k)</th>
 											<th>Lãi</th>
@@ -287,14 +355,20 @@ const AdminServicesPage = () => {
 										</tr>
 									</thead>
 									<tbody>
-										{services.map((s) => {
+										{sortedServices.map((s) => {
 											const pm = getPlatformMeta(s.platform);
 											return (
 												<tr key={s.id}>
 													<td>
-														<span className='badge bg-l10-primary text-primary'>
-															#{s.provider_service_id}
-														</span>
+														<div>
+															<span className='badge bg-l10-primary text-primary'>
+																#{s.provider_service_id}
+															</span>
+														</div>
+														<div className='small text-muted mt-1'>
+															{s.provider_name ||
+																`Nguồn #${s.provider_id || 1}`}
+														</div>
 													</td>
 													<td>
 														<div className='d-flex align-items-center gap-2'>
@@ -313,7 +387,7 @@ const AdminServicesPage = () => {
 														<div className='fw-bold text-primary'>
 															{formatVnd(s.sell_rate)}
 														</div>
-														<div className='small text-muted'>
+														<div className='small text-success'>
 															Vốn: {formatVnd(s.provider_rate || 0)}
 														</div>
 													</td>
@@ -369,7 +443,7 @@ const AdminServicesPage = () => {
 				</Card>
 			</Page>
 
-			{/* Create / Edit Service Modal */}
+			{/* Create / Edit Service Modal (with Provider Assignment) */}
 			<Modal
 				isOpen={modalOpen}
 				setIsOpen={setModalOpen}
@@ -385,9 +459,46 @@ const AdminServicesPage = () => {
 				</ModalHeader>
 				<form onSubmit={handleSaveModal}>
 					<ModalBody className='row g-3'>
-						<div className='col-sm-4'>
+						<div className='col-sm-6'>
+							<label htmlFor='sf-prov' className='form-label small fw-bold'>
+								Gắn với Nguồn API nào
+							</label>
+							<select
+								id='sf-prov'
+								className='form-select'
+								value={form.provider_id}
+								onChange={(e) =>
+									setForm((f) => ({ ...f, provider_id: Number(e.target.value) }))
+								}>
+								{providers.map((p) => (
+									<option key={p.id} value={p.id}>
+										#{p.id} — {p.name} ({p.mode.toUpperCase()})
+									</option>
+								))}
+							</select>
+						</div>
+						<div className='col-sm-3'>
+							<label htmlFor='sf-rem' className='form-label small fw-bold'>
+								ID tại nguồn ngoài
+							</label>
+							<Input
+								id='sf-rem'
+								value={form.remote_service_id}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setForm((f) => ({
+										...f,
+										remote_service_id: e.target.value,
+										provider_service_id: f.id
+											? f.provider_service_id
+											: e.target.value,
+									}))
+								}
+								required
+							/>
+						</div>
+						<div className='col-sm-3'>
 							<label htmlFor='sf-id' className='form-label small fw-bold'>
-								ID nguồn (Service ID)
+								Mã hiển thị S88
 							</label>
 							<Input
 								id='sf-id'
@@ -430,7 +541,7 @@ const AdminServicesPage = () => {
 								}
 							/>
 						</div>
-						<div className='col-12'>
+						<div className='col-sm-4'>
 							<label htmlFor='sf-cat' className='form-label small fw-bold'>
 								Danh mục (Category)
 							</label>

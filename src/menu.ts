@@ -113,7 +113,7 @@ export const adminCoreMenu = {
 	},
 	adminProvider: {
 		id: 'adminProvider',
-		text: 'API Baostar & VietQR',
+		text: 'Đa Nguồn API & VietQR',
 		path: 'admin/provider',
 		icon: 'SyncAlt',
 		subMenu: null,

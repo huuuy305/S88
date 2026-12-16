@@ -121,8 +121,28 @@ function createSchema() {
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		);
 
+		CREATE TABLE IF NOT EXISTS api_providers (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			api_url TEXT NOT NULL,
+			api_key TEXT NOT NULL DEFAULT '',
+			mode TEXT NOT NULL DEFAULT 'demo',
+			currency TEXT NOT NULL DEFAULT 'VND',
+			exchange_rate REAL NOT NULL DEFAULT 27000,
+			default_markup REAL NOT NULL DEFAULT 25,
+			last_balance REAL NOT NULL DEFAULT 0,
+			last_balance_currency TEXT NOT NULL DEFAULT 'VND',
+			last_synced_at TEXT DEFAULT '',
+			note TEXT DEFAULT '',
+			is_active INTEGER NOT NULL DEFAULT 1,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+
 		CREATE TABLE IF NOT EXISTS services (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			provider_id INTEGER NOT NULL DEFAULT 1,
+			remote_service_id TEXT DEFAULT '',
 			provider_service_id TEXT UNIQUE NOT NULL,
 			platform TEXT NOT NULL,
 			category TEXT NOT NULL,
@@ -146,6 +166,8 @@ function createSchema() {
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			user_id INTEGER NOT NULL,
 			service_id INTEGER NOT NULL,
+			provider_id INTEGER NOT NULL DEFAULT 1,
+			provider_name TEXT DEFAULT 'Baostar SMM',
 			provider_service_id TEXT NOT NULL,
 			provider_order_id TEXT DEFAULT '',
 			platform TEXT NOT NULL,
@@ -1053,6 +1075,45 @@ function seedResourcesIfEmpty() {
 	});
 }
 
+function ensureColumn(table, column, definition) {
+	const cols = all(`PRAGMA table_info(${table})`);
+	if (!cols.some((c) => c.name === column)) {
+		db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+	}
+}
+
+function migrateMultiProvider() {
+	ensureColumn('services', 'provider_id', 'INTEGER NOT NULL DEFAULT 1');
+	ensureColumn('services', 'remote_service_id', "TEXT DEFAULT ''");
+	ensureColumn('orders', 'provider_id', 'INTEGER NOT NULL DEFAULT 1');
+	ensureColumn('orders', 'provider_name', "TEXT DEFAULT 'Baostar SMM'");
+
+	// Ensure default Baostar provider #1 exists
+	const countRow = get('SELECT COUNT(*) AS count FROM api_providers');
+	if (!countRow || countRow.count === 0) {
+		const settings = getAllSettings();
+		run(
+			`INSERT INTO api_providers (name, api_url, api_key, mode, currency, exchange_rate, default_markup, last_balance, last_balance_currency, note, is_active)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, 15000000, 'VND', ?, 1)`,
+			[
+				'Baostar SMM (Nguồn chính)',
+				settings.provider_api_url || 'https://smm.baostar.net/api/v2',
+				settings.provider_api_key || '',
+				settings.provider_mode || 'demo',
+				settings.provider_currency || 'VND',
+				Number(settings.usd_to_vnd || 27000),
+				Number(settings.default_markup_percent || 25),
+				'Nguồn API V2 mặc định tương thích smm.baostar.net. Bạn có thể thêm nhiều nguồn giá rẻ khác bất cứ lúc nào.',
+			],
+		);
+	}
+
+	// Backfill remote_service_id for any legacy services
+	run(
+		`UPDATE services SET remote_service_id = provider_service_id WHERE remote_service_id IS NULL OR remote_service_id = ''`,
+	);
+}
+
 async function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
@@ -1069,6 +1130,7 @@ async function initDb() {
 		createSchema();
 		seedInitialData();
 		seedResourcesIfEmpty();
+		migrateMultiProvider();
 		saveDb();
 		return db;
 	})();
