@@ -228,6 +228,7 @@ const NewOrderPage = () => {
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
+					{/* [TẠM ẨN - Mở comment khi bật lại trang Đặt nhiều đơn (MassOrderPage)]
 					<Button
 						color='info'
 						isLight
@@ -235,6 +236,7 @@ const NewOrderPage = () => {
 						onClick={() => navigate('/mass-order')}>
 						Đặt nhiều đơn
 					</Button>
+					*/}
 					<Button
 						color='primary'
 						isLight

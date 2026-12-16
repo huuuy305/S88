@@ -38,6 +38,7 @@ const DashboardHeader = () => {
 						onClick={() => navigate('/resources')}>
 						Mua Tài Nguyên
 					</Button>
+					{/* [TẠM ẨN - Đã có nút nạp khi bấm trực tiếp vào Số dư ví bên phải]
 					<Button
 						color='success'
 						isLight
@@ -45,13 +46,14 @@ const DashboardHeader = () => {
 						onClick={() => navigate('/deposit')}>
 						Nạp VietQR
 					</Button>
+					*/}
 					{isAdmin && (
 						<Button
 							color='warning'
 							isLight
 							icon='AdminPanelSettings'
 							onClick={() => navigate('/admin')}>
-							Quản trị Admin
+							Admin Portal
 						</Button>
 					)}
 				</div>
@@ -89,10 +91,10 @@ const DashboardHeader = () => {
 						</div>
 					)}
 
+					{/* [TẠM ẨN - Nút mở nhanh trang Bảng giá tách riêng]
 					<div className='col-auto'>
 						<Popovers trigger='hover' desc='Xem bảng giá dịch vụ'>
 							<Button
-								// eslint-disable-next-line react/jsx-props-no-spreading
 								{...styledBtn}
 								icon='ListAlt'
 								onClick={() => navigate('/services')}
@@ -100,6 +102,7 @@ const DashboardHeader = () => {
 							/>
 						</Popovers>
 					</div>
+					*/}
 
 					<div className='col-auto'>
 						<Popovers

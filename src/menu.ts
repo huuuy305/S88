@@ -8,32 +8,38 @@ export const dashboardPagesMenu = {
 	},
 	newOrder: {
 		id: 'newOrder',
-		text: 'Tạo đơn mới',
+		text: 'Tạo đơn MXH',
 		path: 'new-order',
 		icon: 'AddShoppingCart',
 		subMenu: null,
 	},
-	massOrder: {
-		id: 'massOrder',
-		text: 'Đặt nhiều đơn',
-		path: 'mass-order',
-		icon: 'PlaylistAdd',
-		subMenu: null,
-	},
 	orders: {
 		id: 'orders',
-		text: 'Lịch sử đơn hàng',
+		text: 'Lịch sử đơn MXH',
 		path: 'orders',
 		icon: 'ReceiptLong',
 		subMenu: null,
 	},
-	services: {
-		id: 'services',
-		text: 'Bảng giá dịch vụ',
-		path: 'services',
-		icon: 'ListAlt',
-		subMenu: null,
-	},
+	/* =========================================================================
+	 * [TẠM ẨN - TÍNH NĂNG MỞ RỘNG SMM]
+	 * Mở comment các mục bên dưới (và route tương ứng trong src/routes/contentRoutes.tsx)
+	 * khi muốn hiển thị lại trên thanh điều hướng khách hàng:
+	 *
+	 * massOrder: {
+	 * 	id: 'massOrder',
+	 * 	text: 'Đặt nhiều đơn',
+	 * 	path: 'mass-order',
+	 * 	icon: 'PlaylistAdd',
+	 * 	subMenu: null,
+	 * },
+	 * services: {
+	 * 	id: 'services',
+	 * 	text: 'Bảng giá dịch vụ',
+	 * 	path: 'services',
+	 * 	icon: 'ListAlt',
+	 * 	subMenu: null,
+	 * },
+	 * ========================================================================= */
 };
 
 export const resourcesStoreMenu = {
@@ -68,20 +74,26 @@ export const financeAndSupportMenu = {
 		icon: 'SupportAgent',
 		subMenu: null,
 	},
-	apiDocs: {
-		id: 'apiDocs',
-		text: 'Tài liệu API V2',
-		path: 'api-docs',
-		icon: 'Code',
-		subMenu: null,
-	},
-	profile: {
-		id: 'profile',
-		text: 'Tài khoản & Cấp bậc',
-		path: 'profile',
-		icon: 'ManageAccounts',
-		subMenu: null,
-	},
+	/* =========================================================================
+	 * [TẠM ẨN - MỞ COMMENT KHI CẦN HIỂN THỊ TRÊN MENU]
+	 * - apiDocs: Tài liệu API V2 cho đại lý web con (backend /api/v2 vẫn chạy sẵn)
+	 * - profile: Hồ sơ tài khoản & cấp bậc (đã có sẵn khi bấm vào Avatar ở góc dưới Sidebar)
+	 *
+	 * apiDocs: {
+	 * 	id: 'apiDocs',
+	 * 	text: 'Tài liệu API V2',
+	 * 	path: 'api-docs',
+	 * 	icon: 'Code',
+	 * 	subMenu: null,
+	 * },
+	 * profile: {
+	 * 	id: 'profile',
+	 * 	text: 'Tài khoản & Cấp bậc',
+	 * 	path: 'profile',
+	 * 	icon: 'ManageAccounts',
+	 * 	subMenu: null,
+	 * },
+	 * ========================================================================= */
 };
 
 export const adminCoreMenu = {
@@ -184,6 +196,12 @@ export const demoPagesMenu = {
 	},
 };
 
+/* ============================================================================
+ * [FACIT REFERENCE TEMPLATE - KHÔNG HIỂN THỊ TRÊN GIAO DIỆN]
+ * Giữ lại export này để các file giao diện mẫu gốc của Facit trong
+ * src/pages/presentation/page-layouts/ và src/pages/presentation/aside-types/
+ * vẫn còn nguyên mẫu tham khảo khi cần xây thêm trang mới về sau.
+ * ============================================================================ */
 export const pageLayoutTypesPagesMenu = {
 	blank: { id: 'blank', text: 'Blank', path: 'page-layouts/blank', icon: 'Public' },
 	pageLayout: {

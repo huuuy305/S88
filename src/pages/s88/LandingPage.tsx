@@ -145,12 +145,14 @@ const LandingPage = () => {
 							<a href='#pricing' className='text-decoration-none text-reset'>
 								Bảng giá MXH
 							</a>
+							{/* [TẠM ẨN - Mở comment khi muốn hiện lại mục Cấp bậc & API V2 trên Landing Page]
 							<a href='#tiers' className='text-decoration-none text-reset'>
 								Cấp bậc đại lý
 							</a>
 							<a href='#api-section' className='text-decoration-none text-reset'>
 								API V2
 							</a>
+							*/}
 						</div>
 
 						<div className='d-flex align-items-center gap-2'>
@@ -700,7 +702,8 @@ const LandingPage = () => {
 				</div>
 			</section>
 
-			{/* Member Tiers & API Section */}
+			{/* [TẠM ẨN - KHỐI CẤP BẬC ĐẠI LÝ & KẾT NỐI API V2 TRÊN LANDING PAGE]
+			 * Giữ nguyên toàn bộ giao diện & logic để mở comment dùng lại ngay khi cần:
 			<section id='tiers' className='py-5'>
 				<div className='container'>
 					<div className='row g-4 align-items-stretch'>
@@ -713,52 +716,15 @@ const LandingPage = () => {
 								</CardHeader>
 								<CardBody>
 									<div className='row g-3'>
-										{(
-											overview?.tiers || [
-												{
-													key: 'member',
-													label: 'Thành viên',
-													discountPercent: 0,
-													minDeposit: 0,
-													color: 'secondary',
-												},
-												{
-													key: 'ctv',
-													label: 'Cộng tác viên',
-													discountPercent: 3,
-													minDeposit: 1000000,
-													color: 'info',
-												},
-												{
-													key: 'agency',
-													label: 'Đại lý',
-													discountPercent: 6,
-													minDeposit: 5000000,
-													color: 'primary',
-												},
-												{
-													key: 'npp',
-													label: 'Nhà phân phối',
-													discountPercent: 10,
-													minDeposit: 20000000,
-													color: 'warning',
-												},
-											]
-										).map((t) => (
+										{(overview?.tiers || []).map((t) => (
 											<div className='col-sm-6' key={t.key}>
-												<div
-													className={`p-3 rounded-3 h-100 border bg-l10-${t.color}`}>
+												<div className={`p-3 rounded-3 h-100 border bg-l10-${t.color}`}>
 													<div className='d-flex justify-content-between align-items-center mb-2'>
-														<span className={`fw-bold text-${t.color}`}>
-															{t.label}
-														</span>
-														<span className={`badge bg-${t.color}`}>
-															Giảm {t.discountPercent}%
-														</span>
+														<span className={`fw-bold text-${t.color}`}>{t.label}</span>
+														<span className={`badge bg-${t.color}`}>Giảm {t.discountPercent}%</span>
 													</div>
 													<div className='small text-muted'>
-														Tổng nạp tối thiểu:{' '}
-														<strong>{formatVnd(t.minDeposit)}</strong>
+														Tổng nạp tối thiểu: <strong>{formatVnd(t.minDeposit)}</strong>
 													</div>
 												</div>
 											</div>
@@ -772,43 +738,15 @@ const LandingPage = () => {
 							<Card stretch className='border-0 shadow-sm mb-0 bg-l10-primary'>
 								<CardBody className='p-4 d-flex flex-column justify-content-between'>
 									<div>
-										<span className='badge bg-primary mb-3'>
-											SMM API V2 READY
-										</span>
+										<span className='badge bg-primary mb-3'>SMM API V2 READY</span>
 										<h3 className='fw-bold mb-2'>Đấu nối API V2 tự động</h3>
 										<p className='text-muted mb-3'>
-											Hỗ trợ chuẩn API V2 tương thích hoàn toàn với{' '}
-											<strong>smm.baostar.net/api/v2</strong> và các hệ thống
-											web con. Đầy đủ endpoint: <code>services</code>,{' '}
-											<code>add</code>, <code>status</code>,{' '}
-											<code>balance</code>, <code>refill</code>.
+											Hỗ trợ chuẩn API V2 tương thích hoàn toàn với smm.baostar.net/api/v2.
 										</p>
 									</div>
 									<div className='d-flex gap-2 flex-wrap'>
-										<Button
-											color='primary'
-											icon='Code'
-											onClick={() =>
-												navigate(
-													isAuthenticated
-														? '/api-docs'
-														: '/auth-pages/login',
-												)
-											}>
+										<Button color='primary' icon='Code' onClick={() => navigate('/api-docs')}>
 											Xem tài liệu API V2
-										</Button>
-										<Button
-											color='dark'
-											isLight
-											icon='SupportAgent'
-											onClick={() =>
-												navigate(
-													isAuthenticated
-														? '/tickets'
-														: '/auth-pages/login',
-												)
-											}>
-											Hỗ trợ 08:00 – 24:00
 										</Button>
 									</div>
 								</CardBody>
@@ -817,6 +755,7 @@ const LandingPage = () => {
 					</div>
 				</div>
 			</section>
+			*/}
 
 			{/* Landing Footer */}
 			<footer className='py-4 border-top mt-4'>

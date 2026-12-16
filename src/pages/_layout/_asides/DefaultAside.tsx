@@ -102,6 +102,7 @@ const DefaultAside = () => {
 				)}
 			</AsideBody>
 			<AsideFoot>
+				{/* [TẠM ẨN - Mở comment nếu muốn hiện link Xem Trang giới thiệu ở chân Sidebar]
 				<nav aria-label='aside-landing-link'>
 					<div className='navigation'>
 						<div
@@ -117,6 +118,7 @@ const DefaultAside = () => {
 						</div>
 					</div>
 				</nav>
+				*/}
 				<User />
 			</AsideFoot>
 		</Aside>

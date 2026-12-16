@@ -15,11 +15,16 @@ const DefaultFooter = () => {
 						</span>
 					</div>
 					<div className='col-auto d-flex gap-3'>
+						{/* [TẠM ẨN - Mở comment khi bật lại trang Bảng giá tách riêng & Tài liệu API V2]
 						<Link to='/services' className='text-decoration-none text-muted small'>
 							Bảng giá
 						</Link>
 						<Link to='/api-docs' className='text-decoration-none text-muted small'>
 							API V2
+						</Link>
+						*/}
+						<Link to='/resources' className='text-decoration-none text-muted small'>
+							Kho Tài Nguyên
 						</Link>
 						<Link to='/tickets' className='text-decoration-none text-muted small'>
 							Hỗ trợ & Bảo hành
