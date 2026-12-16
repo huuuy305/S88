@@ -24,10 +24,16 @@ interface IPublicOverview {
 	site: {
 		name: string;
 		tagline: string;
+		hero_badge: string;
+		hero_title: string;
+		hero_highlight: string;
+		hero_description: string;
+		footer_text: string;
 		provider_mode: string;
 		support_zalo: string;
 		support_telegram: string;
 		support_facebook: string;
+		support_hotline: string;
 		support_hours: string;
 	};
 	stats: {
@@ -194,17 +200,18 @@ const LandingPage = () => {
 						<div className='col-lg-7'>
 							<span className='badge bg-l10-primary text-primary px-3 py-2 rounded-pill fw-semibold mb-3 d-inline-flex align-items-center'>
 								<Icon icon='Bolt' size='sm' className='me-1' />
-								Tự động 24/7 • Chuẩn kết nối API V2 Baostar • Nạp tiền VietQR
+								{overview?.site.hero_badge ||
+									'Tự động 24/7 • Chuẩn kết nối API V2 Baostar • Nạp tiền VietQR'}
 							</span>
 							<h1 className='display-4 fw-bold lh-sm mb-3'>
-								Tăng Tương Tác Mạng Xã Hội{' '}
-								<span className='text-primary'>Nhanh – Chuẩn – Giá Sỉ</span>
+								{overview?.site.hero_title || 'Tăng Tương Tác Mạng Xã Hội'}{' '}
+								<span className='text-primary'>
+									{overview?.site.hero_highlight || 'Nhanh – Chuẩn – Giá Sỉ'}
+								</span>
 							</h1>
 							<p className='lead text-muted mb-4'>
-								Nền tảng <strong>S88 SMM Panel</strong> giúp chủ shop, creator và
-								đại lý tăng Like, Follow, View, Mắt Livestream trên Facebook,
-								TikTok, Instagram, YouTube, Telegram, Shopee chỉ trong vài cú click
-								với giao diện quản trị hiện đại.
+								{overview?.site.hero_description ||
+									'Nền tảng S88 SMM Panel giúp chủ shop, creator và đại lý tăng Like, Follow, View, Mắt Livestream trên Facebook, TikTok, Instagram, YouTube, Telegram, Shopee chỉ trong vài cú click với giao diện quản trị hiện đại.'}
 							</p>
 
 							<div className='d-flex flex-wrap gap-3 mb-4'>
@@ -730,19 +737,38 @@ const LandingPage = () => {
 				<div className='container d-flex flex-wrap justify-content-between align-items-center gap-3'>
 					<div className='text-muted small'>
 						© {new Date().getFullYear()}{' '}
-						<strong className='text-primary'>S88 SMM Panel</strong> — Nền tảng tăng
-						tương tác Mạng Xã Hội hiện đại.
+						<strong className='text-primary'>{overview?.site.name || 'S88'}</strong> —{' '}
+						{overview?.site.footer_text ||
+							'Hệ thống tăng tương tác Mạng Xã Hội hiện đại.'}
 					</div>
-					<div className='d-flex gap-3 small'>
+					<div className='d-flex flex-wrap gap-3 small align-items-center'>
+						{overview?.site.support_zalo && (
+							<a
+								href={overview.site.support_zalo}
+								target='_blank'
+								rel='noreferrer'
+								className='text-decoration-none text-muted'>
+								Zalo hỗ trợ
+							</a>
+						)}
+						{overview?.site.support_telegram && (
+							<a
+								href={overview.site.support_telegram}
+								target='_blank'
+								rel='noreferrer'
+								className='text-decoration-none text-muted'>
+								Telegram
+							</a>
+						)}
 						<a href='#pricing' className='text-decoration-none text-muted'>
 							Bảng giá
 						</a>
-						<a href='#tiers' className='text-decoration-none text-muted'>
-							Cấp bậc
-						</a>
-						<a href='#api-section' className='text-decoration-none text-muted'>
-							API V2
-						</a>
+						<span
+							role='presentation'
+							className='text-warning fw-semibold cursor-pointer'
+							onClick={() => navigate(isAdmin ? '/admin' : '/admin/login')}>
+							Cổng quản trị Admin
+						</span>
 					</div>
 				</div>
 			</footer>

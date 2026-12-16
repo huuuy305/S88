@@ -36,6 +36,7 @@ const NewOrderPage = () => {
 	const [searchParams] = useSearchParams();
 
 	const [services, setServices] = useState<ISmmService[]>([]);
+	const [orderNoticeLines, setOrderNoticeLines] = useState<string[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [submitting, setSubmitting] = useState<boolean>(false);
 
@@ -50,11 +51,22 @@ const NewOrderPage = () => {
 
 	useEffect(() => {
 		let mounted = true;
-		apiRequest<{ services: ISmmService[] }>('/api/services')
-			.then((res) => {
+		Promise.all([
+			apiRequest<{ services: ISmmService[] }>('/api/services'),
+			apiRequest<{ site: { order_notice?: string } }>('/api/public/overview'),
+		])
+			.then(([res, ov]) => {
 				if (!mounted) return;
 				const list = res.services || [];
 				setServices(list);
+				if (ov?.site?.order_notice) {
+					setOrderNoticeLines(
+						ov.site.order_notice
+							.split('\n')
+							.map((l) => l.trim())
+							.filter(Boolean),
+					);
+				}
 
 				const preselectId = Number(searchParams.get('service') || 0);
 				const found = preselectId ? list.find((s) => s.id === preselectId) : list[0];
@@ -689,20 +701,16 @@ const NewOrderPage = () => {
 									</CardHeader>
 									<CardBody className='small'>
 										<ul className='mb-0 ps-3 d-flex flex-column gap-2'>
-											<li>
-												Bài viết, video hoặc tài khoản cần bật chế độ{' '}
-												<strong>Công khai (Public)</strong> trước khi đặt
-												đơn.
-											</li>
-											<li>
-												<strong>Không đặt trùng nhiều đơn</strong> cho cùng
-												1 link khi đơn trước chưa hoàn thành (dễ gây sai
-												lệch số đếm ban đầu và mất bảo hành).
-											</li>
-											<li>
-												Không đổi Username / khóa riêng tư link trong suốt
-												quá trình chạy và trong thời gian bảo hành.
-											</li>
+											{(orderNoticeLines.length > 0
+												? orderNoticeLines
+												: [
+														'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.',
+														'Không đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.',
+														'Không đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
+												  ]
+											).map((line) => (
+												<li key={line}>{line}</li>
+											))}
 											<li>
 												Cần hỗ trợ nhanh hoặc bảo hành đơn? Mở{' '}
 												<Button

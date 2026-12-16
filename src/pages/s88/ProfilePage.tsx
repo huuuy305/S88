@@ -1,4 +1,4 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft } from '../../layout/SubHeader/SubHeader';
 import Page from '../../layout/Page/Page';
@@ -9,17 +9,32 @@ import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import showNotification from '../../components/extras/showNotification';
 import AuthContext from '../../contexts/authContext';
-import { apiRequest, formatDateTime, formatVnd, ISmmUser } from '../../services/api';
+import { apiRequest, formatDateTime, formatVnd, ISmmUser, ITierInfo } from '../../services/api';
 
-const TIERS = [
-	{ key: 'member', label: 'Thành viên', discount: 0, min: 0, color: 'secondary' },
-	{ key: 'ctv', label: 'Cộng tác viên', discount: 3, min: 1000000, color: 'info' },
-	{ key: 'agency', label: 'Đại lý', discount: 6, min: 5000000, color: 'primary' },
-	{ key: 'npp', label: 'Nhà phân phối', discount: 10, min: 20000000, color: 'warning' },
+const FALLBACK_TIERS: ITierInfo[] = [
+	{ key: 'member', label: 'Thành viên', discountPercent: 0, minDeposit: 0, color: 'secondary' },
+	{ key: 'ctv', label: 'Cộng tác viên', discountPercent: 3, minDeposit: 1000000, color: 'info' },
+	{ key: 'agency', label: 'Đại lý', discountPercent: 6, minDeposit: 5000000, color: 'primary' },
+	{
+		key: 'npp',
+		label: 'Nhà phân phối',
+		discountPercent: 10,
+		minDeposit: 20000000,
+		color: 'warning',
+	},
 ];
 
 const ProfilePage = () => {
 	const { currentUser, setCurrentUser } = useContext(AuthContext);
+	const [tiers, setTiers] = useState<ITierInfo[]>(FALLBACK_TIERS);
+
+	useEffect(() => {
+		apiRequest<{ tiers: ITierInfo[] }>('/api/public/overview')
+			.then((res) => {
+				if (res.tiers && res.tiers.length > 0) setTiers(res.tiers);
+			})
+			.catch(() => {});
+	}, []);
 
 	const [fullName, setFullName] = useState<string>(currentUser?.full_name || '');
 	const [phone, setPhone] = useState<string>(currentUser?.phone || '');
@@ -254,7 +269,7 @@ const ProfilePage = () => {
 					</CardHeader>
 					<CardBody>
 						<div className='row g-3'>
-							{TIERS.map((t) => {
+							{tiers.map((t) => {
 								const isCurrent = currentUser?.tier === t.key;
 								return (
 									<div className='col-sm-6 col-xl-3' key={t.key}>
@@ -273,11 +288,11 @@ const ProfilePage = () => {
 												)}
 											</div>
 											<div className='h3 fw-bold text-primary mb-2'>
-												Giảm {t.discount}%
+												Giảm {t.discountPercent}%
 											</div>
 											<div className='small text-muted'>
 												Tổng nạp tích lũy:{' '}
-												<strong>{formatVnd(t.min)}</strong>
+												<strong>{formatVnd(t.minDeposit)}</strong>
 											</div>
 										</div>
 									</div>

@@ -67,7 +67,7 @@ export const financeAndSupportMenu = {
 	},
 };
 
-export const adminPagesMenu = {
+export const adminCoreMenu = {
 	adminDashboard: {
 		id: 'adminDashboard',
 		text: 'Quản trị tổng quan',
@@ -75,13 +75,23 @@ export const adminPagesMenu = {
 		icon: 'AdminPanelSettings',
 		subMenu: null,
 	},
+	adminCms: {
+		id: 'adminCms',
+		text: 'Giao diện & Nội dung (CMS)',
+		path: 'admin/cms',
+		icon: 'Edit',
+		subMenu: null,
+	},
 	adminProvider: {
 		id: 'adminProvider',
-		text: 'API Nguồn Baostar',
+		text: 'API Baostar & VietQR',
 		path: 'admin/provider',
 		icon: 'SyncAlt',
 		subMenu: null,
 	},
+};
+
+export const adminOperationsMenu = {
 	adminServices: {
 		id: 'adminServices',
 		text: 'Quản lý dịch vụ',
@@ -98,11 +108,23 @@ export const adminPagesMenu = {
 	},
 	adminUsers: {
 		id: 'adminUsers',
-		text: 'Thành viên & Nạp tiền',
+		text: 'Thành viên & Duyệt nạp',
 		path: 'admin/users',
 		icon: 'People',
 		subMenu: null,
 	},
+	adminTickets: {
+		id: 'adminTickets',
+		text: 'Hỗ trợ & Bảo hành',
+		path: 'admin/tickets',
+		icon: 'SupportAgent',
+		subMenu: null,
+	},
+};
+
+export const adminPagesMenu = {
+	...adminCoreMenu,
+	...adminOperationsMenu,
 };
 
 export const demoPagesMenu = {
@@ -123,6 +145,12 @@ export const demoPagesMenu = {
 		text: 'Đăng ký',
 		path: 'auth-pages/sign-up',
 		icon: 'PersonAdd',
+	},
+	adminLogin: {
+		id: 'adminLogin',
+		text: 'Đăng nhập Admin',
+		path: 'admin/login',
+		icon: 'AdminPanelSettings',
 	},
 	page404: {
 		id: 'Page404',
@@ -146,7 +174,12 @@ export const pageLayoutTypesPagesMenu = {
 				path: 'page-layouts/header-and-subheader',
 				icon: 'Public',
 			},
-			onlyHeader: { id: 'h2', text: 'H2', path: 'page-layouts/only-header', icon: 'Public' },
+			onlyHeader: {
+				id: 'h2',
+				text: 'H2',
+				path: 'page-layouts/only-header',
+				icon: 'Public',
+			},
 			onlySubheader: {
 				id: 'h3',
 				text: 'H3',

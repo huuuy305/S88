@@ -615,6 +615,23 @@ function seedInitialData() {
 		const defaultSettings = {
 			site_name: 'S88',
 			site_tagline: 'Hệ thống dịch vụ tăng tương tác Mạng Xã Hội tự động #1',
+			hero_badge: 'Tự động 24/7 • Chuẩn kết nối API V2 Baostar • Nạp tiền VietQR',
+			hero_title: 'Tăng Tương Tác Mạng Xã Hội',
+			hero_highlight: 'Nhanh – Chuẩn – Giá Sỉ',
+			hero_description:
+				'Nền tảng S88 SMM Panel giúp chủ shop, creator và đại lý tăng Like, Follow, View, Mắt Livestream trên Facebook, TikTok, Instagram, YouTube, Telegram, Shopee chỉ trong vài cú click với giao diện quản trị hiện đại.',
+			footer_text:
+				'S88 SMM Panel — Hệ thống tăng tương tác Mạng Xã Hội tự động chuẩn API V2.',
+			order_notice:
+				'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.\nKhông đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.\nKhông đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
+			deposit_notice:
+				'Nhập chính xác nội dung chuyển khoản để được cộng tiền nhanh nhất.\nSau khi chuyển khoản, bấm nút xác nhận để Admin duyệt tức thì.\nNếu quá 10 phút chưa thấy cộng tiền, gửi phiếu hỗ trợ kèm ảnh biên lai.',
+			tiers_json: JSON.stringify([
+				{ key: 'member', label: 'Thành viên', discountPercent: 0, minDeposit: 0, color: 'secondary' },
+				{ key: 'ctv', label: 'Cộng tác viên', discountPercent: 3, minDeposit: 1000000, color: 'info' },
+				{ key: 'agency', label: 'Đại lý', discountPercent: 6, minDeposit: 5000000, color: 'primary' },
+				{ key: 'npp', label: 'Nhà phân phối', discountPercent: 10, minDeposit: 20000000, color: 'warning' },
+			]),
 			provider_api_url: 'https://smm.baostar.net/api/v2',
 			provider_api_key: '',
 			provider_mode: 'demo', // 'demo' | 'live'
@@ -631,6 +648,7 @@ function seedInitialData() {
 			support_zalo: 'https://zalo.me/0988888888',
 			support_telegram: 'https://t.me/s88support',
 			support_facebook: 'https://facebook.com',
+			support_hotline: '0988 888 888',
 			support_hours: '08:00 - 24:00 hằng ngày (kể cả T7, CN)',
 		};
 		Object.entries(defaultSettings).forEach(([k, v]) => {

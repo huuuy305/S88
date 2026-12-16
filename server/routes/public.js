@@ -1,6 +1,6 @@
 const express = require('express');
 const { all, get, getAllSettings } = require('../db');
-const { optionalAuth, getEffectiveRate, TIER_CONFIG } = require('../middleware/auth');
+const { optionalAuth, getEffectiveRate, getTierConfigMap } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -21,10 +21,27 @@ router.get('/public/overview', (_req, res) => {
 		site: {
 			name: settings.site_name || 'S88',
 			tagline: settings.site_tagline || 'Hệ thống dịch vụ tăng tương tác Mạng Xã Hội tự động #1',
+			hero_badge:
+				settings.hero_badge || 'Tự động 24/7 • Chuẩn kết nối API V2 Baostar • Nạp tiền VietQR',
+			hero_title: settings.hero_title || 'Tăng Tương Tác Mạng Xã Hội',
+			hero_highlight: settings.hero_highlight || 'Nhanh – Chuẩn – Giá Sỉ',
+			hero_description:
+				settings.hero_description ||
+				'Nền tảng S88 SMM Panel giúp chủ shop, creator và đại lý tăng Like, Follow, View, Mắt Livestream trên Facebook, TikTok, Instagram, YouTube, Telegram, Shopee chỉ trong vài cú click với giao diện quản trị hiện đại.',
+			footer_text:
+				settings.footer_text ||
+				'S88 SMM Panel — Hệ thống tăng tương tác Mạng Xã Hội tự động chuẩn API V2.',
+			order_notice:
+				settings.order_notice ||
+				'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.\nKhông đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.\nKhông đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
+			deposit_notice:
+				settings.deposit_notice ||
+				'Nhập chính xác nội dung chuyển khoản để được cộng tiền nhanh nhất.\nSau khi chuyển khoản, bấm nút xác nhận để Admin duyệt tức thì.\nNếu quá 10 phút chưa thấy cộng tiền, gửi phiếu hỗ trợ kèm ảnh biên lai.',
 			provider_mode: settings.provider_mode === 'live' && settings.provider_api_key ? 'live' : 'demo',
 			support_zalo: settings.support_zalo || '',
 			support_telegram: settings.support_telegram || '',
 			support_facebook: settings.support_facebook || '',
+			support_hotline: settings.support_hotline || '0988 888 888',
 			support_hours: settings.support_hours || '08:00 - 24:00 hằng ngày',
 		},
 		stats: {
@@ -33,7 +50,7 @@ router.get('/public/overview', (_req, res) => {
 			users: userCount + 1850,
 			uptime: '99.9%',
 		},
-		tiers: Object.values(TIER_CONFIG),
+		tiers: Object.values(getTierConfigMap()),
 		platforms,
 		announcements,
 	});
@@ -69,7 +86,8 @@ router.get('/services', optionalAuth, (req, res) => {
 	);
 
 	const userTier = req.user ? req.user.tier : 'member';
-	const discountPercent = (TIER_CONFIG[userTier] || TIER_CONFIG.member).discountPercent;
+	const tierMap = getTierConfigMap();
+	const discountPercent = (tierMap[userTier] || tierMap.member).discountPercent;
 
 	const services = rows.map((s) => ({
 		...s,

@@ -43,7 +43,14 @@ const PageWrapper = forwardRef<HTMLDivElement, IPageWrapperProps>(
 		useEffect(() => {
 			if (isAuthLoading) return;
 			if (isProtected && !isAuthenticated) {
-				navigate(`/${demoPagesMenu.login.path}`, { replace: true });
+				navigate(
+					requireAdmin
+						? `/${demoPagesMenu.adminLogin.path}`
+						: `/${demoPagesMenu.login.path}`,
+					{
+						replace: true,
+					},
+				);
 			} else if (requireAdmin && isAuthenticated && !isAdmin) {
 				navigate('/dashboard', { replace: true });
 			}

@@ -10,6 +10,7 @@ const footers: RouteProps[] = [
 	{ path: 'login', element: null },
 	{ path: demoPagesMenu.signUp.path, element: null },
 	{ path: 'register', element: null },
+	{ path: demoPagesMenu.adminLogin.path, element: null },
 	{ path: demoPagesMenu.page404.path, element: null },
 	{ path: '*', element: <DefaultFooter /> },
 ];

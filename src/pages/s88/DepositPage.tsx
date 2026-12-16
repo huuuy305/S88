@@ -36,6 +36,7 @@ interface IBankInfo {
 	transfer_code: string;
 	bonus_percent: number;
 	min_amount: number;
+	deposit_notice?: string;
 	provider_mode: 'demo' | 'live';
 }
 
@@ -346,18 +347,19 @@ const DepositPage = () => {
 										<div className='p-3 rounded-3 bg-l10-warning text-start small'>
 											<div className='fw-bold mb-1'>Lưu ý nạp tiền:</div>
 											<ul className='mb-0 ps-3'>
-												<li>
-													Nhập chính xác nội dung chuyển khoản để được
-													cộng tiền nhanh nhất.
-												</li>
-												<li>
-													Sau khi chuyển khoản, bấm nút xác nhận để Admin
-													duyệt tức thì.
-												</li>
-												<li>
-													Nếu quá 10 phút chưa thấy cộng tiền, gửi phiếu
-													hỗ trợ kèm ảnh biên lai.
-												</li>
+												{(bank?.deposit_notice
+													? bank.deposit_notice
+															.split('\n')
+															.map((l) => l.trim())
+															.filter(Boolean)
+													: [
+															'Nhập chính xác nội dung chuyển khoản để được cộng tiền nhanh nhất.',
+															'Sau khi chuyển khoản, bấm nút xác nhận để Admin duyệt tức thì.',
+															'Nếu quá 10 phút chưa thấy cộng tiền, gửi phiếu hỗ trợ kèm ảnh biên lai.',
+													  ]
+												).map((line) => (
+													<li key={line}>{line}</li>
+												))}
 											</ul>
 										</div>
 									</CardBody>

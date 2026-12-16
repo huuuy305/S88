@@ -15,11 +15,14 @@ const TICKETS = lazy(() => import('../pages/s88/TicketsPage'));
 const API_DOCS = lazy(() => import('../pages/s88/ApiDocsPage'));
 const PROFILE = lazy(() => import('../pages/s88/ProfilePage'));
 
+const ADMIN_LOGIN = lazy(() => import('../pages/s88/admin/AdminLoginPage'));
 const ADMIN_DASHBOARD = lazy(() => import('../pages/s88/admin/AdminDashboardPage'));
+const ADMIN_CMS = lazy(() => import('../pages/s88/admin/AdminCmsPage'));
 const ADMIN_PROVIDER = lazy(() => import('../pages/s88/admin/AdminProviderPage'));
 const ADMIN_SERVICES = lazy(() => import('../pages/s88/admin/AdminServicesPage'));
 const ADMIN_ORDERS = lazy(() => import('../pages/s88/admin/AdminOrdersPage'));
 const ADMIN_USERS = lazy(() => import('../pages/s88/admin/AdminUsersPage'));
+const ADMIN_TICKETS = lazy(() => import('../pages/s88/admin/AdminTicketsPage'));
 
 const PAGE_404 = lazy(() => import('../pages/presentation/auth/Page404'));
 
@@ -39,6 +42,7 @@ const contents = [
 	{ path: 'login', element: <Login /> },
 	{ path: demoPagesMenu.signUp.path, element: <Login isSignUp /> },
 	{ path: 'register', element: <Login isSignUp /> },
+	{ path: demoPagesMenu.adminLogin.path, element: <ADMIN_LOGIN /> },
 	{ path: demoPagesMenu.page404.path, element: <PAGE_404 /> },
 
 	// User Portal
@@ -52,12 +56,14 @@ const contents = [
 	{ path: financeAndSupportMenu.apiDocs.path, element: <API_DOCS /> },
 	{ path: financeAndSupportMenu.profile.path, element: <PROFILE /> },
 
-	// Admin Portal
+	// Dedicated Admin Portal
 	{ path: adminPagesMenu.adminDashboard.path, element: <ADMIN_DASHBOARD /> },
+	{ path: adminPagesMenu.adminCms.path, element: <ADMIN_CMS /> },
 	{ path: adminPagesMenu.adminProvider.path, element: <ADMIN_PROVIDER /> },
 	{ path: adminPagesMenu.adminServices.path, element: <ADMIN_SERVICES /> },
 	{ path: adminPagesMenu.adminOrders.path, element: <ADMIN_ORDERS /> },
 	{ path: adminPagesMenu.adminUsers.path, element: <ADMIN_USERS /> },
+	{ path: adminPagesMenu.adminTickets.path, element: <ADMIN_TICKETS /> },
 ];
 
 export default contents;

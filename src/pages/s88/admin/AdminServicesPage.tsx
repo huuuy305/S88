@@ -12,6 +12,12 @@ import Button from '../../../components/bootstrap/Button';
 import Icon from '../../../components/icon/Icon';
 import Input from '../../../components/bootstrap/forms/Input';
 import Spinner from '../../../components/bootstrap/Spinner';
+import Modal, {
+	ModalBody,
+	ModalFooter,
+	ModalHeader,
+	ModalTitle,
+} from '../../../components/bootstrap/Modal';
 import showNotification from '../../../components/extras/showNotification';
 import {
 	apiRequest,
@@ -22,6 +28,39 @@ import {
 	PLATFORM_LIST,
 } from '../../../services/api';
 
+interface IServiceForm {
+	id?: number;
+	provider_service_id: string;
+	platform: string;
+	category: string;
+	name: string;
+	description: string;
+	provider_rate: number;
+	sell_rate: number;
+	min_qty: number;
+	max_qty: number;
+	average_time: string;
+	refill: boolean;
+	cancel: boolean;
+	is_active: boolean;
+}
+
+const EMPTY_FORM: IServiceForm = {
+	provider_service_id: '',
+	platform: 'facebook',
+	category: 'Facebook - Like bài viết',
+	name: '',
+	description: '',
+	provider_rate: 15000,
+	sell_rate: 22000,
+	min_qty: 100,
+	max_qty: 50000,
+	average_time: '15 - 60 phút',
+	refill: true,
+	cancel: false,
+	is_active: true,
+};
+
 const AdminServicesPage = () => {
 	const [services, setServices] = useState<ISmmService[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
@@ -29,8 +68,11 @@ const AdminServicesPage = () => {
 	const [search, setSearch] = useState<string>('');
 	const [bulkMarkup, setBulkMarkup] = useState<number>(25);
 	const [applyingBulk, setApplyingBulk] = useState<boolean>(false);
-	const [editingId, setEditingId] = useState<number | null>(null);
-	const [editSellRate, setEditSellRate] = useState<number>(0);
+
+	// Full Create / Edit modal state
+	const [modalOpen, setModalOpen] = useState<boolean>(false);
+	const [savingModal, setSavingModal] = useState<boolean>(false);
+	const [form, setForm] = useState<IServiceForm>(EMPTY_FORM);
 
 	const loadServices = useCallback(async () => {
 		setLoading(true);
@@ -52,6 +94,76 @@ const AdminServicesPage = () => {
 	useEffect(() => {
 		loadServices();
 	}, [loadServices]);
+
+	const openCreateModal = () => {
+		setForm({
+			...EMPTY_FORM,
+			provider_service_id: String(900 + services.length + 1),
+		});
+		setModalOpen(true);
+	};
+
+	const openEditModal = (svc: ISmmService) => {
+		setForm({
+			id: svc.id,
+			provider_service_id: svc.provider_service_id,
+			platform: svc.platform,
+			category: svc.category,
+			name: svc.name,
+			description: svc.description || '',
+			provider_rate: Number(svc.provider_rate || 0),
+			sell_rate: Number(svc.sell_rate || 0),
+			min_qty: Number(svc.min_qty || 100),
+			max_qty: Number(svc.max_qty || 50000),
+			average_time: svc.average_time || '15 - 60 phút',
+			refill: Boolean(svc.refill),
+			cancel: Boolean(svc.cancel),
+			is_active: Boolean(svc.is_active),
+		});
+		setModalOpen(true);
+	};
+
+	const handleSaveModal = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setSavingModal(true);
+		try {
+			if (form.id) {
+				await apiRequest(`/api/admin/services/${form.id}`, {
+					method: 'PUT',
+					body: form,
+				});
+				showNotification(
+					'Đã cập nhật dịch vụ',
+					`Lưu thành công gói ${form.name}`,
+					'success',
+				);
+			} else {
+				await apiRequest('/api/admin/services', {
+					method: 'POST',
+					body: form,
+				});
+				showNotification('Đã thêm dịch vụ mới', `Đã tạo gói ${form.name}`, 'success');
+			}
+			setModalOpen(false);
+			await loadServices();
+		} catch (err: any) {
+			showNotification('Lỗi lưu dịch vụ', err.message, 'danger');
+		} finally {
+			setSavingModal(false);
+		}
+	};
+
+	const handleDeleteService = async (svc: ISmmService) => {
+		try {
+			const res = await apiRequest<{ message: string }>(`/api/admin/services/${svc.id}`, {
+				method: 'DELETE',
+			});
+			showNotification('Xóa / Ẩn dịch vụ', res.message, 'info');
+			await loadServices();
+		} catch (err: any) {
+			showNotification('Lỗi xóa dịch vụ', err.message, 'danger');
+		}
+	};
 
 	const handleBulkMarkup = async () => {
 		setApplyingBulk(true);
@@ -83,40 +195,26 @@ const AdminServicesPage = () => {
 		}
 	};
 
-	const handleSaveRate = async (svcId: number) => {
-		try {
-			const res = await apiRequest<{ service: ISmmService }>(`/api/admin/services/${svcId}`, {
-				method: 'PUT',
-				body: { sell_rate: editSellRate },
-			});
-			setServices((prev) => prev.map((s) => (s.id === svcId ? res.service : s)));
-			setEditingId(null);
-			showNotification(
-				'Đã cập nhật giá bán',
-				`Giá mới: ${formatVnd(editSellRate)} / 1.000`,
-				'success',
-			);
-		} catch (err: any) {
-			showNotification('Lỗi lưu giá', err.message, 'danger');
-		}
-	};
-
 	return (
 		<PageWrapper requireAdmin title='Quản lý Dịch vụ & Bảng giá'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='Tune' size='2x' color='primary' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>Quản lý Dịch vụ & Biên lợi nhuận</div>
+						<div className='fw-bold fs-5'>
+							Quản lý Dịch vụ & Bảng giá (Thêm / Sửa / Xóa)
+						</div>
 						<div className='small text-muted'>
-							Chỉnh giá bán từng server, bật/tắt dịch vụ hoặc cộng % lợi nhuận đồng
-							loạt
+							Thêm server mới, sửa mô tả/giá/min-max/bảo hành, ẩn hoặc áp % lợi nhuận
+							đồng loạt
 						</div>
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<div className='d-flex align-items-center gap-2'>
-						<span className='small fw-semibold text-nowrap'>Lãi đồng loạt (%):</span>
+					<div className='d-flex align-items-center gap-2 flex-wrap'>
+						<Button color='primary' icon='Add' onClick={openCreateModal}>
+							Thêm dịch vụ mới
+						</Button>
 						<Input
 							type='number'
 							min={0}
@@ -125,15 +223,16 @@ const AdminServicesPage = () => {
 							onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
 								setBulkMarkup(Number(e.target.value))
 							}
-							style={{ width: 85 }}
+							style={{ width: 80 }}
 						/>
 						<Button
 							color='warning'
+							isLight
 							icon='TrendingUp'
 							isDisable={applyingBulk}
 							onClick={handleBulkMarkup}>
 							{applyingBulk && <Spinner isSmall inButton isGrow />}
-							Áp dụng toàn bộ
+							Áp +{bulkMarkup}% lãi
 						</Button>
 					</div>
 				</SubHeaderRight>
@@ -180,18 +279,16 @@ const AdminServicesPage = () => {
 										<tr>
 											<th>ID nguồn</th>
 											<th>Dịch vụ</th>
-											<th>Giá gốc nguồn</th>
-											<th>Giá bán S88 (/1k)</th>
-											<th>Lãi (%)</th>
+											<th>Giá vốn / Giá bán (/1k)</th>
+											<th>Lãi</th>
 											<th>Min – Max</th>
 											<th>Trạng thái</th>
-											<th className='text-end'>Sửa giá</th>
+											<th className='text-end'>Thao tác</th>
 										</tr>
 									</thead>
 									<tbody>
 										{services.map((s) => {
 											const pm = getPlatformMeta(s.platform);
-											const isEditing = editingId === s.id;
 											return (
 												<tr key={s.id}>
 													<td>
@@ -212,46 +309,13 @@ const AdminServicesPage = () => {
 															</div>
 														</div>
 													</td>
-													<td className='small text-muted'>
-														{formatVnd(s.provider_rate || 0)}
-													</td>
 													<td>
-														{isEditing ? (
-															<div className='d-flex gap-1 align-items-center'>
-																<Input
-																	type='number'
-																	value={editSellRate}
-																	onChange={(
-																		e: React.ChangeEvent<HTMLInputElement>,
-																	) =>
-																		setEditSellRate(
-																			Number(e.target.value),
-																		)
-																	}
-																	style={{ width: 110 }}
-																/>
-																<Button
-																	size='sm'
-																	color='success'
-																	icon='Check'
-																	onClick={() =>
-																		handleSaveRate(s.id)
-																	}
-																/>
-																<Button
-																	size='sm'
-																	color='light'
-																	icon='Cancel'
-																	onClick={() =>
-																		setEditingId(null)
-																	}
-																/>
-															</div>
-														) : (
-															<span className='fw-bold text-primary'>
-																{formatVnd(s.sell_rate)}
-															</span>
-														)}
+														<div className='fw-bold text-primary'>
+															{formatVnd(s.sell_rate)}
+														</div>
+														<div className='small text-muted'>
+															Vốn: {formatVnd(s.provider_rate || 0)}
+														</div>
 													</td>
 													<td>
 														<span className='badge bg-l10-success text-success'>
@@ -274,17 +338,25 @@ const AdminServicesPage = () => {
 														</Button>
 													</td>
 													<td className='text-end'>
-														<Button
-															size='sm'
-															color='primary'
-															isLight
-															icon='Edit'
-															onClick={() => {
-																setEditingId(s.id);
-																setEditSellRate(s.sell_rate);
-															}}>
-															Sửa giá
-														</Button>
+														<div className='d-flex justify-content-end gap-1'>
+															<Button
+																size='sm'
+																color='primary'
+																isLight
+																icon='Edit'
+																onClick={() => openEditModal(s)}>
+																Sửa
+															</Button>
+															<Button
+																size='sm'
+																color='danger'
+																isLight
+																icon='Delete'
+																onClick={() =>
+																	handleDeleteService(s)
+																}
+															/>
+														</div>
 													</td>
 												</tr>
 											);
@@ -296,6 +368,230 @@ const AdminServicesPage = () => {
 					</CardBody>
 				</Card>
 			</Page>
+
+			{/* Create / Edit Service Modal */}
+			<Modal
+				isOpen={modalOpen}
+				setIsOpen={setModalOpen}
+				size='lg'
+				isCentered
+				titleId='svc-modal'>
+				<ModalHeader setIsOpen={setModalOpen}>
+					<ModalTitle id='svc-modal'>
+						{form.id
+							? `Chỉnh sửa dịch vụ #${form.provider_service_id}`
+							: 'Thêm dịch vụ mới'}
+					</ModalTitle>
+				</ModalHeader>
+				<form onSubmit={handleSaveModal}>
+					<ModalBody className='row g-3'>
+						<div className='col-sm-4'>
+							<label htmlFor='sf-id' className='form-label small fw-bold'>
+								ID nguồn (Service ID)
+							</label>
+							<Input
+								id='sf-id'
+								value={form.provider_service_id}
+								disabled={Boolean(form.id)}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setForm((f) => ({ ...f, provider_service_id: e.target.value }))
+								}
+								required
+							/>
+						</div>
+						<div className='col-sm-4'>
+							<label htmlFor='sf-plat' className='form-label small fw-bold'>
+								Nền tảng
+							</label>
+							<select
+								id='sf-plat'
+								className='form-select'
+								value={form.platform}
+								onChange={(e) =>
+									setForm((f) => ({ ...f, platform: e.target.value }))
+								}>
+								{PLATFORM_LIST.filter((p) => p.key !== 'all').map((p) => (
+									<option key={p.key} value={p.key}>
+										{p.label}
+									</option>
+								))}
+								<option value='other'>Dịch vụ khác</option>
+							</select>
+						</div>
+						<div className='col-sm-4'>
+							<label htmlFor='sf-time' className='form-label small fw-bold'>
+								Thời gian trung bình
+							</label>
+							<Input
+								id='sf-time'
+								value={form.average_time}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setForm((f) => ({ ...f, average_time: e.target.value }))
+								}
+							/>
+						</div>
+						<div className='col-12'>
+							<label htmlFor='sf-cat' className='form-label small fw-bold'>
+								Danh mục (Category)
+							</label>
+							<Input
+								id='sf-cat'
+								value={form.category}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setForm((f) => ({ ...f, category: e.target.value }))
+								}
+								required
+							/>
+						</div>
+						<div className='col-12'>
+							<label htmlFor='sf-name' className='form-label small fw-bold'>
+								Tên gói / Server hiển thị
+							</label>
+							<Input
+								id='sf-name'
+								value={form.name}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setForm((f) => ({ ...f, name: e.target.value }))
+								}
+								required
+							/>
+						</div>
+						<div className='col-sm-3'>
+							<label htmlFor='sf-prate' className='form-label small fw-bold'>
+								Giá vốn / 1k (đ)
+							</label>
+							<Input
+								id='sf-prate'
+								type='number'
+								value={form.provider_rate}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setForm((f) => ({
+										...f,
+										provider_rate: Number(e.target.value),
+									}))
+								}
+							/>
+						</div>
+						<div className='col-sm-3'>
+							<label htmlFor='sf-srate' className='form-label small fw-bold'>
+								Giá bán S88 / 1k (đ)
+							</label>
+							<Input
+								id='sf-srate'
+								type='number'
+								value={form.sell_rate}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setForm((f) => ({ ...f, sell_rate: Number(e.target.value) }))
+								}
+								required
+							/>
+						</div>
+						<div className='col-sm-3'>
+							<label htmlFor='sf-min' className='form-label small fw-bold'>
+								Min số lượng
+							</label>
+							<Input
+								id='sf-min'
+								type='number'
+								value={form.min_qty}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setForm((f) => ({ ...f, min_qty: Number(e.target.value) }))
+								}
+							/>
+						</div>
+						<div className='col-sm-3'>
+							<label htmlFor='sf-max' className='form-label small fw-bold'>
+								Max số lượng
+							</label>
+							<Input
+								id='sf-max'
+								type='number'
+								value={form.max_qty}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setForm((f) => ({ ...f, max_qty: Number(e.target.value) }))
+								}
+							/>
+						</div>
+						<div className='col-12'>
+							<label htmlFor='sf-desc' className='form-label small fw-bold'>
+								Mô tả chi tiết & điều kiện bảo hành
+							</label>
+							<textarea
+								id='sf-desc'
+								className='form-control'
+								rows={3}
+								value={form.description}
+								onChange={(e) =>
+									setForm((f) => ({ ...f, description: e.target.value }))
+								}
+							/>
+						</div>
+						<div className='col-12 d-flex gap-4 flex-wrap pt-1'>
+							<div className='form-check'>
+								<input
+									id='sf-refill'
+									type='checkbox'
+									className='form-check-input'
+									checked={form.refill}
+									onChange={(e) =>
+										setForm((f) => ({ ...f, refill: e.target.checked }))
+									}
+								/>
+								<label
+									htmlFor='sf-refill'
+									className='form-check-label small fw-semibold'>
+									Có hỗ trợ Bảo hành (Refill)
+								</label>
+							</div>
+							<div className='form-check'>
+								<input
+									id='sf-cancel'
+									type='checkbox'
+									className='form-check-input'
+									checked={form.cancel}
+									onChange={(e) =>
+										setForm((f) => ({ ...f, cancel: e.target.checked }))
+									}
+								/>
+								<label
+									htmlFor='sf-cancel'
+									className='form-check-label small fw-semibold'>
+									Hỗ trợ yêu cầu hủy đơn
+								</label>
+							</div>
+							<div className='form-check'>
+								<input
+									id='sf-active'
+									type='checkbox'
+									className='form-check-input'
+									checked={form.is_active}
+									onChange={(e) =>
+										setForm((f) => ({ ...f, is_active: e.target.checked }))
+									}
+								/>
+								<label
+									htmlFor='sf-active'
+									className='form-check-label small fw-semibold'>
+									Hiển thị cho khách đặt
+								</label>
+							</div>
+						</div>
+					</ModalBody>
+					<ModalFooter>
+						<Button color='light' onClick={() => setModalOpen(false)}>
+							Đóng
+						</Button>
+						<Button
+							type='submit'
+							color='primary'
+							icon='CheckCircle'
+							isDisable={savingModal}>
+							{savingModal && <Spinner isSmall inButton isGrow />}
+							{form.id ? 'Lưu thay đổi' : 'Tạo dịch vụ'}
+						</Button>
+					</ModalFooter>
+				</form>
+			</Modal>
 		</PageWrapper>
 	);
 };

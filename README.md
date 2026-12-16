@@ -16,10 +16,12 @@
   - Nạp tiền Ngân hàng qua **VietQR tự sinh mã QR động** theo số tiền & nội dung chuyển khoản riêng + Sổ cái biến động số dư.
   - Hệ thống **Phiếu hỗ trợ / Bảo hành (Tickets)** dạng hội thoại trực tiếp.
   - **Tài liệu API V2 (`/api/v2`)** chuẩn Baostar dành cho đại lý/web con kèm công cụ test JSON trực tiếp.
-- **Khu vực Quản trị (Admin):**
-  - Thống kê doanh thu, giá vốn, lợi nhuận ước tính, duyệt nhanh phiếu nạp VietQR.
-  - Cấu hình **API Nguồn `smm.baostar.net/api/v2`** (chế độ Demo/Live, kiểm tra số dư nguồn, đồng bộ danh sách dịch vụ tự động & áp % lợi nhuận cộng thêm).
-  - Quản lý Dịch vụ/Bảng giá, Đơn hàng toàn hệ thống, Thành viên (cộng/trừ tiền, đổi cấp bậc) và Thông báo hệ thống.
+- **Trang Quản trị riêng biệt (Admin Portal `/admin` & `/admin/login`):**
+  - Giao diện Sidebar & Header quản trị tách biệt hoàn toàn với trang khách hàng.
+  - **CMS Giao diện & Nội dung Web (`/admin/cms`):** Tự cập nhật tiêu đề/mô tả Landing Page, chữ Footer, kênh liên hệ (Zalo/Telegram/Facebook/Hotline/Giờ làm việc), lưu ý đặt đơn, lưu ý nạp tiền và **Cấp bậc thành viên + % chiết khấu** (áp dụng trực tiếp vào giá đặt đơn).
+  - **API Nguồn Baostar & VietQR (`/admin/provider`):** Cắm API Key `smm.baostar.net/api/v2`, chuyển Demo/Live, kiểm tra số dư nguồn, đồng bộ danh sách dịch vụ & cấu hình ngân hàng VietQR.
+  - **Quản lý Dịch vụ CRUD (`/admin/services`):** Thêm mới, sửa chi tiết, xóa/ẩn dịch vụ, áp % lợi nhuận đồng loạt.
+  - **Quản lý Đơn hàng (`/admin/orders`), Thành viên & Duyệt nạp VietQR (`/admin/users`), và Xử lý Phiếu hỗ trợ (`/admin/tickets`).**
 
 ---
 

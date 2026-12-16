@@ -91,7 +91,7 @@ Khi chạy lần đầu, hệ thống tự động tạo database SQLite tại `
 
 | Vai trò | Tên đăng nhập | Mật khẩu | Ghi chú |
 | :--- | :--- | :--- | :--- |
-| **Quản trị viên (Admin)** | `admin` | `admin123` | Vào khu vực Admin (`/admin`) để cấu hình API Baostar, VietQR, duyệt nạp tiền, chỉnh bảng giá |
+| **Quản trị viên (Admin)** | `admin` | `admin123` | Đăng nhập riêng tại `/admin/login` → vào **Admin Portal (`/admin`)** để sửa Giao diện & Nội dung Web (CMS), cấu hình API Baostar, VietQR, Thêm/Sửa/Xóa dịch vụ, duyệt nạp & trả lời phiếu hỗ trợ |
 | **Khách hàng Demo** | `demo` | `demo123` | Có sẵn số dư demo `585.000 đ` để trải nghiệm đặt đơn, đặt nhiều đơn, bảo hành, API V2 |
 
 > **Bảo mật:** Hãy đổi mật khẩu tài khoản `admin` trong mục **Tài khoản & Cấp bậc** trước khi đưa lên server chạy thật. Thư mục `server/data/` đã được thêm vào `.gitignore` nên dữ liệu SQLite và API Key của bạn sẽ **không bao giờ** bị đẩy nhầm lên GitHub.

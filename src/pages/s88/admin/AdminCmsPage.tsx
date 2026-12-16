@@ -1,0 +1,502 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import PageWrapper from '../../../layout/PageWrapper/PageWrapper';
+import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../../layout/SubHeader/SubHeader';
+import Page from '../../../layout/Page/Page';
+import Card, {
+	CardBody,
+	CardHeader,
+	CardLabel,
+	CardSubTitle,
+	CardTitle,
+} from '../../../components/bootstrap/Card';
+import Button from '../../../components/bootstrap/Button';
+import Icon from '../../../components/icon/Icon';
+import Input from '../../../components/bootstrap/forms/Input';
+import Spinner from '../../../components/bootstrap/Spinner';
+import showNotification from '../../../components/extras/showNotification';
+import { apiRequest, ITierInfo } from '../../../services/api';
+
+interface ICmsSettings {
+	site_name: string;
+	site_tagline: string;
+	hero_badge: string;
+	hero_title: string;
+	hero_highlight: string;
+	hero_description: string;
+	footer_text: string;
+	order_notice: string;
+	deposit_notice: string;
+	support_zalo: string;
+	support_telegram: string;
+	support_facebook: string;
+	support_hotline: string;
+	support_hours: string;
+	tiers: ITierInfo[];
+}
+
+const AdminCmsPage = () => {
+	const navigate = useNavigate();
+	const [cms, setCms] = useState<ICmsSettings | null>(null);
+	const [loading, setLoading] = useState<boolean>(true);
+	const [saving, setSaving] = useState<boolean>(false);
+
+	const loadCms = useCallback(async () => {
+		try {
+			const res = await apiRequest<{ cms: ICmsSettings }>('/api/admin/cms');
+			setCms(res.cms);
+		} catch (err: any) {
+			showNotification('Lỗi tải cấu hình CMS', err.message, 'danger');
+		} finally {
+			setLoading(false);
+		}
+	}, []);
+
+	useEffect(() => {
+		loadCms();
+	}, [loadCms]);
+
+	const updateField = <K extends keyof ICmsSettings>(key: K, value: ICmsSettings[K]) => {
+		setCms((prev) => (prev ? { ...prev, [key]: value } : prev));
+	};
+
+	const updateTier = (index: number, field: keyof ITierInfo, value: string | number) => {
+		setCms((prev) => {
+			if (!prev) return prev;
+			const nextTiers = prev.tiers.map((t, i) =>
+				i === index ? { ...t, [field]: value } : t,
+			);
+			return { ...prev, tiers: nextTiers };
+		});
+	};
+
+	const handleSave = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!cms) return;
+		setSaving(true);
+		try {
+			const res = await apiRequest<{ message: string }>('/api/admin/cms', {
+				method: 'PUT',
+				body: cms,
+			});
+			showNotification('Lưu nội dung Web thành công', res.message, 'success');
+		} catch (err: any) {
+			showNotification('Lỗi lưu CMS', err.message, 'danger');
+		} finally {
+			setSaving(false);
+		}
+	};
+
+	return (
+		<PageWrapper requireAdmin title='Quản lý Giao diện & Nội dung Web (CMS)'>
+			<SubHeader>
+				<SubHeaderLeft>
+					<Icon icon='Edit' size='2x' color='primary' className='me-2' />
+					<div>
+						<div className='fw-bold fs-5'>
+							Quản lý Giao diện & Nội dung hiển thị (CMS)
+						</div>
+						<div className='small text-muted'>
+							Chỉnh sửa trực tiếp nội dung Trang chủ, Footer, Liên hệ hỗ trợ, Lưu ý
+							đặt đơn/nạp tiền và Cấp bậc chiết khấu
+						</div>
+					</div>
+				</SubHeaderLeft>
+				<SubHeaderRight>
+					<Button
+						color='info'
+						isLight
+						icon='OpenInNew'
+						onClick={() => navigate('/landing')}>
+						Xem Landing Page
+					</Button>
+				</SubHeaderRight>
+			</SubHeader>
+
+			<Page>
+				{loading || !cms ? (
+					<div className='text-center py-5'>
+						<Spinner color='primary' size='3rem' />
+					</div>
+				) : (
+					<form onSubmit={handleSave}>
+						<div className='row g-4 mb-4'>
+							{/* 1. Branding & Landing Page Hero */}
+							<div className='col-lg-7'>
+								<Card stretch className='border-0 shadow-sm mb-0'>
+									<CardHeader borderSize={1}>
+										<CardLabel icon='Home' iconColor='primary'>
+											<CardTitle>
+												1. Nội dung Trang chủ (Landing Page) & Thương hiệu
+											</CardTitle>
+											<CardSubTitle>
+												Thay đổi sẽ cập nhật ngay trên trang giới thiệu công
+												khai
+											</CardSubTitle>
+										</CardLabel>
+									</CardHeader>
+									<CardBody className='row g-3'>
+										<div className='col-sm-4'>
+											<label
+												htmlFor='cms-name'
+												className='form-label small fw-bold'>
+												Tên thương hiệu
+											</label>
+											<Input
+												id='cms-name'
+												value={cms.site_name}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => updateField('site_name', e.target.value)}
+											/>
+										</div>
+										<div className='col-sm-8'>
+											<label
+												htmlFor='cms-tag'
+												className='form-label small fw-bold'>
+												Khẩu hiệu (Tagline / SEO Description)
+											</label>
+											<Input
+												id='cms-tag'
+												value={cms.site_tagline}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => updateField('site_tagline', e.target.value)}
+											/>
+										</div>
+										<div className='col-12'>
+											<label
+												htmlFor='cms-badge'
+												className='form-label small fw-bold'>
+												Nhãn nổi bật đầu trang (Hero Badge)
+											</label>
+											<Input
+												id='cms-badge'
+												value={cms.hero_badge}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => updateField('hero_badge', e.target.value)}
+											/>
+										</div>
+										<div className='col-sm-6'>
+											<label
+												htmlFor='cms-htitle'
+												className='form-label small fw-bold'>
+												Tiêu đề lớn Hero (phần 1)
+											</label>
+											<Input
+												id='cms-htitle'
+												value={cms.hero_title}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => updateField('hero_title', e.target.value)}
+											/>
+										</div>
+										<div className='col-sm-6'>
+											<label
+												htmlFor='cms-hhigh'
+												className='form-label small fw-bold'>
+												Tiêu đề nhấn màu (phần 2)
+											</label>
+											<Input
+												id='cms-hhigh'
+												value={cms.hero_highlight}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => updateField('hero_highlight', e.target.value)}
+											/>
+										</div>
+										<div className='col-12'>
+											<label
+												htmlFor='cms-hdesc'
+												className='form-label small fw-bold'>
+												Đoạn mô tả giới thiệu hệ thống
+											</label>
+											<textarea
+												id='cms-hdesc'
+												className='form-control'
+												rows={3}
+												value={cms.hero_description}
+												onChange={(e) =>
+													updateField('hero_description', e.target.value)
+												}
+											/>
+										</div>
+										<div className='col-12'>
+											<label
+												htmlFor='cms-footer'
+												className='form-label small fw-bold'>
+												Nội dung Footer (Bản quyền cuối trang)
+											</label>
+											<Input
+												id='cms-footer'
+												value={cms.footer_text}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => updateField('footer_text', e.target.value)}
+											/>
+										</div>
+									</CardBody>
+								</Card>
+							</div>
+
+							{/* 2. Contact & Support Channels */}
+							<div className='col-lg-5'>
+								<Card stretch className='border-0 shadow-sm mb-0'>
+									<CardHeader borderSize={1}>
+										<CardLabel icon='SupportAgent' iconColor='success'>
+											<CardTitle>
+												2. Kênh liên hệ & Hỗ trợ khách hàng
+											</CardTitle>
+											<CardSubTitle>
+												Hiển thị ở Trang Hỗ trợ, Footer và Landing Page
+											</CardSubTitle>
+										</CardLabel>
+									</CardHeader>
+									<CardBody className='row g-3'>
+										<div className='col-12'>
+											<label
+												htmlFor='cms-zalo'
+												className='form-label small fw-bold'>
+												Link Zalo hỗ trợ
+											</label>
+											<Input
+												id='cms-zalo'
+												placeholder='https://zalo.me/...'
+												value={cms.support_zalo}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => updateField('support_zalo', e.target.value)}
+											/>
+										</div>
+										<div className='col-12'>
+											<label
+												htmlFor='cms-tele'
+												className='form-label small fw-bold'>
+												Link Telegram hỗ trợ
+											</label>
+											<Input
+												id='cms-tele'
+												placeholder='https://t.me/...'
+												value={cms.support_telegram}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) =>
+													updateField('support_telegram', e.target.value)
+												}
+											/>
+										</div>
+										<div className='col-12'>
+											<label
+												htmlFor='cms-fb'
+												className='form-label small fw-bold'>
+												Link Fanpage Facebook
+											</label>
+											<Input
+												id='cms-fb'
+												placeholder='https://facebook.com/...'
+												value={cms.support_facebook}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) =>
+													updateField('support_facebook', e.target.value)
+												}
+											/>
+										</div>
+										<div className='col-sm-6'>
+											<label
+												htmlFor='cms-hotline'
+												className='form-label small fw-bold'>
+												Hotline / Số điện thoại
+											</label>
+											<Input
+												id='cms-hotline'
+												value={cms.support_hotline}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => updateField('support_hotline', e.target.value)}
+											/>
+										</div>
+										<div className='col-sm-6'>
+											<label
+												htmlFor='cms-hours'
+												className='form-label small fw-bold'>
+												Khung giờ làm việc
+											</label>
+											<Input
+												id='cms-hours'
+												value={cms.support_hours}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => updateField('support_hours', e.target.value)}
+											/>
+										</div>
+									</CardBody>
+								</Card>
+							</div>
+						</div>
+
+						{/* 3. Order & Deposit Notices */}
+						<div className='row g-4 mb-4'>
+							<div className='col-lg-6'>
+								<Card stretch className='border-0 shadow-sm mb-0'>
+									<CardHeader borderSize={1}>
+										<CardLabel icon='Warning' iconColor='warning'>
+											<CardTitle>
+												3. Lưu ý khi đặt đơn (trang Tạo đơn mới)
+											</CardTitle>
+											<CardSubTitle>
+												Mỗi dòng là 1 gạch đầu dòng hiển thị cho khách
+											</CardSubTitle>
+										</CardLabel>
+									</CardHeader>
+									<CardBody>
+										<textarea
+											className='form-control'
+											rows={5}
+											value={cms.order_notice}
+											onChange={(e) =>
+												updateField('order_notice', e.target.value)
+											}
+										/>
+									</CardBody>
+								</Card>
+							</div>
+							<div className='col-lg-6'>
+								<Card stretch className='border-0 shadow-sm mb-0'>
+									<CardHeader borderSize={1}>
+										<CardLabel icon='QrCode2' iconColor='info'>
+											<CardTitle>
+												4. Lưu ý nạp tiền (trang Nạp tiền VietQR)
+											</CardTitle>
+											<CardSubTitle>
+												Mỗi dòng là 1 gạch đầu dòng hiển thị dưới mã QR
+											</CardSubTitle>
+										</CardLabel>
+									</CardHeader>
+									<CardBody>
+										<textarea
+											className='form-control'
+											rows={5}
+											value={cms.deposit_notice}
+											onChange={(e) =>
+												updateField('deposit_notice', e.target.value)
+											}
+										/>
+									</CardBody>
+								</Card>
+							</div>
+						</div>
+
+						{/* 4. Dynamic Member Tiers & Discount */}
+						<Card className='border-0 shadow-sm mb-4'>
+							<CardHeader borderSize={1}>
+								<CardLabel icon='Star' iconColor='warning'>
+									<CardTitle>
+										5. Cấp bậc thành viên & Mức chiết khấu (Áp dụng thật khi đặt
+										đơn)
+									</CardTitle>
+									<CardSubTitle>
+										Tùy chỉnh tên cấp bậc, phần trăm giảm giá và mốc tổng nạp tự
+										động lên hạng
+									</CardSubTitle>
+								</CardLabel>
+							</CardHeader>
+							<CardBody>
+								<div className='row g-3'>
+									{cms.tiers.map((tier, idx) => (
+										<div className='col-md-6 col-xl-3' key={tier.key}>
+											<div
+												className={`p-3 rounded-3 border bg-l10-${tier.color}`}>
+												<div className='small text-muted fw-bold mb-2'>
+													Mã cấp: <code>{tier.key}</code>
+												</div>
+												<div className='mb-2'>
+													<label
+														htmlFor={`tier-label-${tier.key}`}
+														className='form-label small fw-semibold mb-1'>
+														Tên hiển thị
+													</label>
+													<Input
+														id={`tier-label-${tier.key}`}
+														value={tier.label}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															updateTier(idx, 'label', e.target.value)
+														}
+													/>
+												</div>
+												<div className='mb-2'>
+													<label
+														htmlFor={`tier-disc-${tier.key}`}
+														className='form-label small fw-semibold mb-1'>
+														Chiết khấu (%)
+													</label>
+													<Input
+														id={`tier-disc-${tier.key}`}
+														type='number'
+														min={0}
+														max={80}
+														value={tier.discountPercent}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															updateTier(
+																idx,
+																'discountPercent',
+																Number(e.target.value),
+															)
+														}
+													/>
+												</div>
+												<div>
+													<label
+														htmlFor={`tier-min-${tier.key}`}
+														className='form-label small fw-semibold mb-1'>
+														Tổng nạp tối thiểu (VNĐ)
+													</label>
+													<Input
+														id={`tier-min-${tier.key}`}
+														type='number'
+														min={0}
+														step={100000}
+														value={tier.minDeposit}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															updateTier(
+																idx,
+																'minDeposit',
+																Number(e.target.value),
+															)
+														}
+													/>
+												</div>
+											</div>
+										</div>
+									))}
+								</div>
+							</CardBody>
+						</Card>
+
+						<div className='d-flex justify-content-end'>
+							<Button
+								type='submit'
+								color='primary'
+								size='lg'
+								icon='CheckCircle'
+								className='px-5 fw-bold'
+								isDisable={saving}>
+								{saving && <Spinner isSmall inButton isGrow />}
+								Lưu toàn bộ nội dung Web & Cấp bậc
+							</Button>
+						</div>
+					</form>
+				)}
+			</Page>
+		</PageWrapper>
+	);
+};
+
+export default AdminCmsPage;

@@ -26,6 +26,13 @@ const TicketsPage = () => {
 	const [tickets, setTickets] = useState<ITicket[]>([]);
 	const [selectedTicket, setSelectedTicket] = useState<ITicket | null>(null);
 	const [messages, setMessages] = useState<ITicketMessage[]>([]);
+	const [contactInfo, setContactInfo] = useState<{
+		support_zalo?: string;
+		support_telegram?: string;
+		support_facebook?: string;
+		support_hotline?: string;
+		support_hours?: string;
+	} | null>(null);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [creating, setCreating] = useState<boolean>(false);
 	const [replying, setReplying] = useState<boolean>(false);
@@ -53,6 +60,9 @@ const TicketsPage = () => {
 
 	useEffect(() => {
 		loadTickets();
+		apiRequest<{ site: any }>('/api/public/overview')
+			.then((res) => setContactInfo(res.site || null))
+			.catch(() => {});
 	}, [loadTickets]);
 
 	const openTicket = async (ticketId: number) => {
@@ -169,6 +179,71 @@ const TicketsPage = () => {
 			</SubHeader>
 
 			<Page>
+				{contactInfo && (
+					<div className='row g-3 mb-4'>
+						<div className='col-sm-6 col-xl-3'>
+							<Card stretch className='mb-0 border-0 shadow-sm'>
+								<CardBody className='py-3 d-flex align-items-center justify-content-between'>
+									<div>
+										<div className='small text-muted'>Kênh Zalo hỗ trợ</div>
+										<div className='fw-bold'>Liên hệ nhanh</div>
+									</div>
+									<Button
+										size='sm'
+										color='info'
+										isLight
+										tag='a'
+										href={contactInfo.support_zalo || '#'}
+										target='_blank'>
+										Mở Zalo
+									</Button>
+								</CardBody>
+							</Card>
+						</div>
+						<div className='col-sm-6 col-xl-3'>
+							<Card stretch className='mb-0 border-0 shadow-sm'>
+								<CardBody className='py-3 d-flex align-items-center justify-content-between'>
+									<div>
+										<div className='small text-muted'>Telegram CSKH</div>
+										<div className='fw-bold'>Phản hồi tức thì</div>
+									</div>
+									<Button
+										size='sm'
+										color='primary'
+										isLight
+										tag='a'
+										href={contactInfo.support_telegram || '#'}
+										target='_blank'>
+										Mở Telegram
+									</Button>
+								</CardBody>
+							</Card>
+						</div>
+						<div className='col-sm-6 col-xl-3'>
+							<Card stretch className='mb-0 border-0 shadow-sm'>
+								<CardBody className='py-3 d-flex align-items-center justify-content-between'>
+									<div>
+										<div className='small text-muted'>Hotline</div>
+										<div className='fw-bold text-success'>
+											{contactInfo.support_hotline || '0988 888 888'}
+										</div>
+									</div>
+									<Icon icon='SupportAgent' size='2x' color='success' />
+								</CardBody>
+							</Card>
+						</div>
+						<div className='col-sm-6 col-xl-3'>
+							<Card stretch className='mb-0 border-0 shadow-sm'>
+								<CardBody className='py-3'>
+									<div className='small text-muted'>Giờ làm việc</div>
+									<div className='fw-bold small'>
+										{contactInfo.support_hours || '08:00 - 24:00 hằng ngày'}
+									</div>
+								</CardBody>
+							</Card>
+						</div>
+					</div>
+				)}
 				<div className='row g-4'>
 					{/* Left: Create Ticket Form + Ticket List */}
 					<div className='col-lg-5'>

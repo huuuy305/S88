@@ -1,6 +1,6 @@
 const express = require('express');
 const { all, get, run, execTransaction, getAllSettings, setSetting } = require('../db');
-const { requireAdmin, sanitizeUser, computeTierFromDeposited } = require('../middleware/auth');
+const { requireAdmin, sanitizeUser, computeTierFromDeposited, getTierConfigMap } = require('../middleware/auth');
 const baostarClient = require('../services/baostarClient');
 const { syncOrders } = require('../services/orderService');
 
@@ -101,6 +101,78 @@ router.get('/stats', (_req, res) => {
 		recent_orders: recentOrders,
 		pending_deposits: pendingDeposits,
 	});
+});
+
+// 1B. CMS Content, Branding, Contact & Tiers Settings
+router.get('/cms', (_req, res) => {
+	const s = getAllSettings();
+	return res.json({
+		cms: {
+			site_name: s.site_name || 'S88',
+			site_tagline: s.site_tagline || 'Hệ thống dịch vụ tăng tương tác Mạng Xã Hội tự động #1',
+			hero_badge:
+				s.hero_badge || 'Tự động 24/7 • Chuẩn kết nối API V2 Baostar • Nạp tiền VietQR',
+			hero_title: s.hero_title || 'Tăng Tương Tác Mạng Xã Hội',
+			hero_highlight: s.hero_highlight || 'Nhanh – Chuẩn – Giá Sỉ',
+			hero_description:
+				s.hero_description ||
+				'Nền tảng S88 SMM Panel giúp chủ shop, creator và đại lý tăng Like, Follow, View, Mắt Livestream trên Facebook, TikTok, Instagram, YouTube, Telegram, Shopee chỉ trong vài cú click với giao diện quản trị hiện đại.',
+			footer_text:
+				s.footer_text ||
+				'S88 SMM Panel — Hệ thống tăng tương tác Mạng Xã Hội tự động chuẩn API V2.',
+			order_notice:
+				s.order_notice ||
+				'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.\nKhông đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.\nKhông đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
+			deposit_notice:
+				s.deposit_notice ||
+				'Nhập chính xác nội dung chuyển khoản để được cộng tiền nhanh nhất.\nSau khi chuyển khoản, bấm nút xác nhận để Admin duyệt tức thì.\nNếu quá 10 phút chưa thấy cộng tiền, gửi phiếu hỗ trợ kèm ảnh biên lai.',
+			support_zalo: s.support_zalo || '',
+			support_telegram: s.support_telegram || '',
+			support_facebook: s.support_facebook || '',
+			support_hotline: s.support_hotline || '0988 888 888',
+			support_hours: s.support_hours || '08:00 - 24:00 hằng ngày (kể cả T7, CN)',
+			tiers: Object.values(getTierConfigMap()),
+		},
+	});
+});
+
+router.put('/cms', (req, res) => {
+	const textKeys = [
+		'site_name',
+		'site_tagline',
+		'hero_badge',
+		'hero_title',
+		'hero_highlight',
+		'hero_description',
+		'footer_text',
+		'order_notice',
+		'deposit_notice',
+		'support_zalo',
+		'support_telegram',
+		'support_facebook',
+		'support_hotline',
+		'support_hours',
+	];
+
+	execTransaction(() => {
+		textKeys.forEach((k) => {
+			if (req.body[k] !== undefined) {
+				setSetting(k, String(req.body[k]), { skipSave: true });
+			}
+		});
+		if (Array.isArray(req.body.tiers) && req.body.tiers.length > 0) {
+			const sanitizedTiers = req.body.tiers.map((t) => ({
+				key: String(t.key),
+				label: String(t.label || t.key),
+				discountPercent: Math.max(0, Math.min(80, Number(t.discountPercent || 0))),
+				minDeposit: Math.max(0, Number(t.minDeposit || 0)),
+				color: String(t.color || 'primary'),
+			}));
+			setSetting('tiers_json', JSON.stringify(sanitizedTiers), { skipSave: true });
+		}
+	});
+
+	return res.json({ message: 'Đã lưu toàn bộ nội dung hiển thị web, liên hệ & cấp bậc thành công!' });
 });
 
 // 2. Provider (Baostar API V2) & System Settings
@@ -400,6 +472,24 @@ router.put('/services/:id', (req, res) => {
 		],
 	);
 	return res.json({ service: get('SELECT * FROM services WHERE id = ?', [id]) });
+});
+
+router.delete('/services/:id', (req, res) => {
+	const id = Number(req.params.id);
+	const existing = get('SELECT * FROM services WHERE id = ?', [id]);
+	if (!existing) return res.status(404).json({ error: 'Không tìm thấy dịch vụ.' });
+
+	const orderRef = get('SELECT COUNT(*) AS count FROM orders WHERE service_id = ?', [id]);
+	if (orderRef && orderRef.count > 0) {
+		run("UPDATE services SET is_active = 0, updated_at = datetime('now') WHERE id = ?", [id]);
+		return res.json({
+			archived: true,
+			message: 'Dịch vụ đã có lịch sử đơn hàng nên hệ thống tự động ẩn (tắt) thay vì xóa vĩnh viễn.',
+		});
+	}
+
+	run('DELETE FROM services WHERE id = ?', [id]);
+	return res.json({ archived: false, message: 'Đã xóa dịch vụ thành công!' });
 });
 
 router.post('/services/bulk-markup', (req, res) => {

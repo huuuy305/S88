@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Brand from '../../../layout/Brand/Brand';
 import Navigation, { NavigationLine, NavigationTitle } from '../../../layout/Navigation/Navigation';
 import User from '../../../layout/User/User';
-import { adminPagesMenu, dashboardPagesMenu, financeAndSupportMenu } from '../../../menu';
+import { dashboardPagesMenu, financeAndSupportMenu } from '../../../menu';
 import ThemeContext from '../../../contexts/themeContext';
 import AuthContext from '../../../contexts/authContext';
 import Aside, { AsideBody, AsideFoot, AsideHead } from '../../../layout/Aside/Aside';
@@ -69,12 +69,27 @@ const DefaultAside = () => {
 				{isAdmin && (
 					<>
 						<NavigationLine />
-						<nav aria-label='aside-admin'>
-							<ul className='navigation'>
-								<NavigationTitle>Quản trị Admin</NavigationTitle>
-							</ul>
+						<nav aria-label='aside-admin-portal-btn'>
+							<div className='navigation'>
+								<div
+									role='presentation'
+									className='navigation-item cursor-pointer'
+									onClick={() => navigate('/admin')}>
+									<span className='navigation-link navigation-link-pill bg-lo10-warning'>
+										<span className='navigation-link-info'>
+											<Icon
+												icon='AdminPanelSettings'
+												color='warning'
+												className='navigation-icon'
+											/>
+											<span className='navigation-text text-warning fw-bold'>
+												Vào Trang Admin riêng →
+											</span>
+										</span>
+									</span>
+								</div>
+							</div>
 						</nav>
-						<Navigation menu={adminPagesMenu} id='aside-admin-pages' />
 					</>
 				)}
 			</AsideBody>

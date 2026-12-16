@@ -1,6 +1,6 @@
 const express = require('express');
 const { all, get, run, execTransaction, getAllSettings } = require('../db');
-const { requireAuth, sanitizeUser, computeTierFromDeposited, TIER_CONFIG } = require('../middleware/auth');
+const { requireAuth, sanitizeUser, computeTierFromDeposited, getTierConfigMap } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -73,10 +73,11 @@ router.get('/summary', requireAuth, (req, res) => {
 		provider_mode: settings.provider_mode === 'live' && settings.provider_api_key ? 'live' : 'demo',
 	};
 
+	const tierMap = getTierConfigMap();
 	const tierOrder = ['member', 'ctv', 'agency', 'npp'];
 	const currentIdx = tierOrder.indexOf(req.user.tier);
 	const nextTierKey = currentIdx >= 0 && currentIdx < tierOrder.length - 1 ? tierOrder[currentIdx + 1] : null;
-	const nextTier = nextTierKey ? TIER_CONFIG[nextTierKey] : null;
+	const nextTier = nextTierKey ? tierMap[nextTierKey] : null;
 
 	return res.json({
 		user: sanitizeUser(req.user),
@@ -92,6 +93,9 @@ router.get('/summary', requireAuth, (req, res) => {
 		},
 		bank: {
 			...bankInfo,
+			deposit_notice:
+				settings.deposit_notice ||
+				'Nhập chính xác nội dung chuyển khoản để được cộng tiền nhanh nhất.\nSau khi chuyển khoản, bấm nút xác nhận để Admin duyệt tức thì.\nNếu quá 10 phút chưa thấy cộng tiền, gửi phiếu hỗ trợ kèm ảnh biên lai.',
 			default_qr_url: buildVietQrUrl({
 				bankId: bankInfo.bank_id,
 				accountNo: bankInfo.bank_account_no,
@@ -101,7 +105,7 @@ router.get('/summary', requireAuth, (req, res) => {
 			}),
 		},
 		next_tier: nextTier,
-		tiers: Object.values(TIER_CONFIG),
+		tiers: Object.values(tierMap),
 		recent_orders: recentOrders,
 		announcements,
 	});
