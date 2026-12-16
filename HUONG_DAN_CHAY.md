@@ -1,14 +1,15 @@
-# Hướng Dẫn Chạy Dự Án S88 Chỉ Bằng Terminal
+# Hướng Dẫn Chạy Dự Án S88 SMM Panel Chỉ Bằng Terminal
 
-Tài liệu này hướng dẫn toàn bộ quy trình tải, cài đặt, build và khởi chạy dự án **S88** (React + TypeScript Admin Dashboard) **chỉ sử dụng dòng lệnh (Terminal / PowerShell / CMD / Bash)**, không cần thao tác giao diện đồ họa.
+Tài liệu này hướng dẫn toàn bộ quy trình tải, cài đặt, build, khởi chạy và kết nối API nguồn `smm.baostar.net` cho dự án **S88 Fullstack** (React Facit + Node.js/Express + SQLite) **chỉ sử dụng dòng lệnh Terminal**, không cần thao tác giao diện đồ họa.
 
 ---
 
 ## 1. Kiểm tra & cài đặt môi trường (chỉ làm 1 lần đầu)
 
-Dự án yêu cầu **Node.js >= 16** (khuyến nghị **Node.js 20 LTS**) và **Git**.
+Dự án yêu cầu **Node.js >= 18** (khuyến nghị **Node.js 20 LTS**) và **Git**.
+*(Không cần cài MySQL, PostgreSQL hay Visual Studio Build Tools — dự án dùng SQLite WASM chạy trực tiếp trên mọi máy Windows/macOS/Linux).*
 
-Mở Terminal (Windows Terminal / PowerShell / CMD) và chạy lệnh kiểm tra:
+Mở Terminal (Windows Terminal / PowerShell / CMD) và kiểm tra:
 
 ```bash
 node -v
@@ -16,8 +17,7 @@ npm -v
 git --version
 ```
 
-- Nếu cả 3 lệnh đều in ra phiên bản (ví dụ `v20.20.2`, `10.8.2`, `git version ...`), bạn chuyển ngay sang **Bước 2**.
-- Nếu máy Windows chưa có Node.js hoặc Git, cài trực tiếp bằng lệnh terminal với `winget`:
+Nếu máy Windows chưa có Node.js hoặc Git, cài nhanh bằng lệnh `winget`:
 
 ```powershell
 winget install -e --id OpenJS.NodeJS.20 --accept-package-agreements --accept-source-agreements
@@ -39,8 +39,6 @@ cd S88
 
 ### Trường hợp B: Dự án đã có sẵn trên máy
 
-Di chuyển thẳng vào thư mục chứa file `package.json`:
-
 ```powershell
 cd E:\facit-free-main\facit-free-main
 ```
@@ -55,70 +53,70 @@ Chạy lệnh sau tại thư mục gốc dự án (chỉ cần chạy lần đ�
 npm install --legacy-peer-deps
 ```
 
-> **Lưu ý:** Tham số `--legacy-peer-deps` giúp npm bỏ qua xung đột phiên bản `peerDependencies` giữa một số thư viện UI cũ và React 18, đảm bảo cài đặt mượt mà không bị lỗi `ERESOLVE`.
-
 ---
 
-## 4. Chạy dự án bằng Terminal
+## 4. Khởi chạy dự án Fullstack bằng 1 lệnh Terminal
 
-Bạn có **2 chế độ chạy**:
-
-### Cách 1: Chạy chế độ Development (khuyên dùng khi phát triển / sửa code)
+### Cách 1: Chạy chế độ Development (tự khởi chạy cả Backend + Frontend)
 
 ```bash
 npm start
 ```
 
-- Server sẽ tự biên dịch và khởi chạy tại: **`http://localhost:3000`**
-- Tự động tải lại trang khi bạn chỉnh sửa mã nguồn.
-- Để **dừng server**: nhấn tổ hợp phím **`Ctrl + C`** trong terminal (nhấn `Y` rồi `Enter` nếu terminal hỏi xác nhận).
+Lệnh duy nhất này sẽ tự động chạy song song:
+- **Frontend (React Facit UI):** `http://localhost:3000`
+- **Backend API + SQLite + API V2:** `http://localhost:4000`
 
-#### Chạy ở cổng (Port) khác nếu cổng 3000 đã bị chiếm
+> Mở trình duyệt truy cập **`http://localhost:3000`**. Để dừng toàn bộ, nhấn **`Ctrl + C`** trong terminal.
 
-- **PowerShell (Windows):**
-  ```powershell
-  $env:PORT=3001; npm start
-  ```
-- **Command Prompt (CMD - Windows):**
-  ```cmd
-  set PORT=3001 && npm start
-  ```
-- **Linux / macOS / Git Bash:**
-  ```bash
-  PORT=3001 npm start
-  ```
+*(Nếu muốn chạy tách riêng từng phần trong 2 cửa sổ terminal: `npm run start:server` cho Backend cổng 4000 và `npm run start:client` cho Frontend cổng 3000).*
 
 ---
 
-### Cách 2: Build bản Production và chạy bản đã Build
-
-Dùng khi bạn muốn chạy bản tối ưu tốc độ như trên môi trường triển khai thực tế:
+### Cách 2: Build và chạy bản Production (1 cổng duy nhất)
 
 ```bash
 npm run build
-npx --yes serve -s build -l 3000
+npm run serve
 ```
 
-- Lệnh `npm run build` tạo ra thư mục `build/` đã được tối ưu và nén gọn.
-- Lệnh `npx --yes serve -s build -l 3000` khởi chạy web server tĩnh phục vụ thư mục `build/` tại **`http://localhost:3000`** mà không cần cài đặt thêm công cụ nào khác.
-- Nếu muốn dùng cổng khác (ví dụ 8080):
-  ```bash
-  npx --yes serve -s build -l 8080
-  ```
-- Để **dừng server**: nhấn **`Ctrl + C`**.
+- `npm run build` biên dịch giao diện React tối ưu vào thư mục `build/`.
+- `npm run serve` chạy máy chủ Node.js phục vụ **cả giao diện web lẫn API Backend** trên cùng một cổng **`http://localhost:4000`** (có thể đổi cổng bằng biến môi trường `PORT`, ví dụ trên PowerShell: `$env:PORT=8080; npm run serve`).
 
 ---
 
-## 5. Chạy nhanh ở những lần sau
+## 5. Tài khoản trải nghiệm có sẵn (tự khởi tạo lần đầu)
 
-Sau khi đã cài `node_modules` một lần, những lần sau mở máy bạn chỉ cần mở terminal và chạy **2 lệnh**:
+Khi chạy lần đầu, hệ thống tự động tạo database SQLite tại `server/data/s88.sqlite` kèm dữ liệu mẫu:
+
+| Vai trò | Tên đăng nhập | Mật khẩu | Ghi chú |
+| :--- | :--- | :--- | :--- |
+| **Quản trị viên (Admin)** | `admin` | `admin123` | Vào khu vực Admin (`/admin`) để cấu hình API Baostar, VietQR, duyệt nạp tiền, chỉnh bảng giá |
+| **Khách hàng Demo** | `demo` | `demo123` | Có sẵn số dư demo `585.000 đ` để trải nghiệm đặt đơn, đặt nhiều đơn, bảo hành, API V2 |
+
+> **Bảo mật:** Hãy đổi mật khẩu tài khoản `admin` trong mục **Tài khoản & Cấp bậc** trước khi đưa lên server chạy thật. Thư mục `server/data/` đã được thêm vào `.gitignore` nên dữ liệu SQLite và API Key của bạn sẽ **không bao giờ** bị đẩy nhầm lên GitHub.
+
+---
+
+## 6. Cách cắm API nguồn `smm.baostar.net` & Ngân hàng VietQR thật
+
+1. Đăng nhập tài khoản **`admin`** → vào mục **API Nguồn Baostar** (`/admin/provider`).
+2. Dán **API Key** lấy từ tài khoản `smm.baostar.net` của bạn vào ô **API Key nguồn Baostar**.
+3. Chọn **% Lợi nhuận cộng thêm** (ví dụ `25%`), cấu hình **Ngân hàng VietQR nhận tiền** (ngân hàng, số tài khoản, chủ tài khoản, cú pháp nạp `S88`).
+4. Bấm **Lưu toàn bộ cấu hình**.
+5. Bấm **Kiểm tra số dư nguồn** để xác nhận kết nối thành công → bấm **Đồng bộ dịch vụ Baostar** để kéo toàn bộ danh sách dịch vụ & tự động áp biên lợi nhuận.
+6. Khi sẵn sàng chạy đơn thật, chuyển **Chế độ vận hành đặt đơn** sang **Chế độ Live (Đặt đơn thật qua smm.baostar.net)** rồi bấm Lưu.
+
+---
+
+## 7. Chạy nhanh ở những lần sau
 
 ```powershell
 cd E:\facit-free-main\facit-free-main
 npm start
 ```
 
-Hoặc nếu cần kéo code mới nhất từ GitHub rồi chạy:
+Kéo phiên bản mới nhất từ GitHub rồi chạy:
 
 ```bash
 git pull origin main
@@ -128,52 +126,36 @@ npm start
 
 ---
 
-## 6. Các lệnh Terminal hữu ích khác
+## 8. Các lệnh Terminal hữu ích
 
 | Lệnh | Tác dụng |
 | :--- | :--- |
-| `npm start` | Chạy dự án ở chế độ Development (`http://localhost:3000`) |
-| `npm run build` | Build dự án ra thư mục `build/` (Production) |
-| `npx --yes serve -s build -l 3000` | Chạy thử bản build Production tại cổng 3000 |
-| `npm test` | Chạy bộ unit test (Jest) |
-| `npm run lint` | Kiểm tra lỗi quy chuẩn code (ESLint) |
-| `npm run lint:fix` | Tự động sửa lỗi ESLint trong `src/` |
-| `npm run lint:scss` | Kiểm tra quy chuẩn style SCSS (Stylelint) |
-| `npm run lint:fix-scss` | Tự động sửa lỗi SCSS |
+| `npm start` | Chạy đồng thời Backend (4000) + Frontend (3000) ở chế độ Development |
+| `npm run start:server` | Chỉ chạy Backend Node.js + SQLite tại cổng `4000` |
+| `npm run start:client` | Chỉ chạy Frontend React tại cổng `3000` |
+| `npm run build` | Build bản Frontend Production tối ưu vào thư mục `build/` |
+| `npm run serve` | Chạy bản Fullstack Production (API + Web) tại `http://localhost:4000` |
+| `npm run lint` | Kiểm tra quy chuẩn mã nguồn (ESLint) |
 
 ---
 
-## 7. Xử lý nhanh các lỗi thường gặp trên Terminal
+## 9. Xử lý nhanh lỗi thường gặp trên Windows Terminal
 
-### Lỗi 1: PowerShell báo `running scripts is disabled on this system` khi gõ `npm`
-Chạy lệnh sau trên PowerShell để cho phép chạy script của người dùng hiện tại:
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
-```
-
-### Lỗi 2: Terminal báo `'node' is not recognized` dù vừa cài Node.js
-- Đóng hoàn toàn cửa sổ terminal cũ và mở lại cửa sổ mới.
-- Nếu vẫn chưa nhận trên phiên PowerShell hiện tại, nạp lại PATH tạm thời:
+- **PowerShell báo lỗi `running scripts is disabled`:**
+  ```powershell
+  Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+  ```
+- **Terminal báo `'node' is not recognized` sau khi vừa cài:** Đóng và mở lại cửa sổ terminal mới, hoặc chạy:
   ```powershell
   $env:PATH = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
   ```
-
-### Lỗi 3: Cổng 3000 đang được tiến trình khác sử dụng (`Something is already running on port 3000`)
-- Nhấn `Y` nếu CRA hỏi chuyển sang cổng khác, hoặc chạy trực tiếp trên cổng 3001:
-  ```powershell
-  $env:PORT=3001; npm start
-  ```
-- Hoặc kiểm tra tiến trình đang chiếm cổng 3000 trên Windows PowerShell:
+- **Trùng cổng `3000` hoặc `4000`:** Kiểm tra và tắt tiến trình đang chiếm cổng:
   ```powershell
   netstat -ano | findstr :3000
-  ```
-  Sau đó tắt tiến trình theo PID (thay `<PID>` bằng số ở cột cuối):
-  ```powershell
   taskkill /PID <PID> /F
   ```
-
-### Lỗi 4: Lỗi `ERESOLVE unable to resolve dependency tree` khi chạy `npm install`
-Luôn thêm cờ `--legacy-peer-deps`:
-```bash
-npm install --legacy-peer-deps
-```
+- **Reset toàn bộ database về mặc định ban đầu:** Dừng server (`Ctrl + C`) rồi xóa thư mục `server/data`:
+  ```powershell
+  Remove-Item -Recurse -Force server\data
+  npm start
+  ```

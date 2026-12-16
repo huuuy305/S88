@@ -459,4 +459,9 @@ $RECYCLE.BIN/
 # and uncomment the following lines
 # .pnp.*
 
+# S88 runtime database and local secrets
+server/data/
+*.sqlite
+*.sqlite.*
+
 # End of https://www.toptal.com/developers/gitignore/api/storybookjs,windows,macos,webstorm+all,visualstudiocode,openframeworks+visualstudio,intellij+all,git,yarn,node

@@ -1,23 +1,19 @@
-import React, { ReactNode, useContext, useState } from 'react';
-import classNames from 'classnames';
-import { useTranslation } from 'react-i18next';
+import React, { useContext } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Brand from '../../../layout/Brand/Brand';
-import Navigation, { NavigationLine } from '../../../layout/Navigation/Navigation';
+import Navigation, { NavigationLine, NavigationTitle } from '../../../layout/Navigation/Navigation';
 import User from '../../../layout/User/User';
-import { dashboardPagesMenu, demoPagesMenu, pageLayoutTypesPagesMenu } from '../../../menu';
+import { adminPagesMenu, dashboardPagesMenu, financeAndSupportMenu } from '../../../menu';
 import ThemeContext from '../../../contexts/themeContext';
-import Icon from '../../../components/icon/Icon';
+import AuthContext from '../../../contexts/authContext';
 import Aside, { AsideBody, AsideFoot, AsideHead } from '../../../layout/Aside/Aside';
-import Popovers from '../../../components/bootstrap/Popovers';
+import Icon from '../../../components/icon/Icon';
+import { formatVnd } from '../../../services/api';
 
 const DefaultAside = () => {
 	const { asideStatus, setAsideStatus } = useContext(ThemeContext);
-
-	const [doc, setDoc] = useState(
-		localStorage.getItem('facit_asideDocStatus') === 'true' || false,
-	);
-
-	const { t } = useTranslation(['translation', 'menu']);
+	const { currentUser, isAdmin } = useContext(AuthContext);
+	const navigate = useNavigate();
 
 	return (
 		<Aside>
@@ -25,71 +21,74 @@ const DefaultAside = () => {
 				<Brand asideStatus={asideStatus} setAsideStatus={setAsideStatus} />
 			</AsideHead>
 			<AsideBody>
+				{asideStatus && currentUser && (
+					<div className='px-3 mb-3'>
+						<div
+							role='presentation'
+							onClick={() => navigate('/deposit')}
+							className='p-3 rounded-3 cursor-pointer'
+							style={{
+								background:
+									'linear-gradient(135deg, rgba(108,93,211,0.22) 0%, rgba(70,188,170,0.18) 100%)',
+								border: '1px solid rgba(108,93,211,0.3)',
+							}}>
+							<div className='d-flex align-items-center justify-content-between mb-1'>
+								<span className='small text-white-50 fw-semibold'>
+									Số dư khả dụng
+								</span>
+								<span className='badge bg-success bg-opacity-75 rounded-pill'>
+									{currentUser.tier_label}
+								</span>
+							</div>
+							<div className='fs-5 fw-bold text-white'>
+								{formatVnd(currentUser.balance)}
+							</div>
+							<div className='small text-info mt-1 d-flex align-items-center'>
+								<Icon icon='AccountBalanceWallet' size='sm' className='me-1' />
+								<span>Nạp tiền VietQR ngay</span>
+							</div>
+						</div>
+					</div>
+				)}
+
+				<nav aria-label='aside-services'>
+					<ul className='navigation'>
+						<NavigationTitle>Dịch vụ MXH</NavigationTitle>
+					</ul>
+				</nav>
 				<Navigation menu={dashboardPagesMenu} id='aside-dashboard' />
 				<NavigationLine />
-				{!doc && (
+
+				<nav aria-label='aside-wallet'>
+					<ul className='navigation'>
+						<NavigationTitle>Ví tiền & Hỗ trợ</NavigationTitle>
+					</ul>
+				</nav>
+				<Navigation menu={financeAndSupportMenu} id='aside-finance' />
+
+				{isAdmin && (
 					<>
-						<Navigation menu={demoPagesMenu} id='aside-demo-pages' />
 						<NavigationLine />
-						<Navigation menu={pageLayoutTypesPagesMenu} id='aside-menu' />
-						<NavigationLine />
-						<nav>
-							<div className='navigation'>
-								<div className='navigation-item'>
-									<span className='navigation-link navigation-link-pill'>
-										<span className='navigation-link-info'>
-											<span className='navigation-text'>
-												<Popovers
-													title='Aside.tsx'
-													desc={
-														<code>
-															src/pages/_layout/_asides/DefaultAside.tsx
-														</code>
-													}>
-													Aside
-												</Popovers>
-												<code className='ps-3'>DefaultAside.tsx</code>
-											</span>
-										</span>
-									</span>
-								</div>
-							</div>
+						<nav aria-label='aside-admin'>
+							<ul className='navigation'>
+								<NavigationTitle>Quản trị Admin</NavigationTitle>
+							</ul>
 						</nav>
+						<Navigation menu={adminPagesMenu} id='aside-admin-pages' />
 					</>
 				)}
-				{asideStatus && doc && <div className='p-4'>Documentation</div>}
 			</AsideBody>
 			<AsideFoot>
-				<nav aria-label='aside-bottom-menu'>
+				<nav aria-label='aside-landing-link'>
 					<div className='navigation'>
 						<div
 							role='presentation'
 							className='navigation-item cursor-pointer'
-							onClick={() => {
-								localStorage.setItem('facit_asideDocStatus', String(!doc));
-								setDoc(!doc);
-							}}
-							data-tour='documentation'>
+							onClick={() => navigate('/landing')}>
 							<span className='navigation-link navigation-link-pill'>
 								<span className='navigation-link-info'>
-									<Icon
-										icon={doc ? 'ToggleOn' : 'ToggleOff'}
-										color={doc ? 'success' : undefined}
-										className='navigation-icon'
-									/>
-									<span className='navigation-text'>
-										{t('menu:Documentation') as ReactNode}
-									</span>
-								</span>
-								<span className='navigation-link-extra'>
-									<Icon
-										icon='Circle'
-										className={classNames(
-											'navigation-notification',
-											'text-success',
-											'animate__animated animate__heartBeat animate__infinite animate__slower',
-										)}
-									/>
+									<Icon icon='Home' color='info' className='navigation-icon' />
+									<span className='navigation-text'>Xem Trang giới thiệu</span>
 								</span>
 							</span>
 						</div>

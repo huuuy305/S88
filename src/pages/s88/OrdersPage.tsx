@@ -1,0 +1,386 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import PageWrapper from '../../layout/PageWrapper/PageWrapper';
+import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
+import Page from '../../layout/Page/Page';
+import Card, { CardBody, CardHeader, CardLabel, CardTitle } from '../../components/bootstrap/Card';
+import Button from '../../components/bootstrap/Button';
+import Icon from '../../components/icon/Icon';
+import Input from '../../components/bootstrap/forms/Input';
+import Spinner from '../../components/bootstrap/Spinner';
+import showNotification from '../../components/extras/showNotification';
+import {
+	apiRequest,
+	copyTextToClipboard,
+	formatDateTime,
+	formatNumber,
+	formatVnd,
+	getOrderStatusMeta,
+	getPlatformMeta,
+	ISmmOrder,
+} from '../../services/api';
+
+const STATUS_TABS = [
+	{ key: 'all', label: 'Tất cả' },
+	{ key: 'Pending', label: 'Chờ xử lý' },
+	{ key: 'Processing', label: 'Đang xử lý' },
+	{ key: 'In progress', label: 'Đang chạy' },
+	{ key: 'Completed', label: 'Hoàn thành' },
+	{ key: 'Partial', label: 'Hoàn 1 phần' },
+	{ key: 'Canceled', label: 'Đã hủy' },
+];
+
+const OrdersPage = () => {
+	const navigate = useNavigate();
+	const [orders, setOrders] = useState<ISmmOrder[]>([]);
+	const [loading, setLoading] = useState<boolean>(true);
+	const [syncingAll, setSyncingAll] = useState<boolean>(false);
+	const [busyOrderId, setBusyOrderId] = useState<number | null>(null);
+
+	const [statusFilter, setStatusFilter] = useState<string>('all');
+	const [search, setSearch] = useState<string>('');
+
+	const loadOrders = useCallback(async () => {
+		setLoading(true);
+		try {
+			const params = new URLSearchParams();
+			if (statusFilter !== 'all') params.set('status', statusFilter);
+			if (search.trim()) params.set('q', search.trim());
+			const res = await apiRequest<{ orders: ISmmOrder[] }>(
+				`/api/orders?${params.toString()}`,
+			);
+			setOrders(res.orders || []);
+		} catch (err: any) {
+			showNotification('Lỗi tải đơn hàng', err.message, 'danger');
+		} finally {
+			setLoading(false);
+		}
+	}, [statusFilter, search]);
+
+	useEffect(() => {
+		loadOrders();
+	}, [loadOrders]);
+
+	const handleSyncAll = async () => {
+		setSyncingAll(true);
+		try {
+			const res = await apiRequest<{ updated_count: number }>('/api/orders/sync-mine', {
+				method: 'POST',
+			});
+			showNotification(
+				'Đã đồng bộ trạng thái',
+				`Cập nhật tiến độ cho ${res.updated_count} đơn đang chạy.`,
+				'info',
+			);
+			await loadOrders();
+		} catch (err: any) {
+			showNotification('Lỗi đồng bộ', err.message, 'danger');
+		} finally {
+			setSyncingAll(false);
+		}
+	};
+
+	const handleSyncOne = async (orderId: number) => {
+		setBusyOrderId(orderId);
+		try {
+			const res = await apiRequest<{ order: ISmmOrder }>(`/api/orders/${orderId}/sync`, {
+				method: 'POST',
+			});
+			setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
+			showNotification(
+				'Đã cập nhật đơn',
+				`Đơn #${orderId}: ${getOrderStatusMeta(res.order.status).label}`,
+				'info',
+			);
+		} catch (err: any) {
+			showNotification('Lỗi cập nhật đơn', err.message, 'danger');
+		} finally {
+			setBusyOrderId(null);
+		}
+	};
+
+	const handleRefill = async (orderId: number) => {
+		setBusyOrderId(orderId);
+		try {
+			const res = await apiRequest<{ order: ISmmOrder; message: string }>(
+				`/api/orders/${orderId}/refill`,
+				{ method: 'POST' },
+			);
+			setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
+			showNotification('Bảo hành thành công', res.message, 'success');
+		} catch (err: any) {
+			showNotification('Không thể bảo hành', err.message, 'danger');
+		} finally {
+			setBusyOrderId(null);
+		}
+	};
+
+	return (
+		<PageWrapper title='Lịch sử đơn hàng'>
+			<SubHeader>
+				<SubHeaderLeft>
+					<Icon icon='ReceiptLong' size='2x' color='primary' className='me-2' />
+					<div>
+						<div className='fw-bold fs-5'>Lịch sử & Theo dõi đơn hàng</div>
+						<div className='small text-muted'>
+							Theo dõi tiến độ Start count / Remains và bấm Bảo hành (Refill) trực
+							tiếp
+						</div>
+					</div>
+				</SubHeaderLeft>
+				<SubHeaderRight>
+					<Button
+						color='info'
+						isLight
+						icon='Refresh'
+						isDisable={syncingAll}
+						onClick={handleSyncAll}>
+						{syncingAll && <Spinner isSmall inButton isGrow />}
+						Đồng bộ tiến độ
+					</Button>
+					<Button
+						color='primary'
+						icon='AddShoppingCart'
+						onClick={() => navigate('/new-order')}>
+						Tạo đơn mới
+					</Button>
+				</SubHeaderRight>
+			</SubHeader>
+
+			<Page>
+				<Card className='border-0 shadow-sm'>
+					<CardHeader borderSize={1}>
+						<CardLabel icon='FilterList' iconColor='primary'>
+							<CardTitle>Danh sách đơn hàng ({orders.length})</CardTitle>
+						</CardLabel>
+						<div style={{ minWidth: 260 }}>
+							<Input
+								placeholder='Tìm mã đơn, link, tên dịch vụ...'
+								value={search}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setSearch(e.target.value)
+								}
+							/>
+						</div>
+					</CardHeader>
+					<CardBody>
+						<div className='d-flex flex-wrap gap-2 mb-4'>
+							{STATUS_TABS.map((tab) => (
+								<Button
+									key={tab.key}
+									size='sm'
+									color={statusFilter === tab.key ? 'primary' : 'light'}
+									isLight={statusFilter !== tab.key}
+									onClick={() => setStatusFilter(tab.key)}>
+									{tab.label}
+								</Button>
+							))}
+						</div>
+
+						{loading ? (
+							<div className='text-center py-5'>
+								<Spinner color='primary' />
+							</div>
+						) : (
+							<div className='table-responsive'>
+								<table className='table table-modern table-hover align-middle'>
+									<thead>
+										<tr>
+											<th>Mã đơn</th>
+											<th>Dịch vụ & Link</th>
+											<th>Tiến độ</th>
+											<th>Thành tiền</th>
+											<th>Trạng thái</th>
+											<th>Thời gian</th>
+											<th className='text-end'>Thao tác</th>
+										</tr>
+									</thead>
+									<tbody>
+										{orders.length === 0 ? (
+											<tr>
+												<td
+													colSpan={7}
+													className='text-center py-5 text-muted'>
+													Chưa có đơn hàng nào khớp bộ lọc.
+												</td>
+											</tr>
+										) : (
+											orders.map((o) => {
+												const pm = getPlatformMeta(o.platform);
+												const sm = getOrderStatusMeta(o.status);
+												const delivered = Math.max(
+													0,
+													o.quantity - o.remains,
+												);
+												const pct =
+													o.status === 'Completed'
+														? 100
+														: o.quantity > 0
+														? Math.min(
+																100,
+																Math.round(
+																	(delivered / o.quantity) * 100,
+																),
+														  )
+														: 0;
+												const canRefill =
+													Boolean(o.refill_available) &&
+													['Completed', 'Partial'].includes(o.status);
+
+												return (
+													<tr key={o.id}>
+														<td>
+															<div
+																role='presentation'
+																className='fw-bold cursor-pointer'
+																title='Bấm để sao chép mã đơn'
+																onClick={async () => {
+																	await copyTextToClipboard(
+																		String(o.id),
+																	);
+																	showNotification(
+																		'Đã sao chép',
+																		`Mã đơn #${o.id}`,
+																		'info',
+																	);
+																}}>
+																#{o.id}
+															</div>
+															{o.provider_order_id && (
+																<div className='small text-muted'>
+																	{o.provider_order_id}
+																</div>
+															)}
+														</td>
+														<td>
+															<div className='d-flex align-items-center gap-2 mb-1'>
+																<Icon
+																	icon={pm.icon}
+																	color={pm.color}
+																/>
+																<span className='fw-semibold small'>
+																	{o.service_name}
+																</span>
+															</div>
+															<div className='d-flex align-items-center gap-2'>
+																<span
+																	className='small text-muted text-truncate d-inline-block'
+																	style={{ maxWidth: 260 }}
+																	title={o.link}>
+																	{o.link}
+																</span>
+																<Button
+																	size='sm'
+																	color='light'
+																	icon='ContentCopy'
+																	onClick={async () => {
+																		await copyTextToClipboard(
+																			o.link,
+																		);
+																		showNotification(
+																			'Đã sao chép link',
+																			o.link,
+																			'info',
+																		);
+																	}}
+																/>
+															</div>
+														</td>
+														<td style={{ minWidth: 165 }}>
+															<div className='d-flex justify-content-between small mb-1'>
+																<span>
+																	SL:{' '}
+																	<strong>
+																		{formatNumber(o.quantity)}
+																	</strong>
+																</span>
+																<span className='text-muted'>
+																	{pct}%
+																</span>
+															</div>
+															<div
+																className='progress'
+																style={{ height: 6 }}>
+																<div
+																	className={`progress-bar bg-${sm.color}`}
+																	style={{ width: `${pct}%` }}
+																/>
+															</div>
+															<div className='small text-muted mt-1'>
+																Bắt đầu:{' '}
+																{formatNumber(o.start_count)} • Còn
+																lại: {formatNumber(o.remains)}
+															</div>
+														</td>
+														<td className='fw-bold text-primary'>
+															{formatVnd(o.charge)}
+														</td>
+														<td>
+															<span
+																className={`badge bg-l10-${sm.color} text-${sm.color} px-3 py-2`}>
+																{sm.label}
+															</span>
+															{o.refill_id && (
+																<div className='small text-success mt-1'>
+																	BH:{' '}
+																	{o.refill_status || 'Đã gửi'} (
+																	{o.refill_id})
+																</div>
+															)}
+														</td>
+														<td className='small text-muted'>
+															{formatDateTime(o.created_at)}
+														</td>
+														<td className='text-end'>
+															<div className='d-flex justify-content-end gap-1'>
+																{![
+																	'Completed',
+																	'Canceled',
+																].includes(o.status) && (
+																	<Button
+																		size='sm'
+																		color='info'
+																		isLight
+																		icon='Sync'
+																		isDisable={
+																			busyOrderId === o.id
+																		}
+																		onClick={() =>
+																			handleSyncOne(o.id)
+																		}>
+																		Cập nhật
+																	</Button>
+																)}
+																{canRefill && (
+																	<Button
+																		size='sm'
+																		color='success'
+																		isLight
+																		icon='Verified'
+																		isDisable={
+																			busyOrderId === o.id
+																		}
+																		onClick={() =>
+																			handleRefill(o.id)
+																		}>
+																		Bảo hành
+																	</Button>
+																)}
+															</div>
+														</td>
+													</tr>
+												);
+											})
+										)}
+									</tbody>
+								</table>
+							</div>
+						)}
+					</CardBody>
+				</Card>
+			</Page>
+		</PageWrapper>
+	);
+};
+
+export default OrdersPage;

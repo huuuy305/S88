@@ -1,60 +1,53 @@
-# S88
+# S88 — Hệ Thống Dịch Vụ Tăng Tương Tác Mạng Xã Hội (SMM Panel Fullstack)
 
-Dự án **S88** — ứng dụng Web Admin Dashboard xây dựng bằng **React 18**, **TypeScript**, **Bootstrap 5** và **SCSS** (dựa trên nền tảng Facit v4.1.1).
+**S88** là nền tảng Web **SMM Panel Fullstack** được xây dựng trên giao diện hiện đại **Facit (React 18 + TypeScript + Bootstrap 5 + ApexCharts)** kết hợp **Backend Node.js + Express + SQLite**, tích hợp sẵn chuẩn **SMM API V2 (`https://smm.baostar.net/api/v2`)** và **Nạp tiền tự động VietQR**.
 
-> Xem bản hướng dẫn chi tiết đầy đủ tại: [HUONG_DAN_CHAY.md](./HUONG_DAN_CHAY.md)
+> Xem hướng dẫn vận hành chi tiết chỉ bằng Terminal tại: [HUONG_DAN_CHAY.md](./HUONG_DAN_CHAY.md)
+
+---
+
+## Tính năng nổi bật
+
+- **Trang giới thiệu (Landing Page) & Bảng giá công khai:** Hiển thị đầy đủ nền tảng (Facebook, TikTok, Instagram, YouTube, Telegram, Shopee, Threads, X/Twitter), công cụ ước tính chi phí nhanh và bảng giá tìm kiếm/lọc theo bảo hành.
+- **Khu vực Khách hàng:**
+  - Tổng quan KPI (Số dư, Tổng nạp, Chi tiêu, Biểu đồ 7 ngày, Tiến độ nâng cấp bậc, Thông báo hệ thống).
+  - Tạo đơn mới trực quan & Đặt nhiều đơn hàng loạt (`Mass Order`: `service_id | link | quantity`).
+  - Lịch sử đơn hàng chi tiết (`Start count`, `Remains`, thanh tiến độ, nút **Đồng bộ tiến độ** & **Bảo hành Refill** 1 chạm).
+  - Nạp tiền Ngân hàng qua **VietQR tự sinh mã QR động** theo số tiền & nội dung chuyển khoản riêng + Sổ cái biến động số dư.
+  - Hệ thống **Phiếu hỗ trợ / Bảo hành (Tickets)** dạng hội thoại trực tiếp.
+  - **Tài liệu API V2 (`/api/v2`)** chuẩn Baostar dành cho đại lý/web con kèm công cụ test JSON trực tiếp.
+- **Khu vực Quản trị (Admin):**
+  - Thống kê doanh thu, giá vốn, lợi nhuận ước tính, duyệt nhanh phiếu nạp VietQR.
+  - Cấu hình **API Nguồn `smm.baostar.net/api/v2`** (chế độ Demo/Live, kiểm tra số dư nguồn, đồng bộ danh sách dịch vụ tự động & áp % lợi nhuận cộng thêm).
+  - Quản lý Dịch vụ/Bảng giá, Đơn hàng toàn hệ thống, Thành viên (cộng/trừ tiền, đổi cấp bậc) và Thông báo hệ thống.
 
 ---
 
 ## Chạy nhanh chỉ bằng Terminal
 
-### 1. Yêu cầu
-- **Node.js >= 16** (khuyến nghị **Node.js 20 LTS**)
-- **Git**
-
-Kiểm tra nhanh trong terminal:
-```bash
-node -v
-npm -v
-git --version
-```
-
-### 2. Clone & cài đặt thư viện
+### 1. Clone & cài đặt (yêu cầu Node.js >= 18)
 ```bash
 git clone https://github.com/huuuy305/S88.git
 cd S88
 npm install --legacy-peer-deps
 ```
 
-### 3. Khởi chạy chế độ Development
+### 2. Chạy chế độ Development (1 lệnh duy nhất cho cả Backend & Frontend)
 ```bash
 npm start
 ```
-Truy cập ứng dụng tại: **http://localhost:3000** (nhấn `Ctrl + C` để dừng).
+- Giao diện Web: **http://localhost:3000**
+- API Backend: **http://localhost:4000**
 
-### 4. Build & chạy bản Production bằng Terminal
+### 3. Build & chạy bản Production (1 cổng duy nhất)
 ```bash
 npm run build
-npx --yes serve -s build -l 3000
+npm run serve
 ```
+Truy cập ứng dụng tại: **http://localhost:4000**
 
 ---
 
-## Các lệnh Terminal thường dùng
-
-- `npm start` — Chạy chế độ phát triển (hot-reload) tại cổng `3000`.
-- `npm run build` — Build bản production tối ưu vào thư mục `build/`.
-- `npx --yes serve -s build -l 3000` — Chạy web server tĩnh phục vụ thư mục `build/`.
-- `npm test` — Chạy kiểm thử (Jest).
-- `npm run lint` — Kiểm tra ESLint.
-- `npm run lint:scss` — Kiểm tra Stylelint cho SCSS.
-
----
-
-## Ghi chú cấu trúc dự án
-
-Các thư mục và file quan trọng cần giữ để dự án chạy ổn định:
-- `public/` — Tài nguyên tĩnh và `index.html`.
-- `src/` — Toàn bộ mã nguồn React / TypeScript / SCSS.
-- `.env`, `.env.development`, `.env.production` — Biến môi trường cấu hình giao diện và ứng dụng.
-- `package.json`, `tsconfig.json`, `.svgrrc` — Cấu hình dự án và TypeScript.
+## Tài khoản Demo mặc định
+- **Admin:** `admin` / `admin123`
+- **Khách hàng:** `demo` / `demo123`

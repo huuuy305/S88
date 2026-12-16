@@ -1,6 +1,5 @@
-import React, { useState, useContext, ReactNode } from 'react';
+import React, { useState, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import classNames from 'classnames';
 import { demoPagesMenu } from '../../menu';
 import useDarkMode from '../../hooks/useDarkMode';
@@ -9,18 +8,22 @@ import { NavigationLine } from '../Navigation/Navigation';
 import Icon from '../../components/icon/Icon';
 import useNavigationItemHandle from '../../hooks/useNavigationItemHandle';
 import AuthContext from '../../contexts/authContext';
-import Popovers from '../../components/bootstrap/Popovers';
 
 const User = () => {
-	const { userData, setUser } = useContext(AuthContext);
-
+	const { currentUser, logout } = useContext(AuthContext);
 	const navigate = useNavigate();
 	const handleItem = useNavigationItemHandle();
 	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
-
 	const [collapseStatus, setCollapseStatus] = useState<boolean>(false);
 
-	const { t } = useTranslation(['translation', 'menu']);
+	if (!currentUser) return null;
+
+	const initials = (currentUser.full_name || currentUser.username || 'S8')
+		.split(' ')
+		.filter(Boolean)
+		.slice(-2)
+		.map((part) => part[0]?.toUpperCase())
+		.join('');
 
 	return (
 		<>
@@ -29,26 +32,22 @@ const User = () => {
 				role='presentation'
 				onClick={() => setCollapseStatus(!collapseStatus)}>
 				<div className='user-avatar'>
-					<img
-						srcSet={userData?.srcSet}
-						src={userData?.src}
-						alt='Avatar'
-						width={128}
-						height={128}
-					/>
+					<div
+						className='d-flex align-items-center justify-content-center rounded-circle fw-bold text-white'
+						style={{
+							width: 42,
+							height: 42,
+							background: 'linear-gradient(135deg, #6c5dd3 0%, #4d69fa 100%)',
+							fontSize: '0.95rem',
+						}}>
+						{initials}
+					</div>
 				</div>
 				<div className='user-info'>
-					<div className='user-name'>
-						<Popovers title='User.tsx' desc={<code>src/layout/User/User.tsx</code>}>
-							{`${userData?.name} ${userData?.surname}`}
-						</Popovers>
-						<code className='ps-2'>User.tsx</code>
-					</div>
+					<div className='user-name'>{currentUser.full_name || currentUser.username}</div>
 					<div className='user-sub-title'>
-						<Popovers title='User.tsx' desc={<code>src/layout/User/User.tsx</code>}>
-							User
-						</Popovers>
-						<code className='ps-2'>User.tsx</code>
+						@{currentUser.username} •{' '}
+						{currentUser.role === 'admin' ? 'Admin' : currentUser.tier_label}
 					</div>
 				</div>
 			</div>
@@ -59,19 +58,14 @@ const User = () => {
 						<div
 							role='presentation'
 							className='navigation-item cursor-pointer'
-							onClick={() =>
-								navigate(
-									`/`,
-									// @ts-ignore
-									handleItem(),
-								)
-							}>
+							onClick={() => {
+								navigate('/profile');
+								handleItem();
+							}}>
 							<span className='navigation-link navigation-link-pill'>
 								<span className='navigation-link-info'>
-									<Icon icon='AccountBox' className='navigation-icon' />
-									<span className='navigation-text'>
-										{t('menu:Profile') as ReactNode}
-									</span>
+									<Icon icon='ManageAccounts' className='navigation-icon' />
+									<span className='navigation-text'>Tài khoản & Cấp bậc</span>
 								</span>
 							</span>
 						</div>
@@ -91,8 +85,8 @@ const User = () => {
 									/>
 									<span className='navigation-text'>
 										{darkModeStatus
-											? (t('menu:DarkMode') as ReactNode)
-											: (t('menu:LightMode') as ReactNode)}
+											? 'Chế độ tối (Dark)'
+											: 'Chế độ sáng (Light)'}
 									</span>
 								</span>
 							</span>
@@ -106,17 +100,17 @@ const User = () => {
 							role='presentation'
 							className='navigation-item cursor-pointer'
 							onClick={() => {
-								if (setUser) {
-									setUser('');
-								}
-								navigate(`../${demoPagesMenu.login.path}`);
+								logout();
+								navigate(`/${demoPagesMenu.login.path}`);
 							}}>
 							<span className='navigation-link navigation-link-pill'>
 								<span className='navigation-link-info'>
-									<Icon icon='Logout' className='navigation-icon' />
-									<span className='navigation-text'>
-										{t('menu:Logout') as ReactNode}
-									</span>
+									<Icon
+										icon='Logout'
+										color='danger'
+										className='navigation-icon'
+									/>
+									<span className='navigation-text'>Đăng xuất</span>
 								</span>
 							</span>
 						</div>

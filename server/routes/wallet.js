@@ -1,0 +1,209 @@
+const express = require('express');
+const { all, get, run, execTransaction, getAllSettings } = require('../db');
+const { requireAuth, sanitizeUser, computeTierFromDeposited, TIER_CONFIG } = require('../middleware/auth');
+
+const router = express.Router();
+
+function buildVietQrUrl({ bankId, accountNo, accountName, amount, transferCode }) {
+	const params = new URLSearchParams();
+	if (amount && Number(amount) > 0) params.set('amount', String(Math.round(Number(amount))));
+	if (transferCode) params.set('addInfo', transferCode);
+	if (accountName) params.set('accountName', accountName);
+	return `https://img.vietqr.io/image/${encodeURIComponent(bankId)}-${encodeURIComponent(
+		accountNo,
+	)}-compact2.png?${params.toString()}`;
+}
+
+router.get('/summary', requireAuth, (req, res) => {
+	const settings = getAllSettings();
+	const prefix = (settings.deposit_prefix || 'S88').trim().toUpperCase();
+	const transferCode = `${prefix} ${req.user.username.toUpperCase()}`;
+
+	const orderStats = get(
+		`SELECT
+			COUNT(*) AS total_orders,
+			SUM(CASE WHEN status IN ('Pending', 'Processing', 'In progress') THEN 1 ELSE 0 END) AS active_orders,
+			SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) AS completed_orders
+		 FROM orders WHERE user_id = ?`,
+		[req.user.id],
+	);
+
+	// 7-day daily spending series for dashboard ApexChart
+	const dailyRows = all(
+		`SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS orders, SUM(charge) AS spent
+		 FROM orders
+		 WHERE user_id = ? AND created_at >= datetime('now', '-6 days')
+		 GROUP BY substr(created_at, 1, 10)
+		 ORDER BY day ASC`,
+		[req.user.id],
+	);
+
+	const days = [];
+	const spentSeries = [];
+	const orderSeries = [];
+	const rowMap = {};
+	dailyRows.forEach((r) => {
+		rowMap[r.day] = r;
+	});
+	for (let i = 6; i >= 0; i -= 1) {
+		const d = new Date(Date.now() - i * 86400000);
+		const iso = d.toISOString().slice(0, 10);
+		const label = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+		days.push(label);
+		spentSeries.push(Math.round(Number(rowMap[iso]?.spent || 0)));
+		orderSeries.push(Number(rowMap[iso]?.orders || 0));
+	}
+
+	const recentOrders = all(
+		'SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 6',
+		[req.user.id],
+	);
+	const announcements = all(
+		'SELECT * FROM announcements ORDER BY is_pinned DESC, id DESC LIMIT 6',
+	);
+
+	const bankInfo = {
+		bank_id: settings.bank_id || 'MB',
+		bank_name: settings.bank_name || 'MB Bank (Quân Đội)',
+		bank_account_no: settings.bank_account_no || '0988888888',
+		bank_account_name: settings.bank_account_name || 'NGUYEN QUANG HUY',
+		transfer_code: transferCode,
+		bonus_percent: Number(settings.deposit_bonus_percent || 0),
+		min_amount: Number(settings.deposit_min_amount || 20000),
+		provider_mode: settings.provider_mode === 'live' && settings.provider_api_key ? 'live' : 'demo',
+	};
+
+	const tierOrder = ['member', 'ctv', 'agency', 'npp'];
+	const currentIdx = tierOrder.indexOf(req.user.tier);
+	const nextTierKey = currentIdx >= 0 && currentIdx < tierOrder.length - 1 ? tierOrder[currentIdx + 1] : null;
+	const nextTier = nextTierKey ? TIER_CONFIG[nextTierKey] : null;
+
+	return res.json({
+		user: sanitizeUser(req.user),
+		order_stats: {
+			total_orders: Number(orderStats?.total_orders || 0),
+			active_orders: Number(orderStats?.active_orders || 0),
+			completed_orders: Number(orderStats?.completed_orders || 0),
+		},
+		chart: {
+			categories: days,
+			spent: spentSeries,
+			orders: orderSeries,
+		},
+		bank: {
+			...bankInfo,
+			default_qr_url: buildVietQrUrl({
+				bankId: bankInfo.bank_id,
+				accountNo: bankInfo.bank_account_no,
+				accountName: bankInfo.bank_account_name,
+				amount: 100000,
+				transferCode,
+			}),
+		},
+		next_tier: nextTier,
+		tiers: Object.values(TIER_CONFIG),
+		recent_orders: recentOrders,
+		announcements,
+	});
+});
+
+router.get('/deposits', requireAuth, (req, res) => {
+	const deposits = all('SELECT * FROM deposits WHERE user_id = ? ORDER BY id DESC LIMIT 100', [
+		req.user.id,
+	]);
+	return res.json({ deposits });
+});
+
+router.post('/deposits', requireAuth, (req, res) => {
+	try {
+		const settings = getAllSettings();
+		const amount = Math.round(Number(req.body.amount || 0));
+		const minAmount = Number(settings.deposit_min_amount || 20000);
+		if (!Number.isFinite(amount) || amount < minAmount) {
+			return res.status(400).json({
+				error: `Số tiền nạp tối thiểu là ${minAmount.toLocaleString('vi-VN')} đ.`,
+			});
+		}
+
+		const bonusPercent = Number(settings.deposit_bonus_percent || 0);
+		const bonus = Math.round((amount * bonusPercent) / 100);
+		const prefix = (settings.deposit_prefix || 'S88').trim().toUpperCase();
+		const transferCode = `${prefix} ${req.user.username.toUpperCase()}`;
+		const bankName = settings.bank_name || 'MB Bank';
+		const note = String(req.body.note || '').trim();
+		const isDemoInstant =
+			!!req.body.demo_instant &&
+			!(settings.provider_mode === 'live' && settings.provider_api_key);
+
+		const depositId = execTransaction(() => {
+			const status = isDemoInstant ? 'approved' : 'pending';
+			const depRes = run(
+				`INSERT INTO deposits (user_id, amount, bonus, method, bank_name, transfer_code, status, note)
+				 VALUES (?, ?, ?, 'vietqr', ?, ?, ?, ?)`,
+				[
+					req.user.id,
+					amount,
+					bonus,
+					bankName,
+					transferCode,
+					status,
+					isDemoInstant ? note || 'Nạp thử tức thì (Chế độ Demo)' : note || 'Khách xác nhận đã chuyển khoản VietQR',
+				],
+				{ skipSave: true },
+			);
+
+			if (isDemoInstant) {
+				const totalCredit = amount + bonus;
+				const freshUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+				const balanceBefore = Number(freshUser.balance);
+				const balanceAfter = balanceBefore + totalCredit;
+				const newTotalDeposited = Number(freshUser.total_deposited) + amount;
+				const newTier = computeTierFromDeposited(newTotalDeposited, freshUser.tier);
+
+				run(
+					'UPDATE users SET balance = ?, total_deposited = ?, tier = ? WHERE id = ?',
+					[balanceAfter, newTotalDeposited, newTier, req.user.id],
+					{ skipSave: true },
+				);
+				run(
+					`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id)
+					 VALUES (?, 'deposit', ?, ?, ?, ?, ?)`,
+					[
+						req.user.id,
+						totalCredit,
+						balanceBefore,
+						balanceAfter,
+						`Nạp tiền VietQR #${depRes.lastInsertRowid} (${transferCode})${bonus > 0 ? ` + thưởng ${bonus.toLocaleString('vi-VN')} đ` : ''}`,
+						`DEP-${depRes.lastInsertRowid}`,
+					],
+					{ skipSave: true },
+				);
+			}
+
+			return depRes.lastInsertRowid;
+		});
+
+		const deposit = get('SELECT * FROM deposits WHERE id = ?', [depositId]);
+		const updatedUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+
+		return res.status(201).json({
+			deposit,
+			user: sanitizeUser(updatedUser),
+			message: isDemoInstant
+				? `Đã cộng ${(amount + bonus).toLocaleString('vi-VN')} đ vào ví (chế độ Demo)!`
+				: `Đã tạo yêu cầu nạp ${amount.toLocaleString('vi-VN')} đ. Hệ thống/Admin sẽ duyệt ngay sau khi nhận được giao dịch!`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
+router.get('/transactions', requireAuth, (req, res) => {
+	const transactions = all(
+		'SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 150',
+		[req.user.id],
+	);
+	return res.json({ transactions });
+});
+
+module.exports = router;

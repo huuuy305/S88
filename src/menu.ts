@@ -1,64 +1,129 @@
-export const summaryPageTopMenu = {
-	intro: { id: 'intro', text: 'Intro', path: '#intro', icon: 'Vrpano', subMenu: null },
-	bootstrap: {
-		id: 'bootstrap',
-		text: 'Bootstrap Components',
-		path: '#bootstrap',
-		icon: 'BootstrapFill',
+export const dashboardPagesMenu = {
+	dashboard: {
+		id: 'dashboard',
+		text: 'Tổng quan',
+		path: 'dashboard',
+		icon: 'Dashboard',
 		subMenu: null,
 	},
-	storybook: {
-		id: 'storybook',
-		text: 'Storybook',
-		path: '#storybook',
-		icon: 'CustomStorybook',
+	newOrder: {
+		id: 'newOrder',
+		text: 'Tạo đơn mới',
+		path: 'new-order',
+		icon: 'AddShoppingCart',
 		subMenu: null,
 	},
-	formik: {
-		id: 'formik',
-		text: 'Formik',
-		path: '#formik',
-		icon: 'CheckBox',
+	massOrder: {
+		id: 'massOrder',
+		text: 'Đặt nhiều đơn',
+		path: 'mass-order',
+		icon: 'PlaylistAdd',
 		subMenu: null,
 	},
-	apex: {
-		id: 'apex',
-		text: 'Apex Charts',
-		path: '#apex',
-		icon: 'AreaChart',
+	orders: {
+		id: 'orders',
+		text: 'Lịch sử đơn hàng',
+		path: 'orders',
+		icon: 'ReceiptLong',
+		subMenu: null,
+	},
+	services: {
+		id: 'services',
+		text: 'Bảng giá dịch vụ',
+		path: 'services',
+		icon: 'ListAlt',
 		subMenu: null,
 	},
 };
 
-export const dashboardPagesMenu = {
-	dashboard: {
-		id: 'dashboard',
-		text: 'Dashboard',
-		path: '/',
-		icon: 'Dashboard',
+export const financeAndSupportMenu = {
+	deposit: {
+		id: 'deposit',
+		text: 'Nạp tiền VietQR',
+		path: 'deposit',
+		icon: 'AccountBalanceWallet',
+		subMenu: null,
+	},
+	tickets: {
+		id: 'tickets',
+		text: 'Hỗ trợ & Bảo hành',
+		path: 'tickets',
+		icon: 'SupportAgent',
+		subMenu: null,
+	},
+	apiDocs: {
+		id: 'apiDocs',
+		text: 'Tài liệu API V2',
+		path: 'api-docs',
+		icon: 'Code',
+		subMenu: null,
+	},
+	profile: {
+		id: 'profile',
+		text: 'Tài khoản & Cấp bậc',
+		path: 'profile',
+		icon: 'ManageAccounts',
+		subMenu: null,
+	},
+};
+
+export const adminPagesMenu = {
+	adminDashboard: {
+		id: 'adminDashboard',
+		text: 'Quản trị tổng quan',
+		path: 'admin',
+		icon: 'AdminPanelSettings',
+		subMenu: null,
+	},
+	adminProvider: {
+		id: 'adminProvider',
+		text: 'API Nguồn Baostar',
+		path: 'admin/provider',
+		icon: 'SyncAlt',
+		subMenu: null,
+	},
+	adminServices: {
+		id: 'adminServices',
+		text: 'Quản lý dịch vụ',
+		path: 'admin/services',
+		icon: 'Tune',
+		subMenu: null,
+	},
+	adminOrders: {
+		id: 'adminOrders',
+		text: 'Quản lý đơn hàng',
+		path: 'admin/orders',
+		icon: 'Assignment',
+		subMenu: null,
+	},
+	adminUsers: {
+		id: 'adminUsers',
+		text: 'Thành viên & Nạp tiền',
+		path: 'admin/users',
+		icon: 'People',
 		subMenu: null,
 	},
 };
 
 export const demoPagesMenu = {
-	auth: {
-		id: 'auth',
-		text: 'Auth Pages',
-		icon: 'Extension',
+	landing: {
+		id: 'landing',
+		text: 'Trang giới thiệu',
+		path: 'landing',
+		icon: 'Home',
 	},
 	login: {
 		id: 'login',
-		text: 'Login',
+		text: 'Đăng nhập',
 		path: 'auth-pages/login',
 		icon: 'Login',
 	},
 	signUp: {
 		id: 'signUp',
-		text: 'Sign Up',
+		text: 'Đăng ký',
 		path: 'auth-pages/sign-up',
 		icon: 'PersonAdd',
 	},
-
 	page404: {
 		id: 'Page404',
 		text: '404 Page',
@@ -68,45 +133,31 @@ export const demoPagesMenu = {
 };
 
 export const pageLayoutTypesPagesMenu = {
-	layoutTypes: {
-		id: 'layoutTypes',
-		text: 'Page Layout Types',
-	},
-	blank: {
-		id: 'blank',
-		text: 'Blank',
-		path: 'page-layouts/blank',
-		icon: 'check_box_outline_blank ',
-	},
+	blank: { id: 'blank', text: 'Blank', path: 'page-layouts/blank', icon: 'Public' },
 	pageLayout: {
 		id: 'pageLayout',
 		text: 'Page Layout',
 		path: 'page-layouts',
-		icon: 'BackupTable',
+		icon: 'Public',
 		subMenu: {
 			headerAndSubheader: {
-				id: 'headerAndSubheader',
-				text: 'Header & Subheader',
+				id: 'h1',
+				text: 'H1',
 				path: 'page-layouts/header-and-subheader',
-				icon: 'ViewAgenda',
+				icon: 'Public',
 			},
-			onlyHeader: {
-				id: 'onlyHeader',
-				text: 'Only Header',
-				path: 'page-layouts/only-header',
-				icon: 'ViewStream',
-			},
+			onlyHeader: { id: 'h2', text: 'H2', path: 'page-layouts/only-header', icon: 'Public' },
 			onlySubheader: {
-				id: 'onlySubheader',
-				text: 'Only Subheader',
+				id: 'h3',
+				text: 'H3',
 				path: 'page-layouts/only-subheader',
-				icon: 'ViewStream',
+				icon: 'Public',
 			},
 			onlyContent: {
-				id: 'onlyContent',
-				text: 'Only Content',
+				id: 'h4',
+				text: 'H4',
 				path: 'page-layouts/only-content',
-				icon: 'WebAsset',
+				icon: 'Public',
 			},
 		},
 	},
@@ -114,27 +165,20 @@ export const pageLayoutTypesPagesMenu = {
 		id: 'asideTypes',
 		text: 'Aside Types',
 		path: 'aside-types',
-		icon: 'Vertical Split',
+		icon: 'Public',
 		subMenu: {
 			defaultAside: {
-				id: 'defaultAside',
-				text: 'Default Aside',
+				id: 'a1',
+				text: 'A1',
 				path: 'aside-types/default-aside',
-				icon: 'ViewQuilt',
+				icon: 'Public',
 			},
 			minimizeAside: {
-				id: 'minimizeAside',
-				text: 'Minimize Aside',
+				id: 'a2',
+				text: 'A2',
 				path: 'aside-types/minimize-aside',
-				icon: 'View Compact',
+				icon: 'Public',
 			},
 		},
 	},
-};
-
-export const productsExampleMenu = {
-	companyA: { id: 'companyA', text: 'Company A', path: 'grid-pages/products', subMenu: null },
-	companyB: { id: 'companyB', text: 'Company B', path: '/', subMenu: null },
-	companyC: { id: 'companyC', text: 'Company C', path: '/', subMenu: null },
-	companyD: { id: 'companyD', text: 'Company D', path: '/', subMenu: null },
 };

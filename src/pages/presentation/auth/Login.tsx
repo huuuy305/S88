@@ -1,4 +1,4 @@
-import React, { FC, useCallback, useContext, useState } from 'react';
+import React, { FC, useContext, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
@@ -10,350 +10,384 @@ import Input from '../../../components/bootstrap/forms/Input';
 import Button from '../../../components/bootstrap/Button';
 import Logo from '../../../components/Logo';
 import useDarkMode from '../../../hooks/useDarkMode';
-import { useFormik } from 'formik';
 import AuthContext from '../../../contexts/authContext';
-import USERS, { getUserDataWithUsername } from '../../../common/data/userDummyData';
 import Spinner from '../../../components/bootstrap/Spinner';
-
-interface ILoginHeaderProps {
-	isNewUser?: boolean;
-}
-const LoginHeader: FC<ILoginHeaderProps> = ({ isNewUser }) => {
-	if (isNewUser) {
-		return (
-			<>
-				<div className='text-center h1 fw-bold mt-5'>Create Account,</div>
-				<div className='text-center h4 text-muted mb-5'>Sign up to get started!</div>
-			</>
-		);
-	}
-	return (
-		<>
-			<div className='text-center h1 fw-bold mt-5'>Welcome,</div>
-			<div className='text-center h4 text-muted mb-5'>Sign in to continue!</div>
-		</>
-	);
-};
+import Icon from '../../../components/icon/Icon';
+import showNotification from '../../../components/extras/showNotification';
 
 interface ILoginProps {
 	isSignUp?: boolean;
 }
+
 const Login: FC<ILoginProps> = ({ isSignUp }) => {
-	const { setUser } = useContext(AuthContext);
-
-	const { darkModeStatus } = useDarkMode();
-
-	const [signInPassword, setSignInPassword] = useState<boolean>(false);
-	const [singUpStatus, setSingUpStatus] = useState<boolean>(!!isSignUp);
-
+	const { login, register, isAuthenticated } = useContext(AuthContext);
+	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
 	const navigate = useNavigate();
-	const handleOnClick = useCallback(() => navigate('/'), [navigate]);
 
-	const usernameCheck = (username: string) => {
-		return !!getUserDataWithUsername(username);
-	};
-
-	const passwordCheck = (username: string, password: string) => {
-		return getUserDataWithUsername(username).password === password;
-	};
-
-	const formik = useFormik({
-		enableReinitialize: true,
-		initialValues: {
-			loginUsername: USERS.JOHN.username,
-			loginPassword: USERS.JOHN.password,
-		},
-		validate: (values) => {
-			const errors: { loginUsername?: string; loginPassword?: string } = {};
-
-			if (!values.loginUsername) {
-				errors.loginUsername = 'Required';
-			}
-
-			if (!values.loginPassword) {
-				errors.loginPassword = 'Required';
-			}
-
-			return errors;
-		},
-		validateOnChange: false,
-		onSubmit: (values) => {
-			if (usernameCheck(values.loginUsername)) {
-				if (passwordCheck(values.loginUsername, values.loginPassword)) {
-					if (setUser) {
-						setUser(values.loginUsername);
-					}
-
-					handleOnClick();
-				} else {
-					formik.setFieldError('loginPassword', 'Username and password do not match.');
-				}
-			}
-		},
-	});
-
+	const [signUpMode, setSignUpMode] = useState<boolean>(Boolean(isSignUp));
 	const [isLoading, setIsLoading] = useState<boolean>(false);
-	const handleContinue = () => {
+	const [errorMsg, setErrorMsg] = useState<string>('');
+
+	// Login state
+	const [loginUsername, setLoginUsername] = useState<string>('demo');
+	const [loginPassword, setLoginPassword] = useState<string>('demo123');
+
+	// Sign-up state
+	const [regUsername, setRegUsername] = useState<string>('');
+	const [regEmail, setRegEmail] = useState<string>('');
+	const [regFullName, setRegFullName] = useState<string>('');
+	const [regPhone, setRegPhone] = useState<string>('');
+	const [regPassword, setRegPassword] = useState<string>('');
+
+	useEffect(() => {
+		setSignUpMode(Boolean(isSignUp));
+	}, [isSignUp]);
+
+	useEffect(() => {
+		if (isAuthenticated) {
+			navigate('/dashboard', { replace: true });
+		}
+	}, [isAuthenticated, navigate]);
+
+	const handleLoginSubmit = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setErrorMsg('');
+		if (!loginUsername.trim() || !loginPassword) {
+			setErrorMsg('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.');
+			return;
+		}
 		setIsLoading(true);
-		setTimeout(() => {
-			if (
-				!Object.keys(USERS).find(
-					(f) => USERS[f].username.toString() === formik.values.loginUsername,
-				)
-			) {
-				formik.setFieldError('loginUsername', 'No such user found in the system.');
-			} else {
-				setSignInPassword(true);
-			}
+		try {
+			const user = await login(loginUsername.trim(), loginPassword);
+			showNotification(
+				'Đăng nhập thành công',
+				`Chào mừng ${user.full_name || user.username} quay lại hệ thống S88!`,
+				'success',
+			);
+			navigate(user.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
+		} catch (err: any) {
+			setErrorMsg(err.message || 'Đăng nhập thất bại.');
+		} finally {
 			setIsLoading(false);
-		}, 1000);
+		}
+	};
+
+	const handleRegisterSubmit = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setErrorMsg('');
+		setIsLoading(true);
+		try {
+			const user = await register({
+				username: regUsername.trim(),
+				email: regEmail.trim(),
+				full_name: regFullName.trim(),
+				phone: regPhone.trim(),
+				password: regPassword,
+			});
+			showNotification(
+				'Tạo tài khoản thành công',
+				`Xin chào ${user.full_name}! Bạn đã sẵn sàng đặt đơn trên S88.`,
+				'success',
+			);
+			navigate('/dashboard', { replace: true });
+		} catch (err: any) {
+			setErrorMsg(err.message || 'Đăng ký thất bại.');
+		} finally {
+			setIsLoading(false);
+		}
+	};
+
+	const quickLogin = async (u: string, p: string) => {
+		setLoginUsername(u);
+		setLoginPassword(p);
+		setSignUpMode(false);
+		setErrorMsg('');
+		setIsLoading(true);
+		try {
+			const user = await login(u, p);
+			showNotification(
+				'Đăng nhập nhanh thành công',
+				`Đang truy cập bằng tài khoản ${user.username} (${
+					user.role === 'admin' ? 'Quản trị viên' : 'Khách hàng'
+				}).`,
+				'success',
+			);
+			navigate(user.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
+		} catch (err: any) {
+			setErrorMsg(err.message || 'Lỗi đăng nhập nhanh.');
+		} finally {
+			setIsLoading(false);
+		}
 	};
 
 	return (
 		<PageWrapper
 			isProtected={false}
-			title={singUpStatus ? 'Sign Up' : 'Login'}
-			className={classNames({ 'bg-warning': !singUpStatus, 'bg-info': singUpStatus })}>
+			title={signUpMode ? 'Đăng ký tài khoản' : 'Đăng nhập'}
+			className={classNames({
+				'bg-l25-primary': !darkModeStatus && !signUpMode,
+				'bg-l25-info': !darkModeStatus && signUpMode,
+				'bg-dark': darkModeStatus,
+			})}>
 			<Page className='p-0'>
-				<div className='row h-100 align-items-center justify-content-center'>
-					<div className='col-xl-4 col-lg-6 col-md-8 shadow-3d-container'>
-						<Card className='shadow-3d-dark' data-tour='login-page'>
-							<CardBody>
-								<div className='text-center my-5'>
-									<Link
-										to='/'
-										className={classNames(
-											'text-decoration-none  fw-bold display-2',
-											{
-												'text-dark': !darkModeStatus,
-												'text-light': darkModeStatus,
-											},
-										)}>
-										<Logo width={200} />
+				<div
+					className='row align-items-center justify-content-center py-4'
+					style={{ minHeight: '100vh' }}>
+					<div className='col-xl-4 col-lg-6 col-md-8 col-sm-10 shadow-3d-container'>
+						<Card className='shadow-3d-dark border-0'>
+							<CardBody className='p-4 p-sm-5'>
+								<div className='d-flex justify-content-between align-items-center mb-4'>
+									<Link to='/' className='text-decoration-none'>
+										<Logo height={38} />
 									</Link>
+									<div className='d-flex gap-2'>
+										<Button
+											color={darkModeStatus ? 'dark' : 'light'}
+											icon={darkModeStatus ? 'DarkMode' : 'LightMode'}
+											onClick={() => setDarkModeStatus(!darkModeStatus)}
+											aria-label='Đổi giao diện sáng tối'
+										/>
+										<Button
+											color='primary'
+											isLight
+											icon='Home'
+											onClick={() => navigate('/landing')}>
+											Trang chủ
+										</Button>
+									</div>
 								</div>
+
 								<div
-									className={classNames('rounded-3', {
+									className={classNames('rounded-3 p-2 mb-4', {
 										'bg-l10-dark': !darkModeStatus,
 										'bg-dark': darkModeStatus,
 									})}>
-									<div className='row row-cols-2 g-3 pb-3 px-3 mt-0'>
+									<div className='row row-cols-2 g-2'>
 										<div className='col'>
 											<Button
-												color={darkModeStatus ? 'light' : 'dark'}
-												isLight={singUpStatus}
-												className='rounded-1 w-100'
+												color='primary'
+												isLight={signUpMode}
+												className='rounded-2 w-100 fw-semibold'
 												size='lg'
 												onClick={() => {
-													setSignInPassword(false);
-													setSingUpStatus(!singUpStatus);
+													setErrorMsg('');
+													setSignUpMode(false);
 												}}>
-												Login
+												Đăng nhập
 											</Button>
 										</div>
 										<div className='col'>
 											<Button
-												color={darkModeStatus ? 'light' : 'dark'}
-												isLight={!singUpStatus}
-												className='rounded-1 w-100'
+												color='info'
+												isLight={!signUpMode}
+												className='rounded-2 w-100 fw-semibold'
 												size='lg'
 												onClick={() => {
-													setSignInPassword(false);
-													setSingUpStatus(!singUpStatus);
+													setErrorMsg('');
+													setSignUpMode(true);
 												}}>
-												Sign Up
+												Đăng ký
 											</Button>
 										</div>
 									</div>
 								</div>
 
-								<LoginHeader isNewUser={singUpStatus} />
+								<div className='text-center mb-4'>
+									<h2 className='fw-bold mb-1'>
+										{signUpMode ? 'Tạo tài khoản S88' : 'Chào mừng trở lại!'}
+									</h2>
+									<div className='text-muted'>
+										{signUpMode
+											? 'Đăng ký miễn phí trong 15 giây để bắt đầu tăng tương tác MXH.'
+											: 'Đăng nhập để đặt đơn dịch vụ, nạp tiền VietQR và quản lý API.'}
+									</div>
+								</div>
 
-								<form className='row g-4'>
-									{singUpStatus ? (
-										<>
-											<div className='col-12'>
-												<FormGroup
-													id='signup-email'
-													isFloating
-													label='Your email'>
-													<Input type='email' autoComplete='email' />
-												</FormGroup>
-											</div>
-											<div className='col-12'>
-												<FormGroup
-													id='signup-name'
-													isFloating
-													label='Your name'>
-													<Input autoComplete='given-name' />
-												</FormGroup>
-											</div>
-											<div className='col-12'>
-												<FormGroup
-													id='signup-surname'
-													isFloating
-													label='Your surname'>
-													<Input autoComplete='family-name' />
-												</FormGroup>
-											</div>
-											<div className='col-12'>
-												<FormGroup
-													id='signup-password'
-													isFloating
-													label='Password'>
-													<Input
-														type='password'
-														autoComplete='password'
-													/>
-												</FormGroup>
-											</div>
-											<div className='col-12'>
-												<Button
-													color='info'
-													className='w-100 py-3'
-													onClick={handleOnClick}>
-													Sign Up
-												</Button>
-											</div>
-										</>
-									) : (
-										<>
-											<div className='col-12'>
-												<FormGroup
-													id='loginUsername'
-													isFloating
-													label='Your email or username'
-													className={classNames({
-														'd-none': signInPassword,
-													})}>
-													<Input
-														autoComplete='username'
-														value={formik.values.loginUsername}
-														isTouched={formik.touched.loginUsername}
-														invalidFeedback={
-															formik.errors.loginUsername
-														}
-														isValid={formik.isValid}
-														onChange={formik.handleChange}
-														onBlur={formik.handleBlur}
-														onFocus={() => {
-															formik.setErrors({});
-														}}
-													/>
-												</FormGroup>
-												{signInPassword && (
-													<div className='text-center h4 mb-3 fw-bold'>
-														Hi, {formik.values.loginUsername}.
-													</div>
-												)}
-												<FormGroup
-													id='loginPassword'
-													isFloating
-													label='Password'
-													className={classNames({
-														'd-none': !signInPassword,
-													})}>
-													<Input
-														type='password'
-														autoComplete='current-password'
-														value={formik.values.loginPassword}
-														isTouched={formik.touched.loginPassword}
-														invalidFeedback={
-															formik.errors.loginPassword
-														}
-														validFeedback='Looks good!'
-														isValid={formik.isValid}
-														onChange={formik.handleChange}
-														onBlur={formik.handleBlur}
-													/>
-												</FormGroup>
-											</div>
-											<div className='col-12'>
-												{!signInPassword ? (
-													<Button
-														color='warning'
-														className='w-100 py-3'
-														isDisable={!formik.values.loginUsername}
-														onClick={handleContinue}>
-														{isLoading && (
-															<Spinner isSmall inButton isGrow />
-														)}
-														Continue
-													</Button>
-												) : (
-													<Button
-														color='warning'
-														className='w-100 py-3'
-														onClick={formik.handleSubmit}>
-														Login
-													</Button>
-												)}
-											</div>
-										</>
-									)}
+								{errorMsg && (
+									<div className='alert alert-danger d-flex align-items-center py-2 px-3 rounded-3 mb-4'>
+										<Icon icon='Error' className='me-2 flex-shrink-0' />
+										<span className='small fw-semibold'>{errorMsg}</span>
+									</div>
+								)}
 
-									{/* BEGIN :: Social Login */}
-									{!signInPassword && (
-										<>
-											<div className='col-12 mt-3 text-center text-muted'>
-												OR
-											</div>
-											<div className='col-12 mt-3'>
-												<Button
-													isOutline
-													color={darkModeStatus ? 'light' : 'dark'}
-													className={classNames('w-100 py-3', {
-														'border-light': !darkModeStatus,
-														'border-dark': darkModeStatus,
-													})}
-													icon='CustomApple'
-													onClick={handleOnClick}>
-													Sign in with Apple
-												</Button>
-											</div>
-											<div className='col-12'>
-												<Button
-													isOutline
-													color={darkModeStatus ? 'light' : 'dark'}
-													className={classNames('w-100 py-3', {
-														'border-light': !darkModeStatus,
-														'border-dark': darkModeStatus,
-													})}
-													icon='CustomGoogle'
-													onClick={handleOnClick}>
-													Continue with Google
-												</Button>
-											</div>
-										</>
-									)}
-									{/* END :: Social Login */}
-								</form>
+								{signUpMode ? (
+									<form className='row g-3' onSubmit={handleRegisterSubmit}>
+										<div className='col-12'>
+											<FormGroup
+												id='reg-username'
+												isFloating
+												label='Tên đăng nhập (vd: huy305)'>
+												<Input
+													value={regUsername}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setRegUsername(e.target.value)}
+													autoComplete='username'
+													required
+												/>
+											</FormGroup>
+										</div>
+										<div className='col-12'>
+											<FormGroup
+												id='reg-fullname'
+												isFloating
+												label='Họ và tên'>
+												<Input
+													value={regFullName}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setRegFullName(e.target.value)}
+													required
+												/>
+											</FormGroup>
+										</div>
+										<div className='col-12'>
+											<FormGroup
+												id='reg-email'
+												isFloating
+												label='Địa chỉ Email'>
+												<Input
+													type='email'
+													value={regEmail}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setRegEmail(e.target.value)}
+													autoComplete='email'
+													required
+												/>
+											</FormGroup>
+										</div>
+										<div className='col-12'>
+											<FormGroup
+												id='reg-phone'
+												isFloating
+												label='Số điện thoại / Zalo (tùy chọn)'>
+												<Input
+													value={regPhone}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setRegPhone(e.target.value)}
+												/>
+											</FormGroup>
+										</div>
+										<div className='col-12'>
+											<FormGroup
+												id='reg-password'
+												isFloating
+												label='Mật khẩu (tối thiểu 6 ký tự)'>
+												<Input
+													type='password'
+													value={regPassword}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setRegPassword(e.target.value)}
+													autoComplete='new-password'
+													required
+												/>
+											</FormGroup>
+										</div>
+										<div className='col-12 mt-4'>
+											<Button
+												type='submit'
+												color='info'
+												className='w-100 py-3 fw-bold'
+												isDisable={isLoading}>
+												{isLoading && <Spinner isSmall inButton isGrow />}
+												Tạo tài khoản ngay
+											</Button>
+										</div>
+									</form>
+								) : (
+									<form className='row g-3' onSubmit={handleLoginSubmit}>
+										<div className='col-12'>
+											<FormGroup
+												id='login-username'
+												isFloating
+												label='Tên đăng nhập hoặc Email'>
+												<Input
+													value={loginUsername}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setLoginUsername(e.target.value)}
+													autoComplete='username'
+													required
+												/>
+											</FormGroup>
+										</div>
+										<div className='col-12'>
+											<FormGroup
+												id='login-password'
+												isFloating
+												label='Mật khẩu'>
+												<Input
+													type='password'
+													value={loginPassword}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setLoginPassword(e.target.value)}
+													autoComplete='current-password'
+													required
+												/>
+											</FormGroup>
+										</div>
+										<div className='col-12 mt-4'>
+											<Button
+												type='submit'
+												color='primary'
+												className='w-100 py-3 fw-bold'
+												isDisable={isLoading}>
+												{isLoading && <Spinner isSmall inButton isGrow />}
+												Đăng nhập hệ thống
+											</Button>
+										</div>
+									</form>
+								)}
+
+								<hr className='my-4' />
+
+								<div
+									className={classNames('p-3 rounded-3', {
+										'bg-l10-primary': !darkModeStatus,
+										'bg-lo10-primary': darkModeStatus,
+									})}>
+									<div className='small fw-bold text-primary mb-2 d-flex align-items-center'>
+										<Icon icon='Bolt' size='sm' className='me-1' />
+										Đăng nhập nhanh tài khoản trải nghiệm:
+									</div>
+									<div className='row g-2'>
+										<div className='col-6'>
+											<Button
+												color='primary'
+												isOutline
+												size='sm'
+												className='w-100'
+												isDisable={isLoading}
+												onClick={() => quickLogin('demo', 'demo123')}>
+												Khách Demo (demo)
+											</Button>
+										</div>
+										<div className='col-6'>
+											<Button
+												color='warning'
+												isOutline
+												size='sm'
+												className='w-100'
+												isDisable={isLoading}
+												onClick={() => quickLogin('admin', 'admin123')}>
+												Quản trị (admin)
+											</Button>
+										</div>
+									</div>
+								</div>
 							</CardBody>
 						</Card>
-						<div className='text-center'>
-							<a
-								href='/'
-								className={classNames('text-decoration-none me-3', {
-									'link-light': singUpStatus,
-									'link-dark': !singUpStatus,
-								})}>
-								Privacy policy
-							</a>
-							<a
-								href='/'
-								className={classNames('link-light text-decoration-none', {
-									'link-light': singUpStatus,
-									'link-dark': !singUpStatus,
-								})}>
-								Terms of use
-							</a>
-						</div>
 					</div>
 				</div>
 			</Page>
 		</PageWrapper>
 	);
 };
+
 Login.propTypes = {
 	isSignUp: PropTypes.bool,
 };

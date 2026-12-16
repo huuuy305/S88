@@ -1,0 +1,871 @@
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+const initSqlJs = require('sql.js');
+
+const DATA_DIR = path.join(__dirname, 'data');
+const DB_PATH = path.join(DATA_DIR, 's88.sqlite');
+
+let db = null;
+let initPromise = null;
+
+function ensureDataDir() {
+	if (!fs.existsSync(DATA_DIR)) {
+		fs.mkdirSync(DATA_DIR, { recursive: true });
+	}
+}
+
+function saveDb() {
+	if (!db) return;
+	ensureDataDir();
+	const data = db.export();
+	const buffer = Buffer.from(data);
+	const tmpPath = `${DB_PATH}.tmp`;
+	fs.writeFileSync(tmpPath, buffer);
+	fs.renameSync(tmpPath, DB_PATH);
+}
+
+function generateApiKey() {
+	return `s88_${crypto.randomBytes(20).toString('hex')}`;
+}
+
+function all(sql, params = []) {
+	const stmt = db.prepare(sql);
+	try {
+		stmt.bind(params);
+		const rows = [];
+		while (stmt.step()) {
+			rows.push(stmt.getAsObject());
+		}
+		return rows;
+	} finally {
+		stmt.free();
+	}
+}
+
+function get(sql, params = []) {
+	const rows = all(sql, params);
+	return rows.length > 0 ? rows[0] : null;
+}
+
+function run(sql, params = [], { skipSave = false } = {}) {
+	const stmt = db.prepare(sql);
+	try {
+		stmt.bind(params);
+		stmt.step();
+	} finally {
+		stmt.free();
+	}
+	const lastIdRow = get('SELECT last_insert_rowid() AS id');
+	if (!skipSave) saveDb();
+	return { lastInsertRowid: lastIdRow ? lastIdRow.id : null };
+}
+
+function execTransaction(fn) {
+	db.run('BEGIN TRANSACTION');
+	try {
+		const result = fn();
+		db.run('COMMIT');
+		saveDb();
+		return result;
+	} catch (err) {
+		try {
+			db.run('ROLLBACK');
+		} catch (rollbackErr) {
+			// ignore rollback errors
+		}
+		throw err;
+	}
+}
+
+function getSetting(key, fallback = '') {
+	const row = get('SELECT value FROM settings WHERE key = ?', [key]);
+	return row ? row.value : fallback;
+}
+
+function setSetting(key, value, opts) {
+	run(
+		`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
+		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
+		[key, String(value ?? '')],
+		opts,
+	);
+}
+
+function getAllSettings() {
+	const rows = all('SELECT key, value FROM settings');
+	const map = {};
+	rows.forEach((r) => {
+		map[r.key] = r.value;
+	});
+	return map;
+}
+
+function createSchema() {
+	db.run(`
+		CREATE TABLE IF NOT EXISTS users (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			username TEXT UNIQUE NOT NULL,
+			email TEXT UNIQUE NOT NULL,
+			full_name TEXT NOT NULL,
+			password_hash TEXT NOT NULL,
+			role TEXT NOT NULL DEFAULT 'user',
+			tier TEXT NOT NULL DEFAULT 'member',
+			balance REAL NOT NULL DEFAULT 0,
+			total_deposited REAL NOT NULL DEFAULT 0,
+			total_spent REAL NOT NULL DEFAULT 0,
+			api_key TEXT UNIQUE NOT NULL,
+			phone TEXT DEFAULT '',
+			is_active INTEGER NOT NULL DEFAULT 1,
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+
+		CREATE TABLE IF NOT EXISTS services (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			provider_service_id TEXT UNIQUE NOT NULL,
+			platform TEXT NOT NULL,
+			category TEXT NOT NULL,
+			name TEXT NOT NULL,
+			description TEXT DEFAULT '',
+			type TEXT NOT NULL DEFAULT 'Default',
+			provider_rate REAL NOT NULL DEFAULT 0,
+			sell_rate REAL NOT NULL DEFAULT 0,
+			markup_percent REAL NOT NULL DEFAULT 25,
+			min_qty INTEGER NOT NULL DEFAULT 100,
+			max_qty INTEGER NOT NULL DEFAULT 50000,
+			refill INTEGER NOT NULL DEFAULT 0,
+			cancel INTEGER NOT NULL DEFAULT 0,
+			average_time TEXT DEFAULT '15 - 60 phút',
+			is_active INTEGER NOT NULL DEFAULT 1,
+			sort_order INTEGER NOT NULL DEFAULT 0,
+			updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+
+		CREATE TABLE IF NOT EXISTS orders (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			service_id INTEGER NOT NULL,
+			provider_service_id TEXT NOT NULL,
+			provider_order_id TEXT DEFAULT '',
+			platform TEXT NOT NULL,
+			service_name TEXT NOT NULL,
+			link TEXT NOT NULL,
+			quantity INTEGER NOT NULL,
+			comments TEXT DEFAULT '',
+			note TEXT DEFAULT '',
+			unit_rate REAL NOT NULL,
+			provider_cost REAL NOT NULL DEFAULT 0,
+			charge REAL NOT NULL,
+			start_count INTEGER NOT NULL DEFAULT 0,
+			remains INTEGER NOT NULL DEFAULT 0,
+			status TEXT NOT NULL DEFAULT 'Pending',
+			refill_available INTEGER NOT NULL DEFAULT 0,
+			refill_id TEXT DEFAULT '',
+			refill_status TEXT DEFAULT '',
+			mode TEXT NOT NULL DEFAULT 'demo',
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (user_id) REFERENCES users(id),
+			FOREIGN KEY (service_id) REFERENCES services(id)
+		);
+
+		CREATE TABLE IF NOT EXISTS deposits (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			amount REAL NOT NULL,
+			bonus REAL NOT NULL DEFAULT 0,
+			method TEXT NOT NULL DEFAULT 'vietqr',
+			bank_name TEXT DEFAULT '',
+			transfer_code TEXT NOT NULL,
+			status TEXT NOT NULL DEFAULT 'pending',
+			note TEXT DEFAULT '',
+			approved_by INTEGER,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (user_id) REFERENCES users(id)
+		);
+
+		CREATE TABLE IF NOT EXISTS transactions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			type TEXT NOT NULL,
+			amount REAL NOT NULL,
+			balance_before REAL NOT NULL,
+			balance_after REAL NOT NULL,
+			description TEXT NOT NULL,
+			ref_id TEXT DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (user_id) REFERENCES users(id)
+		);
+
+		CREATE TABLE IF NOT EXISTS tickets (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			order_id INTEGER,
+			category TEXT NOT NULL DEFAULT 'warranty',
+			subject TEXT NOT NULL,
+			status TEXT NOT NULL DEFAULT 'open',
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (user_id) REFERENCES users(id)
+		);
+
+		CREATE TABLE IF NOT EXISTS ticket_messages (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			ticket_id INTEGER NOT NULL,
+			sender_id INTEGER NOT NULL,
+			sender_role TEXT NOT NULL,
+			message TEXT NOT NULL,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (ticket_id) REFERENCES tickets(id)
+		);
+
+		CREATE TABLE IF NOT EXISTS announcements (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			title TEXT NOT NULL,
+			content TEXT NOT NULL,
+			level TEXT NOT NULL DEFAULT 'info',
+			is_pinned INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+
+		CREATE TABLE IF NOT EXISTS settings (
+			key TEXT PRIMARY KEY,
+			value TEXT NOT NULL DEFAULT '',
+			updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+
+		CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+		CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+		CREATE INDEX IF NOT EXISTS idx_tx_user ON transactions(user_id);
+		CREATE INDEX IF NOT EXISTS idx_deposits_user ON deposits(user_id);
+		CREATE INDEX IF NOT EXISTS idx_services_platform ON services(platform);
+	`);
+}
+
+const SEED_SERVICES = [
+	// Facebook
+	{
+		provider_service_id: '101',
+		platform: 'facebook',
+		category: 'Facebook - Like bài viết',
+		name: 'SV1 - Like bài viết Facebook Việt Nam [Nhanh - Ổn định]',
+		description: 'Like từ tài khoản Việt Nam thật, lên nhanh sau 5-15 phút. Bài viết cần để chế độ Công khai (Public).',
+		provider_rate: 16000,
+		sell_rate: 22000,
+		min_qty: 50,
+		max_qty: 50000,
+		refill: 0,
+		cancel: 0,
+		average_time: '10 - 30 phút',
+	},
+	{
+		provider_service_id: '102',
+		platform: 'facebook',
+		category: 'Facebook - Like bài viết',
+		name: 'SV2 - Cảm xúc bài viết (Tim, Haha, Wow) [Bảo hành 7 ngày]',
+		description: 'Hỗ trợ chọn cảm xúc tự nhiên, tương tác thật chất lượng cao. Không hủy sau khi đã vào hàng đợi.',
+		provider_rate: 24000,
+		sell_rate: 32000,
+		min_qty: 50,
+		max_qty: 20000,
+		refill: 1,
+		cancel: 0,
+		average_time: '15 - 45 phút',
+	},
+	{
+		provider_service_id: '103',
+		platform: 'facebook',
+		category: 'Facebook - Tăng Follow cá nhân',
+		name: 'SV3 - Sub / Follow trang cá nhân Việt [Bảo hành 30 ngày]',
+		description: 'Tăng người theo dõi thật, ổn định, tỉ lệ tụt thấp. Yêu cầu bật nút Theo dõi công khai trên trang cá nhân.',
+		provider_rate: 32000,
+		sell_rate: 45000,
+		min_qty: 100,
+		max_qty: 100000,
+		refill: 1,
+		cancel: 1,
+		average_time: '30 - 90 phút',
+	},
+	{
+		provider_service_id: '104',
+		platform: 'facebook',
+		category: 'Facebook - Like & Follow Fanpage',
+		name: 'SV4 - Like + Follow Fanpage Profile Việt [Bảo hành 30 ngày]',
+		description: 'Tăng đồng thời lượt thích và theo dõi cho Fanpage mới/cũ, hỗ trợ nút bảo hành tự động khi tụt.',
+		provider_rate: 38000,
+		sell_rate: 52000,
+		min_qty: 100,
+		max_qty: 100000,
+		refill: 1,
+		cancel: 1,
+		average_time: '1 - 2 giờ',
+	},
+	{
+		provider_service_id: '105',
+		platform: 'facebook',
+		category: 'Facebook - Mắt Livestream',
+		name: 'SV5 - Mắt xem Livestream Facebook (30 phút) [Lên siêu tốc]',
+		description: 'Lên mắt sau 1-3 phút đặt đơn, ổn định suốt 30 phút phát trực tiếp. Dán link livestream đang phát.',
+		provider_rate: 28000,
+		sell_rate: 39000,
+		min_qty: 50,
+		max_qty: 5000,
+		refill: 0,
+		cancel: 0,
+		average_time: '1 - 5 phút',
+	},
+	{
+		provider_service_id: '106',
+		platform: 'facebook',
+		category: 'Facebook - Bình luận & Chia sẻ',
+		name: 'SV6 - Bình luận bài viết Facebook tùy chọn nội dung [Việt]',
+		description: 'Mỗi dòng trong ô nội dung bình luận tương ứng 1 bình luận. Không hỗ trợ nội dung vi phạm pháp luật.',
+		type: 'Custom Comments',
+		provider_rate: 220000,
+		sell_rate: 290000,
+		min_qty: 10,
+		max_qty: 1000,
+		refill: 0,
+		cancel: 0,
+		average_time: '15 - 40 phút',
+	},
+	// TikTok
+	{
+		provider_service_id: '201',
+		platform: 'tiktok',
+		category: 'TikTok - Tăng Tim (Like Video)',
+		name: 'SV1 - Tim Video TikTok Tốc độ cao [Bảo hành 30 ngày]',
+		description: 'Tăng tim video ổn định, lên ngay sau 5 phút. Dán đúng link video công khai (không đặt cho video riêng tư).',
+		provider_rate: 15000,
+		sell_rate: 21000,
+		min_qty: 100,
+		max_qty: 200000,
+		refill: 1,
+		cancel: 1,
+		average_time: '10 - 25 phút',
+	},
+	{
+		provider_service_id: '202',
+		platform: 'tiktok',
+		category: 'TikTok - Tăng Follow kênh',
+		name: 'SV2 - Follow TikTok Chất lượng cao [Bảo hành 30 ngày]',
+		description: 'Tăng Follow bật Live & mở giỏ hàng TikTok Shop, tỉ lệ tụt cực thấp, hỗ trợ Refill tự động.',
+		provider_rate: 45000,
+		sell_rate: 62000,
+		min_qty: 100,
+		max_qty: 100000,
+		refill: 1,
+		cancel: 1,
+		average_time: '30 - 60 phút',
+	},
+	{
+		provider_service_id: '203',
+		platform: 'tiktok',
+		category: 'TikTok - Tăng View Video',
+		name: 'SV3 - View Video TikTok Siêu rẻ [Lên tức thì]',
+		description: 'Tốc độ lên nhanh 50k - 200k view/ngày, hỗ trợ đẩy đề xuất xu hướng hiệu quả.',
+		provider_rate: 1800,
+		sell_rate: 2800,
+		min_qty: 1000,
+		max_qty: 10000000,
+		refill: 0,
+		cancel: 0,
+		average_time: '5 - 15 phút',
+	},
+	{
+		provider_service_id: '204',
+		platform: 'tiktok',
+		category: 'TikTok - Mắt Livestream',
+		name: 'SV4 - Mắt xem Livestream TikTok (60 phút) [Ổn định]',
+		description: 'Tăng mắt xem trực tiếp kèm tương tác tim nhẹ giúp kéo đề xuất phòng Live bán hàng.',
+		provider_rate: 42000,
+		sell_rate: 58000,
+		min_qty: 50,
+		max_qty: 5000,
+		refill: 0,
+		cancel: 0,
+		average_time: '2 - 5 phút',
+	},
+	{
+		provider_service_id: '205',
+		platform: 'tiktok',
+		category: 'TikTok - Lưu & Chia sẻ Video',
+		name: 'SV5 - Lưu Video (Save / Favorite) TikTok [Đẩy xu hướng]',
+		description: 'Tăng lượt lưu video giúp thuật toán TikTok đánh giá nội dung hữu ích và phân phối rộng hơn.',
+		provider_rate: 9000,
+		sell_rate: 14000,
+		min_qty: 100,
+		max_qty: 500000,
+		refill: 0,
+		cancel: 1,
+		average_time: '10 - 30 phút',
+	},
+	// Instagram
+	{
+		provider_service_id: '301',
+		platform: 'instagram',
+		category: 'Instagram - Tăng Like bài viết',
+		name: 'SV1 - Like bài viết / Reels Instagram [Nhanh - Ổn định]',
+		description: 'Hỗ trợ cả ảnh, album và Reels. Tài khoản Instagram phải để chế độ Công khai.',
+		provider_rate: 14000,
+		sell_rate: 19500,
+		min_qty: 50,
+		max_qty: 100000,
+		refill: 1,
+		cancel: 1,
+		average_time: '10 - 20 phút',
+	},
+	{
+		provider_service_id: '302',
+		platform: 'instagram',
+		category: 'Instagram - Tăng Follow',
+		name: 'SV2 - Follow Instagram Quốc tế chất lượng [Bảo hành 30 ngày]',
+		description: 'Tài khoản có avatar và bài viết đầy đủ, tự động bảo hành 30 ngày qua nút Refill.',
+		provider_rate: 28000,
+		sell_rate: 39000,
+		min_qty: 100,
+		max_qty: 200000,
+		refill: 1,
+		cancel: 1,
+		average_time: '20 - 60 phút',
+	},
+	{
+		provider_service_id: '303',
+		platform: 'instagram',
+		category: 'Instagram - View Reels / Story',
+		name: 'SV3 - View Reels / Video Instagram Siêu tốc',
+		description: 'Lên view nhanh ngay sau khi đặt, phù hợp kéo reach cho video Reels.',
+		provider_rate: 3500,
+		sell_rate: 5500,
+		min_qty: 500,
+		max_qty: 2000000,
+		refill: 0,
+		cancel: 0,
+		average_time: '5 - 15 phút',
+	},
+	// YouTube
+	{
+		provider_service_id: '401',
+		platform: 'youtube',
+		category: 'YouTube - Tăng View Video',
+		name: 'SV1 - View YouTube Ổn định [Bảo hành trọn đời - Không tụt]',
+		description: 'Nguồn view chất lượng cao từ đề xuất và tìm kiếm, hỗ trợ video dài và Shorts.',
+		provider_rate: 48000,
+		sell_rate: 65000,
+		min_qty: 500,
+		max_qty: 500000,
+		refill: 1,
+		cancel: 1,
+		average_time: '1 - 4 giờ',
+	},
+	{
+		provider_service_id: '402',
+		platform: 'youtube',
+		category: 'YouTube - Tăng Subscribe kênh',
+		name: 'SV2 - Subscribe kênh YouTube [Bảo hành 30 ngày]',
+		description: 'Yêu cầu kênh có tối thiểu 1 video công khai và không ẩn số người đăng ký.',
+		provider_rate: 240000,
+		sell_rate: 320000,
+		min_qty: 100,
+		max_qty: 20000,
+		refill: 1,
+		cancel: 0,
+		average_time: '6 - 24 giờ',
+	},
+	{
+		provider_service_id: '403',
+		platform: 'youtube',
+		category: 'YouTube - Like Video / Shorts',
+		name: 'SV3 - Like Video & YouTube Shorts [Bảo hành 30 ngày]',
+		description: 'Tăng lượt thích nhanh, ổn định, có nút bảo hành khi tụt.',
+		provider_rate: 26000,
+		sell_rate: 36000,
+		min_qty: 50,
+		max_qty: 100000,
+		refill: 1,
+		cancel: 1,
+		average_time: '15 - 45 phút',
+	},
+	// Telegram
+	{
+		provider_service_id: '501',
+		platform: 'telegram',
+		category: 'Telegram - Thành viên Channel / Group',
+		name: 'SV1 - Member Channel/Group Telegram [Không tụt - Bảo hành 30 ngày]',
+		description: 'Tăng thành viên kênh hoặc nhóm Telegram công khai, tốc độ lên đều tự nhiên.',
+		provider_rate: 36000,
+		sell_rate: 49000,
+		min_qty: 100,
+		max_qty: 100000,
+		refill: 1,
+		cancel: 1,
+		average_time: '15 - 60 phút',
+	},
+	{
+		provider_service_id: '502',
+		platform: 'telegram',
+		category: 'Telegram - View bài viết Channel',
+		name: 'SV2 - View bài viết Telegram Channel [Lên ngay]',
+		description: 'Dán link bài viết công khai dạng https://t.me/channel/123.',
+		provider_rate: 3000,
+		sell_rate: 4800,
+		min_qty: 500,
+		max_qty: 1000000,
+		refill: 0,
+		cancel: 0,
+		average_time: '3 - 10 phút',
+	},
+	// Shopee
+	{
+		provider_service_id: '601',
+		platform: 'shopee',
+		category: 'Shopee - Tăng Follow Shop',
+		name: 'SV1 - Follow Gian hàng Shopee Việt [Uy tín - Ổn định]',
+		description: 'Tăng lượt theo dõi gian hàng Shopee từ tài khoản Việt, giúp tăng độ tin cậy khi khách xem shop.',
+		provider_rate: 52000,
+		sell_rate: 69000,
+		min_qty: 100,
+		max_qty: 50000,
+		refill: 1,
+		cancel: 0,
+		average_time: '1 - 3 giờ',
+	},
+	{
+		provider_service_id: '602',
+		platform: 'shopee',
+		category: 'Shopee - Tym sản phẩm',
+		name: 'SV2 - Tym (Yêu thích) Sản phẩm Shopee [Nhanh]',
+		description: 'Tăng lượt yêu thích sản phẩm giúp tăng tỷ lệ chuyển đổi trên sàn.',
+		provider_rate: 38000,
+		sell_rate: 52000,
+		min_qty: 50,
+		max_qty: 20000,
+		refill: 0,
+		cancel: 0,
+		average_time: '30 - 90 phút',
+	},
+	// Threads
+	{
+		provider_service_id: '701',
+		platform: 'threads',
+		category: 'Threads - Follow & Like',
+		name: 'SV1 - Follow tài khoản Threads [Bảo hành 30 ngày]',
+		description: 'Tăng người theo dõi Threads ổn định, hỗ trợ xây kênh thương hiệu cá nhân.',
+		provider_rate: 48000,
+		sell_rate: 66000,
+		min_qty: 100,
+		max_qty: 50000,
+		refill: 1,
+		cancel: 1,
+		average_time: '30 - 90 phút',
+	},
+	{
+		provider_service_id: '702',
+		platform: 'threads',
+		category: 'Threads - Follow & Like',
+		name: 'SV2 - Like bài viết Threads [Nhanh]',
+		description: 'Tăng tim bài đăng Threads công khai, lên nhanh sau 10 phút.',
+		provider_rate: 25000,
+		sell_rate: 35000,
+		min_qty: 50,
+		max_qty: 50000,
+		refill: 0,
+		cancel: 1,
+		average_time: '10 - 30 phút',
+	},
+	// Twitter / X
+	{
+		provider_service_id: '801',
+		platform: 'twitter',
+		category: 'X (Twitter) - Follow & Tương tác',
+		name: 'SV1 - Follow X (Twitter) [Bảo hành 30 ngày]',
+		description: 'Tăng người theo dõi tài khoản X/Twitter công khai, thích hợp cho dự án Web3/Global.',
+		provider_rate: 65000,
+		sell_rate: 88000,
+		min_qty: 100,
+		max_qty: 50000,
+		refill: 1,
+		cancel: 1,
+		average_time: '1 - 3 giờ',
+	},
+	{
+		provider_service_id: '802',
+		platform: 'twitter',
+		category: 'X (Twitter) - Follow & Tương tác',
+		name: 'SV2 - View & Impression bài viết X (Twitter) [Siêu tốc]',
+		description: 'Kéo lượt hiển thị bài đăng trên X tức thì.',
+		provider_rate: 6000,
+		sell_rate: 9500,
+		min_qty: 500,
+		max_qty: 1000000,
+		refill: 0,
+		cancel: 0,
+		average_time: '5 - 15 phút',
+	},
+];
+
+function seedInitialData() {
+	const userCount = get('SELECT COUNT(*) AS count FROM users');
+	if (userCount && userCount.count > 0) return;
+
+	execTransaction(() => {
+		// Default settings
+		const defaultSettings = {
+			site_name: 'S88',
+			site_tagline: 'Hệ thống dịch vụ tăng tương tác Mạng Xã Hội tự động #1',
+			provider_api_url: 'https://smm.baostar.net/api/v2',
+			provider_api_key: '',
+			provider_mode: 'demo', // 'demo' | 'live'
+			provider_currency: 'VND', // 'VND' | 'USD'
+			usd_to_vnd: '27000',
+			default_markup_percent: '25',
+			bank_id: 'MB',
+			bank_name: 'MB Bank (Quân Đội)',
+			bank_account_no: '0988888888',
+			bank_account_name: 'NGUYEN QUANG HUY',
+			deposit_prefix: 'S88',
+			deposit_bonus_percent: '0',
+			deposit_min_amount: '20000',
+			support_zalo: 'https://zalo.me/0988888888',
+			support_telegram: 'https://t.me/s88support',
+			support_facebook: 'https://facebook.com',
+			support_hours: '08:00 - 24:00 hằng ngày (kể cả T7, CN)',
+		};
+		Object.entries(defaultSettings).forEach(([k, v]) => {
+			setSetting(k, v, { skipSave: true });
+		});
+
+		// Seed users: admin & demo customer
+		const adminHash = bcrypt.hashSync('admin123', 10);
+		const demoHash = bcrypt.hashSync('demo123', 10);
+
+		const adminRes = run(
+			`INSERT INTO users (username, email, full_name, password_hash, role, tier, balance, total_deposited, total_spent, api_key, phone)
+			 VALUES (?, ?, ?, ?, 'admin', 'npp', 10000000, 10000000, 0, ?, '0988888888')`,
+			['admin', 'admin@s88.vn', 'Quản trị viên S88', adminHash, generateApiKey()],
+			{ skipSave: true },
+		);
+
+		const demoRes = run(
+			`INSERT INTO users (username, email, full_name, password_hash, role, tier, balance, total_deposited, total_spent, api_key, phone)
+			 VALUES (?, ?, ?, ?, 'user', 'ctv', 585000, 1000000, 415000, ?, '0912345678')`,
+			['demo', 'demo@s88.vn', 'Khách hàng Demo', demoHash, generateApiKey()],
+			{ skipSave: true },
+		);
+		const demoUserId = demoRes.lastInsertRowid;
+
+		// Seed services
+		const insertedServices = [];
+		SEED_SERVICES.forEach((svc, idx) => {
+			const markup =
+				svc.provider_rate > 0
+					? Math.round(((svc.sell_rate - svc.provider_rate) / svc.provider_rate) * 100)
+					: 25;
+			const res = run(
+				`INSERT INTO services (provider_service_id, platform, category, name, description, type, provider_rate, sell_rate, markup_percent, min_qty, max_qty, refill, cancel, average_time, is_active, sort_order)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+				[
+					svc.provider_service_id,
+					svc.platform,
+					svc.category,
+					svc.name,
+					svc.description,
+					svc.type || 'Default',
+					svc.provider_rate,
+					svc.sell_rate,
+					markup,
+					svc.min_qty,
+					svc.max_qty,
+					svc.refill ? 1 : 0,
+					svc.cancel ? 1 : 0,
+					svc.average_time || '15 - 60 phút',
+					idx + 1,
+				],
+				{ skipSave: true },
+			);
+			insertedServices.push({ ...svc, id: res.lastInsertRowid });
+		});
+
+		// Seed sample orders for demo user across recent days
+		const sampleOrders = [
+			{
+				svcIdx: 0,
+				link: 'https://www.facebook.com/s88official/posts/1029384756',
+				quantity: 1000,
+				status: 'Completed',
+				start_count: 145,
+				remains: 0,
+				daysAgo: 5,
+			},
+			{
+				svcIdx: 6,
+				link: 'https://www.tiktok.com/@s88.media/video/73918273645123',
+				quantity: 5000,
+				status: 'Completed',
+				start_count: 320,
+				remains: 0,
+				daysAgo: 3,
+			},
+			{
+				svcIdx: 7,
+				link: 'https://www.tiktok.com/@s88.media',
+				quantity: 2000,
+				status: 'In progress',
+				start_count: 1250,
+				remains: 480,
+				daysAgo: 1,
+			},
+			{
+				svcIdx: 12,
+				link: 'https://www.instagram.com/s88.studio',
+				quantity: 1500,
+				status: 'Processing',
+				start_count: 890,
+				remains: 1500,
+				daysAgo: 0,
+			},
+		];
+
+		sampleOrders.forEach((o, i) => {
+			const svc = insertedServices[o.svcIdx];
+			if (!svc) return;
+			const charge = Math.round((svc.sell_rate * o.quantity) / 1000);
+			const providerCost = Math.round((svc.provider_rate * o.quantity) / 1000);
+			const createdExpr = `datetime('now', '-${o.daysAgo} days')`;
+			run(
+				`INSERT INTO orders (user_id, service_id, provider_service_id, provider_order_id, platform, service_name, link, quantity, unit_rate, provider_cost, charge, start_count, remains, status, refill_available, mode, created_at, updated_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'demo', ${createdExpr}, ${createdExpr})`,
+				[
+					demoUserId,
+					svc.id,
+					svc.provider_service_id,
+					`BS-${98010 + i}`,
+					svc.platform,
+					svc.name,
+					o.link,
+					o.quantity,
+					svc.sell_rate,
+					providerCost,
+					charge,
+					o.start_count,
+					o.remains,
+					o.status,
+					svc.refill ? 1 : 0,
+				],
+				{ skipSave: true },
+			);
+		});
+
+		// Seed sample deposit & transactions
+		run(
+			`INSERT INTO deposits (user_id, amount, bonus, method, bank_name, transfer_code, status, note, approved_by, created_at, updated_at)
+			 VALUES (?, 1000000, 0, 'vietqr', 'MB Bank (Quân Đội)', 'S88 DEMO', 'approved', 'Nạp tiền tự động qua VietQR', ?, datetime('now', '-5 days'), datetime('now', '-5 days'))`,
+			[demoUserId, adminRes.lastInsertRowid],
+			{ skipSave: true },
+		);
+
+		run(
+			`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id, created_at)
+			 VALUES (?, 'deposit', 1000000, 0, 1000000, 'Nạp tiền thành công qua VietQR (S88 DEMO)', 'DEP-1', datetime('now', '-5 days'))`,
+			[demoUserId],
+			{ skipSave: true },
+		);
+		run(
+			`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id, created_at)
+			 VALUES (?, 'order', -415000, 1000000, 585000, 'Thanh toán các đơn hàng dịch vụ MXH', 'ORD-BATCH', datetime('now', '-1 days'))`,
+			[demoUserId],
+			{ skipSave: true },
+		);
+
+		// Seed announcements
+		const announcements = [
+			{
+				title: 'Chào mừng đến với hệ thống S88 SMM Panel!',
+				content:
+					'Hệ thống hỗ trợ tự động tăng tương tác Facebook, TikTok, Instagram, YouTube, Telegram, Shopee 24/7. Nạp tiền qua VietQR xử lý nhanh chóng, hỗ trợ kết nối API V2 chuẩn Baostar.',
+				level: 'primary',
+				is_pinned: 1,
+			},
+			{
+				title: 'Cập nhật Server TikTok & Facebook ổn định tốc độ cao',
+				content:
+					'Các gói SV1, SV2 TikTok và SV3, SV4 Facebook đã mở lại tính năng bảo hành tự động 30 ngày (nút Refill ngay tại trang Lịch sử đơn hàng).',
+				level: 'success',
+				is_pinned: 1,
+			},
+			{
+				title: 'Lưu ý quan trọng khi đặt đơn & yêu cầu bảo hành',
+				content:
+					'Vui lòng mở công khai tài khoản/bài viết trước khi chạy. Không đặt trùng nhiều đơn cho cùng 1 link khi đơn cũ chưa hoàn thành để tránh sai số liệu đếm ban đầu.',
+				level: 'warning',
+				is_pinned: 0,
+			},
+		];
+		announcements.forEach((a) => {
+			run(
+				`INSERT INTO announcements (title, content, level, is_pinned) VALUES (?, ?, ?, ?)`,
+				[a.title, a.content, a.level, a.is_pinned],
+				{ skipSave: true },
+			);
+		});
+
+		// Seed sample support ticket
+		const tRes = run(
+			`INSERT INTO tickets (user_id, order_id, category, subject, status)
+			 VALUES (?, 3, 'speed', 'Hỏi về tiến độ đơn Follow TikTok #3', 'answered')`,
+			[demoUserId],
+			{ skipSave: true },
+		);
+		run(
+			`INSERT INTO ticket_messages (ticket_id, sender_id, sender_role, message)
+			 VALUES (?, ?, 'user', 'Chào admin, đơn #3 của mình đang chạy rất ổn, cho mình hỏi còn khoảng bao lâu thì xong ạ?')`,
+			[tRes.lastInsertRowid, demoUserId],
+			{ skipSave: true },
+		);
+		run(
+			`INSERT INTO ticket_messages (ticket_id, sender_id, sender_role, message)
+			 VALUES (?, ?, 'admin', 'Chào bạn! Đơn #3 đã chạy được hơn 75%, dự kiến hoàn thành trong khoảng 20-30 phút tới nhé. Cảm ơn bạn đã sử dụng S88!')`,
+			[tRes.lastInsertRowid, adminRes.lastInsertRowid],
+			{ skipSave: true },
+		);
+	});
+}
+
+async function initDb() {
+	if (db) return db;
+	if (initPromise) return initPromise;
+
+	initPromise = (async () => {
+		ensureDataDir();
+		const SQL = await initSqlJs();
+		if (fs.existsSync(DB_PATH)) {
+			const fileBuffer = fs.readFileSync(DB_PATH);
+			db = new SQL.Database(fileBuffer);
+		} else {
+			db = new SQL.Database();
+		}
+		createSchema();
+		seedInitialData();
+		saveDb();
+		return db;
+	})();
+
+	return initPromise;
+}
+
+module.exports = {
+	initDb,
+	all,
+	get,
+	run,
+	execTransaction,
+	saveDb,
+	getSetting,
+	setSetting,
+	getAllSettings,
+	generateApiKey,
+	DATA_DIR,
+	DB_PATH,
+};

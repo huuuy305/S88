@@ -1,27 +1,29 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import Footer from '../../../layout/Footer/Footer';
-import Popovers from '../../../components/bootstrap/Popovers';
 
 const DefaultFooter = () => {
 	return (
 		<Footer>
 			<div className='container-fluid'>
-				<div className='row'>
+				<div className='row align-items-center'>
 					<div className='col'>
-						<Popovers
-							title='Footer.tsx'
-							desc={<code>src/pages/_layout/_footers/DefaultFooter.tsx</code>}>
-							Footer
-						</Popovers>
-						<code className='ps-3'>DefaultFooter.tsx</code>
+						<span className='fw-light text-muted'>
+							© {new Date().getFullYear()}{' '}
+							<strong className='text-primary'>S88 SMM Panel</strong> — Hệ thống tăng
+							tương tác Mạng Xã Hội tự động chuẩn API V2.
+						</span>
 					</div>
-					<div className='col-auto'>
-						<Popovers
-							title='Footer.tsx'
-							desc={<code>src/pages/_layout/_footers/DefaultFooter.tsx</code>}>
-							Footer
-						</Popovers>
-						<code className='ps-3'>DefaultFooter.tsx</code>
+					<div className='col-auto d-flex gap-3'>
+						<Link to='/services' className='text-decoration-none text-muted small'>
+							Bảng giá
+						</Link>
+						<Link to='/api-docs' className='text-decoration-none text-muted small'>
+							API V2
+						</Link>
+						<Link to='/tickets' className='text-decoration-none text-muted small'>
+							Hỗ trợ & Bảo hành
+						</Link>
 					</div>
 				</div>
 			</div>
