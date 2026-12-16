@@ -1,0 +1,504 @@
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import classNames from 'classnames';
+import PageWrapper from '../../layout/PageWrapper/PageWrapper';
+import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
+import Page from '../../layout/Page/Page';
+import Card, { CardBody, CardHeader, CardLabel, CardTitle } from '../../components/bootstrap/Card';
+import Button from '../../components/bootstrap/Button';
+import Icon from '../../components/icon/Icon';
+import Input from '../../components/bootstrap/forms/Input';
+import Spinner from '../../components/bootstrap/Spinner';
+import Modal, {
+	ModalBody,
+	ModalFooter,
+	ModalHeader,
+	ModalTitle,
+} from '../../components/bootstrap/Modal';
+import showNotification from '../../components/extras/showNotification';
+import AuthContext from '../../contexts/authContext';
+import useDarkMode from '../../hooks/useDarkMode';
+import {
+	apiRequest,
+	copyTextToClipboard,
+	downloadTextFile,
+	formatNumber,
+	formatVnd,
+	IResourceOrder,
+	IResourceProduct,
+	ISmmUser,
+} from '../../services/api';
+
+const ResourcesStorePage = () => {
+	const { currentUser, setCurrentUser } = useContext(AuthContext);
+	const { darkModeStatus } = useDarkMode();
+	const navigate = useNavigate();
+
+	const [products, setProducts] = useState<IResourceProduct[]>([]);
+	const [categories, setCategories] = useState<{ category: string; product_count: number }[]>([]);
+	const [selectedCategory, setSelectedCategory] = useState<string>('all');
+	const [search, setSearch] = useState<string>('');
+	const [loading, setLoading] = useState<boolean>(true);
+
+	// Purchase modal state
+	const [buyModalOpen, setBuyModalOpen] = useState<boolean>(false);
+	const [selectedProduct, setSelectedProduct] = useState<IResourceProduct | null>(null);
+	const [buyQty, setBuyQty] = useState<number>(1);
+	const [buying, setBuying] = useState<boolean>(false);
+
+	// Delivered result state
+	const [deliveredOrder, setDeliveredOrder] = useState<IResourceOrder | null>(null);
+	const [deliveredItems, setDeliveredItems] = useState<string[]>([]);
+
+	const loadProducts = useCallback(async () => {
+		setLoading(true);
+		try {
+			const res = await apiRequest<{
+				products: IResourceProduct[];
+				categories: { category: string; product_count: number }[];
+			}>('/api/resources/products');
+			setProducts(res.products || []);
+			setCategories(res.categories || []);
+		} catch (err: any) {
+			showNotification('Lỗi tải kho tài nguyên', err.message, 'danger');
+		} finally {
+			setLoading(false);
+		}
+	}, []);
+
+	useEffect(() => {
+		loadProducts();
+	}, [loadProducts]);
+
+	const filtered = useMemo(() => {
+		const q = search.trim().toLowerCase();
+		return products.filter((p) => {
+			if (selectedCategory !== 'all' && p.category !== selectedCategory) return false;
+			if (
+				q &&
+				!p.name.toLowerCase().includes(q) &&
+				!p.category.toLowerCase().includes(q) &&
+				!p.description.toLowerCase().includes(q)
+			) {
+				return false;
+			}
+			return true;
+		});
+	}, [products, selectedCategory, search]);
+
+	const openBuyModal = (product: IResourceProduct) => {
+		setSelectedProduct(product);
+		setBuyQty(1);
+		setDeliveredOrder(null);
+		setDeliveredItems([]);
+		setBuyModalOpen(true);
+	};
+
+	const unitPrice = selectedProduct
+		? selectedProduct.effective_price || selectedProduct.price
+		: 0;
+	const totalPrice = unitPrice * Math.max(0, buyQty);
+	const maxStock = selectedProduct?.stock_count || 0;
+	const remainingBalance = (currentUser?.balance || 0) - totalPrice;
+
+	const handleConfirmBuy = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!selectedProduct) return;
+		if (buyQty < 1 || buyQty > maxStock) {
+			showNotification(
+				'Số lượng không hợp lệ',
+				`Kho hiện chỉ còn ${maxStock} sản phẩm.`,
+				'warning',
+			);
+			return;
+		}
+		if (remainingBalance < 0) {
+			showNotification('Số dư không đủ', 'Vui lòng nạp thêm tiền qua VietQR.', 'danger');
+			return;
+		}
+		setBuying(true);
+		try {
+			const res = await apiRequest<{
+				order: IResourceOrder;
+				items: string[];
+				user: ISmmUser;
+				message: string;
+			}>('/api/resources/buy', {
+				method: 'POST',
+				body: { product_id: selectedProduct.id, quantity: buyQty },
+			});
+			if (res.user) setCurrentUser(res.user);
+			setDeliveredOrder(res.order);
+			setDeliveredItems(res.items || []);
+			showNotification('Mua tài nguyên thành công', res.message, 'success');
+			await loadProducts();
+		} catch (err: any) {
+			showNotification('Mua hàng thất bại', err.message, 'danger');
+		} finally {
+			setBuying(false);
+		}
+	};
+
+	return (
+		<PageWrapper title='Mua Tài Nguyên Số'>
+			<SubHeader>
+				<SubHeaderLeft>
+					<Icon icon='Storefront' size='2x' color='primary' className='me-2' />
+					<div>
+						<div className='fw-bold fs-5'>Kho Tài Nguyên Số Giao Tự Động 24/7</div>
+						<div className='small text-muted'>
+							Thanh toán xong trả ngay dữ liệu tài nguyên & hỗ trợ tải file{' '}
+							<code>.txt</code> • Tự động giảm{' '}
+							<strong>{currentUser?.tier_discount || 0}%</strong> (
+							{currentUser?.tier_label})
+						</div>
+					</div>
+				</SubHeaderLeft>
+				<SubHeaderRight>
+					<Button
+						color='info'
+						isLight
+						icon='ReceiptLong'
+						onClick={() => navigate('/my-resources')}>
+						Tài nguyên đã mua
+					</Button>
+					<Button
+						color='success'
+						isLight
+						icon='QrCode2'
+						onClick={() => navigate('/deposit')}>
+						Nạp tiền VietQR
+					</Button>
+				</SubHeaderRight>
+			</SubHeader>
+
+			<Page>
+				{/* Filter Bar */}
+				<Card className='border-0 shadow-sm mb-4'>
+					<CardBody className='py-3'>
+						<div className='row g-3 align-items-center'>
+							<div className='col-lg-8 d-flex flex-wrap gap-2'>
+								<Button
+									size='sm'
+									color={selectedCategory === 'all' ? 'primary' : 'light'}
+									isLight={selectedCategory !== 'all'}
+									onClick={() => setSelectedCategory('all')}>
+									Tất cả ({products.length})
+								</Button>
+								{categories.map((c) => (
+									<Button
+										key={c.category}
+										size='sm'
+										color={
+											selectedCategory === c.category ? 'primary' : 'light'
+										}
+										isLight={selectedCategory !== c.category}
+										onClick={() => setSelectedCategory(c.category)}>
+										{c.category} ({c.product_count})
+									</Button>
+								))}
+							</div>
+							<div className='col-lg-4'>
+								<Input
+									placeholder='Tìm tài nguyên (Facebook, TikTok, Proxy, Gmail...)'
+									value={search}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setSearch(e.target.value)
+									}
+								/>
+							</div>
+						</div>
+					</CardBody>
+				</Card>
+
+				{/* Product Grid */}
+				{loading ? (
+					<div className='text-center py-5'>
+						<Spinner color='primary' size='3rem' />
+					</div>
+				) : filtered.length === 0 ? (
+					<Card className='border-0 shadow-sm'>
+						<CardBody className='text-center py-5 text-muted'>
+							Không tìm thấy sản phẩm tài nguyên phù hợp.
+						</CardBody>
+					</Card>
+				) : (
+					<div className='row g-4'>
+						{filtered.map((p) => {
+							const inStock = (p.stock_count || 0) > 0;
+							return (
+								<div className='col-md-6 col-xl-4' key={p.id}>
+									<Card stretch className='border-0 shadow-sm mb-0'>
+										<CardHeader borderSize={1} className='py-3'>
+											<CardLabel icon='Storefront' iconColor='primary'>
+												<CardTitle className='fs-6'>{p.category}</CardTitle>
+											</CardLabel>
+											<div className='d-flex gap-1 align-items-center'>
+												<span className='badge bg-l10-info text-info'>
+													{p.country}
+												</span>
+												{p.badge && (
+													<span className='badge bg-l10-warning text-warning'>
+														{p.badge}
+													</span>
+												)}
+											</div>
+										</CardHeader>
+										<CardBody className='d-flex flex-column justify-content-between'>
+											<div>
+												<h5 className='fw-bold mb-2'>{p.name}</h5>
+												<p className='small text-muted mb-3'>
+													{p.description}
+												</p>
+
+												<div
+													className={classNames(
+														'p-3 rounded-3 small mb-3',
+														{
+															'bg-light': !darkModeStatus,
+															'bg-dark border border-secondary':
+																darkModeStatus,
+														},
+													)}>
+													<div className='d-flex justify-content-between mb-1'>
+														<span className='text-muted'>
+															Định dạng giao:
+														</span>
+														<code className='fw-semibold'>
+															{p.format_hint}
+														</code>
+													</div>
+													<div className='d-flex justify-content-between mb-1'>
+														<span className='text-muted'>
+															Bảo hành:
+														</span>
+														<span className='text-end fw-semibold text-success'>
+															{p.warranty}
+														</span>
+													</div>
+													<div className='d-flex justify-content-between'>
+														<span className='text-muted'>
+															Tồn kho / Đã bán:
+														</span>
+														<span>
+															<strong
+																className={
+																	inStock
+																		? 'text-success'
+																		: 'text-danger'
+																}>
+																Còn {formatNumber(p.stock_count)}
+															</strong>{' '}
+															• Đã bán {formatNumber(p.sold_count)}
+														</span>
+													</div>
+												</div>
+											</div>
+
+											<div className='d-flex align-items-center justify-content-between pt-2 border-top'>
+												<div>
+													<div className='h4 fw-bold text-primary mb-0'>
+														{formatVnd(p.effective_price || p.price)}
+													</div>
+													{p.original_price >
+														(p.effective_price || p.price) && (
+														<div className='small text-muted text-decoration-line-through'>
+															{formatVnd(p.original_price)}
+														</div>
+													)}
+												</div>
+												<Button
+													color={inStock ? 'primary' : 'light'}
+													icon='ShoppingCart'
+													isDisable={!inStock}
+													onClick={() => openBuyModal(p)}>
+													{inStock ? 'Mua ngay' : 'Tạm hết hàng'}
+												</Button>
+											</div>
+										</CardBody>
+									</Card>
+								</div>
+							);
+						})}
+					</div>
+				)}
+			</Page>
+
+			{/* Buy & Instant Delivery Modal */}
+			<Modal
+				isOpen={buyModalOpen}
+				setIsOpen={setBuyModalOpen}
+				size='lg'
+				isCentered
+				titleId='buy-res-modal'>
+				<ModalHeader setIsOpen={setBuyModalOpen}>
+					<ModalTitle id='buy-res-modal'>
+						{deliveredOrder
+							? `Giao tài nguyên thành công — ${deliveredOrder.order_code}`
+							: `Mua tài nguyên: ${selectedProduct?.name || ''}`}
+					</ModalTitle>
+				</ModalHeader>
+
+				{deliveredOrder ? (
+					<>
+						<ModalBody>
+							<div className='alert alert-success d-flex align-items-center mb-3'>
+								<Icon icon='CheckCircle' size='lg' className='me-2' />
+								<div>
+									Đã thanh toán{' '}
+									<strong>{formatVnd(deliveredOrder.total_price)}</strong> cho{' '}
+									<strong>{deliveredOrder.quantity}</strong> tài nguyên. Dữ liệu
+									dưới đây đã được lưu vào mục <strong>Tài nguyên đã mua</strong>.
+								</div>
+							</div>
+							<div className='small fw-bold mb-1'>
+								Dữ liệu bàn giao ({deliveredItems.length} dòng) — Định dạng:{' '}
+								<code>{selectedProduct?.format_hint}</code>
+							</div>
+							<textarea
+								readOnly
+								className='form-control font-monospace small'
+								rows={Math.min(10, Math.max(4, deliveredItems.length + 1))}
+								value={deliveredItems.join('\n')}
+							/>
+						</ModalBody>
+						<ModalFooter>
+							<Button
+								color='info'
+								isLight
+								icon='ContentCopy'
+								onClick={async () => {
+									await copyTextToClipboard(deliveredItems.join('\n'));
+									showNotification(
+										'Đã sao chép',
+										`Đã copy ${deliveredItems.length} dòng tài nguyên!`,
+										'success',
+									);
+								}}>
+								Copy toàn bộ
+							</Button>
+							<Button
+								color='success'
+								icon='ReceiptLong'
+								onClick={() =>
+									downloadTextFile(
+										`${deliveredOrder.order_code}.txt`,
+										deliveredItems.join('\n'),
+									)
+								}>
+								Tải file .TXT
+							</Button>
+							<Button color='primary' onClick={() => setBuyModalOpen(false)}>
+								Đóng
+							</Button>
+						</ModalFooter>
+					</>
+				) : (
+					<form onSubmit={handleConfirmBuy}>
+						<ModalBody>
+							{selectedProduct && (
+								<>
+									<div className='p-3 rounded-3 bg-l10-info small mb-3'>
+										<div className='fw-bold mb-1'>{selectedProduct.name}</div>
+										<div className='text-muted'>
+											Định dạng: <code>{selectedProduct.format_hint}</code> •
+											Tồn kho hiện tại:{' '}
+											<strong className='text-success'>{maxStock}</strong>
+										</div>
+									</div>
+
+									<div className='mb-3'>
+										<label htmlFor='res-buy-qty' className='form-label fw-bold'>
+											Số lượng muốn mua (tối đa {maxStock})
+										</label>
+										<Input
+											id='res-buy-qty'
+											type='number'
+											size='lg'
+											min={1}
+											max={maxStock}
+											value={buyQty}
+											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+												setBuyQty(Number(e.target.value))
+											}
+											required
+										/>
+										<div className='d-flex gap-2 mt-2 flex-wrap'>
+											{[1, 2, 5, 10]
+												.filter((n) => n <= maxStock)
+												.map((n) => (
+													<Button
+														key={n}
+														size='sm'
+														color='primary'
+														isLight={buyQty !== n}
+														onClick={() => setBuyQty(n)}>
+														{n} cái
+													</Button>
+												))}
+										</div>
+									</div>
+
+									<div className='p-3 rounded-3 bg-l10-primary'>
+										<div className='d-flex justify-content-between small mb-1'>
+											<span className='text-muted'>
+												Đơn giá (đã áp chiết khấu):
+											</span>
+											<span className='fw-semibold'>
+												{formatVnd(unitPrice)}
+											</span>
+										</div>
+										<div className='d-flex justify-content-between align-items-center mb-1'>
+											<span className='fw-bold'>Tổng thanh toán:</span>
+											<span className='h4 fw-bold text-primary mb-0'>
+												{formatVnd(totalPrice)}
+											</span>
+										</div>
+										<div className='d-flex justify-content-between small'>
+											<span className='text-muted'>Số dư sau khi mua:</span>
+											<span
+												className={classNames('fw-bold', {
+													'text-success': remainingBalance >= 0,
+													'text-danger': remainingBalance < 0,
+												})}>
+												{remainingBalance >= 0
+													? formatVnd(remainingBalance)
+													: `Thiếu ${formatVnd(
+															Math.abs(remainingBalance),
+													  )}`}
+											</span>
+										</div>
+									</div>
+								</>
+							)}
+						</ModalBody>
+						<ModalFooter>
+							<Button color='light' onClick={() => setBuyModalOpen(false)}>
+								Hủy
+							</Button>
+							{remainingBalance < 0 ? (
+								<Button
+									color='success'
+									icon='QrCode2'
+									onClick={() => navigate('/deposit')}>
+									Nạp tiền VietQR ngay
+								</Button>
+							) : (
+								<Button
+									type='submit'
+									color='primary'
+									icon='CheckCircle'
+									isDisable={buying || buyQty < 1 || buyQty > maxStock}>
+									{buying && <Spinner isSmall inButton isGrow />}
+									Thanh toán & Nhận hàng ngay ({formatVnd(totalPrice)})
+								</Button>
+							)}
+						</ModalFooter>
+					</form>
+				)}
+			</Modal>
+		</PageWrapper>
+	);
+};
+
+export default ResourcesStorePage;

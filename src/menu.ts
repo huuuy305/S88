@@ -36,6 +36,23 @@ export const dashboardPagesMenu = {
 	},
 };
 
+export const resourcesStoreMenu = {
+	resources: {
+		id: 'resources',
+		text: 'Mua Tài Nguyên Số',
+		path: 'resources',
+		icon: 'Storefront',
+		subMenu: null,
+	},
+	myResources: {
+		id: 'myResources',
+		text: 'Tài nguyên đã mua',
+		path: 'my-resources',
+		icon: 'ReceiptLong',
+		subMenu: null,
+	},
+};
+
 export const financeAndSupportMenu = {
 	deposit: {
 		id: 'deposit',
@@ -92,9 +109,16 @@ export const adminCoreMenu = {
 };
 
 export const adminOperationsMenu = {
+	adminResources: {
+		id: 'adminResources',
+		text: 'Kho Tài Nguyên Số',
+		path: 'admin/resources',
+		icon: 'Storefront',
+		subMenu: null,
+	},
 	adminServices: {
 		id: 'adminServices',
-		text: 'Quản lý dịch vụ',
+		text: 'Quản lý dịch vụ SMM',
 		path: 'admin/services',
 		icon: 'Tune',
 		subMenu: null,

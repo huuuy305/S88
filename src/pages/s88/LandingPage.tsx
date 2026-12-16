@@ -15,6 +15,7 @@ import {
 	formatNumber,
 	formatVnd,
 	getPlatformMeta,
+	IResourceProduct,
 	ISmmService,
 	ITierInfo,
 	PLATFORM_LIST,
@@ -53,6 +54,7 @@ const LandingPage = () => {
 
 	const [overview, setOverview] = useState<IPublicOverview | null>(null);
 	const [services, setServices] = useState<ISmmService[]>([]);
+	const [resources, setResources] = useState<IResourceProduct[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [selectedPlatform, setSelectedPlatform] = useState<string>('all');
 	const [search, setSearch] = useState<string>('');
@@ -67,11 +69,13 @@ const LandingPage = () => {
 		Promise.all([
 			apiRequest<IPublicOverview>('/api/public/overview'),
 			apiRequest<{ services: ISmmService[] }>('/api/services'),
+			apiRequest<{ products: IResourceProduct[] }>('/api/resources/products'),
 		])
-			.then(([ov, svcRes]) => {
+			.then(([ov, svcRes, resProds]) => {
 				if (!mounted) return;
 				setOverview(ov);
 				setServices(svcRes.services || []);
+				setResources(resProds.products || []);
 				if (svcRes.services && svcRes.services.length > 0) {
 					setCalcServiceId(svcRes.services[0].id);
 				}
@@ -135,14 +139,17 @@ const LandingPage = () => {
 							<a href='#features' className='text-decoration-none text-reset'>
 								Tính năng
 							</a>
+							<a href='#resources' className='text-decoration-none text-reset'>
+								Kho Tài Nguyên
+							</a>
 							<a href='#pricing' className='text-decoration-none text-reset'>
-								Bảng giá công khai
+								Bảng giá MXH
 							</a>
 							<a href='#tiers' className='text-decoration-none text-reset'>
 								Cấp bậc đại lý
 							</a>
 							<a href='#api-section' className='text-decoration-none text-reset'>
-								Kết nối API V2
+								API V2
 							</a>
 						</div>
 
@@ -457,6 +464,85 @@ const LandingPage = () => {
 										</div>
 										<h5 className='fw-bold mb-2'>{f.title}</h5>
 										<p className='text-muted small mb-0'>{f.desc}</p>
+									</CardBody>
+								</Card>
+							</div>
+						))}
+					</div>
+				</div>
+			</section>
+
+			{/* Public Digital Resource Store Showcase */}
+			<section id='resources' className='py-5'>
+				<div className='container'>
+					<div className='d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4'>
+						<div>
+							<span className='badge bg-l10-info text-info px-3 py-2 rounded-pill fw-semibold mb-2'>
+								GIAO HÀNG TỰ ĐỘNG 24/7
+							</span>
+							<h2 className='fw-bold mb-1'>Kho Tài Nguyên Số Sẵn Hàng</h2>
+							<p className='text-muted mb-0'>
+								Tài khoản MXH, Fanpage, Kênh TikTok, Proxy IPv4/IPv6, Công cụ AI &
+								Email cổ — thanh toán xong nhận dữ liệu ngay lập tức.
+							</p>
+						</div>
+						<Button
+							color='primary'
+							icon='Storefront'
+							onClick={() =>
+								navigate(isAuthenticated ? '/resources' : '/auth-pages/login')
+							}>
+							Mở toàn bộ Kho Tài Nguyên
+						</Button>
+					</div>
+
+					<div className='row g-4'>
+						{resources.slice(0, 6).map((r) => (
+							<div className='col-md-6 col-xl-4' key={r.id}>
+								<Card stretch className='border-0 shadow-sm mb-0'>
+									<CardBody className='d-flex flex-column justify-content-between'>
+										<div>
+											<div className='d-flex justify-content-between align-items-center mb-2'>
+												<span className='badge bg-l10-primary text-primary'>
+													{r.category}
+												</span>
+												<span
+													className={`badge ${
+														(r.stock_count || 0) > 0
+															? 'bg-l10-success text-success'
+															: 'bg-l10-danger text-danger'
+													}`}>
+													Còn {formatNumber(r.stock_count)}
+												</span>
+											</div>
+											<h5 className='fw-bold mb-2'>{r.name}</h5>
+											<p className='small text-muted mb-3'>{r.description}</p>
+										</div>
+										<div className='d-flex justify-content-between align-items-center pt-3 border-top'>
+											<div>
+												<div className='h4 fw-bold text-primary mb-0'>
+													{formatVnd(r.effective_price || r.price)}
+												</div>
+												<div className='small text-muted'>
+													Đã bán {formatNumber(r.sold_count)} •{' '}
+													{r.country}
+												</div>
+											</div>
+											<Button
+												size='sm'
+												color='primary'
+												isLight
+												icon='ShoppingCart'
+												onClick={() =>
+													navigate(
+														isAuthenticated
+															? '/resources'
+															: '/auth-pages/login',
+													)
+												}>
+												Mua ngay
+											</Button>
+										</div>
 									</CardBody>
 								</Card>
 							</div>

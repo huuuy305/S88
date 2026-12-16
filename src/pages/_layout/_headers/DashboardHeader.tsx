@@ -29,14 +29,21 @@ const DashboardHeader = () => {
 						isLight
 						icon='AddShoppingCart'
 						onClick={() => navigate('/new-order')}>
-						Tạo đơn nhanh
+						Tạo đơn MXH
+					</Button>
+					<Button
+						color='info'
+						isLight
+						icon='Storefront'
+						onClick={() => navigate('/resources')}>
+						Mua Tài Nguyên
 					</Button>
 					<Button
 						color='success'
 						isLight
 						icon='QrCode2'
 						onClick={() => navigate('/deposit')}>
-						Nạp tiền VietQR
+						Nạp VietQR
 					</Button>
 					{isAdmin && (
 						<Button

@@ -1,0 +1,816 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import PageWrapper from '../../../layout/PageWrapper/PageWrapper';
+import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../../layout/SubHeader/SubHeader';
+import Page from '../../../layout/Page/Page';
+import Card, {
+	CardBody,
+	CardHeader,
+	CardLabel,
+	CardTitle,
+} from '../../../components/bootstrap/Card';
+import Button from '../../../components/bootstrap/Button';
+import Icon from '../../../components/icon/Icon';
+import Input from '../../../components/bootstrap/forms/Input';
+import Spinner from '../../../components/bootstrap/Spinner';
+import Modal, {
+	ModalBody,
+	ModalFooter,
+	ModalHeader,
+	ModalTitle,
+} from '../../../components/bootstrap/Modal';
+import showNotification from '../../../components/extras/showNotification';
+import {
+	apiRequest,
+	formatDateTime,
+	formatNumber,
+	formatVnd,
+	IResourceOrder,
+	IResourceProduct,
+	IResourceStockItem,
+} from '../../../services/api';
+
+interface IProductForm {
+	id?: number;
+	category: string;
+	name: string;
+	description: string;
+	country: string;
+	warranty: string;
+	format_hint: string;
+	price: number;
+	original_price: number;
+	badge: string;
+	is_active: boolean;
+}
+
+const EMPTY_PRODUCT: IProductForm = {
+	category: 'Tài khoản Facebook / Fanpage',
+	name: '',
+	description: '',
+	country: 'VN',
+	warranty: 'Bảo hành đăng nhập lần đầu 24h',
+	format_hint: 'UID|PASS|2FA|MAIL',
+	price: 50000,
+	original_price: 70000,
+	badge: 'Mới',
+	is_active: true,
+};
+
+const AdminResourcesPage = () => {
+	const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
+	const [products, setProducts] = useState<IResourceProduct[]>([]);
+	const [orders, setOrders] = useState<IResourceOrder[]>([]);
+	const [loading, setLoading] = useState<boolean>(true);
+
+	// Create/Edit Product Modal
+	const [prodModalOpen, setProdModalOpen] = useState<boolean>(false);
+	const [prodForm, setProdForm] = useState<IProductForm>(EMPTY_PRODUCT);
+	const [savingProd, setSavingProd] = useState<boolean>(false);
+
+	// Stock Import & Management Modal
+	const [stockModalOpen, setStockModalOpen] = useState<boolean>(false);
+	const [stockProduct, setStockProduct] = useState<IResourceProduct | null>(null);
+	const [stockItems, setStockItems] = useState<IResourceStockItem[]>([]);
+	const [loadingStock, setLoadingStock] = useState<boolean>(false);
+	const [importText, setImportText] = useState<string>('');
+	const [importing, setImporting] = useState<boolean>(false);
+
+	// View Order Delivered Lines Modal
+	const [orderModalOpen, setOrderModalOpen] = useState<boolean>(false);
+	const [viewOrder, setViewOrder] = useState<IResourceOrder | null>(null);
+	const [viewOrderItems, setViewOrderItems] = useState<IResourceStockItem[]>([]);
+
+	const loadAll = useCallback(async () => {
+		setLoading(true);
+		try {
+			const [pRes, oRes] = await Promise.all([
+				apiRequest<{ products: IResourceProduct[] }>('/api/admin/resources/products'),
+				apiRequest<{ orders: IResourceOrder[] }>('/api/admin/resources/orders'),
+			]);
+			setProducts(pRes.products || []);
+			setOrders(oRes.orders || []);
+		} catch (err: any) {
+			showNotification('Lỗi tải kho tài nguyên', err.message, 'danger');
+		} finally {
+			setLoading(false);
+		}
+	}, []);
+
+	useEffect(() => {
+		loadAll();
+	}, [loadAll]);
+
+	const openCreateProduct = () => {
+		setProdForm(EMPTY_PRODUCT);
+		setProdModalOpen(true);
+	};
+
+	const openEditProduct = (p: IResourceProduct) => {
+		setProdForm({
+			id: p.id,
+			category: p.category,
+			name: p.name,
+			description: p.description || '',
+			country: p.country || 'VN',
+			warranty: p.warranty || '',
+			format_hint: p.format_hint || '',
+			price: Number(p.price || 0),
+			original_price: Number(p.original_price || 0),
+			badge: p.badge || '',
+			is_active: Boolean(p.is_active),
+		});
+		setProdModalOpen(true);
+	};
+
+	const handleSaveProduct = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setSavingProd(true);
+		try {
+			if (prodForm.id) {
+				await apiRequest(`/api/admin/resources/products/${prodForm.id}`, {
+					method: 'PUT',
+					body: prodForm,
+				});
+				showNotification('Đã cập nhật sản phẩm', prodForm.name, 'success');
+			} else {
+				await apiRequest('/api/admin/resources/products', {
+					method: 'POST',
+					body: prodForm,
+				});
+				showNotification('Đã tạo sản phẩm mới', prodForm.name, 'success');
+			}
+			setProdModalOpen(false);
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi lưu sản phẩm', err.message, 'danger');
+		} finally {
+			setSavingProd(false);
+		}
+	};
+
+	const handleDeleteProduct = async (p: IResourceProduct) => {
+		try {
+			const res = await apiRequest<{ message: string }>(
+				`/api/admin/resources/products/${p.id}`,
+				{
+					method: 'DELETE',
+				},
+			);
+			showNotification('Xóa / Ẩn sản phẩm', res.message, 'info');
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi xóa sản phẩm', err.message, 'danger');
+		}
+	};
+
+	const openStockModal = async (p: IResourceProduct) => {
+		setStockProduct(p);
+		setImportText('');
+		setStockModalOpen(true);
+		setLoadingStock(true);
+		try {
+			const res = await apiRequest<{ items: IResourceStockItem[] }>(
+				`/api/admin/resources/products/${p.id}/stock`,
+			);
+			setStockItems(res.items || []);
+		} catch (err: any) {
+			showNotification('Lỗi tải tồn kho', err.message, 'danger');
+		} finally {
+			setLoadingStock(false);
+		}
+	};
+
+	const handleImportStock = async () => {
+		if (!stockProduct || !importText.trim()) return;
+		setImporting(true);
+		try {
+			const res = await apiRequest<{ message: string }>(
+				`/api/admin/resources/products/${stockProduct.id}/stock`,
+				{
+					method: 'POST',
+					body: { content: importText, dedupe: true },
+				},
+			);
+			showNotification('Nhập kho thành công', res.message, 'success');
+			setImportText('');
+			await openStockModal(stockProduct);
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi nhập kho', err.message, 'danger');
+		} finally {
+			setImporting(false);
+		}
+	};
+
+	const handleDeleteStockItem = async (itemId: number) => {
+		try {
+			await apiRequest(`/api/admin/resources/stock/${itemId}`, { method: 'DELETE' });
+			setStockItems((prev) => prev.filter((i) => i.id !== itemId));
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Không xóa được dòng kho', err.message, 'danger');
+		}
+	};
+
+	const handleClearAvailableStock = async () => {
+		if (!stockProduct) return;
+		try {
+			const res = await apiRequest<{ message: string }>(
+				`/api/admin/resources/products/${stockProduct.id}/stock-available`,
+				{ method: 'DELETE' },
+			);
+			showNotification('Đã dọn tồn kho', res.message, 'warning');
+			await openStockModal(stockProduct);
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi dọn kho', err.message, 'danger');
+		}
+	};
+
+	const handleViewOrder = async (o: IResourceOrder) => {
+		setViewOrder(o);
+		setViewOrderItems([]);
+		setOrderModalOpen(true);
+		try {
+			const res = await apiRequest<{ items: IResourceStockItem[] }>(
+				`/api/resources/orders/${o.id}`,
+			);
+			setViewOrderItems(res.items || []);
+		} catch (err: any) {
+			showNotification('Lỗi tải chi tiết đơn', err.message, 'danger');
+		}
+	};
+
+	const totalAvailableStock = products.reduce(
+		(acc, p) => acc + Number(p.available_stock || 0),
+		0,
+	);
+	const totalResRevenue = products.reduce((acc, p) => acc + Number(p.total_revenue || 0), 0);
+
+	return (
+		<PageWrapper requireAdmin title='Quản lý Kho Tài Nguyên Số (Admin)'>
+			<SubHeader>
+				<SubHeaderLeft>
+					<Icon icon='Storefront' size='2x' color='primary' className='me-2' />
+					<div>
+						<div className='fw-bold fs-5'>
+							Quản lý Kho Tài Nguyên Số & Nhập Kho Tự Động
+						</div>
+						<div className='small text-muted'>
+							Tồn kho sẵn bán:{' '}
+							<strong className='text-success'>
+								{formatNumber(totalAvailableStock)}
+							</strong>{' '}
+							tài nguyên • Doanh thu kho:{' '}
+							<strong className='text-primary'>{formatVnd(totalResRevenue)}</strong>
+						</div>
+					</div>
+				</SubHeaderLeft>
+				<SubHeaderRight>
+					<Button color='primary' icon='Add' onClick={openCreateProduct}>
+						Thêm sản phẩm tài nguyên
+					</Button>
+				</SubHeaderRight>
+			</SubHeader>
+
+			<Page>
+				<div className='d-flex flex-wrap gap-2 mb-4'>
+					<Button
+						color={activeTab === 'products' ? 'primary' : 'light'}
+						isLight={activeTab !== 'products'}
+						icon='Storefront'
+						onClick={() => setActiveTab('products')}>
+						Sản phẩm & Tồn kho ({products.length})
+					</Button>
+					<Button
+						color={activeTab === 'orders' ? 'info' : 'light'}
+						isLight={activeTab !== 'orders'}
+						icon='ReceiptLong'
+						onClick={() => setActiveTab('orders')}>
+						Đơn mua tài nguyên ({orders.length})
+					</Button>
+				</div>
+
+				{loading ? (
+					<div className='text-center py-5'>
+						<Spinner color='primary' />
+					</div>
+				) : activeTab === 'products' ? (
+					<Card className='border-0 shadow-sm'>
+						<CardHeader borderSize={1}>
+							<CardLabel icon='Storefront' iconColor='primary'>
+								<CardTitle>Danh sách sản phẩm kho ({products.length})</CardTitle>
+							</CardLabel>
+							<Button size='sm' color='light' icon='Refresh' onClick={loadAll}>
+								Làm mới
+							</Button>
+						</CardHeader>
+						<CardBody>
+							<div className='table-responsive'>
+								<table className='table table-modern table-hover align-middle mb-0'>
+									<thead>
+										<tr>
+											<th>Sản phẩm & Danh mục</th>
+											<th>Giá bán</th>
+											<th>Còn kho</th>
+											<th>Đã bán</th>
+											<th>Trạng thái</th>
+											<th className='text-end'>Quản lý</th>
+										</tr>
+									</thead>
+									<tbody>
+										{products.map((p) => {
+											const avail = Number(p.available_stock || 0);
+											return (
+												<tr key={p.id}>
+													<td>
+														<div className='fw-bold'>{p.name}</div>
+														<div className='small text-muted'>
+															{p.category} • Định dạng:{' '}
+															<code>{p.format_hint}</code>
+														</div>
+													</td>
+													<td>
+														<div className='fw-bold text-primary'>
+															{formatVnd(p.price)}
+														</div>
+														{p.original_price > p.price && (
+															<div className='small text-muted text-decoration-line-through'>
+																{formatVnd(p.original_price)}
+															</div>
+														)}
+													</td>
+													<td>
+														<span
+															className={`badge px-3 py-2 ${
+																avail > 0
+																	? 'bg-l10-success text-success'
+																	: 'bg-l10-danger text-danger'
+															}`}>
+															{formatNumber(avail)} sẵn sàng
+														</span>
+													</td>
+													<td className='small'>
+														<strong>
+															{formatNumber(p.sold_count)}
+														</strong>
+														<div className='text-muted'>
+															Thu: {formatVnd(p.total_revenue || 0)}
+														</div>
+													</td>
+													<td>
+														<span
+															className={`badge ${
+																p.is_active
+																	? 'bg-l10-success text-success'
+																	: 'bg-l10-light text-muted'
+															}`}>
+															{p.is_active ? 'Đang bán' : 'Đang ẩn'}
+														</span>
+													</td>
+													<td className='text-end'>
+														<div className='d-flex justify-content-end gap-1 flex-wrap'>
+															<Button
+																size='sm'
+																color='success'
+																isLight
+																icon='PlaylistAdd'
+																onClick={() => openStockModal(p)}>
+																Nhập kho
+															</Button>
+															<Button
+																size='sm'
+																color='primary'
+																isLight
+																icon='Edit'
+																onClick={() => openEditProduct(p)}>
+																Sửa
+															</Button>
+															<Button
+																size='sm'
+																color='danger'
+																isLight
+																icon='Delete'
+																onClick={() =>
+																	handleDeleteProduct(p)
+																}
+															/>
+														</div>
+													</td>
+												</tr>
+											);
+										})}
+									</tbody>
+								</table>
+							</div>
+						</CardBody>
+					</Card>
+				) : (
+					<Card className='border-0 shadow-sm'>
+						<CardHeader borderSize={1}>
+							<CardLabel icon='ReceiptLong' iconColor='info'>
+								<CardTitle>Toàn bộ đơn mua tài nguyên ({orders.length})</CardTitle>
+							</CardLabel>
+						</CardHeader>
+						<CardBody>
+							<div className='table-responsive'>
+								<table className='table table-modern table-hover align-middle mb-0'>
+									<thead>
+										<tr>
+											<th>Mã đơn</th>
+											<th>Khách hàng</th>
+											<th>Sản phẩm</th>
+											<th>SL</th>
+											<th>Tổng tiền</th>
+											<th>Thời gian</th>
+											<th className='text-end'>Chi tiết</th>
+										</tr>
+									</thead>
+									<tbody>
+										{orders.length === 0 ? (
+											<tr>
+												<td
+													colSpan={7}
+													className='text-center py-4 text-muted'>
+													Chưa có đơn mua tài nguyên nào.
+												</td>
+											</tr>
+										) : (
+											orders.map((o) => (
+												<tr key={o.id}>
+													<td>
+														<code>{o.order_code}</code>
+													</td>
+													<td className='fw-semibold'>@{o.username}</td>
+													<td>
+														<div className='small fw-semibold'>
+															{o.product_name}
+														</div>
+														<div className='small text-muted'>
+															{o.category}
+														</div>
+													</td>
+													<td className='fw-bold'>
+														{formatNumber(o.quantity)}
+													</td>
+													<td className='fw-bold text-primary'>
+														{formatVnd(o.total_price)}
+													</td>
+													<td className='small text-muted'>
+														{formatDateTime(o.created_at)}
+													</td>
+													<td className='text-end'>
+														<Button
+															size='sm'
+															color='info'
+															isLight
+															icon='Visibility'
+															onClick={() => handleViewOrder(o)}>
+															Xem dữ liệu
+														</Button>
+													</td>
+												</tr>
+											))
+										)}
+									</tbody>
+								</table>
+							</div>
+						</CardBody>
+					</Card>
+				)}
+			</Page>
+
+			{/* Create / Edit Product Modal */}
+			<Modal
+				isOpen={prodModalOpen}
+				setIsOpen={setProdModalOpen}
+				size='lg'
+				isCentered
+				titleId='admin-res-prod'>
+				<ModalHeader setIsOpen={setProdModalOpen}>
+					<ModalTitle id='admin-res-prod'>
+						{prodForm.id
+							? 'Chỉnh sửa sản phẩm tài nguyên'
+							: 'Thêm sản phẩm tài nguyên mới'}
+					</ModalTitle>
+				</ModalHeader>
+				<form onSubmit={handleSaveProduct}>
+					<ModalBody className='row g-3'>
+						<div className='col-sm-6'>
+							<label htmlFor='rp-cat' className='form-label small fw-bold'>
+								Danh mục tài nguyên
+							</label>
+							<Input
+								id='rp-cat'
+								value={prodForm.category}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProdForm((f) => ({ ...f, category: e.target.value }))
+								}
+								required
+							/>
+						</div>
+						<div className='col-sm-3'>
+							<label htmlFor='rp-country' className='form-label small fw-bold'>
+								Quốc gia
+							</label>
+							<Input
+								id='rp-country'
+								value={prodForm.country}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProdForm((f) => ({ ...f, country: e.target.value }))
+								}
+							/>
+						</div>
+						<div className='col-sm-3'>
+							<label htmlFor='rp-badge' className='form-label small fw-bold'>
+								Nhãn nổi bật
+							</label>
+							<Input
+								id='rp-badge'
+								placeholder='Hot, Bán chạy...'
+								value={prodForm.badge}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProdForm((f) => ({ ...f, badge: e.target.value }))
+								}
+							/>
+						</div>
+						<div className='col-12'>
+							<label htmlFor='rp-name' className='form-label small fw-bold'>
+								Tên sản phẩm
+							</label>
+							<Input
+								id='rp-name'
+								value={prodForm.name}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProdForm((f) => ({ ...f, name: e.target.value }))
+								}
+								required
+							/>
+						</div>
+						<div className='col-sm-4'>
+							<label htmlFor='rp-price' className='form-label small fw-bold'>
+								Giá bán (VNĐ / cái)
+							</label>
+							<Input
+								id='rp-price'
+								type='number'
+								value={prodForm.price}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProdForm((f) => ({ ...f, price: Number(e.target.value) }))
+								}
+								required
+							/>
+						</div>
+						<div className='col-sm-4'>
+							<label htmlFor='rp-orig' className='form-label small fw-bold'>
+								Giá gạch ngang (tùy chọn)
+							</label>
+							<Input
+								id='rp-orig'
+								type='number'
+								value={prodForm.original_price}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProdForm((f) => ({
+										...f,
+										original_price: Number(e.target.value),
+									}))
+								}
+							/>
+						</div>
+						<div className='col-sm-4'>
+							<label htmlFor='rp-fmt' className='form-label small fw-bold'>
+								Định dạng bàn giao
+							</label>
+							<Input
+								id='rp-fmt'
+								value={prodForm.format_hint}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProdForm((f) => ({ ...f, format_hint: e.target.value }))
+								}
+							/>
+						</div>
+						<div className='col-12'>
+							<label htmlFor='rp-war' className='form-label small fw-bold'>
+								Chính sách bảo hành
+							</label>
+							<Input
+								id='rp-war'
+								value={prodForm.warranty}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProdForm((f) => ({ ...f, warranty: e.target.value }))
+								}
+							/>
+						</div>
+						<div className='col-12'>
+							<label htmlFor='rp-desc' className='form-label small fw-bold'>
+								Mô tả chi tiết sản phẩm
+							</label>
+							<textarea
+								id='rp-desc'
+								className='form-control'
+								rows={3}
+								value={prodForm.description}
+								onChange={(e) =>
+									setProdForm((f) => ({ ...f, description: e.target.value }))
+								}
+							/>
+						</div>
+						<div className='col-12'>
+							<div className='form-check'>
+								<input
+									id='rp-active'
+									type='checkbox'
+									className='form-check-input'
+									checked={prodForm.is_active}
+									onChange={(e) =>
+										setProdForm((f) => ({ ...f, is_active: e.target.checked }))
+									}
+								/>
+								<label
+									htmlFor='rp-active'
+									className='form-check-label small fw-semibold'>
+									Mở bán trên cửa hàng khách hàng
+								</label>
+							</div>
+						</div>
+					</ModalBody>
+					<ModalFooter>
+						<Button color='light' onClick={() => setProdModalOpen(false)}>
+							Đóng
+						</Button>
+						<Button
+							type='submit'
+							color='primary'
+							icon='CheckCircle'
+							isDisable={savingProd}>
+							{savingProd && <Spinner isSmall inButton isGrow />}
+							{prodForm.id ? 'Lưu thay đổi' : 'Tạo sản phẩm'}
+						</Button>
+					</ModalFooter>
+				</form>
+			</Modal>
+
+			{/* Bulk Stock Import & Inspection Modal */}
+			<Modal
+				isOpen={stockModalOpen}
+				setIsOpen={setStockModalOpen}
+				size='xl'
+				isCentered
+				titleId='admin-res-stock'>
+				<ModalHeader setIsOpen={setStockModalOpen}>
+					<ModalTitle id='admin-res-stock'>
+						Quản lý kho: {stockProduct?.name || ''}
+					</ModalTitle>
+				</ModalHeader>
+				<ModalBody>
+					<div className='row g-4'>
+						<div className='col-lg-5'>
+							<div className='fw-bold mb-1'>
+								Nhập thêm tài nguyên vào kho (Mỗi dòng = 1 sản phẩm)
+							</div>
+							<div className='small text-muted mb-2'>
+								Định dạng gợi ý: <code>{stockProduct?.format_hint}</code> (Tự động
+								lọc bỏ dòng trùng)
+							</div>
+							<textarea
+								className='form-control font-monospace small mb-3'
+								rows={9}
+								placeholder={
+									'Dán danh sách tài nguyên tại đây...\nMỗi dòng tương ứng 1 sản phẩm giao cho khách.'
+								}
+								value={importText}
+								onChange={(e) => setImportText(e.target.value)}
+							/>
+							<div className='d-flex gap-2'>
+								<Button
+									color='success'
+									icon='PlaylistAdd'
+									className='flex-grow-1 fw-bold'
+									isDisable={importing || !importText.trim()}
+									onClick={handleImportStock}>
+									{importing && <Spinner isSmall inButton isGrow />}
+									Nhập kho ngay (
+									{importText.split('\n').filter((l) => l.trim()).length} dòng)
+								</Button>
+								<Button
+									color='danger'
+									isLight
+									icon='Delete'
+									onClick={handleClearAvailableStock}>
+									Xóa tồn kho
+								</Button>
+							</div>
+						</div>
+
+						<div className='col-lg-7'>
+							<div className='fw-bold mb-2'>
+								Danh sách trong kho (
+								{stockItems.filter((i) => i.status === 'available').length} sẵn bán
+								/ {stockItems.filter((i) => i.status === 'sold').length} đã bán)
+							</div>
+							{loadingStock ? (
+								<div className='text-center py-4'>
+									<Spinner color='primary' />
+								</div>
+							) : (
+								<div style={{ maxHeight: 340, overflowY: 'auto' }}>
+									<table className='table table-sm align-middle mb-0'>
+										<thead>
+											<tr>
+												<th>Trạng thái</th>
+												<th>Dữ liệu tài nguyên</th>
+												<th className='text-end'>Xóa</th>
+											</tr>
+										</thead>
+										<tbody>
+											{stockItems.length === 0 ? (
+												<tr>
+													<td
+														colSpan={3}
+														className='text-center py-4 text-muted small'>
+														Kho đang trống. Dán dữ liệu ở khung bên trái
+														để nhập kho.
+													</td>
+												</tr>
+											) : (
+												stockItems.map((item) => (
+													<tr key={item.id}>
+														<td>
+															<span
+																className={`badge ${
+																	item.status === 'available'
+																		? 'bg-l10-success text-success'
+																		: 'bg-l10-light text-muted'
+																}`}>
+																{item.status === 'available'
+																	? 'Sẵn bán'
+																	: 'Đã giao'}
+															</span>
+														</td>
+														<td className='font-monospace small text-break'>
+															{item.content}
+														</td>
+														<td className='text-end'>
+															{item.status === 'available' && (
+																<Button
+																	size='sm'
+																	color='danger'
+																	isLight
+																	icon='Delete'
+																	onClick={() =>
+																		handleDeleteStockItem(
+																			item.id,
+																		)
+																	}
+																/>
+															)}
+														</td>
+													</tr>
+												))
+											)}
+										</tbody>
+									</table>
+								</div>
+							)}
+						</div>
+					</div>
+				</ModalBody>
+				<ModalFooter>
+					<Button color='light' onClick={() => setStockModalOpen(false)}>
+						Đóng
+					</Button>
+				</ModalFooter>
+			</Modal>
+
+			{/* Admin Order Inspection Modal */}
+			<Modal
+				isOpen={orderModalOpen}
+				setIsOpen={setOrderModalOpen}
+				size='lg'
+				isCentered
+				titleId='admin-res-ord-view'>
+				<ModalHeader setIsOpen={setOrderModalOpen}>
+					<ModalTitle id='admin-res-ord-view'>
+						Chi tiết đơn {viewOrder?.order_code} (@{viewOrder?.username})
+					</ModalTitle>
+				</ModalHeader>
+				<ModalBody>
+					<div className='small fw-bold mb-2'>{viewOrder?.product_name}</div>
+					<textarea
+						readOnly
+						className='form-control font-monospace small'
+						rows={8}
+						value={viewOrderItems.map((i) => i.content).join('\n')}
+					/>
+				</ModalBody>
+				<ModalFooter>
+					<Button color='light' onClick={() => setOrderModalOpen(false)}>
+						Đóng
+					</Button>
+				</ModalFooter>
+			</Modal>
+		</PageWrapper>
+	);
+};
+
+export default AdminResourcesPage;

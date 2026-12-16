@@ -140,6 +140,54 @@ export interface ITierInfo {
 	color: TColor;
 }
 
+export interface IResourceProduct {
+	id: number;
+	category: string;
+	name: string;
+	description: string;
+	country: string;
+	warranty: string;
+	format_hint: string;
+	price: number;
+	original_price: number;
+	effective_price?: number;
+	discount_percent?: number;
+	badge: string;
+	is_active: boolean | number;
+	sold_count: number;
+	stock_count?: number;
+	available_stock?: number;
+	sold_stock?: number;
+	total_revenue?: number;
+	created_at?: string;
+}
+
+export interface IResourceOrder {
+	id: number;
+	order_code: string;
+	user_id: number;
+	username?: string;
+	full_name?: string;
+	product_id: number;
+	product_name: string;
+	category: string;
+	quantity: number;
+	unit_price: number;
+	total_price: number;
+	discount_percent: number;
+	status: string;
+	created_at: string;
+}
+
+export interface IResourceStockItem {
+	id: number;
+	content: string;
+	status?: 'available' | 'sold';
+	order_id?: number | null;
+	created_at?: string;
+	sold_at?: string | null;
+}
+
 export interface IPlatformMeta {
 	key: string;
 	label: string;
@@ -334,4 +382,16 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
 	} catch (err) {
 		return false;
 	}
+}
+
+export function downloadTextFile(filename: string, content: string): void {
+	const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+	const url = URL.createObjectURL(blob);
+	const a = document.createElement('a');
+	a.href = url;
+	a.download = filename;
+	document.body.appendChild(a);
+	a.click();
+	document.body.removeChild(a);
+	URL.revokeObjectURL(url);
 }

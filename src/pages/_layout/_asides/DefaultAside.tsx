@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Brand from '../../../layout/Brand/Brand';
 import Navigation, { NavigationLine, NavigationTitle } from '../../../layout/Navigation/Navigation';
 import User from '../../../layout/User/User';
-import { dashboardPagesMenu, financeAndSupportMenu } from '../../../menu';
+import { dashboardPagesMenu, financeAndSupportMenu, resourcesStoreMenu } from '../../../menu';
 import ThemeContext from '../../../contexts/themeContext';
 import AuthContext from '../../../contexts/authContext';
 import Aside, { AsideBody, AsideFoot, AsideHead } from '../../../layout/Aside/Aside';
@@ -53,10 +53,18 @@ const DefaultAside = () => {
 
 				<nav aria-label='aside-services'>
 					<ul className='navigation'>
-						<NavigationTitle>Dịch vụ MXH</NavigationTitle>
+						<NavigationTitle>Dịch vụ MXH (SMM)</NavigationTitle>
 					</ul>
 				</nav>
 				<Navigation menu={dashboardPagesMenu} id='aside-dashboard' />
+				<NavigationLine />
+
+				<nav aria-label='aside-resources'>
+					<ul className='navigation'>
+						<NavigationTitle>Kho Tài Nguyên Số</NavigationTitle>
+					</ul>
+				</nav>
+				<Navigation menu={resourcesStoreMenu} id='aside-resources-store' />
 				<NavigationLine />
 
 				<nav aria-label='aside-wallet'>

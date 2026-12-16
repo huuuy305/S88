@@ -11,6 +11,7 @@ const walletRoutes = require('./routes/wallet');
 const ticketsRoutes = require('./routes/tickets');
 const adminRoutes = require('./routes/admin');
 const smmApiV2Routes = require('./routes/smmApiV2');
+const resourcesRoutes = require('./routes/resources');
 
 const PORT = Number(process.env.API_PORT || process.env.PORT || 4000);
 
@@ -33,6 +34,7 @@ async function startServer() {
 	app.use('/api/orders', ordersRoutes);
 	app.use('/api/wallet', walletRoutes);
 	app.use('/api/tickets', ticketsRoutes);
+	app.use('/api/resources', resourcesRoutes);
 	app.use('/api/admin', adminRoutes);
 	app.use('/api/v2', smmApiV2Routes);
 

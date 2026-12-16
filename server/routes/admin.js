@@ -37,6 +37,13 @@ router.get('/stats', (_req, res) => {
 	const serviceStats = get(
 		`SELECT COUNT(*) AS total, SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active FROM services`,
 	);
+	const resourceStats = get(
+		`SELECT
+			(SELECT COUNT(*) FROM resource_products WHERE is_active = 1) AS active_products,
+			(SELECT COUNT(*) FROM resource_stock_items WHERE status = 'available') AS available_stock,
+			(SELECT COUNT(*) FROM resource_orders) AS total_orders,
+			(SELECT COALESCE(SUM(total_price), 0) FROM resource_orders WHERE status = 'completed') AS total_revenue`,
+	);
 
 	// 7-day revenue & profit chart
 	const dailyRows = all(
@@ -72,12 +79,19 @@ router.get('/stats', (_req, res) => {
 	);
 
 	const settings = getAllSettings();
-	const revenue = Number(orderTotals?.total_revenue || 0);
+	const smmRevenue = Number(orderTotals?.total_revenue || 0);
+	const resRevenue = Number(resourceStats?.total_revenue || 0);
+	const revenue = smmRevenue + resRevenue;
 	const cost = Number(orderTotals?.total_cost || 0);
 
 	return res.json({
 		stats: {
-			total_orders: Number(orderTotals?.total_orders || 0),
+			total_orders: Number(orderTotals?.total_orders || 0) + Number(resourceStats?.total_orders || 0),
+			smm_orders: Number(orderTotals?.total_orders || 0),
+			resource_orders: Number(resourceStats?.total_orders || 0),
+			resource_products: Number(resourceStats?.active_products || 0),
+			resource_stock: Number(resourceStats?.available_stock || 0),
+			resource_revenue: resRevenue,
 			active_orders: Number(orderTotals?.active_orders || 0),
 			completed_orders: Number(orderTotals?.completed_orders || 0),
 			total_revenue: revenue,
@@ -765,6 +779,209 @@ router.post('/announcements', (req, res) => {
 router.delete('/announcements/:id', (req, res) => {
 	run('DELETE FROM announcements WHERE id = ?', [Number(req.params.id)]);
 	return res.json({ message: 'Đã xóa thông báo.' });
+});
+
+// 7. Digital Resources Store & Inventory Management
+router.get('/resources/products', (_req, res) => {
+	const products = all(
+		`SELECT p.*,
+		        (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = p.id AND s.status = 'available') AS available_stock,
+		        (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = p.id AND s.status = 'sold') AS sold_stock,
+		        (SELECT COALESCE(SUM(o.total_price), 0) FROM resource_orders o WHERE o.product_id = p.id AND o.status = 'completed') AS total_revenue
+		 FROM resource_products p
+		 ORDER BY p.sort_order ASC, p.id DESC`,
+	);
+	return res.json({ products });
+});
+
+router.post('/resources/products', (req, res) => {
+	try {
+		const {
+			category,
+			name,
+			description,
+			country,
+			warranty,
+			format_hint,
+			price,
+			original_price,
+			badge,
+			is_active,
+		} = req.body;
+		if (!category || !name) {
+			return res.status(400).json({ error: 'Vui lòng nhập danh mục và tên sản phẩm tài nguyên.' });
+		}
+		const r = run(
+			`INSERT INTO resource_products (category, name, description, country, warranty, format_hint, price, original_price, badge, is_active)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			[
+				String(category).trim(),
+				String(name).trim(),
+				String(description || '').trim(),
+				String(country || 'VN').trim(),
+				String(warranty || 'Bảo hành đăng nhập lần đầu 24h').trim(),
+				String(format_hint || 'UID|PASS|2FA|MAIL').trim(),
+				Math.max(0, Math.round(Number(price || 0))),
+				Math.max(0, Math.round(Number(original_price || 0))),
+				String(badge || '').trim(),
+				is_active === false ? 0 : 1,
+			],
+		);
+		return res
+			.status(201)
+			.json({ product: get('SELECT * FROM resource_products WHERE id = ?', [r.lastInsertRowid]) });
+	} catch (err) {
+		return res.status(400).json({ error: err.message });
+	}
+});
+
+router.put('/resources/products/:id', (req, res) => {
+	const id = Number(req.params.id);
+	const existing = get('SELECT * FROM resource_products WHERE id = ?', [id]);
+	if (!existing) return res.status(404).json({ error: 'Không tìm thấy sản phẩm tài nguyên.' });
+
+	run(
+		`UPDATE resource_products
+		 SET category = ?, name = ?, description = ?, country = ?, warranty = ?, format_hint = ?,
+		     price = ?, original_price = ?, badge = ?, is_active = ?, updated_at = datetime('now')
+		 WHERE id = ?`,
+		[
+			req.body.category ?? existing.category,
+			req.body.name ?? existing.name,
+			req.body.description ?? existing.description,
+			req.body.country ?? existing.country,
+			req.body.warranty ?? existing.warranty,
+			req.body.format_hint ?? existing.format_hint,
+			req.body.price !== undefined ? Math.max(0, Math.round(Number(req.body.price))) : existing.price,
+			req.body.original_price !== undefined
+				? Math.max(0, Math.round(Number(req.body.original_price)))
+				: existing.original_price,
+			req.body.badge ?? existing.badge,
+			req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,
+			id,
+		],
+	);
+	return res.json({ product: get('SELECT * FROM resource_products WHERE id = ?', [id]) });
+});
+
+router.delete('/resources/products/:id', (req, res) => {
+	const id = Number(req.params.id);
+	const existing = get('SELECT * FROM resource_products WHERE id = ?', [id]);
+	if (!existing) return res.status(404).json({ error: 'Không tìm thấy sản phẩm.' });
+
+	const orderRef = get('SELECT COUNT(*) AS count FROM resource_orders WHERE product_id = ?', [id]);
+	if (orderRef && orderRef.count > 0) {
+		run("UPDATE resource_products SET is_active = 0, updated_at = datetime('now') WHERE id = ?", [
+			id,
+		]);
+		return res.json({
+			archived: true,
+			message: 'Sản phẩm đã có khách mua nên hệ thống tự động ẩn thay vì xóa vĩnh viễn.',
+		});
+	}
+
+	execTransaction(() => {
+		run('DELETE FROM resource_stock_items WHERE product_id = ?', [id], { skipSave: true });
+		run('DELETE FROM resource_products WHERE id = ?', [id], { skipSave: true });
+	});
+	return res.json({ archived: false, message: 'Đã xóa sản phẩm và tồn kho kèm theo!' });
+});
+
+router.get('/resources/products/:id/stock', (req, res) => {
+	const productId = Number(req.params.id);
+	const product = get('SELECT * FROM resource_products WHERE id = ?', [productId]);
+	if (!product) return res.status(404).json({ error: 'Không tìm thấy sản phẩm.' });
+
+	const items = all(
+		`SELECT id, content, status, order_id, created_at, sold_at
+		 FROM resource_stock_items
+		 WHERE product_id = ?
+		 ORDER BY CASE WHEN status = 'available' THEN 0 ELSE 1 END, id DESC
+		 LIMIT 300`,
+		[productId],
+	);
+	return res.json({ product, items });
+});
+
+router.post('/resources/products/:id/stock', (req, res) => {
+	try {
+		const productId = Number(req.params.id);
+		const product = get('SELECT * FROM resource_products WHERE id = ?', [productId]);
+		if (!product) return res.status(404).json({ error: 'Không tìm thấy sản phẩm.' });
+
+		const rawLines = Array.isArray(req.body.lines)
+			? req.body.lines
+			: String(req.body.content || '').split('\n');
+		const cleaned = rawLines.map((l) => String(l || '').trim()).filter(Boolean);
+		if (cleaned.length === 0) {
+			return res.status(400).json({ error: 'Vui lòng dán ít nhất 1 dòng tài nguyên để nhập kho.' });
+		}
+
+		const dedupe = req.body.dedupe !== false;
+		const existingSet = new Set(
+			dedupe
+				? all('SELECT content FROM resource_stock_items WHERE product_id = ?', [productId]).map(
+						(r) => r.content,
+				  )
+				: [],
+		);
+
+		let added = 0;
+		let skipped = 0;
+		execTransaction(() => {
+			cleaned.forEach((line) => {
+				if (dedupe && existingSet.has(line)) {
+					skipped += 1;
+					return;
+				}
+				existingSet.add(line);
+				run(
+					`INSERT INTO resource_stock_items (product_id, content, status) VALUES (?, ?, 'available')`,
+					[productId, line],
+					{ skipSave: true },
+				);
+				added += 1;
+			});
+		});
+
+		return res.status(201).json({
+			added,
+			skipped,
+			message: `Đã nhập kho thành công ${added} dòng tài nguyên${skipped > 0 ? ` (bỏ qua ${skipped} dòng trùng)` : ''}!`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
+router.delete('/resources/stock/:itemId', (req, res) => {
+	const itemId = Number(req.params.itemId);
+	const item = get('SELECT * FROM resource_stock_items WHERE id = ?', [itemId]);
+	if (!item) return res.status(404).json({ error: 'Không tìm thấy dòng tồn kho.' });
+	if (item.status === 'sold') {
+		return res.status(400).json({ error: 'Không thể xóa dòng tài nguyên đã giao cho khách.' });
+	}
+	run('DELETE FROM resource_stock_items WHERE id = ?', [itemId]);
+	return res.json({ message: 'Đã xóa dòng tồn kho.' });
+});
+
+router.delete('/resources/products/:id/stock-available', (req, res) => {
+	const productId = Number(req.params.id);
+	run(`DELETE FROM resource_stock_items WHERE product_id = ? AND status = 'available'`, [
+		productId,
+	]);
+	return res.json({ message: 'Đã dọn sạch toàn bộ tồn kho chưa bán của sản phẩm này.' });
+});
+
+router.get('/resources/orders', (_req, res) => {
+	const orders = all(
+		`SELECT o.*, u.username, u.full_name
+		 FROM resource_orders o
+		 JOIN users u ON u.id = o.user_id
+		 ORDER BY o.id DESC
+		 LIMIT 200`,
+	);
+	return res.json({ orders });
 });
 
 module.exports = router;

@@ -7,7 +7,12 @@ const router = express.Router();
 router.get('/public/overview', (_req, res) => {
 	const settings = getAllSettings();
 	const serviceCount = get('SELECT COUNT(*) AS count FROM services WHERE is_active = 1')?.count || 0;
+	const resourceProductCount =
+		get('SELECT COUNT(*) AS count FROM resource_products WHERE is_active = 1')?.count || 0;
+	const resourceStockCount =
+		get("SELECT COUNT(*) AS count FROM resource_stock_items WHERE status = 'available'")?.count || 0;
 	const orderCount = get('SELECT COUNT(*) AS count FROM orders')?.count || 0;
+	const resourceOrderCount = get('SELECT COUNT(*) AS count FROM resource_orders')?.count || 0;
 	const userCount = get('SELECT COUNT(*) AS count FROM users')?.count || 0;
 	const announcements = all(
 		'SELECT id, title, content, level, is_pinned, created_at FROM announcements ORDER BY is_pinned DESC, id DESC LIMIT 10',
@@ -46,7 +51,9 @@ router.get('/public/overview', (_req, res) => {
 		},
 		stats: {
 			services: serviceCount,
-			orders: orderCount + 12480,
+			resource_products: resourceProductCount,
+			resource_stock: resourceStockCount,
+			orders: orderCount + resourceOrderCount + 12480,
 			users: userCount + 1850,
 			uptime: '99.9%',
 		},

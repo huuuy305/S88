@@ -236,11 +236,59 @@ function createSchema() {
 			updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 		);
 
+		CREATE TABLE IF NOT EXISTS resource_products (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			category TEXT NOT NULL,
+			name TEXT NOT NULL,
+			description TEXT DEFAULT '',
+			country TEXT DEFAULT 'VN',
+			warranty TEXT DEFAULT 'Bảo hành đăng nhập lần đầu 24h',
+			format_hint TEXT DEFAULT 'UID|PASS|2FA|MAIL',
+			price REAL NOT NULL DEFAULT 0,
+			original_price REAL NOT NULL DEFAULT 0,
+			badge TEXT DEFAULT '',
+			is_active INTEGER NOT NULL DEFAULT 1,
+			sold_count INTEGER NOT NULL DEFAULT 0,
+			sort_order INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+
+		CREATE TABLE IF NOT EXISTS resource_stock_items (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			product_id INTEGER NOT NULL,
+			content TEXT NOT NULL,
+			status TEXT NOT NULL DEFAULT 'available',
+			order_id INTEGER,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			sold_at TEXT,
+			FOREIGN KEY (product_id) REFERENCES resource_products(id)
+		);
+
+		CREATE TABLE IF NOT EXISTS resource_orders (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			order_code TEXT UNIQUE NOT NULL,
+			user_id INTEGER NOT NULL,
+			product_id INTEGER NOT NULL,
+			product_name TEXT NOT NULL,
+			category TEXT NOT NULL,
+			quantity INTEGER NOT NULL,
+			unit_price REAL NOT NULL,
+			total_price REAL NOT NULL,
+			discount_percent REAL NOT NULL DEFAULT 0,
+			status TEXT NOT NULL DEFAULT 'completed',
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (user_id) REFERENCES users(id),
+			FOREIGN KEY (product_id) REFERENCES resource_products(id)
+		);
+
 		CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 		CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 		CREATE INDEX IF NOT EXISTS idx_tx_user ON transactions(user_id);
 		CREATE INDEX IF NOT EXISTS idx_deposits_user ON deposits(user_id);
 		CREATE INDEX IF NOT EXISTS idx_services_platform ON services(platform);
+		CREATE INDEX IF NOT EXISTS idx_stock_prod_status ON resource_stock_items(product_id, status);
+		CREATE INDEX IF NOT EXISTS idx_res_orders_user ON resource_orders(user_id);
 	`);
 }
 
@@ -851,6 +899,160 @@ function seedInitialData() {
 	});
 }
 
+const SEED_RESOURCE_PRODUCTS = [
+	{
+		category: 'Tài khoản Facebook / Fanpage',
+		name: 'Tài khoản Facebook Cổ Việt (2018 - 2021, Xác minh danh tính)',
+		description: 'Tài khoản người dùng thật lâu năm, có bạn bè và lịch sử hoạt động tự nhiên, thích hợp quản lý Fanpage & chạy quảng cáo.',
+		country: 'VN',
+		warranty: 'Bảo hành login lần đầu 24h (1 đổi 1 nếu sai pass/checkpoint)',
+		format_hint: 'UID|PASS|2FA|EMAIL|PASSMAIL',
+		price: 65000,
+		original_price: 85000,
+		badge: 'Bán chạy',
+		sold_count: 142,
+		stockCount: 12,
+		sampleGen: (n) =>
+			`100088450${100 + n}|S88FbPass@${2026 + n}|JBSWY3DPEHPK${1000 + n}|fbco${n}@s88mail.vn|MailPass#${n}`,
+	},
+	{
+		category: 'Tài khoản Facebook / Fanpage',
+		name: 'Fanpage Facebook Profile Kháng (5.000+ Follow sẵn)',
+		description: 'Fanpage giao diện mới đã có sẵn hơn 5.000 người theo dõi thật, đổi tên được ngay, thích hợp bán hàng online.',
+		country: 'VN',
+		warranty: 'Bàn giao full quyền quản trị viên, bảo hành 7 ngày',
+		format_hint: 'LINK_FANPAGE|UID_ADMIN|NOTE',
+		price: 180000,
+		original_price: 240000,
+		badge: 'Hot',
+		sold_count: 38,
+		stockCount: 6,
+		sampleGen: (n) =>
+			`https://facebook.com/s88page.shop${n}|AdminUID:100099110${n}|Da bat khang - san 5k follow`,
+	},
+	{
+		category: 'Tài khoản TikTok / Kênh',
+		name: 'Kênh TikTok Việt bật Live & TikTok Shop (1.000+ Follow)',
+		description: 'Kênh sạch không gậy vi phạm, đã mở đủ điều kiện bật Livestream và gắn giỏ hàng Affiliate TikTok Shop.',
+		country: 'VN',
+		warranty: 'Bảo hành đăng nhập & kiểm tra thông số 24h',
+		format_hint: 'USERNAME|PASS|EMAIL|PASSMAIL',
+		price: 95000,
+		original_price: 130000,
+		badge: 'Phổ biến',
+		sold_count: 89,
+		stockCount: 10,
+		sampleGen: (n) =>
+			`s88.tiktok.vn${n}|TkS88Pass#${100 + n}|tiktokvn${n}@s88mail.vn|MailTk@${n}`,
+	},
+	{
+		category: 'Tài khoản TikTok / Kênh',
+		name: 'Tài khoản TikTok Ads Business Center (Agency Verified)',
+		description: 'Tài khoản quảng cáo TikTok trả trước đã xác minh doanh nghiệp, nạp tiền chạy mượt, hạn chế đình chỉ.',
+		country: 'Global',
+		warranty: 'Bảo hành login & quyền tạo chiến dịch trong 48h',
+		format_hint: 'EMAIL|PASS|BC_ID',
+		price: 150000,
+		original_price: 195000,
+		badge: 'Chuyên nghiệp',
+		sold_count: 27,
+		stockCount: 5,
+		sampleGen: (n) => `ads.bc${n}@s88agency.vn|BcPass2026!${n}|BC-739200${100 + n}`,
+	},
+	{
+		category: 'Proxy IPv4 / IPv6',
+		name: 'Proxy Dân Cư Việt Nam IPv4 Private (30 ngày - Không giới hạn)',
+		description: 'IPv4 riêng biệt 1 người dùng/IP, băng thông không giới hạn, độ trễ thấp, phù hợp nuôi tài khoản & automation.',
+		country: 'VN',
+		warranty: 'Bảo hành đổi IP miễn phí suốt 30 ngày nếu lỗi mạng',
+		format_hint: 'IP:PORT:USER:PASS',
+		price: 35000,
+		original_price: 45000,
+		badge: 'Tốc độ cao',
+		sold_count: 315,
+		stockCount: 20,
+		sampleGen: (n) => `103.142.26.${50 + n}:8080:s88user${n}:PrxVN@${7000 + n}`,
+	},
+	{
+		category: 'Proxy IPv4 / IPv6',
+		name: 'Proxy IPv6 Private Siêu Rẻ (30 ngày - Hỗ trợ HTTP/SOCKS5)',
+		description: 'Giải pháp tối ưu chi phí cho hệ thống nhiều luồng, hỗ trợ cả HTTP và SOCKS5, kích hoạt dùng ngay.',
+		country: 'US',
+		warranty: 'Bảo hành kết nối ổn định 30 ngày',
+		format_hint: 'IP:PORT:USER:PASS',
+		price: 8000,
+		original_price: 12000,
+		badge: 'Giá sỉ',
+		sold_count: 540,
+		stockCount: 30,
+		sampleGen: (n) => `45.90.18.${10 + n}:1080:s88v6_${n}:V6Pass#${2000 + n}`,
+	},
+	{
+		category: 'Công cụ Marketing & AI',
+		name: 'Tài khoản Canva Pro / CapCut Pro (Gói 1 Tháng - Riêng tư)',
+		description: 'Mở khóa toàn bộ kho mẫu thiết kế, xuất video 4K không logo, công cụ AI xóa nền hỗ trợ làm content MXH.',
+		country: 'Global',
+		warranty: 'Bảo hành trọn gói 30 ngày sử dụng',
+		format_hint: 'EMAIL|PASS|LOAI_GOI',
+		price: 45000,
+		original_price: 79000,
+		badge: 'Tiện ích',
+		sold_count: 210,
+		stockCount: 15,
+		sampleGen: (n) => `creator.pro${n}@s88tools.vn|ToolPro@${900 + n}|Canva+CapCut-30D`,
+	},
+	{
+		category: 'Email & Tài nguyên khác',
+		name: 'Gmail Cổ 2020 - 2022 (Đã xác minh, kèm Mail khôi phục)',
+		description: 'Gmail tạo lâu năm độ tin cậy cao, dùng đăng ký dịch vụ, tạo kênh YouTube/TikTok ổn định, ít đòi xác minh.',
+		country: 'VN',
+		warranty: 'Bảo hành login đầu tiên 24h',
+		format_hint: 'EMAIL|PASS|RECOVERY_EMAIL',
+		price: 15000,
+		original_price: 22000,
+		badge: 'Ổn định',
+		sold_count: 460,
+		stockCount: 25,
+		sampleGen: (n) => `s88.vintage.${2020 + (n % 3)}.${n}@gmail.com|GmPass!${500 + n}|rec${n}@s88backup.vn`,
+	},
+];
+
+function seedResourcesIfEmpty() {
+	const countRow = get('SELECT COUNT(*) AS count FROM resource_products');
+	if (countRow && countRow.count > 0) return;
+
+	execTransaction(() => {
+		SEED_RESOURCE_PRODUCTS.forEach((p, idx) => {
+			const res = run(
+				`INSERT INTO resource_products (category, name, description, country, warranty, format_hint, price, original_price, badge, is_active, sold_count, sort_order)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+				[
+					p.category,
+					p.name,
+					p.description,
+					p.country,
+					p.warranty,
+					p.format_hint,
+					p.price,
+					p.original_price,
+					p.badge,
+					p.sold_count,
+					idx + 1,
+				],
+				{ skipSave: true },
+			);
+			const prodId = res.lastInsertRowid;
+			for (let i = 1; i <= p.stockCount; i += 1) {
+				run(
+					`INSERT INTO resource_stock_items (product_id, content, status) VALUES (?, ?, 'available')`,
+					[prodId, p.sampleGen(i)],
+					{ skipSave: true },
+				);
+			}
+		});
+	});
+}
+
 async function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
@@ -866,6 +1068,7 @@ async function initDb() {
 		}
 		createSchema();
 		seedInitialData();
+		seedResourcesIfEmpty();
 		saveDb();
 		return db;
 	})();
