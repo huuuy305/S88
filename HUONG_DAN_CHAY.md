@@ -1,30 +1,36 @@
-# Hướng Dẫn Chạy Dự Án S88 SMM Panel Chỉ Bằng Terminal
+# Hướng Dẫn Chạy Dự Án S88 Bằng Yarn (Chỉ Dùng Terminal)
 
-Tài liệu này hướng dẫn toàn bộ quy trình tải, cài đặt, build, khởi chạy và kết nối API nguồn `smm.baostar.net` cho dự án **S88 Fullstack** (React Facit + Node.js/Express + SQLite) **chỉ sử dụng dòng lệnh Terminal**, không cần thao tác giao diện đồ họa.
+Tài liệu này hướng dẫn toàn bộ quy trình tải, cài đặt, build, khởi chạy và kết nối API nguồn `smm.baostar.net` cho dự án **S88 Fullstack** (React Facit + Node.js/Express + SQLite) **chỉ dùng dòng lệnh Terminal với Yarn**.
 
 ---
 
 ## 1. Kiểm tra & cài đặt môi trường (chỉ làm 1 lần đầu)
 
-Dự án yêu cầu **Node.js >= 18** (khuyến nghị **Node.js 20 LTS**) và **Git**.
+Dự án yêu cầu **Node.js >= 18** (khuyến nghị **Node.js 20 LTS**), **Yarn** và **Git**.
 *(Không cần cài MySQL, PostgreSQL hay Visual Studio Build Tools — dự án dùng SQLite WASM chạy trực tiếp trên mọi máy Windows/macOS/Linux).*
 
 Mở Terminal (Windows Terminal / PowerShell / CMD) và kiểm tra:
 
 ```bash
 node -v
-npm -v
+yarn -v
 git --version
 ```
 
-Nếu máy Windows chưa có Node.js hoặc Git, cài nhanh bằng lệnh `winget`:
+- Nếu máy Windows chưa có Node.js hoặc Git, cài bằng `winget`:
 
 ```powershell
 winget install -e --id OpenJS.NodeJS.20 --accept-package-agreements --accept-source-agreements
 winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements
 ```
 
-> Sau khi cài xong, **đóng terminal hiện tại và mở lại một cửa sổ terminal mới** để nhận lệnh `node`, `npm`, `git`.
+- Nếu đã có Node.js nhưng chưa có **Yarn**, cài nhanh bằng 1 lệnh:
+
+```bash
+npm install -g yarn
+```
+
+> Sau khi cài xong, **đóng terminal hiện tại và mở lại cửa sổ terminal mới** để nhận lệnh `node`, `yarn`, `git`.
 
 ---
 
@@ -45,67 +51,68 @@ cd E:\facit-free-main\facit-free-main
 
 ---
 
-## 3. Cài đặt thư viện (Dependencies)
+## 3. Cài đặt thư viện bằng Yarn
 
-Chạy lệnh sau tại thư mục gốc dự án (chỉ cần chạy lần đầu hoặc khi `package.json` có thay đổi):
+Chạy lệnh sau tại thư mục gốc dự án (chỉ cần chạy lần đầu hoặc khi `package.json` / `yarn.lock` thay đổi):
 
 ```bash
-npm install --legacy-peer-deps
+yarn install
 ```
+
+*(Hoặc gõ ngắn gọn `yarn` — Yarn tự động xử lý đầy đủ gói phụ thuộc theo file `yarn.lock` mà không cần thêm cờ `--legacy-peer-deps`).*
 
 ---
 
-## 4. Khởi chạy dự án Fullstack bằng 1 lệnh Terminal
+## 4. Khởi chạy dự án Fullstack bằng 1 lệnh Yarn
 
 ### Cách 1: Chạy chế độ Development (tự khởi chạy cả Backend + Frontend)
 
 ```bash
-npm start
+yarn start
 ```
 
-Lệnh duy nhất này sẽ tự động chạy song song:
+Lệnh duy nhất này tự động chạy song song:
 - **Frontend (React Facit UI):** `http://localhost:3000`
 - **Backend API + SQLite + API V2:** `http://localhost:4000`
 
-> Mở trình duyệt truy cập **`http://localhost:3000`**. Để dừng toàn bộ, nhấn **`Ctrl + C`** trong terminal.
+> Mở trình duyệt truy cập **`http://localhost:3000`** (và cổng quản trị Admin riêng tại **`http://localhost:3000/admin/login`**). Để dừng toàn bộ, nhấn **`Ctrl + C`** trong terminal.
 
-*(Nếu muốn chạy tách riêng từng phần trong 2 cửa sổ terminal: `npm run start:server` cho Backend cổng 4000 và `npm run start:client` cho Frontend cổng 3000).*
+*(Nếu muốn chạy tách riêng từng phần trong 2 cửa sổ terminal: `yarn start:server` cho Backend cổng 4000 và `yarn start:client` cho Frontend cổng 3000).*
 
 ---
 
 ### Cách 2: Build và chạy bản Production (1 cổng duy nhất)
 
 ```bash
-npm run build
-npm run serve
+yarn build
+yarn serve
 ```
 
-- `npm run build` biên dịch giao diện React tối ưu vào thư mục `build/`.
-- `npm run serve` chạy máy chủ Node.js phục vụ **cả giao diện web lẫn API Backend** trên cùng một cổng **`http://localhost:4000`** (có thể đổi cổng bằng biến môi trường `PORT`, ví dụ trên PowerShell: `$env:PORT=8080; npm run serve`).
+- `yarn build` biên dịch giao diện React tối ưu vào thư mục `build/`.
+- `yarn serve` chạy máy chủ Node.js phục vụ **cả giao diện web lẫn API Backend** trên cùng một cổng **`http://localhost:4000`** (có thể đổi cổng bằng biến môi trường `PORT`, ví dụ PowerShell: `$env:PORT=8080; yarn serve`).
 
 ---
 
 ## 5. Tài khoản trải nghiệm có sẵn (tự khởi tạo lần đầu)
 
-Khi chạy lần đầu, hệ thống tự động tạo database SQLite tại `server/data/s88.sqlite` kèm dữ liệu mẫu:
+Khi chạy lần đầu, hệ thống tự động tạo database SQLite tại `server/data/s88.sqlite` kèm dữ liệu mẫu (25 dịch vụ SMM + 8 sản phẩm Kho Tài Nguyên Số kèm tồn kho):
 
-| Vai trò | Tên đăng nhập | Mật khẩu | Ghi chú |
+| Vai trò | Link đăng nhập | Tài khoản | Mật khẩu |
 | :--- | :--- | :--- | :--- |
-| **Quản trị viên (Admin)** | `admin` | `admin123` | Đăng nhập riêng tại `/admin/login` → vào **Admin Portal (`/admin`)** để sửa Giao diện & Nội dung Web (CMS), cấu hình API Baostar, VietQR, Thêm/Sửa/Xóa dịch vụ, duyệt nạp & trả lời phiếu hỗ trợ |
-| **Khách hàng Demo** | `demo` | `demo123` | Có sẵn số dư demo `585.000 đ` để trải nghiệm đặt đơn, đặt nhiều đơn, bảo hành, API V2 |
+| **Quản trị viên (Admin Portal)** | `/admin/login` | `admin` | `admin123` |
+| **Khách hàng Demo** | `/auth-pages/login` | `demo` | `demo123` |
 
-> **Bảo mật:** Hãy đổi mật khẩu tài khoản `admin` trong mục **Tài khoản & Cấp bậc** trước khi đưa lên server chạy thật. Thư mục `server/data/` đã được thêm vào `.gitignore` nên dữ liệu SQLite và API Key của bạn sẽ **không bao giờ** bị đẩy nhầm lên GitHub.
+> **Bảo mật:** Hãy đổi mật khẩu tài khoản `admin` trước khi đưa lên server chạy thật. Thư mục `server/data/` đã nằm trong `.gitignore` nên database SQLite và API Key của bạn sẽ không bao giờ bị đẩy lên GitHub.
 
 ---
 
 ## 6. Cách cắm API nguồn `smm.baostar.net` & Ngân hàng VietQR thật
 
-1. Đăng nhập tài khoản **`admin`** → vào mục **API Nguồn Baostar** (`/admin/provider`).
-2. Dán **API Key** lấy từ tài khoản `smm.baostar.net` của bạn vào ô **API Key nguồn Baostar**.
-3. Chọn **% Lợi nhuận cộng thêm** (ví dụ `25%`), cấu hình **Ngân hàng VietQR nhận tiền** (ngân hàng, số tài khoản, chủ tài khoản, cú pháp nạp `S88`).
-4. Bấm **Lưu toàn bộ cấu hình**.
-5. Bấm **Kiểm tra số dư nguồn** để xác nhận kết nối thành công → bấm **Đồng bộ dịch vụ Baostar** để kéo toàn bộ danh sách dịch vụ & tự động áp biên lợi nhuận.
-6. Khi sẵn sàng chạy đơn thật, chuyển **Chế độ vận hành đặt đơn** sang **Chế độ Live (Đặt đơn thật qua smm.baostar.net)** rồi bấm Lưu.
+1. Đăng nhập cổng quản trị **`/admin/login`** bằng tài khoản `admin`.
+2. Vào **API Baostar & VietQR** (`/admin/provider`): dán **API Key** từ `smm.baostar.net`, cài **% Lợi nhuận**, cấu hình **Ngân hàng VietQR nhận tiền** rồi bấm **Lưu**.
+3. Bấm **Kiểm tra số dư nguồn** → bấm **Đồng bộ dịch vụ Baostar** → chuyển sang **Chế độ Live** khi sẵn sàng chạy đơn thật.
+4. Vào **Giao diện & Nội dung (CMS)** (`/admin/cms`) để chỉnh tiêu đề Landing Page, Footer, liên hệ Zalo/Telegram/Hotline và Cấp bậc chiết khấu.
+5. Vào **Kho Tài Nguyên Số** (`/admin/resources`) để thêm/sửa sản phẩm tài nguyên và **Nhập kho hàng loạt**.
 
 ---
 
@@ -113,49 +120,51 @@ Khi chạy lần đầu, hệ thống tự động tạo database SQLite tại `
 
 ```powershell
 cd E:\facit-free-main\facit-free-main
-npm start
+yarn start
 ```
 
 Kéo phiên bản mới nhất từ GitHub rồi chạy:
 
 ```bash
 git pull origin main
-npm install --legacy-peer-deps
-npm start
+yarn install
+yarn start
 ```
 
 ---
 
-## 8. Các lệnh Terminal hữu ích
+## 8. Bảng tóm tắt các lệnh Yarn
 
-| Lệnh | Tác dụng |
+| Lệnh Yarn | Tác dụng |
 | :--- | :--- |
-| `npm start` | Chạy đồng thời Backend (4000) + Frontend (3000) ở chế độ Development |
-| `npm run start:server` | Chỉ chạy Backend Node.js + SQLite tại cổng `4000` |
-| `npm run start:client` | Chỉ chạy Frontend React tại cổng `3000` |
-| `npm run build` | Build bản Frontend Production tối ưu vào thư mục `build/` |
-| `npm run serve` | Chạy bản Fullstack Production (API + Web) tại `http://localhost:4000` |
-| `npm run lint` | Kiểm tra quy chuẩn mã nguồn (ESLint) |
+| `yarn install` | Cài đặt toàn bộ thư viện theo `yarn.lock` |
+| `yarn start` | Chạy đồng thời Backend (4000) + Frontend (3000) ở chế độ Development |
+| `yarn start:server` | Chỉ chạy Backend Node.js + SQLite tại cổng `4000` |
+| `yarn start:client` | Chỉ chạy Frontend React tại cổng `3000` |
+| `yarn build` | Build bản Frontend Production tối ưu vào thư mục `build/` |
+| `yarn serve` | Chạy bản Fullstack Production (API + Web) tại `http://localhost:4000` |
+| `yarn lint` | Kiểm tra quy chuẩn mã nguồn (ESLint) |
+| `yarn lint:fix` | Tự động sửa lỗi format/ESLint trong `src/` |
 
 ---
 
 ## 9. Xử lý nhanh lỗi thường gặp trên Windows Terminal
 
-- **PowerShell báo lỗi `running scripts is disabled`:**
+- **PowerShell báo lỗi `running scripts is disabled` khi gõ `yarn`:**
   ```powershell
   Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
   ```
-- **Terminal báo `'node' is not recognized` sau khi vừa cài:** Đóng và mở lại cửa sổ terminal mới, hoặc chạy:
+- **Terminal báo `'yarn' is not recognized` sau khi vừa cài:** Đóng và mở lại cửa sổ terminal mới, hoặc nạp lại PATH tạm thời:
   ```powershell
   $env:PATH = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
   ```
-- **Trùng cổng `3000` hoặc `4000`:** Kiểm tra và tắt tiến trình đang chiếm cổng:
+- **Trùng cổng `3000` hoặc `4000`:**
   ```powershell
   netstat -ano | findstr :3000
   taskkill /PID <PID> /F
   ```
-- **Reset toàn bộ database về mặc định ban đầu:** Dừng server (`Ctrl + C`) rồi xóa thư mục `server/data`:
+- **Reset toàn bộ database về dữ liệu mẫu ban đầu:** Dừng server (`Ctrl + C`) rồi xóa `server\data`:
   ```powershell
   Remove-Item -Recurse -Force server\data
-  npm start
+  yarn start
   ```

@@ -9,7 +9,7 @@
 		]
 	},
 	"scripts": {
-		"start": "concurrently -k -n API,WEB -c cyan,magenta \"npm run start:server\" \"npm run start:client\"",
+		"start": "concurrently -k -n API,WEB -c cyan,magenta \"yarn start:server\" \"yarn start:client\"",
 		"start:server": "node server/index.js",
 		"start:client": "react-scripts start",
 		"build": "react-scripts build",
