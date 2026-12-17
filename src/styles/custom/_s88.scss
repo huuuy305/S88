@@ -3,9 +3,11 @@
 // ============================================================================
 
 :root {
-	--bs-font-sans-serif: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+	--bs-font-sans-serif: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
 		'Helvetica Neue', Arial, sans-serif;
 	--bs-body-font-family: var(--bs-font-sans-serif);
+	--s88-font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+		sans-serif;
 	--bs-font-monospace: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
 		monospace;
 }
@@ -17,9 +19,8 @@ input,
 select,
 textarea {
 	font-family: var(--bs-font-sans-serif);
+	font-optical-sizing: auto;
 	text-rendering: optimizeLegibility;
-	-webkit-font-smoothing: antialiased;
-	-moz-osx-font-smoothing: grayscale;
 }
 
 h1,
@@ -34,9 +35,21 @@ h6,
 .h4,
 .h5,
 .h6,
-.display-4 {
-	letter-spacing: -0.015em;
-	line-height: 1.32;
+.display-4,
+.card-title {
+	font-family: var(--s88-font-display);
+	letter-spacing: -0.02em;
+	line-height: 1.3;
+}
+
+.small,
+small {
+	font-size: 0.875rem;
+	line-height: 1.5;
+}
+
+.btn {
+	letter-spacing: -0.005em;
 }
 
 // Keep numeric KPIs, prices, and table numbers cleanly aligned (tabular digits)

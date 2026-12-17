@@ -1,5 +1,6 @@
 import React, { useContext } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useTour } from '@reactour/tour';
 import Header, { HeaderLeft, HeaderRight } from '../../../layout/Header/Header';
 import Button, { IButtonProps } from '../../../components/bootstrap/Button';
 import useDarkMode from '../../../hooks/useDarkMode';
@@ -12,6 +13,21 @@ const DashboardHeader = () => {
 	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
 	const { currentUser, isAdmin } = useContext(AuthContext);
 	const navigate = useNavigate();
+	const location = useLocation();
+	const { setIsOpen, setCurrentStep } = useTour();
+
+	const handleStartTour = () => {
+		if (location.pathname !== '/dashboard') {
+			navigate('/dashboard');
+			window.setTimeout(() => {
+				setCurrentStep(0);
+				setIsOpen(true);
+			}, 450);
+		} else {
+			setCurrentStep(0);
+			setIsOpen(true);
+		}
+	};
 
 	const styledBtn: IButtonProps = {
 		color: darkModeStatus ? 'dark' : 'light',
@@ -64,7 +80,7 @@ const DashboardHeader = () => {
 			<HeaderRight>
 				<div className='row g-2 align-items-center'>
 					{currentUser && (
-						<div className='col-auto'>
+						<div className='col-auto' data-tour='s88-wallet-pill'>
 							<div
 								role='presentation'
 								onClick={() => navigate('/deposit')}
@@ -106,7 +122,20 @@ const DashboardHeader = () => {
 					</div>
 					*/}
 
-					<div className='col-auto'>
+					<div className='col-auto' data-tour='s88-tour-trigger'>
+						<Popovers trigger='hover' desc='Xem hướng dẫn thao tác từng bước'>
+							<Button
+								color='info'
+								isLight
+								icon='Tour'
+								onClick={handleStartTour}
+								aria-label='Hướng dẫn thao tác'>
+								<span className='d-none d-sm-inline'>Hướng dẫn</span>
+							</Button>
+						</Popovers>
+					</div>
+
+					<div className='col-auto' data-tour='s88-dark-mode'>
 						<Popovers
 							trigger='hover'
 							desc={

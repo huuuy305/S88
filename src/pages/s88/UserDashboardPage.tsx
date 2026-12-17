@@ -84,14 +84,17 @@ const UserDashboardPage = () => {
 		<PageWrapper title='Tổng quan hệ thống'>
 			<SubHeader>
 				<SubHeaderLeft>
-					<Icon icon='Dashboard' size='2x' color='primary' className='me-2' />
-					<div>
-						<div className='fw-bold fs-5'>
-							Xin chào, {user?.full_name || user?.username}!
-						</div>
-						<div className='small text-muted'>
-							Cấp bậc: <strong className='text-primary'>{user?.tier_label}</strong>{' '}
-							(Chiết khấu {user?.tier_discount || 0}% mọi dịch vụ)
+					<div className='d-flex align-items-center' data-tour='s88-welcome'>
+						<Icon icon='Dashboard' size='2x' color='primary' className='me-2' />
+						<div>
+							<div className='fw-bold fs-5'>
+								Xin chào, {user?.full_name || user?.username}!
+							</div>
+							<div className='small text-muted'>
+								Cấp bậc:{' '}
+								<strong className='text-primary'>{user?.tier_label}</strong> (Chiết
+								khấu {user?.tier_discount || 0}% mọi dịch vụ)
+							</div>
 						</div>
 					</div>
 				</SubHeaderLeft>
@@ -132,6 +135,7 @@ const UserDashboardPage = () => {
 									icon: 'AddShoppingCart' as const,
 									color: 'primary' as const,
 									path: '/new-order',
+									tourKey: 's88-tile-order',
 								},
 								{
 									title: 'Mua Tài Nguyên',
@@ -139,6 +143,7 @@ const UserDashboardPage = () => {
 									icon: 'Storefront' as const,
 									color: 'info' as const,
 									path: '/resources',
+									tourKey: 's88-tile-resources',
 								},
 								{
 									title: 'Nạp tiền VietQR',
@@ -146,6 +151,7 @@ const UserDashboardPage = () => {
 									icon: 'QrCode2' as const,
 									color: 'success' as const,
 									path: '/deposit',
+									tourKey: 's88-tile-deposit',
 								},
 								{
 									title: 'Hỗ trợ & Bảo hành',
@@ -153,9 +159,10 @@ const UserDashboardPage = () => {
 									icon: 'SupportAgent' as const,
 									color: 'warning' as const,
 									path: '/tickets',
+									tourKey: 's88-tile-support',
 								},
 							].map((q) => (
-								<div className='col-6 col-xl-3' key={q.path}>
+								<div className='col-6 col-xl-3' key={q.path} data-tour={q.tourKey}>
 									<Card
 										stretch
 										className='mb-0 border-0 shadow-sm s88-quick-tile'
@@ -319,7 +326,7 @@ const UserDashboardPage = () => {
 												chart: {
 													toolbar: { show: false },
 													background: 'transparent',
-													fontFamily: "'Be Vietnam Pro', sans-serif",
+													fontFamily: "'Inter', sans-serif",
 												},
 												theme: { mode: darkModeStatus ? 'dark' : 'light' },
 												stroke: { curve: 'smooth', width: 3 },

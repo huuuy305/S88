@@ -3,8 +3,7 @@ import { ThemeProvider } from 'react-jss';
 import { ReactNotifications } from 'react-notifications-component';
 import { useFullscreen } from 'react-use';
 import { ToastProvider } from 'react-toast-notifications';
-// [FACIT TEMPLATE - Tạm ẩn Tour hướng dẫn mẫu, mở comment khi cần tạo hướng dẫn tương tác cho người dùng mới]
-// import { TourProvider } from '@reactour/tour';
+import { TourProvider } from '@reactour/tour';
 import ThemeContext from '../contexts/themeContext';
 import Wrapper from '../layout/Wrapper/Wrapper';
 import Portal from '../layout/Portal/Portal';
@@ -12,10 +11,11 @@ import { Toast, ToastContainer } from '../components/bootstrap/Toasts';
 import useDarkMode from '../hooks/useDarkMode';
 import COLORS from '../common/data/enumColors';
 import { getOS } from '../helpers/helpers';
-// import steps, { styles } from '../steps';
+import steps, { styles, TOUR_SEEN_KEY } from '../steps';
 import AsideRoutes from '../layout/Aside/AsideRoutes';
 import FloatingSupportWidget from '../components/s88/FloatingSupportWidget';
 import MobileBottomNav from '../components/s88/MobileBottomNav';
+import TourController from '../components/s88/TourController';
 
 const App = () => {
 	getOS();
@@ -68,25 +68,34 @@ const App = () => {
 	return (
 		<ThemeProvider theme={theme}>
 			<ToastProvider components={{ ToastContainer, Toast }}>
-				{/* [FACIT TEMPLATE - Bọc lại bằng TourProvider khi muốn bật hướng dẫn tương tác] */}
-				{/* <TourProvider steps={steps} styles={styles} showNavigation={false} showBadge={false}> */}
-				<div
-					ref={ref}
-					className='app'
-					style={{
-						backgroundColor: fullScreenStatus ? 'var(--bs-body-bg)' : undefined,
-						zIndex: fullScreenStatus ? 1 : undefined,
-						overflow: fullScreenStatus ? 'scroll' : undefined,
+				<TourProvider
+					steps={steps}
+					styles={styles}
+					showNavigation={false}
+					showBadge={false}
+					showCloseButton={false}
+					onClickMask={({ setIsOpen }) => {
+						localStorage.setItem(TOUR_SEEN_KEY, '1');
+						setIsOpen(false);
 					}}>
-					<AsideRoutes />
-					<Wrapper />
-				</div>
-				<MobileBottomNav />
-				<FloatingSupportWidget />
-				<Portal id='portal-notification'>
-					<ReactNotifications />
-				</Portal>
-				{/* </TourProvider> */}
+					<TourController />
+					<div
+						ref={ref}
+						className='app'
+						style={{
+							backgroundColor: fullScreenStatus ? 'var(--bs-body-bg)' : undefined,
+							zIndex: fullScreenStatus ? 1 : undefined,
+							overflow: fullScreenStatus ? 'scroll' : undefined,
+						}}>
+						<AsideRoutes />
+						<Wrapper />
+					</div>
+					<MobileBottomNav />
+					<FloatingSupportWidget />
+					<Portal id='portal-notification'>
+						<ReactNotifications />
+					</Portal>
+				</TourProvider>
 			</ToastProvider>
 		</ThemeProvider>
 	);

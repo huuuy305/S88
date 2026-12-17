@@ -39,7 +39,7 @@ const Logo: FC<ILogoProps> = ({ width, height }) => {
 				<span className='d-inline-flex align-items-center gap-1'>
 					<span
 						style={{
-							fontFamily: "'Be Vietnam Pro', system-ui, -apple-system, sans-serif",
+							fontFamily: "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif",
 							fontSize: `${titleSize}px`,
 							fontWeight: 800,
 							letterSpacing: '-0.03em',
@@ -65,7 +65,7 @@ const Logo: FC<ILogoProps> = ({ width, height }) => {
 				</span>
 				<span
 					style={{
-						fontFamily: "'Be Vietnam Pro', system-ui, -apple-system, sans-serif",
+						fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
 						fontSize: `${subSize}px`,
 						fontWeight: 700,
 						letterSpacing: '0.11em',
