@@ -243,17 +243,16 @@ const LandingPage = () => {
 								<>
 									{isAdmin && (
 										<Button
-											color='warning'
-											isLight
+											color='dark'
 											size='sm'
 											icon='AdminPanelSettings'
 											className='d-none d-sm-inline-flex'
 											onClick={() => navigate('/admin')}>
-											Admin
+											Admin Studio
 										</Button>
 									)}
 									<Button
-										color='primary'
+										className='s88-hero-btn-primary fw-semibold'
 										size='sm'
 										icon='Dashboard'
 										onClick={() => navigate('/dashboard')}>
@@ -570,13 +569,13 @@ const LandingPage = () => {
 											Tăng Tương Tác Mạng Xã Hội 24/7
 										</h4>
 										<div className='d-flex flex-wrap gap-2 mb-3'>
-											<span className='badge bg-l10-success text-success px-2 py-2'>
+											<span className='badge bg-light text-dark border px-2 py-2'>
 												✓ Không cần mật khẩu
 											</span>
-											<span className='badge bg-l10-primary text-primary px-2 py-2'>
+											<span className='badge bg-light text-dark border px-2 py-2'>
 												✓ Lên đơn 30 giây
 											</span>
-											<span className='badge bg-l10-warning text-warning px-2 py-2'>
+											<span className='badge bg-light text-dark border px-2 py-2'>
 												✓ Bảo hành tự động
 											</span>
 										</div>
@@ -584,7 +583,7 @@ const LandingPage = () => {
 									<div className='d-flex justify-content-between align-items-center pt-2 border-top'>
 										<span className='small text-muted'>
 											Giá chỉ từ{' '}
-											<strong className='text-primary'>2,8 đ / lượt</strong>
+											<strong className='text-primary'>0,6 đ / lượt</strong>
 										</span>
 										<Button
 											size='sm'
@@ -659,14 +658,14 @@ const LandingPage = () => {
 											Kho Tài Nguyên Số Giao Tức Thì
 										</h4>
 										<div className='d-flex flex-wrap gap-2 mb-3'>
-											<span className='badge bg-l10-info text-info px-2 py-2'>
+											<span className='badge bg-light text-dark border px-2 py-2'>
 												✓ Via • Fanpage • Kênh
 											</span>
-											<span className='badge bg-l10-success text-success px-2 py-2'>
+											<span className='badge bg-light text-dark border px-2 py-2'>
 												✓ Proxy IPv4 / IPv6
 											</span>
-											<span className='badge bg-l10-warning text-warning px-2 py-2'>
-												✓ Copy & Tải .TXT ngay
+											<span className='badge bg-light text-dark border px-2 py-2'>
+												✓ Copy &amp; Tải .TXT ngay
 											</span>
 										</div>
 									</div>
@@ -736,23 +735,25 @@ const LandingPage = () => {
 						<CardBody className='p-3 p-md-4'>
 							{/* Top Header: Segmented Switch + Search */}
 							<div className='d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4'>
-								<div className='d-flex gap-2 flex-wrap'>
-									<Button
-										color={catalogTab === 'smm' ? 'primary' : 'light'}
-										isLight={catalogTab !== 'smm'}
-										icon='ListAlt'
-										className='fw-bold'
+								<div className='s88-hub-bar'>
+									<button
+										type='button'
+										className={classNames('s88-hub-tab', {
+											active: catalogTab === 'smm',
+										})}
 										onClick={() => setCatalogTab('smm')}>
-										Bảng giá MXH ({services.length})
-									</Button>
-									<Button
-										color={catalogTab === 'resources' ? 'info' : 'light'}
-										isLight={catalogTab !== 'resources'}
-										icon='Storefront'
-										className='fw-bold'
+										<Icon icon='ListAlt' size='md' />
+										<span>Bảng giá MXH ({services.length})</span>
+									</button>
+									<button
+										type='button'
+										className={classNames('s88-hub-tab', {
+											active: catalogTab === 'resources',
+										})}
 										onClick={() => setCatalogTab('resources')}>
-										Kho Tài Nguyên ({resources.length})
-									</Button>
+										<Icon icon='Storefront' size='md' />
+										<span>Kho Tài Nguyên ({resources.length})</span>
+									</button>
 								</div>
 
 								<div className='d-flex gap-2 align-items-center flex-wrap flex-grow-1 flex-lg-grow-0'>
@@ -850,17 +851,27 @@ const LandingPage = () => {
 									{/* Platform Pills */}
 									<div className='s88-scroll-x mb-3'>
 										{PLATFORM_LIST.map((p) => (
-											<Button
+											<button
 												key={p.key}
-												size='sm'
-												color={
-													selectedPlatform === p.key ? 'primary' : 'light'
-												}
-												isLight={selectedPlatform !== p.key}
-												icon={p.icon}
+												type='button'
+												className={classNames(
+													'btn btn-sm d-inline-flex align-items-center gap-1 fw-semibold',
+													selectedPlatform === p.key
+														? 'btn-dark text-white'
+														: 'btn-light border text-dark',
+												)}
 												onClick={() => setSelectedPlatform(p.key)}>
-												{p.label}
-											</Button>
+												<Icon
+													icon={p.icon}
+													size='sm'
+													color={
+														selectedPlatform === p.key
+															? 'primary'
+															: p.color
+													}
+												/>
+												<span>{p.label}</span>
+											</button>
 										))}
 									</div>
 

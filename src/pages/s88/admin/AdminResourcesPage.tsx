@@ -328,29 +328,36 @@ const AdminResourcesPage = () => {
 			</SubHeader>
 
 			<Page>
-				<div className='d-flex flex-wrap gap-2 mb-4'>
-					<Button
-						color={activeTab === 'products' ? 'primary' : 'light'}
-						isLight={activeTab !== 'products'}
-						icon='Storefront'
-						onClick={() => setActiveTab('products')}>
-						Sản phẩm & Tồn kho ({products.length})
-					</Button>
-					<Button
-						color={activeTab === 'orders' ? 'info' : 'light'}
-						isLight={activeTab !== 'orders'}
-						icon='ReceiptLong'
-						onClick={() => setActiveTab('orders')}>
-						Đơn mua tài nguyên ({orders.length})
-					</Button>
-					<Button
-						color={activeTab === 'warranties' ? 'warning' : 'light'}
-						isLight={activeTab !== 'warranties'}
-						icon='Verified'
-						onClick={() => setActiveTab('warranties')}>
-						Bảo hành Đổi lỗi ({warranties.filter((w) => w.status === 'pending').length}{' '}
-						chờ / {warranties.length})
-					</Button>
+				<div className='mb-4'>
+					<div className='s88-hub-bar'>
+						<button
+							type='button'
+							className={`s88-hub-tab ${activeTab === 'products' ? 'is-active' : ''}`}
+							onClick={() => setActiveTab('products')}>
+							<Icon icon='Storefront' size='sm' />
+							<span>Sản phẩm &amp; Tồn kho ({products.length})</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${activeTab === 'orders' ? 'is-active' : ''}`}
+							onClick={() => setActiveTab('orders')}>
+							<Icon icon='ReceiptLong' size='sm' />
+							<span>Đơn mua tài nguyên ({orders.length})</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${
+								activeTab === 'warranties' ? 'is-active' : ''
+							}`}
+							onClick={() => setActiveTab('warranties')}>
+							<Icon icon='Verified' size='sm' />
+							<span>
+								Bảo hành Đổi lỗi (
+								{warranties.filter((w) => w.status === 'pending').length} chờ /{' '}
+								{warranties.length})
+							</span>
+						</button>
+					</div>
 				</div>
 
 				{loading ? (

@@ -142,297 +142,379 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 		}
 	};
 
+	const publicBase = process.env.PUBLIC_URL || '';
+
 	return (
 		<PageWrapper
 			isProtected={false}
 			title={signUpMode ? 'Đăng ký tài khoản' : 'Đăng nhập'}
-			className={classNames({
-				'bg-l25-primary': !darkModeStatus && !signUpMode,
-				'bg-l25-info': !darkModeStatus && signUpMode,
-				'bg-dark': darkModeStatus,
-			})}>
+			className='s88-auth-shell'>
 			<Page className='p-0'>
-				<div
-					className='row align-items-center justify-content-center py-4 mx-0 px-2'
-					style={{ minHeight: '100vh' }}>
-					<div className='col-xl-4 col-lg-6 col-md-8 col-sm-10 shadow-3d-container'>
-						<Card className='shadow-3d-dark border-0'>
-							<CardBody className='p-4 p-sm-5'>
-								<div className='d-flex justify-content-between align-items-center mb-4'>
-									<Link to='/' className='text-decoration-none'>
-										<Logo height={38} />
-									</Link>
-									<div className='d-flex gap-2'>
-										<Button
-											color={darkModeStatus ? 'dark' : 'light'}
-											icon={darkModeStatus ? 'DarkMode' : 'LightMode'}
-											onClick={() => setDarkModeStatus(!darkModeStatus)}
-											aria-label='Đổi giao diện sáng tối'
+				<div className='row g-0 mx-0' style={{ minHeight: '100vh' }}>
+					{/* Left Studio Brand Panel (Desktop) */}
+					<div className='col-lg-5 d-none d-lg-flex flex-column justify-content-between p-5 s88-auth-brand-panel'>
+						<div>
+							<Link to='/' className='text-decoration-none text-white'>
+								<Logo height={40} />
+							</Link>
+						</div>
+
+						<div className='my-auto py-4'>
+							<div className='s88-logo-medallion mb-4'>
+								<img
+									src={`${publicBase}/assets/s88/s88-logo.png`}
+									alt='S88 Social Media'
+								/>
+							</div>
+							<div className='s88-brand-tribar mb-3' />
+							<h1 className='fw-bold text-white mb-3' style={{ fontSize: '2.1rem' }}>
+								Hệ sinh thái tăng trưởng MXH &amp; Tài nguyên số chuẩn 24/7
+							</h1>
+							<p className='text-white-50 mb-4'>
+								Kết nối đa nguồn API giá sỉ, tự động dự phòng Auto-Failover và nạp
+								tiền VietQR / USDT cộng ví tức thì.
+							</p>
+
+							<div className='d-flex flex-column gap-2'>
+								{[
+									{
+										icon: 'Bolt' as const,
+										title: '40+ Server LIVE đa nền tảng',
+										desc: 'Facebook, TikTok, Instagram, YouTube, Telegram, Shopee, Spotify...',
+									},
+									{
+										icon: 'Verified' as const,
+										title: 'Auto-Guard & Bảo hành 1 chạm',
+										desc: 'Tự giám sát nguồn API 24/7, báo trạng thái minh bạch & Refill tự động.',
+									},
+									{
+										icon: 'QrCode2' as const,
+										title: 'Nạp VietQR & USDT tự động',
+										desc: 'Chiết khấu đại lý lên tới 10%, hoa hồng giới thiệu 5% trọn đời.',
+									},
+								].map((item) => (
+									<div
+										key={item.title}
+										className='s88-stage-row d-flex align-items-start gap-3'>
+										<Icon
+											icon={item.icon}
+											size='lg'
+											color='warning'
+											className='flex-shrink-0 mt-1'
 										/>
-										<Button
-											color='primary'
-											isLight
-											icon='Home'
-											onClick={() => navigate('/landing')}>
-											Trang chủ
-										</Button>
-									</div>
-								</div>
-
-								<div
-									className={classNames('rounded-3 p-2 mb-4', {
-										'bg-l10-dark': !darkModeStatus,
-										'bg-dark': darkModeStatus,
-									})}>
-									<div className='row row-cols-2 g-2'>
-										<div className='col'>
-											<Button
-												color='primary'
-												isLight={signUpMode}
-												className='rounded-2 w-100 fw-semibold'
-												size='lg'
-												onClick={() => {
-													setErrorMsg('');
-													setSignUpMode(false);
-												}}>
-												Đăng nhập
-											</Button>
-										</div>
-										<div className='col'>
-											<Button
-												color='info'
-												isLight={!signUpMode}
-												className='rounded-2 w-100 fw-semibold'
-												size='lg'
-												onClick={() => {
-													setErrorMsg('');
-													setSignUpMode(true);
-												}}>
-												Đăng ký
-											</Button>
+										<div>
+											<div className='fw-bold small text-white'>
+												{item.title}
+											</div>
+											<div
+												className='text-white-50'
+												style={{ fontSize: '0.78rem' }}>
+												{item.desc}
+											</div>
 										</div>
 									</div>
-								</div>
+								))}
+							</div>
+						</div>
 
-								<div className='text-center mb-4'>
-									<h2 className='fw-bold mb-1'>
-										{signUpMode
-											? 'Tạo tài khoản S88 Social Media'
-											: 'Chào mừng trở lại!'}
-									</h2>
-									<div className='text-muted'>
-										{signUpMode
-											? 'Đăng ký miễn phí trong 15 giây để tăng tương tác MXH & mua tài nguyên số.'
-											: 'Đăng nhập S88 Social Media để đặt đơn, mua tài nguyên & nạp VietQR.'}
-									</div>
-								</div>
+						<div className='small text-white-50 d-flex justify-content-between align-items-center pt-3 border-top border-secondary border-opacity-25'>
+							<span>© S88 Social Media</span>
+							<span>Uptime 99.9% • API V2 Ready</span>
+						</div>
+					</div>
 
-								{signUpMode && refCode && (
-									<div className='alert alert-success d-flex align-items-center justify-content-between py-2 px-3 rounded-3 mb-3'>
-										<div className='d-flex align-items-center gap-2 small'>
-											<Icon icon='CardGiftcard' className='flex-shrink-0' />
-											<span>
-												Đăng ký qua lời mời của <strong>@{refCode}</strong>
-											</span>
-										</div>
-										<Button
-											size='sm'
-											color='light'
+					{/* Right Clean Auth Form */}
+					<div className='col-lg-7 d-flex align-items-center justify-content-center p-3 p-sm-4 p-lg-5'>
+						<div className='w-100' style={{ maxWidth: 460 }}>
+							<div className='d-flex justify-content-between align-items-center mb-4'>
+								<Link to='/' className='text-decoration-none d-lg-none'>
+									<Logo height={36} />
+								</Link>
+								<div className='d-flex gap-2 ms-auto'>
+									<Button
+										color='light'
+										isLight={!darkModeStatus}
+										size='sm'
+										className='border'
+										icon={darkModeStatus ? 'DarkMode' : 'LightMode'}
+										onClick={() => setDarkModeStatus(!darkModeStatus)}
+										aria-label='Đổi giao diện sáng tối'
+									/>
+									<Button
+										color='light'
+										isLight={!darkModeStatus}
+										size='sm'
+										className='border'
+										icon='Home'
+										onClick={() => navigate('/landing')}>
+										Trang chủ
+									</Button>
+								</div>
+							</div>
+
+							<Card className='mb-0'>
+								<CardBody className='p-4 p-sm-5'>
+									{/* Segmented Switch */}
+									<div
+										className='s88-hub-bar w-100 mb-4 d-grid'
+										style={{ gridTemplateColumns: '1fr 1fr' }}>
+										<button
+											type='button'
+											className={classNames(
+												's88-hub-tab justify-content-center py-2',
+												{ active: !signUpMode },
+											)}
 											onClick={() => {
-												localStorage.removeItem('s88_ref_code');
-												setRefCode('');
+												setErrorMsg('');
+												setSignUpMode(false);
 											}}>
-											Bỏ
-										</Button>
+											Đăng nhập
+										</button>
+										<button
+											type='button'
+											className={classNames(
+												's88-hub-tab justify-content-center py-2',
+												{ active: signUpMode },
+											)}
+											onClick={() => {
+												setErrorMsg('');
+												setSignUpMode(true);
+											}}>
+											Tạo tài khoản
+										</button>
 									</div>
-								)}
 
-								{errorMsg && (
-									<div className='alert alert-danger d-flex align-items-center py-2 px-3 rounded-3 mb-4'>
-										<Icon icon='Error' className='me-2 flex-shrink-0' />
-										<span className='small fw-semibold'>{errorMsg}</span>
+									<div className='mb-4'>
+										<h2 className='fw-bold mb-1 fs-3'>
+											{signUpMode
+												? 'Đăng ký S88 Social Media'
+												: 'Chào mừng trở lại'}
+										</h2>
+										<div className='text-muted small'>
+											{signUpMode
+												? 'Khởi tạo miễn phí trong 15 giây để đặt dịch vụ MXH & mua tài nguyên số.'
+												: 'Đăng nhập để quản lý đơn hàng, số dư ví và nhận ưu đãi cấp bậc.'}
+										</div>
 									</div>
-								)}
 
-								{signUpMode ? (
-									<form className='row g-3' onSubmit={handleRegisterSubmit}>
-										<div className='col-12'>
-											<FormGroup
-												id='reg-username'
-												isFloating
-												label='Tên đăng nhập (vd: huy305)'>
-												<Input
-													value={regUsername}
-													onChange={(
-														e: React.ChangeEvent<HTMLInputElement>,
-													) => setRegUsername(e.target.value)}
-													autoComplete='username'
-													required
+									{signUpMode && refCode && (
+										<div className='alert alert-success d-flex align-items-center justify-content-between py-2 px-3 rounded-3 mb-3'>
+											<div className='d-flex align-items-center gap-2 small'>
+												<Icon
+													icon='CardGiftcard'
+													className='flex-shrink-0'
 												/>
-											</FormGroup>
-										</div>
-										<div className='col-12'>
-											<FormGroup
-												id='reg-fullname'
-												isFloating
-												label='Họ và tên'>
-												<Input
-													value={regFullName}
-													onChange={(
-														e: React.ChangeEvent<HTMLInputElement>,
-													) => setRegFullName(e.target.value)}
-													required
-												/>
-											</FormGroup>
-										</div>
-										<div className='col-12'>
-											<FormGroup
-												id='reg-email'
-												isFloating
-												label='Địa chỉ Email'>
-												<Input
-													type='email'
-													value={regEmail}
-													onChange={(
-														e: React.ChangeEvent<HTMLInputElement>,
-													) => setRegEmail(e.target.value)}
-													autoComplete='email'
-													required
-												/>
-											</FormGroup>
-										</div>
-										<div className='col-12'>
-											<FormGroup
-												id='reg-phone'
-												isFloating
-												label='Số điện thoại / Zalo (tùy chọn)'>
-												<Input
-													value={regPhone}
-													onChange={(
-														e: React.ChangeEvent<HTMLInputElement>,
-													) => setRegPhone(e.target.value)}
-												/>
-											</FormGroup>
-										</div>
-										<div className='col-12'>
-											<FormGroup
-												id='reg-password'
-												isFloating
-												label='Mật khẩu (tối thiểu 6 ký tự)'>
-												<Input
-													type='password'
-													value={regPassword}
-													onChange={(
-														e: React.ChangeEvent<HTMLInputElement>,
-													) => setRegPassword(e.target.value)}
-													autoComplete='new-password'
-													required
-												/>
-											</FormGroup>
-										</div>
-										<div className='col-12 mt-4'>
-											<Button
-												type='submit'
-												color='info'
-												className='w-100 py-3 fw-bold'
-												isDisable={isLoading}>
-												{isLoading && <Spinner isSmall inButton isGrow />}
-												Tạo tài khoản ngay
-											</Button>
-										</div>
-									</form>
-								) : (
-									<form className='row g-3' onSubmit={handleLoginSubmit}>
-										<div className='col-12'>
-											<FormGroup
-												id='login-username'
-												isFloating
-												label='Tên đăng nhập hoặc Email'>
-												<Input
-													value={loginUsername}
-													onChange={(
-														e: React.ChangeEvent<HTMLInputElement>,
-													) => setLoginUsername(e.target.value)}
-													autoComplete='username'
-													required
-												/>
-											</FormGroup>
-										</div>
-										<div className='col-12'>
-											<FormGroup
-												id='login-password'
-												isFloating
-												label='Mật khẩu'>
-												<Input
-													type='password'
-													value={loginPassword}
-													onChange={(
-														e: React.ChangeEvent<HTMLInputElement>,
-													) => setLoginPassword(e.target.value)}
-													autoComplete='current-password'
-													required
-												/>
-											</FormGroup>
-										</div>
-										<div className='col-12 mt-4'>
-											<Button
-												type='submit'
-												color='primary'
-												className='w-100 py-3 fw-bold'
-												isDisable={isLoading}>
-												{isLoading && <Spinner isSmall inButton isGrow />}
-												Đăng nhập hệ thống
-											</Button>
-										</div>
-									</form>
-								)}
-
-								{modules.show_demo_login && (
-									<>
-										<hr className='my-4' />
-
-										<div
-											className={classNames('p-3 rounded-3', {
-												'bg-l10-primary': !darkModeStatus,
-												'bg-lo10-primary': darkModeStatus,
-											})}>
-											<div className='small fw-bold text-primary mb-2 d-flex align-items-center'>
-												<Icon icon='Bolt' size='sm' className='me-1' />
-												Đăng nhập nhanh tài khoản trải nghiệm:
+												<span>
+													Lời mời từ <strong>@{refCode}</strong>
+												</span>
 											</div>
-											<div className='row g-2'>
-												<div className='col-6'>
-													<Button
+											<Button
+												size='sm'
+												color='light'
+												onClick={() => {
+													localStorage.removeItem('s88_ref_code');
+													setRefCode('');
+												}}>
+												Bỏ
+											</Button>
+										</div>
+									)}
+
+									{errorMsg && (
+										<div className='alert alert-danger d-flex align-items-center py-2 px-3 rounded-3 mb-4'>
+											<Icon icon='Error' className='me-2 flex-shrink-0' />
+											<span className='small fw-semibold'>{errorMsg}</span>
+										</div>
+									)}
+
+									{signUpMode ? (
+										<form className='row g-3' onSubmit={handleRegisterSubmit}>
+											<div className='col-12'>
+												<FormGroup
+													id='reg-username'
+													isFloating
+													label='Tên đăng nhập (vd: huy305)'>
+													<Input
+														value={regUsername}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setRegUsername(e.target.value)}
+														autoComplete='username'
+														required
+													/>
+												</FormGroup>
+											</div>
+											<div className='col-12'>
+												<FormGroup
+													id='reg-fullname'
+													isFloating
+													label='Họ và tên'>
+													<Input
+														value={regFullName}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setRegFullName(e.target.value)}
+														required
+													/>
+												</FormGroup>
+											</div>
+											<div className='col-12'>
+												<FormGroup
+													id='reg-email'
+													isFloating
+													label='Địa chỉ Email'>
+													<Input
+														type='email'
+														value={regEmail}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setRegEmail(e.target.value)}
+														autoComplete='email'
+														required
+													/>
+												</FormGroup>
+											</div>
+											<div className='col-12'>
+												<FormGroup
+													id='reg-phone'
+													isFloating
+													label='Số điện thoại / Zalo (tùy chọn)'>
+													<Input
+														value={regPhone}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setRegPhone(e.target.value)}
+													/>
+												</FormGroup>
+											</div>
+											<div className='col-12'>
+												<FormGroup
+													id='reg-password'
+													isFloating
+													label='Mật khẩu (tối thiểu 6 ký tự)'>
+													<Input
+														type='password'
+														value={regPassword}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setRegPassword(e.target.value)}
+														autoComplete='new-password'
+														required
+													/>
+												</FormGroup>
+											</div>
+											<div className='col-12 mt-4'>
+												<Button
+													type='submit'
+													className='w-100 py-3 fw-bold s88-hero-btn-primary'
+													isDisable={isLoading}>
+													{isLoading && (
+														<Spinner isSmall inButton isGrow />
+													)}
+													Tạo tài khoản ngay
+												</Button>
+											</div>
+										</form>
+									) : (
+										<form className='row g-3' onSubmit={handleLoginSubmit}>
+											<div className='col-12'>
+												<FormGroup
+													id='login-username'
+													isFloating
+													label='Tên đăng nhập hoặc Email'>
+													<Input
+														value={loginUsername}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setLoginUsername(e.target.value)}
+														autoComplete='username'
+														required
+													/>
+												</FormGroup>
+											</div>
+											<div className='col-12'>
+												<FormGroup
+													id='login-password'
+													isFloating
+													label='Mật khẩu'>
+													<Input
+														type='password'
+														value={loginPassword}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setLoginPassword(e.target.value)}
+														autoComplete='current-password'
+														required
+													/>
+												</FormGroup>
+											</div>
+											<div className='col-12 mt-4'>
+												<Button
+													type='submit'
+													className='w-100 py-3 fw-bold s88-hero-btn-primary'
+													isDisable={isLoading}>
+													{isLoading && (
+														<Spinner isSmall inButton isGrow />
+													)}
+													Đăng nhập hệ thống
+												</Button>
+											</div>
+										</form>
+									)}
+
+									{modules.show_demo_login && (
+										<>
+											<hr className='my-4' />
+											<div
+												className='p-3 rounded-3 border'
+												style={{
+													backgroundColor: darkModeStatus
+														? 'rgba(255,255,255,0.03)'
+														: '#f8fafc',
+												}}>
+												<div className='small fw-bold text-muted mb-2 d-flex align-items-center'>
+													<Icon
+														icon='Bolt'
+														size='sm'
 														color='primary'
-														isOutline
-														size='sm'
-														className='w-100'
-														isDisable={isLoading}
-														onClick={() =>
-															quickLogin('demo', 'demo123')
-														}>
-														Khách Demo (demo)
-													</Button>
+														className='me-1'
+													/>
+													Đăng nhập nhanh trải nghiệm:
 												</div>
-												<div className='col-6'>
-													<Button
-														color='warning'
-														isOutline
-														size='sm'
-														className='w-100'
-														isDisable={isLoading}
-														onClick={() =>
-															quickLogin('admin', 'admin123')
-														}>
-														Quản trị (admin)
-													</Button>
+												<div className='row g-2'>
+													<div className='col-6'>
+														<Button
+															color='dark'
+															isOutline={!darkModeStatus}
+															size='sm'
+															className='w-100 fw-semibold'
+															isDisable={isLoading}
+															onClick={() =>
+																quickLogin('demo', 'demo123')
+															}>
+															Khách Demo
+														</Button>
+													</div>
+													<div className='col-6'>
+														<Button
+															color='primary'
+															isOutline
+															size='sm'
+															className='w-100 fw-semibold'
+															isDisable={isLoading}
+															onClick={() =>
+																quickLogin('admin', 'admin123')
+															}>
+															Quản trị Admin
+														</Button>
+													</div>
 												</div>
 											</div>
-										</div>
-									</>
-								)}
-							</CardBody>
-						</Card>
+										</>
+									)}
+								</CardBody>
+							</Card>
+						</div>
 					</div>
 				</div>
 			</Page>

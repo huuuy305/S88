@@ -40,14 +40,14 @@ $grays: (
 	'900': $gray-900,
 );
 
-$primary: #6c5dd3; // Don't forget to make changes to the .env file as well.
-$secondary: #ffa2c0; // Don't forget to make changes to the .env file as well.
-$success: #46bcaa; // Don't forget to make changes to the .env file as well.
-$info: #4d69fa; // Don't forget to make changes to the .env file as well.
-$warning: #ffcf52; // Don't forget to make changes to the .env file as well.
-$danger: #f35421; // Don't forget to make changes to the .env file as well.
-$light: #e7eef8; // Don't forget to make changes to the .env file as well.
-$dark: #1f2128; // Don't forget to make changes to the .env file as well.
+$primary: #d92d20; // S88 Signature Crimson (synced with .env)
+$secondary: #475569; // S88 Titanium Slate (synced with .env)
+$success: #059669; // Fintech Emerald (synced with .env)
+$info: #0e7490; // S88 Deep Ocean Teal (synced with .env)
+$warning: #d97706; // S88 Rich Amber Gold (synced with .env)
+$danger: #b91c1c; // Alert Deep Red (synced with .env)
+$light: #f1f5f9; // Clean Slate 100 (synced with .env)
+$dark: #0f172a; // Obsidian Slate 900 (synced with .env)
 
 //
 // Options
@@ -108,10 +108,11 @@ $position-values: (
 // Body
 //
 // Settings for the `<body>` element.
-$body-color: #323232;
+$body-bg: #f4f6f9;
+$body-color: #1e293b;
 
-$dark-body-color: $light !default;
-$dark-body-bg: #1f2128 !default;
+$dark-body-color: #e2e8f0 !default;
+$dark-body-bg: #0b1120 !default;
 
 //
 // Links
@@ -140,16 +141,16 @@ $grid-gutter-width: 1.5rem !default;
 //
 // Define common padding and border radius sizes and more.
 
-$border-color: $gray-300;
-$dark-border-color: $gray-700;
+$border-color: #e2e8f0;
+$dark-border-color: #1e293b;
 
-$border-radius: 1rem;
-$border-radius-sm: $border-radius * 0.875;
-$border-radius-lg: $border-radius * 1.25;
+$border-radius: 0.75rem;
+$border-radius-sm: 0.55rem;
+$border-radius-lg: 1rem;
 
-$box-shadow: 0 1.6rem 3rem rgba($black, 0.1);
-$box-shadow-sm: 0 0.8rem 3rem rgba($black, 0.075);
-$box-shadow-lg: 0 1.6rem 3rem rgba($black, 0.175);
+$box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.05);
+$box-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
+$box-shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.12);
 
 //
 // Typography (Modern SaaS Vietnamese-native pairing: Inter UI + Plus Jakarta Sans Display + JetBrains Mono)
@@ -251,16 +252,16 @@ $form-label-color: $gray-600;
 
 $input-font-weight: 600;
 
-$input-bg: $gray-100;
-$dark-input-bg: $gray-900 !default;
-$dark-input-autofill-bg: shade-color($dark-input-bg, 30%) !default;
-$dark-input-disabled-bg: $gray-800 !default;
+$input-bg: #f8fafc;
+$dark-input-bg: #111827 !default;
+$dark-input-autofill-bg: #1e293b !default;
+$dark-input-disabled-bg: #1e293b !default;
 
 $dark-input-color: $dark-body-color !default;
 $dark-input-autofill-color: $light !default;
 
-$input-border-color: $gray-100;
-$dark-input-border-color: $gray-800 !default;
+$input-border-color: #cbd5e1;
+$dark-input-border-color: #334155 !default;
 
 $input-file-upload-button-bg: $input-border-color !default;
 $dark-input-file-upload-button-bg: $gray-600 !default;
@@ -327,7 +328,7 @@ $dropdown-item-icon-space: $spacer !default;
 $dropdown-border-radius: $border-radius * 1.5;
 $dropdown-border-width: 0;
 
-$dropdown-dark-bg: shade-color($primary, 93%);
+$dropdown-dark-bg: #111827;
 
 // Pagination
 $pagination-color: $dark;
@@ -351,18 +352,18 @@ $dark-pagination-disabled-border-color: $dark-pagination-hover-bg !default;
 // Cards
 //
 $card-bg: $white !default;
-$dark-card-bg: #242731 !default;
+$dark-card-bg: #111827 !default;
 
-$card-spacer-y: $spacer * 1.5;
-$card-spacer-x: $spacer * 1.5;
-$card-border-radius: $border-radius * 2;
+$card-spacer-y: $spacer * 1.35;
+$card-spacer-x: $spacer * 1.35;
+$card-border-radius: 1rem;
 
-$card-border-color: $gray-300;
-$dark-card-border-color: $gray-700;
-$card-border-opacity: 0.5 !default;
-$dark-card-border-opacity: 0.5 !default;
-$card-border-width: 0;
-$card-box-shadow: $box-shadow !default;
+$card-border-color: #e2e8f0;
+$dark-card-border-color: #1e293b;
+$card-border-opacity: 1 !default;
+$dark-card-border-opacity: 1 !default;
+$card-border-width: 0.0625rem;
+$card-box-shadow: $box-shadow-sm !default;
 
 $card-header-min-height: 4.5rem !default;
 $card-header-padding-y: $card-spacer-y !default;
@@ -418,7 +419,7 @@ $dark-accordion-button-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.o
 // Popovers
 //
 $popover-bg: $white;
-$dark-popover-bg: shade-color($primary, 93%) !default;
+$dark-popover-bg: #111827 !default;
 $popover-border-width: 1px;
 $popover-border-color: transparent;
 $popover-border-radius: $border-radius;
@@ -431,7 +432,7 @@ $dark-popover-arrow-color: $dark-popover-bg !default;
 $dark-popover-arrow-outer-color: fade-in($dark-popover-arrow-color, 0.05) !default;
 
 // Toasts
-$dark-toast-background-color: rgba(shade-color($primary, 95%), 0.85) !default;
+$dark-toast-background-color: rgba(15, 23, 42, 0.92) !default;
 
 $dark-toast-header-background-color: $dark-toast-background-color !default;
 

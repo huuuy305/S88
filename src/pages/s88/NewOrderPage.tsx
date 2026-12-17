@@ -493,18 +493,21 @@ const NewOrderPage = () => {
 				) : (
 					<>
 						{/* Platform Selection Strip (Horizontal Scroll on Mobile) */}
-						<Card className='border-0 shadow-sm mb-4'>
+						<Card className='mb-4'>
 							<CardBody className='py-3'>
 								<div className='s88-scroll-x'>
 									<Button
-										color={platform === 'favorites' ? 'warning' : 'light'}
-										isLight={platform !== 'favorites'}
+										color={platform === 'favorites' ? 'dark' : 'light'}
 										icon='Star'
+										className={classNames({
+											border: platform !== 'favorites',
+											'text-white': platform === 'favorites',
+										})}
 										onClick={() => handleSelectPlatform('favorites')}>
 										Yêu thích{' '}
 										<span
 											className={classNames('badge ms-1 rounded-pill', {
-												'bg-white text-warning': platform === 'favorites',
+												'bg-warning text-dark': platform === 'favorites',
 												'bg-l10-warning text-warning':
 													platform !== 'favorites',
 											})}>
@@ -518,18 +521,20 @@ const NewOrderPage = () => {
 										return (
 											<Button
 												key={p.key}
-												color={isActive ? 'primary' : 'light'}
-												isLight={!isActive}
+												color={isActive ? 'dark' : 'light'}
 												icon={p.icon}
+												className={classNames({
+													border: !isActive,
+													'text-white': isActive,
+												})}
 												onClick={() => handleSelectPlatform(p.key)}>
 												{p.label}{' '}
 												<span
 													className={classNames(
 														'badge ms-1 rounded-pill',
 														{
-															'bg-white text-primary': isActive,
-															'bg-l10-primary text-primary':
-																!isActive,
+															'bg-primary text-white': isActive,
+															'bg-white text-dark border': !isActive,
 														},
 													)}>
 													{count}
@@ -709,7 +714,7 @@ const NewOrderPage = () => {
 																			/>
 																			<div>
 																				<div className='fw-bold'>
-																					<span className='badge bg-primary me-2'>
+																					<span className='badge bg-dark text-white me-2'>
 																						#
 																						{
 																							svc.provider_service_id
@@ -1019,8 +1024,16 @@ const NewOrderPage = () => {
 																<Button
 																	key={preset}
 																	size='sm'
-																	color='primary'
-																	isLight={quantity !== preset}
+																	color={
+																		quantity === preset
+																			? 'dark'
+																			: 'light'
+																	}
+																	className={classNames({
+																		border: quantity !== preset,
+																		'text-white':
+																			quantity === preset,
+																	})}
 																	onClick={() =>
 																		setQuantity(preset)
 																	}>
@@ -1206,9 +1219,9 @@ const NewOrderPage = () => {
 
 											{/* Price Breakdown */}
 											<div
-												className={classNames('p-4 rounded-3 mb-4', {
-													'bg-l10-primary': !darkModeStatus,
-													'bg-lo10-primary': darkModeStatus,
+												className={classNames('p-4 rounded-3 border mb-4', {
+													'bg-light': !darkModeStatus,
+													'bg-dark border-secondary': darkModeStatus,
 												})}>
 												<div className='d-flex justify-content-between mb-2 small'>
 													<span className='text-muted'>
@@ -1368,7 +1381,15 @@ const NewOrderPage = () => {
 											<h5 className='fw-bold mb-3'>{activeService.name}</h5>
 											<div className='row g-2 mb-3'>
 												<div className='col-6'>
-													<div className='p-3 rounded-3 bg-l10-info'>
+													<div
+														className={classNames(
+															'p-3 rounded-3 border',
+															{
+																'bg-light': !darkModeStatus,
+																'bg-dark border-secondary':
+																	darkModeStatus,
+															},
+														)}>
 														<div className='small text-muted'>
 															Giới hạn Min – Max
 														</div>
@@ -1379,7 +1400,15 @@ const NewOrderPage = () => {
 													</div>
 												</div>
 												<div className='col-6'>
-													<div className='p-3 rounded-3 bg-l10-warning'>
+													<div
+														className={classNames(
+															'p-3 rounded-3 border',
+															{
+																'bg-light': !darkModeStatus,
+																'bg-dark border-secondary':
+																	darkModeStatus,
+															},
+														)}>
 														<div className='small text-muted'>
 															Thời gian TB
 														</div>
@@ -1452,9 +1481,9 @@ const NewOrderPage = () => {
 									</Card>
 								)}
 
-								<Card className='border-0 shadow-sm bg-l10-warning'>
+								<Card className='border-start border-4 border-warning'>
 									<CardHeader borderSize={1}>
-										<CardLabel icon='Warning' iconColor='warning'>
+										<CardLabel icon='Info' iconColor='warning'>
 											<CardTitle>Lưu ý quan trọng khi đặt đơn</CardTitle>
 										</CardLabel>
 									</CardHeader>

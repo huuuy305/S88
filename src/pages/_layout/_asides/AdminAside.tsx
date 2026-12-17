@@ -20,20 +20,17 @@ const AdminAside = () => {
 			<AsideBody>
 				{asideStatus && (
 					<div className='px-3 mb-3'>
-						<div
-							className='p-3 rounded-3'
-							style={{
-								background:
-									'linear-gradient(135deg, rgba(255,207,82,0.22) 0%, rgba(243,84,33,0.18) 100%)',
-								border: '1px solid rgba(255,207,82,0.4)',
-							}}>
-							<div className='d-flex align-items-center gap-2 text-warning fw-bold mb-1'>
+						<div className='s88-aside-admin-card'>
+							<div
+								className='d-flex align-items-center gap-2 fw-bold mb-1'
+								style={{ color: '#fbbf24', fontSize: '0.82rem' }}>
 								<Icon icon='AdminPanelSettings' size='lg' color='warning' />
-								<span>S88 ADMIN PORTAL</span>
+								<span>S88 ADMIN STUDIO</span>
 							</div>
-							<div className='small text-white-50'>
-								Trang quản trị riêng — cập nhật toàn bộ giao diện, giá bán, API &
-								đơn hàng.
+							<div
+								className='text-white-50'
+								style={{ fontSize: '0.74rem', lineHeight: 1.45 }}>
+								Quản trị tập trung nguồn API, giá bán, đơn hàng &amp; giao diện web.
 							</div>
 						</div>
 					</div>

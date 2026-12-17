@@ -1,10 +1,11 @@
 import React, { useContext } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import Button from '../bootstrap/Button';
+import classNames from 'classnames';
+import Icon from '../icon/Icon';
 import SiteConfigContext from '../../contexts/siteConfigContext';
 
 /**
- * Reusable 1-click Hub Tab Switcher uniting SMM Single Order, Smart Combos & 0đ Trial,
+ * Unified S88 Signature Segmented Hub Bar uniting SMM Single Order, Smart Combos & 0đ Trial,
  * Monthly VIP Subscriptions, and Service Status Updates under 1 clean sidebar destination.
  */
 export const SmmHubTabs = () => {
@@ -18,51 +19,57 @@ export const SmmHubTabs = () => {
 	const isUpdates = location.pathname === '/updates';
 
 	return (
-		<div className='d-flex flex-wrap gap-2 mb-4'>
-			<Button
-				size='sm'
-				color={isSingle ? 'primary' : 'light'}
-				isLight={!isSingle}
-				icon='AddShoppingCart'
-				onClick={() => navigate('/new-order')}>
-				Đặt đơn lẻ
-			</Button>
-			{modules.combos && (
-				<Button
-					size='sm'
-					color={isCombo ? 'warning' : 'light'}
-					isLight={!isCombo}
-					icon='AutoAwesome'
-					onClick={() => navigate('/combos')}>
-					Combo 1 chạm &amp; 0đ
-				</Button>
-			)}
-			{modules.vip && (
-				<Button
-					size='sm'
-					color={isVip ? 'info' : 'light'}
-					isLight={!isVip}
-					icon='WorkspacePremium'
-					onClick={() => navigate('/vip')}>
-					Gói VIP Tự động tháng
-				</Button>
-			)}
-			{modules.updates && (
-				<Button
-					size='sm'
-					color={isUpdates ? 'success' : 'light'}
-					isLight={!isUpdates}
-					icon='Timeline'
-					onClick={() => navigate('/updates')}>
-					Nhật ký &amp; Sức khỏe Server
-				</Button>
-			)}
+		<div className='mb-4'>
+			<div className='s88-hub-bar' role='tablist' aria-label='Phân hệ dịch vụ MXH'>
+				<button
+					type='button'
+					role='tab'
+					aria-selected={isSingle}
+					className={classNames('s88-hub-tab', { active: isSingle })}
+					onClick={() => navigate('/new-order')}>
+					<Icon icon='AddShoppingCart' size='md' />
+					<span>Đặt đơn lẻ</span>
+				</button>
+				{modules.combos && (
+					<button
+						type='button'
+						role='tab'
+						aria-selected={isCombo}
+						className={classNames('s88-hub-tab', { active: isCombo })}
+						onClick={() => navigate('/combos')}>
+						<Icon icon='AutoAwesome' size='md' />
+						<span>Combo 1 chạm &amp; 0đ</span>
+					</button>
+				)}
+				{modules.vip && (
+					<button
+						type='button'
+						role='tab'
+						aria-selected={isVip}
+						className={classNames('s88-hub-tab', { active: isVip })}
+						onClick={() => navigate('/vip')}>
+						<Icon icon='WorkspacePremium' size='md' />
+						<span>Gói VIP tháng</span>
+					</button>
+				)}
+				{modules.updates && (
+					<button
+						type='button'
+						role='tab'
+						aria-selected={isUpdates}
+						className={classNames('s88-hub-tab', { active: isUpdates })}
+						onClick={() => navigate('/updates')}>
+						<Icon icon='Timeline' size='md' />
+						<span>Trạng thái Server</span>
+					</button>
+				)}
+			</div>
 		</div>
 	);
 };
 
 /**
- * Reusable 1-click Hub Tab Switcher uniting SMM Order History & Purchased Digital Resources
+ * Unified S88 Signature Segmented Hub Bar uniting SMM Order History & Purchased Digital Resources
  * under 1 clean sidebar destination ("Lịch sử đơn hàng").
  */
 export const OrderHistoryHubTabs = () => {
@@ -76,23 +83,27 @@ export const OrderHistoryHubTabs = () => {
 	const isRes = location.pathname === '/my-resources';
 
 	return (
-		<div className='d-flex flex-wrap gap-2 mb-4'>
-			<Button
-				size='sm'
-				color={isSmm ? 'primary' : 'light'}
-				isLight={!isSmm}
-				icon='ReceiptLong'
-				onClick={() => navigate('/orders')}>
-				Lịch sử đơn MXH (SMM)
-			</Button>
-			<Button
-				size='sm'
-				color={isRes ? 'info' : 'light'}
-				isLight={!isRes}
-				icon='Storefront'
-				onClick={() => navigate('/my-resources')}>
-				Tài nguyên đã mua &amp; Bảo hành
-			</Button>
+		<div className='mb-4'>
+			<div className='s88-hub-bar' role='tablist' aria-label='Lịch sử đơn hàng'>
+				<button
+					type='button'
+					role='tab'
+					aria-selected={isSmm}
+					className={classNames('s88-hub-tab', { active: isSmm })}
+					onClick={() => navigate('/orders')}>
+					<Icon icon='ReceiptLong' size='md' />
+					<span>Lịch sử đơn MXH</span>
+				</button>
+				<button
+					type='button'
+					role='tab'
+					aria-selected={isRes}
+					className={classNames('s88-hub-tab', { active: isRes })}
+					onClick={() => navigate('/my-resources')}>
+					<Icon icon='Storefront' size='md' />
+					<span>Tài nguyên đã mua &amp; Bảo hành</span>
+				</button>
+			</div>
 		</div>
 	);
 };

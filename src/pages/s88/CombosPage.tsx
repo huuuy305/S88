@@ -196,13 +196,14 @@ const CombosPage = () => {
 					<>
 						{/* ==================== ZERO-RISK FREE TRIAL 0đ BANNER ==================== */}
 						{trial?.enabled && trial.service && (
-							<Card className='border-0 shadow-sm mb-4 overflow-hidden'>
+							<Card className='mb-4 overflow-hidden'>
+								<div className='s88-tribar' />
 								<CardBody
 									className='p-4'
 									style={{
 										background: darkModeStatus
-											? 'linear-gradient(135deg, rgba(108,93,211,0.22) 0%, rgba(70,188,170,0.18) 100%)'
-											: 'linear-gradient(135deg, rgba(108,93,211,0.09) 0%, rgba(70,188,170,0.12) 100%)',
+											? 'linear-gradient(135deg, rgba(217, 45, 32, 0.14) 0%, rgba(14, 116, 144, 0.14) 100%)'
+											: 'linear-gradient(135deg, rgba(217, 45, 32, 0.05) 0%, rgba(14, 116, 144, 0.05) 100%)',
 									}}>
 									<div className='row g-3 align-items-center'>
 										<div className='col-lg-6'>
@@ -294,8 +295,8 @@ const CombosPage = () => {
 								<Button
 									key={p.key}
 									size='sm'
-									color={platformFilter === p.key ? 'primary' : 'light'}
-									isLight={platformFilter !== p.key}
+									color={platformFilter === p.key ? 'dark' : 'light'}
+									className={platformFilter === p.key ? 'text-white' : 'border'}
 									icon={p.icon}
 									onClick={() => setPlatformFilter(p.key)}>
 									{p.label}

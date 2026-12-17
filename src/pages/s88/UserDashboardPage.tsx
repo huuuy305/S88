@@ -131,10 +131,10 @@ const UserDashboardPage = () => {
 				</SubHeaderLeft>
 				<SubHeaderRight>
 					<span
-						className={`badge px-3 py-2 rounded-pill ${
+						className={`badge px-3 py-2 rounded-pill border ${
 							data?.bank?.provider_mode === 'live'
-								? 'bg-l10-success text-success'
-								: 'bg-l10-warning text-warning'
+								? 'bg-l10-success text-success border-success'
+								: 'bg-l10-warning text-warning border-warning'
 						}`}>
 						<Icon icon='SyncAlt' size='sm' className='me-1' />
 						{data?.bank?.provider_mode === 'live'
@@ -143,9 +143,9 @@ const UserDashboardPage = () => {
 					</span>
 					{modules.combos && (
 						<Button
-							color='warning'
-							isLight
+							color='light'
 							icon='AutoAwesome'
+							className='border fw-semibold'
 							onClick={() => navigate('/combos')}>
 							Combo 1 chạm &amp; 0đ
 						</Button>
@@ -153,6 +153,7 @@ const UserDashboardPage = () => {
 					<Button
 						color='primary'
 						icon='AddShoppingCart'
+						className='fw-semibold'
 						onClick={() => navigate('/new-order')}>
 						Tạo đơn mới
 					</Button>
@@ -200,7 +201,7 @@ const UserDashboardPage = () => {
 									title: 'Hỗ trợ & Bảo hành',
 									sub: 'Gửi ticket & Refill đơn',
 									icon: 'SupportAgent' as const,
-									color: 'warning' as const,
+									color: 'secondary' as const,
 									path: '/tickets',
 									tourKey: 's88-tile-support',
 									show: true,
@@ -214,11 +215,10 @@ const UserDashboardPage = () => {
 										data-tour={q.tourKey}>
 										<Card
 											stretch
-											className='mb-0 border-0 shadow-sm s88-quick-tile'
+											className='mb-0 s88-quick-tile s88-kpi-card'
 											onClick={() => navigate(q.path)}>
 											<CardBody className='p-3 d-flex align-items-center gap-3'>
-												<div
-													className={`p-2 p-sm-3 rounded-3 bg-l10-${q.color} flex-shrink-0`}>
+												<div className='s88-kpi-icon flex-shrink-0'>
 													<Icon icon={q.icon} size='lg' color={q.color} />
 												</div>
 												<div className='min-w-0'>
@@ -237,11 +237,11 @@ const UserDashboardPage = () => {
 
 						{/* 7-Day Daily Check-in Streak Widget */}
 						{checkin?.enabled && (
-							<Card className='border-0 shadow-sm mb-4'>
+							<Card className='mb-4'>
 								<CardBody className='p-3 p-sm-4'>
 									<div className='d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3'>
-										<div className='d-flex align-items-center gap-2'>
-											<div className='p-2 rounded-3 bg-l10-warning'>
+										<div className='d-flex align-items-center gap-3'>
+											<div className='s88-kpi-icon flex-shrink-0'>
 												<Icon
 													icon='CardGiftcard'
 													color='warning'
@@ -254,7 +254,7 @@ const UserDashboardPage = () => {
 														Điểm danh hằng ngày — Nhận thưởng liên tục
 														mỗi ngày!
 													</span>
-													<span className='badge bg-l10-primary text-primary'>
+													<span className='badge bg-dark text-white rounded-pill px-2'>
 														Tuần #{checkin.week_number || 1}
 													</span>
 												</div>
@@ -289,7 +289,7 @@ const UserDashboardPage = () => {
 											</div>
 										</div>
 										<Button
-											color={checkin.checked_today ? 'success' : 'warning'}
+											color={checkin.checked_today ? 'success' : 'primary'}
 											isLight={checkin.checked_today}
 											icon={
 												checkin.checked_today
@@ -321,8 +321,10 @@ const UserDashboardPage = () => {
 															isDone
 																? 'bg-l10-success border-success'
 																: isTodayTarget
-																? 'bg-l10-warning border-warning'
-																: 'bg-l10-light'
+																? 'bg-l10-primary border-primary'
+																: darkModeStatus
+																? 'bg-dark border-secondary'
+																: 'bg-light'
 														}`}>
 														<div className='small text-muted'>
 															Ngày {dayNum}
@@ -332,8 +334,8 @@ const UserDashboardPage = () => {
 																isDone
 																	? 'text-success'
 																	: isTodayTarget
-																	? 'text-warning'
-																	: 'text-primary'
+																	? 'text-primary'
+																	: 'text-secondary'
 															}`}>
 															+{formatVnd(amt)}
 														</div>
@@ -349,28 +351,28 @@ const UserDashboardPage = () => {
 						{/* Top 4 KPI Cards */}
 						<div className='row g-4 mb-4'>
 							<div className='col-sm-6 col-xl-3'>
-								<Card stretch className='mb-0 border-0 shadow-sm'>
+								<Card stretch className='mb-0 s88-kpi-card'>
 									<CardBody className='d-flex align-items-center justify-content-between'>
 										<div>
 											<div className='text-muted small fw-semibold mb-1'>
 												Số dư khả dụng
 											</div>
-											<div className='h3 fw-bold text-primary mb-1'>
+											<div className='h3 fw-bold text-primary mb-2'>
 												{formatVnd(user?.balance)}
 											</div>
 											<Button
 												size='sm'
-												color='success'
-												isLight
+												color='light'
 												icon='QrCode2'
+												className='border fw-semibold'
 												onClick={() => navigate('/deposit')}>
 												Nạp VietQR
 											</Button>
 										</div>
-										<div className='p-3 rounded-3 bg-l10-primary'>
+										<div className='s88-kpi-icon'>
 											<Icon
 												icon='AccountBalanceWallet'
-												size='2x'
+												size='lg'
 												color='primary'
 											/>
 										</div>
@@ -379,7 +381,7 @@ const UserDashboardPage = () => {
 							</div>
 
 							<div className='col-sm-6 col-xl-3'>
-								<Card stretch className='mb-0 border-0 shadow-sm'>
+								<Card stretch className='mb-0 s88-kpi-card'>
 									<CardBody className='d-flex align-items-center justify-content-between'>
 										<div>
 											<div className='text-muted small fw-semibold mb-1'>
@@ -392,21 +394,21 @@ const UserDashboardPage = () => {
 												Cấp hiện tại: <strong>{user?.tier_label}</strong>
 											</div>
 										</div>
-										<div className='p-3 rounded-3 bg-l10-success'>
-											<Icon icon='Payments' size='2x' color='success' />
+										<div className='s88-kpi-icon'>
+											<Icon icon='Payments' size='lg' color='success' />
 										</div>
 									</CardBody>
 								</Card>
 							</div>
 
 							<div className='col-sm-6 col-xl-3'>
-								<Card stretch className='mb-0 border-0 shadow-sm'>
+								<Card stretch className='mb-0 s88-kpi-card'>
 									<CardBody className='d-flex align-items-center justify-content-between'>
 										<div>
 											<div className='text-muted small fw-semibold mb-1'>
 												Tổng đã chi tiêu
 											</div>
-											<div className='h3 fw-bold text-info mb-1'>
+											<div className='h3 fw-bold mb-1'>
 												{formatVnd(user?.total_spent)}
 											</div>
 											<div className='small text-muted'>
@@ -414,15 +416,15 @@ const UserDashboardPage = () => {
 												<strong>{user?.tier_discount || 0}%</strong>
 											</div>
 										</div>
-										<div className='p-3 rounded-3 bg-l10-info'>
-											<Icon icon='TrendingUp' size='2x' color='info' />
+										<div className='s88-kpi-icon'>
+											<Icon icon='TrendingUp' size='lg' color='info' />
 										</div>
 									</CardBody>
 								</Card>
 							</div>
 
 							<div className='col-sm-6 col-xl-3'>
-								<Card stretch className='mb-0 border-0 shadow-sm'>
+								<Card stretch className='mb-0 s88-kpi-card'>
 									<CardBody className='d-flex align-items-center justify-content-between'>
 										<div>
 											<div className='text-muted small fw-semibold mb-1'>
@@ -442,8 +444,8 @@ const UserDashboardPage = () => {
 												</span>
 											</div>
 										</div>
-										<div className='p-3 rounded-3 bg-l10-warning'>
-											<Icon icon='ReceiptLong' size='2x' color='warning' />
+										<div className='s88-kpi-icon'>
+											<Icon icon='ReceiptLong' size='lg' color='secondary' />
 										</div>
 									</CardBody>
 								</Card>
@@ -483,14 +485,21 @@ const UserDashboardPage = () => {
 												},
 											]}
 											options={{
+												colors: ['#d92d20'],
 												chart: {
 													toolbar: { show: false },
 													background: 'transparent',
 													fontFamily: "'Inter', sans-serif",
 												},
 												theme: { mode: darkModeStatus ? 'dark' : 'light' },
-												stroke: { curve: 'smooth', width: 3 },
+												stroke: { curve: 'smooth', width: 2.5 },
 												dataLabels: { enabled: false },
+												grid: {
+													borderColor: darkModeStatus
+														? 'rgba(255,255,255,0.08)'
+														: '#e2e8f0',
+													strokeDashArray: 4,
+												},
 												xaxis: {
 													categories: data?.chart.categories || [],
 												},
@@ -505,8 +514,8 @@ const UserDashboardPage = () => {
 												fill: {
 													type: 'gradient',
 													gradient: {
-														opacityFrom: 0.45,
-														opacityTo: 0.05,
+														opacityFrom: 0.35,
+														opacityTo: 0.03,
 													},
 												},
 											}}
@@ -645,8 +654,14 @@ const UserDashboardPage = () => {
 												{(data?.announcements || []).map((a) => (
 													<div
 														key={a.id}
-														className={`p-3 rounded-3 mb-2 bg-l10-${
-															a.level || 'info'
+														className={`p-3 rounded-3 mb-2 border border-start border-3 ${
+															a.level === 'danger'
+																? 'border-danger'
+																: a.level === 'warning'
+																? 'border-warning'
+																: a.level === 'success'
+																? 'border-success'
+																: 'border-info'
 														}`}>
 														<div className='d-flex justify-content-between align-items-start gap-2 mb-1'>
 															<div className='fw-bold small'>

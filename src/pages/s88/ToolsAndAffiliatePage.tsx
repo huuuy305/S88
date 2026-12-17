@@ -332,39 +332,39 @@ const ToolsAndAffiliatePage = () => {
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<div className='d-flex gap-2 flex-wrap'>
-						<Button
-							size='sm'
-							color={activeTab === 'affiliate' ? 'primary' : 'light'}
-							isLight={activeTab !== 'affiliate'}
-							icon='Share'
+					<div className='s88-hub-bar'>
+						<button
+							type='button'
+							className={`s88-hub-tab ${
+								activeTab === 'affiliate' ? 'is-active' : ''
+							}`}
 							onClick={() => setActiveTab('affiliate')}>
-							Hoa hồng Affiliate
-						</Button>
-						<Button
-							size='sm'
-							color={activeTab === 'tools' ? 'info' : 'light'}
-							isLight={activeTab !== 'tools'}
-							icon='Build'
+							<Icon icon='Share' size='sm' />
+							<span>Hoa hồng Affiliate</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${activeTab === 'tools' ? 'is-active' : ''}`}
 							onClick={() => setActiveTab('tools')}>
-							Công cụ MMO (2FA)
-						</Button>
-						<Button
-							size='sm'
-							color={activeTab === 'childpanel' ? 'warning' : 'light'}
-							isLight={activeTab !== 'childpanel'}
-							icon='Public'
+							<Icon icon='Build' size='sm' />
+							<span>Công cụ MMO (2FA)</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${
+								activeTab === 'childpanel' ? 'is-active' : ''
+							}`}
 							onClick={() => setActiveTab('childpanel')}>
-							Thuê Web Con
-						</Button>
-						<Button
-							size='sm'
-							color={activeTab === 'api' ? 'success' : 'light'}
-							isLight={activeTab !== 'api'}
-							icon='Code'
+							<Icon icon='Public' size='sm' />
+							<span>Thuê Web Con</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${activeTab === 'api' ? 'is-active' : ''}`}
 							onClick={() => setActiveTab('api')}>
-							API Kho &amp; SMM
-						</Button>
+							<Icon icon='Code' size='sm' />
+							<span>API Kho &amp; SMM</span>
+						</button>
 					</div>
 				</SubHeaderRight>
 			</SubHeader>

@@ -776,7 +776,7 @@ export interface IPlatformMeta {
 }
 
 export const PLATFORM_LIST: IPlatformMeta[] = [
-	{ key: 'all', label: 'Tất cả', icon: 'Public', color: 'primary', accentHex: '#6c5dd3' },
+	{ key: 'all', label: 'Tất cả', icon: 'Public', color: 'dark', accentHex: '#0f172a' },
 	{
 		key: 'facebook',
 		label: 'Facebook',
@@ -806,7 +806,7 @@ export const PLATFORM_LIST: IPlatformMeta[] = [
 		label: 'Threads',
 		icon: 'AlternateEmail',
 		color: 'dark',
-		accentHex: '#6c5dd3',
+		accentHex: '#1e293b',
 	},
 	{ key: 'twitter', label: 'X (Twitter)', icon: 'Tag', color: 'primary', accentHex: '#1da1f2' },
 	{
@@ -832,8 +832,8 @@ export const getPlatformMeta = (platform: string): IPlatformMeta => {
 			key: 'other',
 			label: 'Dịch vụ khác',
 			icon: 'Bolt',
-			color: 'primary',
-			accentHex: '#6c5dd3',
+			color: 'info',
+			accentHex: '#0e7490',
 		}
 	);
 };

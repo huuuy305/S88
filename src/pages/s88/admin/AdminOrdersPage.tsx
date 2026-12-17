@@ -329,21 +329,25 @@ const AdminOrdersPage = () => {
 					</Card>
 				)}
 
-				<div className='d-flex flex-wrap gap-2 mb-4'>
-					<Button
-						color={activeTab === 'orders' ? 'primary' : 'light'}
-						isLight={activeTab !== 'orders'}
-						icon='ReceiptLong'
-						onClick={() => setActiveTab('orders')}>
-						Đơn hàng lẻ SMM ({orders.length})
-					</Button>
-					<Button
-						color={activeTab === 'subscriptions' ? 'warning' : 'light'}
-						isLight={activeTab !== 'subscriptions'}
-						icon='WorkspacePremium'
-						onClick={() => setActiveTab('subscriptions')}>
-						Gói VIP Tự động tháng ({subscriptions.length})
-					</Button>
+				<div className='mb-4'>
+					<div className='s88-hub-bar'>
+						<button
+							type='button'
+							className={`s88-hub-tab ${activeTab === 'orders' ? 'is-active' : ''}`}
+							onClick={() => setActiveTab('orders')}>
+							<Icon icon='ReceiptLong' size='sm' />
+							<span>Đơn hàng lẻ SMM ({orders.length})</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${
+								activeTab === 'subscriptions' ? 'is-active' : ''
+							}`}
+							onClick={() => setActiveTab('subscriptions')}>
+							<Icon icon='WorkspacePremium' size='sm' />
+							<span>Gói VIP Tự động tháng ({subscriptions.length})</span>
+						</button>
+					</div>
 				</div>
 
 				{activeTab === 'subscriptions' ? (

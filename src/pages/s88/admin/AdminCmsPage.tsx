@@ -165,9 +165,9 @@ const AdminCmsPage = () => {
 				</SubHeaderLeft>
 				<SubHeaderRight>
 					<Button
-						color='info'
-						isLight
+						color='light'
 						icon='OpenInNew'
+						className='border fw-semibold'
 						onClick={() => navigate('/landing')}>
 						Xem Landing Page
 					</Button>
@@ -201,8 +201,8 @@ const AdminCmsPage = () => {
 											<div
 												className={`p-3 rounded-3 border h-100 ${
 													cms.modules[m.key]
-														? 'bg-l10-success border-success'
-														: 'bg-l10-light'
+														? 'border-success border-start border-3'
+														: 'opacity-75'
 												}`}>
 												<div className='form-check form-switch mb-1'>
 													<input

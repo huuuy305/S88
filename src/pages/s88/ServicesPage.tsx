@@ -114,8 +114,8 @@ const ServicesPage = () => {
 								<Button
 									key={p.key}
 									size='sm'
-									color={platform === p.key ? 'primary' : 'light'}
-									isLight={platform !== p.key}
+									color={platform === p.key ? 'dark' : 'light'}
+									className={platform === p.key ? 'text-white' : 'border'}
 									icon={p.icon}
 									onClick={() => setPlatform(p.key)}>
 									{p.label}
@@ -147,7 +147,7 @@ const ServicesPage = () => {
 											return (
 												<tr key={s.id}>
 													<td>
-														<span className='badge bg-l10-primary text-primary fw-bold'>
+														<span className='badge bg-dark text-white fw-bold'>
 															#{s.provider_service_id}
 														</span>
 													</td>

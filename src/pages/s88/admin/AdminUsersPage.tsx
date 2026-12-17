@@ -298,42 +298,50 @@ const AdminUsersPage = () => {
 			</SubHeader>
 
 			<Page>
-				<div className='d-flex flex-wrap gap-2 mb-4'>
-					<Button
-						color={activeTab === 'users' ? 'primary' : 'light'}
-						isLight={activeTab !== 'users'}
-						icon='People'
-						onClick={() => setActiveTab('users')}>
-						Thành viên ({users.length})
-					</Button>
-					<Button
-						color={activeTab === 'deposits' ? 'success' : 'light'}
-						isLight={activeTab !== 'deposits'}
-						icon='QrCode2'
-						onClick={() => setActiveTab('deposits')}>
-						Duyệt nạp VietQR {pendingCount > 0 ? `(${pendingCount} chờ)` : ''}
-					</Button>
-					<Button
-						color={activeTab === 'announcements' ? 'info' : 'light'}
-						isLight={activeTab !== 'announcements'}
-						icon='Campaign'
-						onClick={() => setActiveTab('announcements')}>
-						Thông báo hệ thống ({announcements.length})
-					</Button>
-					<Button
-						color={activeTab === 'vouchers' ? 'warning' : 'light'}
-						isLight={activeTab !== 'vouchers'}
-						icon='LocalOffer'
-						onClick={() => setActiveTab('vouchers')}>
-						Voucher &amp; Giftcode ({vouchers.length})
-					</Button>
-					<Button
-						color={activeTab === 'childpanels' ? 'secondary' : 'light'}
-						isLight={activeTab !== 'childpanels'}
-						icon='Public'
-						onClick={() => setActiveTab('childpanels')}>
-						Web Con Đại lý ({childPanels.length})
-					</Button>
+				<div className='mb-4'>
+					<div className='s88-hub-bar'>
+						<button
+							type='button'
+							className={`s88-hub-tab ${activeTab === 'users' ? 'is-active' : ''}`}
+							onClick={() => setActiveTab('users')}>
+							<Icon icon='People' size='sm' />
+							<span>Thành viên ({users.length})</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${activeTab === 'deposits' ? 'is-active' : ''}`}
+							onClick={() => setActiveTab('deposits')}>
+							<Icon icon='QrCode2' size='sm' />
+							<span>
+								Duyệt nạp VietQR {pendingCount > 0 ? `(${pendingCount} chờ)` : ''}
+							</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${
+								activeTab === 'announcements' ? 'is-active' : ''
+							}`}
+							onClick={() => setActiveTab('announcements')}>
+							<Icon icon='Campaign' size='sm' />
+							<span>Thông báo ({announcements.length})</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${activeTab === 'vouchers' ? 'is-active' : ''}`}
+							onClick={() => setActiveTab('vouchers')}>
+							<Icon icon='LocalOffer' size='sm' />
+							<span>Voucher ({vouchers.length})</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${
+								activeTab === 'childpanels' ? 'is-active' : ''
+							}`}
+							onClick={() => setActiveTab('childpanels')}>
+							<Icon icon='Public' size='sm' />
+							<span>Web Con Đại lý ({childPanels.length})</span>
+						</button>
+					</div>
 				</div>
 
 				{loading ? (

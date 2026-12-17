@@ -54,11 +54,11 @@ const Logo: FC<ILogoProps> = ({ width, height }) => {
 							gap: 3,
 							padding: '2px 7px',
 							borderRadius: 999,
-							background: 'rgba(30, 124, 140, 0.16)',
-							color: '#46bcaa',
+							background: 'rgba(217, 45, 32, 0.16)',
+							color: '#ef4444',
 							fontSize: `${Math.max(9, subSize)}px`,
-							fontWeight: 700,
-							letterSpacing: '0.04em',
+							fontWeight: 800,
+							letterSpacing: '0.05em',
 						}}>
 						24/7
 					</span>

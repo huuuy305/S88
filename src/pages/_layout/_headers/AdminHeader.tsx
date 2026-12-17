@@ -21,27 +21,34 @@ const AdminHeader = () => {
 		<Header>
 			<HeaderLeft>
 				<div className='d-flex align-items-center gap-2 flex-wrap'>
-					<span className='badge bg-warning text-dark px-3 py-2 rounded-pill fw-bold d-inline-flex align-items-center'>
-						<Icon icon='AdminPanelSettings' size='sm' className='me-1' />
-						KHU VỰC QUẢN TRỊ ADMIN
+					<span
+						className='badge px-3 py-2 rounded-pill fw-bold d-inline-flex align-items-center text-white'
+						style={{ backgroundColor: '#0f172a', letterSpacing: '0.04em' }}>
+						<Icon
+							icon='AdminPanelSettings'
+							size='sm'
+							color='warning'
+							className='me-1'
+						/>
+						S88 ADMIN STUDIO
 					</span>
 					<Button
-						color='primary'
+						color='light'
 						isLight
 						size='sm'
 						icon='Edit'
-						className='d-none d-md-inline-flex'
+						className='d-none d-md-inline-flex border'
 						onClick={() => navigate('/admin/cms')}>
-						Sửa Giao diện & Nội dung Web
+						Nội dung &amp; Bật/Tắt Web
 					</Button>
 					<Button
-						color='success'
+						color='light'
 						isLight
 						size='sm'
 						icon='SyncAlt'
-						className='d-none d-md-inline-flex'
+						className='d-none d-md-inline-flex border'
 						onClick={() => navigate('/admin/provider')}>
-						Đa Nguồn API & VietQR
+						Đa Nguồn API &amp; VietQR
 					</Button>
 				</div>
 			</HeaderLeft>
@@ -50,8 +57,9 @@ const AdminHeader = () => {
 				<div className='row g-2 align-items-center'>
 					<div className='col-auto'>
 						<Button
-							color='info'
+							color='primary'
 							isLight
+							size='sm'
 							icon='OpenInNew'
 							onClick={() => navigate('/landing')}>
 							Xem Web công khai
@@ -66,6 +74,7 @@ const AdminHeader = () => {
 							<Button
 								// eslint-disable-next-line react/jsx-props-no-spreading
 								{...styledBtn}
+								size='sm'
 								icon={darkModeStatus ? 'DarkMode' : 'LightMode'}
 								onClick={() => setDarkModeStatus(!darkModeStatus)}
 								aria-label='Toggle dark mode'

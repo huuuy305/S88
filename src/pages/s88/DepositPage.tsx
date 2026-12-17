@@ -216,8 +216,9 @@ const DepositPage = () => {
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<div className='px-3 py-2 rounded-pill bg-l10-primary text-primary fw-bold'>
-						Số dư hiện tại: {formatVnd(currentUser?.balance)}
+					<div className='px-3 py-2 rounded-pill border bg-light fw-bold small'>
+						<span className='text-muted me-1'>Số dư hiện tại:</span>
+						<span className='text-primary'>{formatVnd(currentUser?.balance)}</span>
 					</div>
 				</SubHeaderRight>
 			</SubHeader>
@@ -231,26 +232,32 @@ const DepositPage = () => {
 					<>
 						{/* Payment Method Switcher: VietQR Bank vs USDT Crypto */}
 						{crypto?.enabled && (
-							<div className='d-flex flex-wrap gap-2 mb-4'>
-								<Button
-									color={payMethod === 'vietqr' ? 'success' : 'light'}
-									isLight={payMethod !== 'vietqr'}
-									icon='QrCode2'
-									onClick={() => setPayMethod('vietqr')}>
-									Chuyển khoản Ngân hàng VietQR (VNĐ)
-								</Button>
-								<Button
-									color={payMethod === 'usdt' ? 'info' : 'light'}
-									isLight={payMethod !== 'usdt'}
-									icon='CurrencyExchange'
-									onClick={() => setPayMethod('usdt')}>
-									Nạp USDT Crypto (TRC20 / BEP20){' '}
-									{crypto.bonus_percent > 0 && (
-										<span className='badge bg-warning text-dark ms-1'>
-											+{crypto.bonus_percent}% thưởng
-										</span>
-									)}
-								</Button>
+							<div className='mb-4'>
+								<div className='s88-hub-bar'>
+									<button
+										type='button'
+										className={`s88-hub-tab ${
+											payMethod === 'vietqr' ? 'is-active' : ''
+										}`}
+										onClick={() => setPayMethod('vietqr')}>
+										<Icon icon='QrCode2' size='sm' />
+										<span>Chuyển khoản Ngân hàng VietQR (VNĐ)</span>
+									</button>
+									<button
+										type='button'
+										className={`s88-hub-tab ${
+											payMethod === 'usdt' ? 'is-active' : ''
+										}`}
+										onClick={() => setPayMethod('usdt')}>
+										<Icon icon='CurrencyExchange' size='sm' />
+										<span>Nạp USDT Crypto (TRC20 / BEP20)</span>
+										{crypto.bonus_percent > 0 && (
+											<span className='badge bg-warning text-dark ms-1'>
+												+{crypto.bonus_percent}% thưởng
+											</span>
+										)}
+									</button>
+								</div>
 							</div>
 						)}
 

@@ -134,7 +134,7 @@ const AdminDashboardPage = () => {
 		<PageWrapper requireAdmin title='Quản trị tổng quan (Admin)'>
 			<SubHeader>
 				<SubHeaderLeft>
-					<Icon icon='AdminPanelSettings' size='2x' color='warning' className='me-2' />
+					<Icon icon='AdminPanelSettings' size='2x' color='primary' className='me-2' />
 					<div>
 						<div className='fw-bold fs-5'>
 							Bảng điều khiển Quản trị viên S88 Social Media
@@ -149,10 +149,15 @@ const AdminDashboardPage = () => {
 					<Button
 						color='primary'
 						icon='SyncAlt'
+						className='fw-semibold'
 						onClick={() => navigate('/admin/provider')}>
 						Quản lý Đa Nguồn API
 					</Button>
-					<Button color='light' icon='Refresh' onClick={loadStats}>
+					<Button
+						color='light'
+						icon='Refresh'
+						className='border fw-semibold'
+						onClick={loadStats}>
 						Làm mới
 					</Button>
 				</SubHeaderRight>
@@ -202,7 +207,7 @@ const AdminDashboardPage = () => {
 						{/* Admin KPI Row */}
 						<div className='row g-4 mb-4'>
 							<div className='col-sm-6 col-xl-3'>
-								<Card stretch className='mb-0 border-0 shadow-sm'>
+								<Card stretch className='mb-0 s88-kpi-card'>
 									<CardBody className='d-flex justify-content-between align-items-center'>
 										<div>
 											<div className='small text-muted fw-semibold mb-1'>
@@ -216,15 +221,15 @@ const AdminDashboardPage = () => {
 												{formatVnd(st?.resource_revenue || 0)}
 											</div>
 										</div>
-										<div className='p-3 rounded-3 bg-l10-primary'>
-											<Icon icon='AttachMoney' size='2x' color='primary' />
+										<div className='s88-kpi-icon'>
+											<Icon icon='AttachMoney' size='lg' color='primary' />
 										</div>
 									</CardBody>
 								</Card>
 							</div>
 
 							<div className='col-sm-6 col-xl-3'>
-								<Card stretch className='mb-0 border-0 shadow-sm'>
+								<Card stretch className='mb-0 s88-kpi-card'>
 									<CardBody className='d-flex justify-content-between align-items-center'>
 										<div>
 											<div className='small text-muted fw-semibold mb-1'>
@@ -238,21 +243,21 @@ const AdminDashboardPage = () => {
 												{formatVnd(st?.total_approved_deposits)}
 											</div>
 										</div>
-										<div className='p-3 rounded-3 bg-l10-success'>
-											<Icon icon='TrendingUp' size='2x' color='success' />
+										<div className='s88-kpi-icon'>
+											<Icon icon='TrendingUp' size='lg' color='success' />
 										</div>
 									</CardBody>
 								</Card>
 							</div>
 
 							<div className='col-sm-6 col-xl-3'>
-								<Card stretch className='mb-0 border-0 shadow-sm'>
+								<Card stretch className='mb-0 s88-kpi-card'>
 									<CardBody className='d-flex justify-content-between align-items-center'>
 										<div>
 											<div className='small text-muted fw-semibold mb-1'>
-												Đơn hàng & Dịch vụ
+												Đơn hàng &amp; Dịch vụ
 											</div>
-											<div className='h3 fw-bold text-info mb-1'>
+											<div className='h3 fw-bold mb-1'>
 												{formatNumber(st?.total_orders)} đơn
 											</div>
 											<div className='small text-muted'>
@@ -260,15 +265,15 @@ const AdminDashboardPage = () => {
 												{st?.active_services} dịch vụ mở
 											</div>
 										</div>
-										<div className='p-3 rounded-3 bg-l10-info'>
-											<Icon icon='Assignment' size='2x' color='info' />
+										<div className='s88-kpi-icon'>
+											<Icon icon='Assignment' size='lg' color='info' />
 										</div>
 									</CardBody>
 								</Card>
 							</div>
 
 							<div className='col-sm-6 col-xl-3'>
-								<Card stretch className='mb-0 border-0 shadow-sm'>
+								<Card stretch className='mb-0 s88-kpi-card'>
 									<CardBody className='d-flex justify-content-between align-items-center'>
 										<div>
 											<div className='small text-muted fw-semibold mb-1'>
@@ -284,8 +289,8 @@ const AdminDashboardPage = () => {
 												{st?.open_tickets} ticket mở
 											</div>
 										</div>
-										<div className='p-3 rounded-3 bg-l10-warning'>
-											<Icon icon='Notifications' size='2x' color='warning' />
+										<div className='s88-kpi-icon'>
+											<Icon icon='Notifications' size='lg' color='warning' />
 										</div>
 									</CardBody>
 								</Card>
@@ -331,6 +336,7 @@ const AdminDashboardPage = () => {
 												},
 											]}
 											options={{
+												colors: ['#d92d20', '#059669'],
 												chart: {
 													toolbar: { show: false },
 													background: 'transparent',
@@ -338,7 +344,13 @@ const AdminDashboardPage = () => {
 												},
 												theme: { mode: darkModeStatus ? 'dark' : 'light' },
 												plotOptions: {
-													bar: { borderRadius: 6, columnWidth: '48%' },
+													bar: { borderRadius: 6, columnWidth: '46%' },
+												},
+												grid: {
+													borderColor: darkModeStatus
+														? 'rgba(255,255,255,0.08)'
+														: '#e2e8f0',
+													strokeDashArray: 4,
 												},
 												dataLabels: { enabled: false },
 												xaxis: { categories: data?.chart.categories || [] },

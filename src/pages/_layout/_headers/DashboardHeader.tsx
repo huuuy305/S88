@@ -42,36 +42,29 @@ const DashboardHeader = () => {
 				<div className='d-flex align-items-center gap-2 flex-wrap'>
 					<Button
 						color='primary'
-						isLight
 						icon='AddShoppingCart'
-						className='d-none d-md-inline-flex'
+						size='sm'
+						className='d-none d-md-inline-flex fw-semibold px-3'
 						onClick={() => navigate('/new-order')}>
 						Tạo đơn MXH
 					</Button>
 					<Button
-						color='info'
+						color='light'
 						isLight
 						icon='Storefront'
-						className='d-none d-md-inline-flex'
+						size='sm'
+						className='d-none d-md-inline-flex border'
 						onClick={() => navigate('/resources')}>
-						Mua Tài Nguyên
+						Kho Tài Nguyên
 					</Button>
-					{/* [TẠM ẨN - Đã có nút nạp khi bấm trực tiếp vào Số dư ví bên phải]
-					<Button
-						color='success'
-						isLight
-						icon='QrCode2'
-						onClick={() => navigate('/deposit')}>
-						Nạp VietQR
-					</Button>
-					*/}
 					{isAdmin && (
 						<Button
-							color='warning'
-							isLight
+							color='dark'
+							isLight={!darkModeStatus}
 							icon='AdminPanelSettings'
+							size='sm'
 							onClick={() => navigate('/admin')}>
-							Admin Portal
+							Admin Studio
 						</Button>
 					)}
 				</div>
@@ -84,11 +77,12 @@ const DashboardHeader = () => {
 							<div
 								role='presentation'
 								onClick={() => navigate('/deposit')}
-								className='d-flex align-items-center px-2 px-sm-3 py-1 py-sm-2 rounded-pill cursor-pointer'
+								className='d-flex align-items-center px-2 px-sm-3 py-1 rounded-pill cursor-pointer border'
 								style={{
-									backgroundColor: darkModeStatus
-										? 'rgba(70,188,170,0.16)'
-										: 'rgba(108,93,211,0.1)',
+									backgroundColor: darkModeStatus ? '#1e293b' : '#f8fafc',
+									borderColor: darkModeStatus
+										? 'rgba(148,163,184,0.2)'
+										: '#e2e8f0',
 								}}>
 								<Icon
 									icon='AccountBalanceWallet'
@@ -97,37 +91,28 @@ const DashboardHeader = () => {
 								/>
 								<div className='lh-1'>
 									<div
-										className='small text-muted d-none d-sm-block'
-										style={{ fontSize: '0.7rem' }}>
-										Số dư ví ({currentUser.tier_label})
+										className='text-muted d-none d-sm-block'
+										style={{ fontSize: '0.66rem', fontWeight: 600 }}>
+										Ví S88 • {currentUser.tier_label}
 									</div>
-									<div className='fw-bold text-primary small'>
-										{formatVnd(currentUser.balance)}
+									<div className='fw-bold text-dark small s88-num'>
+										<span className={darkModeStatus ? 'text-white' : ''}>
+											{formatVnd(currentUser.balance)}
+										</span>
 									</div>
 								</div>
 							</div>
 						</div>
 					)}
 
-					{/* [TẠM ẨN - Nút mở nhanh trang Bảng giá tách riêng]
-					<div className='col-auto'>
-						<Popovers trigger='hover' desc='Xem bảng giá dịch vụ'>
-							<Button
-								{...styledBtn}
-								icon='ListAlt'
-								onClick={() => navigate('/services')}
-								aria-label='Bảng giá dịch vụ'
-							/>
-						</Popovers>
-					</div>
-					*/}
-
 					<div className='col-auto' data-tour='s88-tour-trigger'>
 						<Popovers trigger='hover' desc='Xem hướng dẫn thao tác từng bước'>
 							<Button
-								color='info'
-								isLight
+								color='light'
+								isLight={!darkModeStatus}
+								size='sm'
 								icon='Tour'
+								className='border'
 								onClick={handleStartTour}
 								aria-label='Hướng dẫn thao tác'>
 								<span className='d-none d-sm-inline'>Hướng dẫn</span>
@@ -144,6 +129,7 @@ const DashboardHeader = () => {
 							<Button
 								// eslint-disable-next-line react/jsx-props-no-spreading
 								{...styledBtn}
+								size='sm'
 								icon={darkModeStatus ? 'DarkMode' : 'LightMode'}
 								onClick={() => setDarkModeStatus(!darkModeStatus)}
 								aria-label='Toggle dark mode'

@@ -51,26 +51,38 @@ const DefaultAside = () => {
 						<div
 							role='presentation'
 							onClick={() => navigate('/deposit')}
-							className='p-3 rounded-3 cursor-pointer'
-							style={{
-								background:
-									'linear-gradient(135deg, rgba(108,93,211,0.22) 0%, rgba(70,188,170,0.18) 100%)',
-								border: '1px solid rgba(108,93,211,0.3)',
-							}}>
+							className='s88-aside-wallet cursor-pointer'>
 							<div className='d-flex align-items-center justify-content-between mb-1'>
-								<span className='small text-white-50 fw-semibold'>
+								<span
+									className='text-white-50 fw-semibold text-uppercase'
+									style={{ fontSize: '0.68rem', letterSpacing: '0.06em' }}>
 									Số dư khả dụng
 								</span>
-								<span className='badge bg-success bg-opacity-75 rounded-pill'>
+								<span
+									className='badge rounded-pill'
+									style={{
+										backgroundColor: 'rgba(245, 158, 11, 0.2)',
+										color: '#fbbf24',
+										fontSize: '0.68rem',
+									}}>
 									{currentUser.tier_label}
 								</span>
 							</div>
-							<div className='fs-5 fw-bold text-white'>
+							<div className='fs-5 fw-bold text-white s88-num'>
 								{formatVnd(currentUser.balance)}
 							</div>
-							<div className='small text-info mt-1 d-flex align-items-center'>
-								<Icon icon='AccountBalanceWallet' size='sm' className='me-1' />
-								<span>Nạp tiền VietQR ngay</span>
+							<div
+								className='mt-2 d-flex align-items-center justify-content-between pt-2'
+								style={{
+									borderTop: '1px solid rgba(148, 163, 184, 0.14)',
+									fontSize: '0.76rem',
+									color: '#38bdf8',
+								}}>
+								<span className='d-inline-flex align-items-center fw-semibold'>
+									<Icon icon='AccountBalanceWallet' size='sm' className='me-1' />
+									Nạp VietQR / USDT
+								</span>
+								<span style={{ color: '#f87171', fontWeight: 700 }}>+ Nạp</span>
 							</div>
 						</div>
 					</div>

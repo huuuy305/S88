@@ -481,32 +481,32 @@ const AdminServicesPage = () => {
 
 			<Page>
 				{/* Main 3 Tabs: Single Services | Smart Combos | Free Trial 0đ */}
-				<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4'>
-					<div className='d-flex flex-wrap gap-2'>
-						<Button
-							color={activeTab === 'services' ? 'primary' : 'light'}
-							isLight={activeTab !== 'services'}
-							icon='ListAlt'
+				<div className='d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4'>
+					<div className='s88-hub-bar'>
+						<button
+							type='button'
+							className={`s88-hub-tab ${activeTab === 'services' ? 'is-active' : ''}`}
 							onClick={() => setActiveTab('services')}>
-							1. Dịch vụ SMM lẻ ({sortedServices.length})
-						</Button>
-						<Button
-							color={activeTab === 'combos' ? 'warning' : 'light'}
-							isLight={activeTab !== 'combos'}
-							icon='AutoAwesome'
+							<Icon icon='ListAlt' size='sm' />
+							<span>1. Dịch vụ SMM lẻ ({sortedServices.length})</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${activeTab === 'combos' ? 'is-active' : ''}`}
 							onClick={() => setActiveTab('combos')}>
-							2. Combo 1 Chạm ({combos.length})
-						</Button>
-						<Button
-							color={activeTab === 'trial' ? 'success' : 'light'}
-							isLight={activeTab !== 'trial'}
-							icon='CardGiftcard'
+							<Icon icon='AutoAwesome' size='sm' />
+							<span>2. Combo 1 Chạm ({combos.length})</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${activeTab === 'trial' ? 'is-active' : ''}`}
 							onClick={() => setActiveTab('trial')}>
-							3. Gói Dùng thử 0đ ({trialClaims.length} lượt)
-						</Button>
+							<Icon icon='CardGiftcard' size='sm' />
+							<span>3. Dùng thử 0đ ({trialClaims.length})</span>
+						</button>
 					</div>
 					{activeTab === 'combos' && (
-						<Button color='warning' icon='Add' onClick={openCreateCombo}>
+						<Button color='primary' icon='Add' onClick={openCreateCombo}>
 							Tạo gói Combo 1 chạm mới
 						</Button>
 					)}

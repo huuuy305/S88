@@ -843,36 +843,42 @@ const AdminProviderPage = () => {
 			</SubHeader>
 
 			<Page>
-				{/* Main 3 Tabs */}
-				<div className='d-flex flex-wrap gap-2 mb-4'>
-					<Button
-						color={activeTab === 'providers' ? 'primary' : 'light'}
-						isLight={activeTab !== 'providers'}
-						icon='SyncAlt'
-						onClick={() => setActiveTab('providers')}>
-						1. Danh sách Nguồn API ({providers.length})
-					</Button>
-					<Button
-						color={activeTab === 'import' ? 'success' : 'light'}
-						isLight={activeTab !== 'import'}
-						icon='Search'
-						onClick={() => setActiveTab('import')}>
-						2. Duyệt & Nhập dịch vụ giá rẻ từ Nguồn
-					</Button>
-					<Button
-						color={activeTab === 'vietqr' ? 'info' : 'light'}
-						isLight={activeTab !== 'vietqr'}
-						icon='QrCode2'
-						onClick={() => setActiveTab('vietqr')}>
-						3. Cấu hình Ngân hàng VietQR
-					</Button>
-					<Button
-						color={activeTab === 'integrations' ? 'warning' : 'light'}
-						isLight={activeTab !== 'integrations'}
-						icon='NotificationsActive'
-						onClick={() => setActiveTab('integrations')}>
-						4. Webhook Auto-Bank, Telegram & Affiliate
-					</Button>
+				{/* Main 4 Tabs */}
+				<div className='mb-4'>
+					<div className='s88-hub-bar'>
+						<button
+							type='button'
+							className={`s88-hub-tab ${
+								activeTab === 'providers' ? 'is-active' : ''
+							}`}
+							onClick={() => setActiveTab('providers')}>
+							<Icon icon='SyncAlt' size='sm' />
+							<span>1. Nguồn API ({providers.length})</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${activeTab === 'import' ? 'is-active' : ''}`}
+							onClick={() => setActiveTab('import')}>
+							<Icon icon='Search' size='sm' />
+							<span>2. Nhập dịch vụ giá rẻ</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${activeTab === 'vietqr' ? 'is-active' : ''}`}
+							onClick={() => setActiveTab('vietqr')}>
+							<Icon icon='QrCode2' size='sm' />
+							<span>3. Ngân hàng VietQR</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${
+								activeTab === 'integrations' ? 'is-active' : ''
+							}`}
+							onClick={() => setActiveTab('integrations')}>
+							<Icon icon='NotificationsActive' size='sm' />
+							<span>4. Webhook, Telegram &amp; Affiliate</span>
+						</button>
+					</div>
 				</div>
 
 				{loading ? (
@@ -1237,7 +1243,7 @@ const AdminProviderPage = () => {
 													<div>
 														<div className='row g-2 mb-3'>
 															<div className='col-4'>
-																<div className='p-2 rounded-3 bg-l10-success'>
+																<div className='p-2 px-3 rounded-3 border'>
 																	<div className='small text-muted'>
 																		Số dư nguồn
 																	</div>
@@ -1250,7 +1256,7 @@ const AdminProviderPage = () => {
 																</div>
 															</div>
 															<div className='col-4'>
-																<div className='p-2 rounded-3 bg-l10-primary'>
+																<div className='p-2 px-3 rounded-3 border'>
 																	<div className='small text-muted'>
 																		Dịch vụ đã nhập
 																	</div>
@@ -1263,11 +1269,11 @@ const AdminProviderPage = () => {
 																</div>
 															</div>
 															<div className='col-4'>
-																<div className='p-2 rounded-3 bg-l10-info'>
+																<div className='p-2 px-3 rounded-3 border'>
 																	<div className='small text-muted'>
 																		Lãi mặc định
 																	</div>
-																	<div className='fw-bold text-info'>
+																	<div className='fw-bold'>
 																		+{p.default_markup}% (
 																		{p.currency})
 																	</div>
@@ -1425,7 +1431,7 @@ const AdminProviderPage = () => {
 								</CardHeader>
 								<CardBody>
 									{/* Fetch Bar */}
-									<div className='row g-3 align-items-end p-3 rounded-3 bg-l10-primary mb-4'>
+									<div className='row g-3 align-items-end p-3 rounded-3 border mb-4'>
 										<div className='col-md-4'>
 											<label
 												htmlFor='imp-prov'

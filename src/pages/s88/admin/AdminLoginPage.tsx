@@ -52,28 +52,34 @@ const AdminLoginPage = () => {
 	};
 
 	return (
-		<PageWrapper isProtected={false} title='Đăng nhập Quản trị (Admin)' className='bg-dark'>
+		<PageWrapper isProtected={false} title='Đăng nhập Quản trị (Admin)'>
 			<Page className='p-0'>
 				<div
 					className='row align-items-center justify-content-center py-4 mx-0 px-2'
-					style={{ minHeight: '100vh' }}>
+					style={{
+						minHeight: '100vh',
+						background:
+							'radial-gradient(circle at 20% 18%, rgba(217, 45, 32, 0.24), transparent 42%), radial-gradient(circle at 82% 80%, rgba(14, 116, 144, 0.2), transparent 46%), linear-gradient(155deg, #0b1120 0%, #0f172a 55%, #111827 100%)',
+					}}>
 					<div className='col-xl-4 col-lg-5 col-md-7 col-sm-10'>
-						<Card className='border-0 shadow-lg'>
+						<Card className='border-0 shadow-lg overflow-hidden'>
+							<div className='s88-tribar' />
 							<CardBody className='p-4 p-sm-5'>
 								<div className='text-center mb-4'>
 									<Link
 										to='/'
 										className='text-decoration-none d-inline-block mb-3'>
-										<Logo height={40} />
+										<Logo height={42} />
 									</Link>
 									<div>
-										<span className='badge bg-warning text-dark px-3 py-2 rounded-pill fw-bold'>
+										<span className='badge bg-dark text-white px-3 py-2 rounded-pill fw-semibold'>
 											<Icon
 												icon='AdminPanelSettings'
 												size='sm'
+												color='warning'
 												className='me-1'
 											/>
-											S88 SOCIAL MEDIA — ADMIN
+											S88 ADMIN STUDIO
 										</span>
 									</div>
 									<h3 className='fw-bold mt-3 mb-1'>Đăng nhập Quản trị viên</h3>
@@ -123,13 +129,13 @@ const AdminLoginPage = () => {
 									<div className='col-12 mt-3'>
 										<Button
 											type='submit'
-											color='warning'
+											color='primary'
 											size='lg'
 											icon='Security'
-											className='w-100 py-3 fw-bold text-dark'
+											className='w-100 py-3 fw-bold'
 											isDisable={loading}>
 											{loading && <Spinner isSmall inButton isGrow />}
-											Đăng nhập Admin Portal
+											Đăng nhập Admin Studio
 										</Button>
 									</div>
 								</form>

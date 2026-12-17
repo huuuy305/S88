@@ -157,16 +157,16 @@ const ResourcesStorePage = () => {
 				</SubHeaderLeft>
 				<SubHeaderRight>
 					<Button
-						color='info'
-						isLight
+						color='light'
 						icon='ReceiptLong'
+						className='border fw-semibold'
 						onClick={() => navigate('/my-resources')}>
 						Tài nguyên đã mua
 					</Button>
 					<Button
-						color='success'
-						isLight
+						color='primary'
 						icon='QrCode2'
+						className='fw-semibold'
 						onClick={() => navigate('/deposit')}>
 						Nạp tiền VietQR
 					</Button>
@@ -181,8 +181,11 @@ const ResourcesStorePage = () => {
 							<div className='col-lg-8 s88-scroll-x'>
 								<Button
 									size='sm'
-									color={selectedCategory === 'all' ? 'primary' : 'light'}
-									isLight={selectedCategory !== 'all'}
+									color={selectedCategory === 'all' ? 'dark' : 'light'}
+									className={classNames({
+										border: selectedCategory !== 'all',
+										'text-white': selectedCategory === 'all',
+									})}
 									onClick={() => setSelectedCategory('all')}>
 									Tất cả ({products.length})
 								</Button>
@@ -190,10 +193,11 @@ const ResourcesStorePage = () => {
 									<Button
 										key={c.category}
 										size='sm'
-										color={
-											selectedCategory === c.category ? 'primary' : 'light'
-										}
-										isLight={selectedCategory !== c.category}
+										color={selectedCategory === c.category ? 'dark' : 'light'}
+										className={classNames({
+											border: selectedCategory !== c.category,
+											'text-white': selectedCategory === c.category,
+										})}
 										onClick={() => setSelectedCategory(c.category)}>
 										{c.category} ({c.product_count})
 									</Button>
