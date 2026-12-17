@@ -50,6 +50,8 @@ interface IServiceForm {
 	refill: boolean;
 	cancel: boolean;
 	dripfeed: boolean;
+	service_status: 'active' | 'slow' | 'maintenance';
+	status_note: string;
 	is_active: boolean;
 }
 
@@ -72,6 +74,8 @@ const EMPTY_FORM: IServiceForm = {
 	refill: true,
 	cancel: false,
 	dripfeed: true,
+	service_status: 'active',
+	status_note: '',
 	is_active: true,
 };
 
@@ -162,6 +166,8 @@ const AdminServicesPage = () => {
 			refill: Boolean(svc.refill),
 			cancel: Boolean(svc.cancel),
 			dripfeed: Boolean(svc.dripfeed),
+			service_status: (svc.service_status as 'active' | 'slow' | 'maintenance') || 'active',
+			status_note: svc.status_note || '',
 			is_active: Boolean(svc.is_active),
 		});
 		setModalOpen(true);
@@ -226,6 +232,33 @@ const AdminServicesPage = () => {
 			showNotification('Lỗi cập nhật', err.message, 'danger');
 		} finally {
 			setApplyingBulk(false);
+		}
+	};
+
+	const handleChangeOpStatus = async (
+		svc: ISmmService,
+		nextStatus: 'active' | 'slow' | 'maintenance',
+	) => {
+		try {
+			await apiRequest(`/api/admin/services/${svc.id}`, {
+				method: 'PUT',
+				body: { service_status: nextStatus },
+			});
+			setServices((prev) =>
+				prev.map((s) => (s.id === svc.id ? { ...s, service_status: nextStatus } : s)),
+			);
+			const labels = {
+				active: '🟢 Hoạt động tốt',
+				slow: '🟡 Đang chậm / Quá tải',
+				maintenance: '🔴 Đang bảo trì (khóa đặt đơn)',
+			};
+			showNotification(
+				'Đã đổi trạng thái Server',
+				`${svc.name} → ${labels[nextStatus]}`,
+				'info',
+			);
+		} catch (err: any) {
+			showNotification('Lỗi đổi trạng thái', err.message, 'danger');
 		}
 	};
 
@@ -427,15 +460,47 @@ const AdminServicesPage = () => {
 														{formatNumber(s.max_qty)}
 													</td>
 													<td>
-														<Button
-															size='sm'
-															color={
-																s.is_active ? 'success' : 'danger'
-															}
-															isLight
-															onClick={() => handleToggleActive(s)}>
-															{s.is_active ? 'Đang mở' : 'Đang ẩn'}
-														</Button>
+														<div className='d-flex flex-column gap-1'>
+															<select
+																aria-label='Trạng thái hoạt động server'
+																className='form-select form-select-sm'
+																style={{ minWidth: 145 }}
+																value={s.service_status || 'active'}
+																onChange={(e) =>
+																	handleChangeOpStatus(
+																		s,
+																		e.target.value as
+																			| 'active'
+																			| 'slow'
+																			| 'maintenance',
+																	)
+																}>
+																<option value='active'>
+																	🟢 Hoạt động tốt
+																</option>
+																<option value='slow'>
+																	🟡 Đang chậm
+																</option>
+																<option value='maintenance'>
+																	🔴 Đang bảo trì
+																</option>
+															</select>
+															<Button
+																size='sm'
+																color={
+																	s.is_active
+																		? 'success'
+																		: 'secondary'
+																}
+																isLight
+																onClick={() =>
+																	handleToggleActive(s)
+																}>
+																{s.is_active
+																	? 'Đang hiện'
+																	: 'Đã ẩn hẳn'}
+															</Button>
+														</div>
 													</td>
 													<td className='text-end'>
 														<div className='d-flex justify-content-end gap-1'>
@@ -663,6 +728,44 @@ const AdminServicesPage = () => {
 								}
 							/>
 						</div>
+						<div className='col-sm-4'>
+							<label htmlFor='sf-opst' className='form-label small fw-bold'>
+								Trạng thái vận hành hiển thị cho khách
+							</label>
+							<select
+								id='sf-opst'
+								className='form-select'
+								value={form.service_status}
+								onChange={(e) =>
+									setForm((f) => ({
+										...f,
+										service_status: e.target.value as
+											| 'active'
+											| 'slow'
+											| 'maintenance',
+									}))
+								}>
+								<option value='active'>🟢 Hoạt động tốt (Khuyên dùng)</option>
+								<option value='slow'>🟡 Đang chậm / Quá tải (Cảnh báo)</option>
+								<option value='maintenance'>
+									🔴 Đang bảo trì (Khóa nút đặt đơn)
+								</option>
+							</select>
+						</div>
+						<div className='col-sm-8'>
+							<label htmlFor='sf-opnote' className='form-label small fw-bold'>
+								Ghi chú trạng thái hiển thị cho khách (VD: FB đang quét, mở lại 20h)
+							</label>
+							<Input
+								id='sf-opnote'
+								placeholder='Để trống nếu hoạt động bình thường...'
+								value={form.status_note}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setForm((f) => ({ ...f, status_note: e.target.value }))
+								}
+							/>
+						</div>
+
 						<div className='col-12'>
 							<div className='p-3 rounded-3 border bg-l10-warning'>
 								<div className='small fw-bold text-warning mb-2 d-flex align-items-center gap-1'>

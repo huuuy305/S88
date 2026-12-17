@@ -41,6 +41,8 @@ interface IProductForm {
 	price: number;
 	original_price: number;
 	badge: string;
+	service_status: 'active' | 'slow' | 'maintenance';
+	status_note: string;
 	is_active: boolean;
 }
 
@@ -54,6 +56,8 @@ const EMPTY_PRODUCT: IProductForm = {
 	price: 50000,
 	original_price: 70000,
 	badge: 'Mới',
+	service_status: 'active',
+	status_note: '',
 	is_active: true,
 };
 
@@ -145,6 +149,8 @@ const AdminResourcesPage = () => {
 			price: Number(p.price || 0),
 			original_price: Number(p.original_price || 0),
 			badge: p.badge || '',
+			service_status: (p.service_status as 'active' | 'slow' | 'maintenance') || 'active',
+			status_note: p.status_note || '',
 			is_active: Boolean(p.is_active),
 		});
 		setProdModalOpen(true);
@@ -173,6 +179,26 @@ const AdminResourcesPage = () => {
 			showNotification('Lỗi lưu sản phẩm', err.message, 'danger');
 		} finally {
 			setSavingProd(false);
+		}
+	};
+
+	const handleChangeResOpStatus = async (
+		p: IResourceProduct,
+		nextStatus: 'active' | 'slow' | 'maintenance',
+	) => {
+		try {
+			await apiRequest(`/api/admin/resources/products/${p.id}`, {
+				method: 'PUT',
+				body: { service_status: nextStatus },
+			});
+			setProducts((prev) =>
+				prev.map((item) =>
+					item.id === p.id ? { ...item, service_status: nextStatus } : item,
+				),
+			);
+			showNotification('Đã đổi trạng thái sản phẩm kho', p.name, 'info');
+		} catch (err: any) {
+			showNotification('Lỗi đổi trạng thái', err.message, 'danger');
 		}
 	};
 
@@ -547,14 +573,30 @@ const AdminResourcesPage = () => {
 														</div>
 													</td>
 													<td>
-														<span
-															className={`badge ${
-																p.is_active
-																	? 'bg-l10-success text-success'
-																	: 'bg-l10-light text-muted'
-															}`}>
-															{p.is_active ? 'Đang bán' : 'Đang ẩn'}
-														</span>
+														<select
+															aria-label='Trạng thái sản phẩm kho'
+															className='form-select form-select-sm'
+															style={{ minWidth: 145 }}
+															value={p.service_status || 'active'}
+															onChange={(e) =>
+																handleChangeResOpStatus(
+																	p,
+																	e.target.value as
+																		| 'active'
+																		| 'slow'
+																		| 'maintenance',
+																)
+															}>
+															<option value='active'>
+																🟢 Hoạt động tốt
+															</option>
+															<option value='slow'>
+																🟡 Hạn chế / Chậm
+															</option>
+															<option value='maintenance'>
+																🔴 Đang bảo trì
+															</option>
+														</select>
 													</td>
 													<td className='text-end'>
 														<div className='d-flex justify-content-end gap-1 flex-wrap'>
@@ -800,6 +842,41 @@ const AdminResourcesPage = () => {
 								value={prodForm.description}
 								onChange={(e) =>
 									setProdForm((f) => ({ ...f, description: e.target.value }))
+								}
+							/>
+						</div>
+						<div className='col-sm-4'>
+							<label htmlFor='rp-opst' className='form-label small fw-bold'>
+								Trạng thái vận hành
+							</label>
+							<select
+								id='rp-opst'
+								className='form-select'
+								value={prodForm.service_status}
+								onChange={(e) =>
+									setProdForm((f) => ({
+										...f,
+										service_status: e.target.value as
+											| 'active'
+											| 'slow'
+											| 'maintenance',
+									}))
+								}>
+								<option value='active'>🟢 Hoạt động tốt</option>
+								<option value='slow'>🟡 Hạn chế / Chậm</option>
+								<option value='maintenance'>🔴 Đang bảo trì (Khóa mua)</option>
+							</select>
+						</div>
+						<div className='col-sm-8'>
+							<label htmlFor='rp-opnote' className='form-label small fw-bold'>
+								Ghi chú trạng thái cho khách (tùy chọn)
+							</label>
+							<Input
+								id='rp-opnote'
+								placeholder='VD: Đang nạp thêm lô Via mới, mở lại sau 30p...'
+								value={prodForm.status_note}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProdForm((f) => ({ ...f, status_note: e.target.value }))
 								}
 							/>
 						</div>

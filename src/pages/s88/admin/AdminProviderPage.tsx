@@ -2219,11 +2219,42 @@ const AdminProviderPage = () => {
 														}
 													/>
 												</div>
-												<div className='col-12'>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='vip-disc-pct'
+														className='form-label small fw-bold'>
+														% Giảm giá Gói VIP tháng (0 – 50%)
+													</label>
+													<Input
+														id='vip-disc-pct'
+														type='number'
+														min={0}
+														max={50}
+														value={
+															integrations.vip_discount_percent ?? 10
+														}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			vip_discount_percent:
+																				Number(
+																					e.target.value,
+																				),
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+												<div className='col-sm-6'>
 													<label
 														htmlFor='cp-price'
 														className='form-label small fw-bold'>
-														Giá thuê Web Con hàng tháng (VNĐ)
+														Giá thuê Web Con / tháng (VNĐ)
 													</label>
 													<Input
 														id='cp-price'

@@ -542,6 +542,7 @@ router.get('/integrations', (_req, res) => {
 			usdt_min_amount: Number(s.usdt_min_amount || 5),
 			checkin_enabled: s.checkin_enabled === '1',
 			checkin_rewards: s.checkin_rewards || '200,200,200,200,200,200,200',
+			vip_discount_percent: Number(s.vip_discount_percent ?? 10),
 			child_panel_price_monthly: Number(s.child_panel_price_monthly || 299000),
 			child_panel_nameservers: s.child_panel_nameservers || 'ns1.s88cloud.vn\nns2.s88cloud.vn',
 		},
@@ -611,6 +612,13 @@ router.put('/integrations', (req, res) => {
 		}
 		if (b.checkin_rewards !== undefined && String(b.checkin_rewards).trim()) {
 			setSetting('checkin_rewards', String(b.checkin_rewards).trim(), { skipSave: true });
+		}
+		if (b.vip_discount_percent !== undefined && Number.isFinite(Number(b.vip_discount_percent))) {
+			setSetting(
+				'vip_discount_percent',
+				String(Math.max(0, Math.min(50, Number(b.vip_discount_percent)))),
+				{ skipSave: true },
+			);
 		}
 		if (b.child_panel_price_monthly !== undefined && Number(b.child_panel_price_monthly) > 0) {
 			setSetting('child_panel_price_monthly', String(Math.round(Number(b.child_panel_price_monthly))), {
@@ -1163,6 +1171,8 @@ router.post('/services', (req, res) => {
 			backup_remote_service_id,
 			backup_provider_rate,
 			average_time,
+			service_status,
+			status_note,
 		} = req.body;
 		const remoteId = String(remote_service_id || provider_service_id || '').trim();
 		const displayCode = String(provider_service_id || remoteId).trim();
@@ -1173,9 +1183,12 @@ router.post('/services', (req, res) => {
 		const sRate = Number(sell_rate || pRate);
 		const markup = computeMarkupPercent(pRate, sRate, 25);
 		const backupPid = backup_provider_id ? Number(backup_provider_id) : null;
+		const safeOpStatus = ['active', 'slow', 'maintenance'].includes(String(service_status))
+			? String(service_status)
+			: 'active';
 		const r = run(
-			`INSERT INTO services (provider_id, remote_service_id, provider_service_id, backup_provider_id, backup_remote_service_id, backup_provider_rate, platform, category, name, description, provider_rate, sell_rate, markup_percent, min_qty, max_qty, refill, cancel, dripfeed, average_time, is_active)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+			`INSERT INTO services (provider_id, remote_service_id, provider_service_id, backup_provider_id, backup_remote_service_id, backup_provider_rate, platform, category, name, description, provider_rate, sell_rate, markup_percent, min_qty, max_qty, refill, cancel, dripfeed, average_time, service_status, status_note, is_active)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
 			[
 				Number(provider_id || 1),
 				remoteId,
@@ -1196,6 +1209,8 @@ router.post('/services', (req, res) => {
 				cancel ? 1 : 0,
 				dripfeed ? 1 : 0,
 				String(average_time || '15 - 60 phút'),
+				safeOpStatus,
+				String(status_note || '').trim(),
 			],
 		);
 		const createdSvc = get('SELECT * FROM services WHERE id = ?', [r.lastInsertRowid]);
@@ -1223,12 +1238,23 @@ router.put('/services/:id', (req, res) => {
 	const sellRate = req.body.sell_rate !== undefined ? Number(req.body.sell_rate) : existing.sell_rate;
 	const markup = providerRate > 0 ? Math.round(((sellRate - providerRate) / providerRate) * 100) : existing.markup_percent;
 
+	const nextOpStatus =
+		req.body.service_status !== undefined &&
+		['active', 'slow', 'maintenance'].includes(String(req.body.service_status))
+			? String(req.body.service_status)
+			: existing.service_status || 'active';
+	const nextStatusNote =
+		req.body.status_note !== undefined
+			? String(req.body.status_note).trim()
+			: existing.status_note || '';
+
 	run(
 		`UPDATE services
 		 SET provider_id = ?, remote_service_id = ?, backup_provider_id = ?, backup_remote_service_id = ?, backup_provider_rate = ?,
 		     name = ?, category = ?, platform = ?, description = ?,
 		     provider_rate = ?, sell_rate = ?, markup_percent = ?,
 		     min_qty = ?, max_qty = ?, refill = ?, cancel = ?, dripfeed = ?, is_active = ?, average_time = ?,
+		     service_status = ?, status_note = ?,
 		     updated_at = datetime('now')
 		 WHERE id = ?`,
 		[
@@ -1261,11 +1287,41 @@ router.put('/services/:id', (req, res) => {
 			req.body.dripfeed !== undefined ? (req.body.dripfeed ? 1 : 0) : existing.dripfeed,
 			req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,
 			req.body.average_time ?? existing.average_time,
+			nextOpStatus,
+			nextStatusNote,
 			id,
 		],
 	);
 	const updatedSvc = get('SELECT * FROM services WHERE id = ?', [id]);
-	if (Number(updatedSvc.sell_rate) !== Number(existing.sell_rate)) {
+	const prevOpStatus = existing.service_status || 'active';
+	if (nextOpStatus !== prevOpStatus) {
+		const labelMap = {
+			active: 'Hoạt động tốt',
+			slow: 'Đang chậm / Quá tải',
+			maintenance: 'Đang bảo trì',
+		};
+		recordServiceChange({
+			serviceId: updatedSvc.id,
+			providerServiceId: updatedSvc.provider_service_id,
+			serviceName: updatedSvc.name,
+			platform: updatedSvc.platform,
+			changeType:
+				nextOpStatus === 'maintenance'
+					? 'disabled'
+					: nextOpStatus === 'active'
+					? 'enabled'
+					: 'info',
+			oldValue: labelMap[prevOpStatus] || prevOpStatus,
+			newValue: labelMap[nextOpStatus] || nextOpStatus,
+			note:
+				nextStatusNote ||
+				(nextOpStatus === 'maintenance'
+					? 'Server tạm bảo trì để nâng cấp — vui lòng chọn Server ổn định khác.'
+					: nextOpStatus === 'slow'
+					? 'Server đang có lượng đơn cao nên tốc độ có thể chậm hơn bình thường.'
+					: 'Server đã hoạt động ổn định trở lại 24/7!'),
+		});
+	} else if (Number(updatedSvc.sell_rate) !== Number(existing.sell_rate)) {
 		const isDown = Number(updatedSvc.sell_rate) < Number(existing.sell_rate);
 		recordServiceChange({
 			serviceId: updatedSvc.id,
@@ -1700,6 +1756,8 @@ router.post('/resources/products', (req, res) => {
 			original_price,
 			badge,
 			is_active,
+			service_status,
+			status_note,
 		} = req.body;
 		if (!category || !name) {
 			return res.status(400).json({ error: 'Vui lòng nhập danh mục và tên sản phẩm tài nguyên.' });
@@ -1708,9 +1766,12 @@ router.post('/resources/products', (req, res) => {
 		const safeOriginal = Number.isFinite(Number(original_price))
 			? Math.max(0, Math.round(Number(original_price)))
 			: 0;
+		const safeOpStatus = ['active', 'slow', 'maintenance'].includes(String(service_status))
+			? String(service_status)
+			: 'active';
 		const r = run(
-			`INSERT INTO resource_products (category, name, description, country, warranty, format_hint, price, original_price, badge, is_active)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO resource_products (category, name, description, country, warranty, format_hint, price, original_price, badge, is_active, service_status, status_note)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			[
 				String(category).trim(),
 				String(name).trim(),
@@ -1722,6 +1783,8 @@ router.post('/resources/products', (req, res) => {
 				safeOriginal,
 				String(badge || '').trim(),
 				is_active === false ? 0 : 1,
+				safeOpStatus,
+				String(status_note || '').trim(),
 			],
 		);
 		return res
@@ -1737,10 +1800,20 @@ router.put('/resources/products/:id', (req, res) => {
 	const existing = get('SELECT * FROM resource_products WHERE id = ?', [id]);
 	if (!existing) return res.status(404).json({ error: 'Không tìm thấy sản phẩm tài nguyên.' });
 
+	const nextResOpStatus =
+		req.body.service_status !== undefined &&
+		['active', 'slow', 'maintenance'].includes(String(req.body.service_status))
+			? String(req.body.service_status)
+			: existing.service_status || 'active';
+	const nextResNote =
+		req.body.status_note !== undefined
+			? String(req.body.status_note).trim()
+			: existing.status_note || '';
+
 	run(
 		`UPDATE resource_products
 		 SET category = ?, name = ?, description = ?, country = ?, warranty = ?, format_hint = ?,
-		     price = ?, original_price = ?, badge = ?, is_active = ?, updated_at = datetime('now')
+		     price = ?, original_price = ?, badge = ?, is_active = ?, service_status = ?, status_note = ?, updated_at = datetime('now')
 		 WHERE id = ?`,
 		[
 			req.body.category ?? existing.category,
@@ -1757,6 +1830,8 @@ router.put('/resources/products/:id', (req, res) => {
 				: existing.original_price,
 			req.body.badge ?? existing.badge,
 			req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,
+			nextResOpStatus,
+			nextResNote,
 			id,
 		],
 	);

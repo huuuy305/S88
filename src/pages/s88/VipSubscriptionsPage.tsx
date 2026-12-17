@@ -44,6 +44,7 @@ const VipSubscriptionsPage = () => {
 
 	const [services, setServices] = useState<ISmmService[]>([]);
 	const [subs, setSubs] = useState<IVipSubscription[]>([]);
+	const [vipDiscountPct, setVipDiscountPct] = useState<number>(10);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [submitting, setSubmitting] = useState<boolean>(false);
 	const [busyId, setBusyId] = useState<number | null>(null);
@@ -64,11 +65,16 @@ const VipSubscriptionsPage = () => {
 		try {
 			const [svcRes, subRes] = await Promise.all([
 				apiRequest<{ services: ISmmService[] }>('/api/services'),
-				apiRequest<{ subscriptions: IVipSubscription[] }>('/api/growth/subscriptions'),
+				apiRequest<{ subscriptions: IVipSubscription[]; vip_discount_percent?: number }>(
+					'/api/growth/subscriptions',
+				),
 			]);
 			const list = svcRes.services || [];
 			setServices(list);
 			setSubs(subRes.subscriptions || []);
+			if (subRes.vip_discount_percent !== undefined) {
+				setVipDiscountPct(Number(subRes.vip_discount_percent));
+			}
 			if (list.length > 0) {
 				const fbFirst = list.find((s) => s.platform === 'facebook') || list[0];
 				setServiceId((prev) => prev || fbFirst.id);
@@ -97,12 +103,13 @@ const VipSubscriptionsPage = () => {
 
 	const totalQty = Math.max(1, postsPerDay) * Math.max(20, qtyPerPost) * durationDays;
 	const bundleUnitRate = activeService
-		? Math.max(100, Math.round(activeService.effective_rate * 0.9))
+		? Math.max(100, Math.round((activeService.effective_rate * (100 - vipDiscountPct)) / 100))
 		: 0;
 	const totalCharge = activeService
 		? Math.max(1, Math.round((bundleUnitRate * totalQty) / 1000))
 		: 0;
 	const remainingBalance = (currentUser?.balance || 0) - totalCharge;
+	const isMaint = activeService?.service_status === 'maintenance';
 
 	const toggleReaction = (key: string) => {
 		setSelectedReactions((prev) => {
@@ -209,13 +216,13 @@ const VipSubscriptionsPage = () => {
 						</div>
 						<div className='small text-muted'>
 							Cài 1 lần duy nhất — mỗi khi đăng bài/video mới hệ thống tự bơm tương
-							tác 24/7 + Giảm thêm 10% giá gói tháng!
+							tác 24/7 + Giảm thêm {vipDiscountPct}% giá gói tháng!
 						</div>
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
 					<span className='badge bg-l10-warning text-warning px-3 py-2 rounded-pill'>
-						Giảm thêm -10% so với đặt lẻ
+						Giảm thêm -{vipDiscountPct}% so với đặt lẻ
 					</span>
 				</SubHeaderRight>
 			</SubHeader>
@@ -290,9 +297,18 @@ const VipSubscriptionsPage = () => {
 													<option key={s.id} value={s.id}>
 														#{s.provider_service_id} — {s.name} (
 														{formatVnd(
-															Math.round(s.effective_rate * 0.9),
+															Math.round(
+																(s.effective_rate *
+																	(100 - vipDiscountPct)) /
+																	100,
+															),
 														)}
 														/1k VIP)
+														{s.service_status === 'maintenance'
+															? ' [🔴 BẢO TRÌ]'
+															: s.service_status === 'slow'
+															? ' [🟡 CHẬM]'
+															: ''}
 													</option>
 												))}
 											</select>
@@ -449,7 +465,7 @@ const VipSubscriptionsPage = () => {
 												</div>
 												<div className='d-flex justify-content-between small mb-2'>
 													<span className='text-muted'>
-														Đơn giá ưu đãi gói VIP (-10%):
+														Đơn giá ưu đãi gói VIP (-{vipDiscountPct}%):
 													</span>
 													<span className='fw-semibold text-success'>
 														{formatVnd(bundleUnitRate)} / 1.000
@@ -470,13 +486,19 @@ const VipSubscriptionsPage = () => {
 										<div className='col-12'>
 											<Button
 												type='submit'
-												color='primary'
+												color={isMaint ? 'danger' : 'primary'}
 												size='lg'
-												icon='WorkspacePremium'
+												icon={isMaint ? 'Block' : 'WorkspacePremium'}
 												className='w-100 fw-bold py-3'
-												isDisable={submitting || remainingBalance < 0}>
+												isDisable={
+													submitting || isMaint || remainingBalance < 0
+												}>
 												{submitting && <Spinner isSmall inButton isGrow />}
-												Kích hoạt gói VIP ngay ({formatVnd(totalCharge)})
+												{isMaint
+													? 'Server đang bảo trì — Chọn Server khác'
+													: `Kích hoạt gói VIP ngay (${formatVnd(
+															totalCharge,
+													  )})`}
 											</Button>
 										</div>
 									</form>

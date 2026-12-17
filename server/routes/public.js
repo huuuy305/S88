@@ -89,7 +89,8 @@ router.get('/services', optionalAuth, (req, res) => {
 
 	const rows = all(
 		`SELECT id, provider_service_id, platform, category, name, description, type,
-		        sell_rate, min_qty, max_qty, refill, cancel, dripfeed, average_time
+		        sell_rate, min_qty, max_qty, refill, cancel, dripfeed, average_time,
+		        service_status, status_note
 		 FROM services
 		 WHERE ${clauses.join(' AND ')}
 		 ORDER BY sort_order ASC, id ASC`,
@@ -114,6 +115,8 @@ router.get('/services', optionalAuth, (req, res) => {
 		refill: !!s.refill,
 		cancel: !!s.cancel,
 		dripfeed: !!s.dripfeed,
+		service_status: s.service_status || 'active',
+		status_note: s.status_note || '',
 		is_favorite: favSet.has(Number(s.id)),
 		base_rate: Number(s.sell_rate),
 		effective_rate: getEffectiveRate(s.sell_rate, userTier),

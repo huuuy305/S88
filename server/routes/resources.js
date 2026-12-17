@@ -39,6 +39,8 @@ router.get('/products', optionalAuth, (req, res) => {
 	const products = rows.map((p) => ({
 		...p,
 		is_active: !!p.is_active,
+		service_status: p.service_status || 'active',
+		status_note: p.status_note || '',
 		stock_count: Number(p.stock_count || 0),
 		sold_count: Number(p.sold_count || 0),
 		price: Number(p.price || 0),
@@ -74,6 +76,13 @@ router.post('/buy', requireAuth, (req, res) => {
 		]);
 		if (!product) {
 			return res.status(404).json({ error: 'Sản phẩm tài nguyên không tồn tại hoặc đang tạm ẩn.' });
+		}
+		if (product.service_status === 'maintenance') {
+			return res.status(400).json({
+				error: product.status_note
+					? `Sản phẩm này đang bảo trì: ${product.status_note}`
+					: 'Sản phẩm này hiện đang tạm bảo trì. Vui lòng chọn sản phẩm khác!',
+			});
 		}
 
 		const tierMap = getTierConfigMap();

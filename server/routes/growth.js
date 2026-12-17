@@ -24,11 +24,15 @@ function parseCheckinRewards(raw) {
 
 // ==================== 1. VIP MONTHLY SUBSCRIPTIONS (AUTO-LIKE / AUTO-VIEW) ====================
 router.get('/subscriptions', requireAuth, (req, res) => {
+	const settings = getAllSettings();
 	const subscriptions = all(
 		'SELECT * FROM vip_subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 100',
 		[req.user.id],
 	);
-	return res.json({ subscriptions });
+	return res.json({
+		subscriptions,
+		vip_discount_percent: Number(settings.vip_discount_percent ?? 10),
+	});
 });
 
 router.post('/subscriptions', requireAuth, (req, res) => {
@@ -57,13 +61,22 @@ router.post('/subscriptions', requireAuth, (req, res) => {
 
 		const service = get('SELECT * FROM services WHERE id = ? AND is_active = 1', [serviceId]);
 		if (!service) {
-			return res.status(404).json({ error: 'Dịch vụ không tồn tại hoặc đang bảo trì.' });
+			return res.status(404).json({ error: 'Dịch vụ không tồn tại hoặc đang tạm ẩn.' });
+		}
+		if (service.service_status === 'maintenance') {
+			return res.status(400).json({
+				error: service.status_note
+					? `Server này đang bảo trì: ${service.status_note}`
+					: 'Server này hiện đang bảo trì, vui lòng chọn Server ổn định khác!',
+			});
 		}
 
-		// Total projected volume with 10% monthly bundle discount on top of user's VIP tier rate
+		// Total projected volume with configurable monthly VIP discount on top of user's VIP tier rate
+		const settings = getAllSettings();
+		const vipDiscountPct = Math.max(0, Math.min(50, Number(settings.vip_discount_percent ?? 10)));
 		const totalQty = postsPerDay * qtyPerPost * durationDays;
 		const tierRate = getEffectiveRate(service.sell_rate, req.user.tier);
-		const bundleUnitRate = Math.max(100, Math.round(tierRate * 0.9));
+		const bundleUnitRate = Math.max(100, Math.round((tierRate * (100 - vipDiscountPct)) / 100));
 		const totalCharge = computeOrderCharge(bundleUnitRate, totalQty);
 		const providerCost = computeProviderCost(service.provider_rate, totalQty);
 

@@ -25,6 +25,7 @@ import {
 	formatVnd,
 	generateSeedingComments,
 	getPlatformMeta,
+	getServiceOpStatusMeta,
 	ISavedTarget,
 	ISmmOrder,
 	ISmmService,
@@ -375,9 +376,21 @@ const NewOrderPage = () => {
 		}
 	};
 
+	const isMaintenance = activeService?.service_status === 'maintenance';
+	const isSlow = activeService?.service_status === 'slow';
+
 	const handleSubmitOrder = async (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!activeService) return;
+		if (activeService.service_status === 'maintenance') {
+			showNotification(
+				'Server đang bảo trì',
+				activeService.status_note ||
+					'Server này đang bảo trì tạm thời. Vui lòng chọn Server hoạt động tốt khác!',
+				'danger',
+			);
+			return;
+		}
 		if (!link.trim()) {
 			showNotification(
 				'Thiếu thông tin',
@@ -663,6 +676,9 @@ const NewOrderPage = () => {
 																	className={classNames(
 																		'p-3 rounded-3 border cursor-pointer transition',
 																		{
+																			'opacity-75':
+																				svc.service_status ===
+																				'maintenance',
 																			'border-primary bg-l10-primary':
 																				isSelected &&
 																				!darkModeStatus,
@@ -775,39 +791,23 @@ const NewOrderPage = () => {
 																						Drip-Feed
 																					</span>
 																				)}
-																				{svc.health && (
-																					<span
-																						className={`badge ${
-																							svc
-																								.health
-																								.status ===
-																							'issue'
-																								? 'bg-l10-danger text-danger'
-																								: svc
-																										.health
-																										.status ===
-																								  'slow'
-																								? 'bg-l10-warning text-warning'
-																								: 'bg-l10-success text-success'
-																						}`}>
-																						{svc.health
-																							.status ===
-																						'issue'
-																							? '🔴'
-																							: svc
-																									.health
-																									.status ===
-																							  'slow'
-																							? '🟡'
-																							: '🟢'}{' '}
-																						{
-																							svc
-																								.health
-																								.success_rate
-																						}
-																						%
-																					</span>
-																				)}
+																				{(() => {
+																					const op =
+																						getServiceOpStatusMeta(
+																							svc.service_status,
+																						);
+																					return (
+																						<span
+																							className={`badge bg-l10-${op.color} text-${op.color}`}>
+																							{op.dot}{' '}
+																							{op.key ===
+																								'active' &&
+																							svc.health
+																								? `${op.shortLabel} · ${svc.health.success_rate}%`
+																								: op.label}
+																						</span>
+																					);
+																				})()}
 																			</div>
 																		</div>
 																	</div>
@@ -1281,22 +1281,55 @@ const NewOrderPage = () => {
 												</div>
 											</div>
 
+											{/* Operational Status Warning / Maintenance Banner */}
+											{(isMaintenance || isSlow) && activeService && (
+												<div
+													className={`alert ${
+														isMaintenance
+															? 'alert-danger'
+															: 'alert-warning'
+													} py-2 px-3 rounded-3 small mb-3 d-flex align-items-start gap-2`}>
+													<Icon
+														icon={isMaintenance ? 'Error' : 'Warning'}
+														className='flex-shrink-0 mt-1'
+													/>
+													<div>
+														<div className='fw-bold'>
+															{isMaintenance
+																? '🔴 Server này đang tạm bảo trì (Đã khóa đặt đơn)'
+																: '🟡 Lưu ý: Server này đang chạy chậm / tải cao'}
+														</div>
+														<div>
+															{activeService.status_note ||
+																(isMaintenance
+																	? 'Hệ thống đang nâng cấp nguồn này — vui lòng chọn Server có nhãn 🟢 Hoạt động tốt phía trên để đơn chạy ngay!'
+																	: 'Lượng đơn hiện tại đang cao nên tốc độ lên có thể chậm hơn dự kiến. Nếu cần gấp bạn nên chọn Server khác.')}
+														</div>
+													</div>
+												</div>
+											)}
+
 											<div className='d-flex gap-2'>
 												<Button
 													type='submit'
-													color='primary'
+													color={isMaintenance ? 'danger' : 'primary'}
 													size='lg'
-													icon='CheckCircle'
+													icon={isMaintenance ? 'Block' : 'CheckCircle'}
 													className='flex-grow-1 py-3 fw-bold'
 													isDisable={
 														submitting ||
 														!activeService ||
+														isMaintenance ||
 														remainingBalance < 0
 													}>
 													{submitting && (
 														<Spinner isSmall inButton isGrow />
 													)}
-													Tạo đơn hàng ngay ({formatVnd(totalCharge)})
+													{isMaintenance
+														? 'Server đang bảo trì — Chọn Server khác'
+														: `Tạo đơn hàng ngay (${formatVnd(
+																totalCharge,
+														  )})`}
 												</Button>
 												{remainingBalance < 0 && (
 													<Button

@@ -51,6 +51,8 @@ export interface ISmmService {
 	cancel: boolean;
 	dripfeed?: boolean;
 	is_favorite?: boolean;
+	service_status?: 'active' | 'slow' | 'maintenance' | string;
+	status_note?: string;
 	health?: IServiceHealth;
 	backup_provider_id?: number | null;
 	backup_provider_name?: string;
@@ -224,6 +226,7 @@ export interface IIntegrationsConfig {
 	usdt_min_amount?: number;
 	checkin_enabled?: boolean;
 	checkin_rewards?: string;
+	vip_discount_percent?: number;
 	child_panel_price_monthly?: number;
 	child_panel_nameservers?: string;
 }
@@ -563,6 +566,8 @@ export interface IResourceProduct {
 	discount_percent?: number;
 	badge: string;
 	is_active: boolean | number;
+	service_status?: 'active' | 'slow' | 'maintenance' | string;
+	status_note?: string;
 	sold_count: number;
 	stock_count?: number;
 	available_stock?: number;
@@ -659,6 +664,43 @@ export interface IOrderStatusMeta {
 	color: TColor;
 	icon: TIcons;
 }
+
+export interface IServiceOpStatusMeta {
+	key: 'active' | 'slow' | 'maintenance';
+	label: string;
+	shortLabel: string;
+	dot: string;
+	color: TColor;
+}
+
+export const getServiceOpStatusMeta = (status?: string | null): IServiceOpStatusMeta => {
+	const s = String(status || 'active').toLowerCase();
+	if (s === 'maintenance') {
+		return {
+			key: 'maintenance',
+			label: 'Đang bảo trì',
+			shortLabel: 'Bảo trì',
+			dot: '🔴',
+			color: 'danger',
+		};
+	}
+	if (s === 'slow') {
+		return {
+			key: 'slow',
+			label: 'Đang chậm / Quá tải',
+			shortLabel: 'Đang chậm',
+			dot: '🟡',
+			color: 'warning',
+		};
+	}
+	return {
+		key: 'active',
+		label: 'Hoạt động tốt',
+		shortLabel: 'Tốt',
+		dot: '🟢',
+		color: 'success',
+	};
+};
 
 export const getOrderStatusMeta = (status: string): IOrderStatusMeta => {
 	const s = (status || '').toLowerCase();

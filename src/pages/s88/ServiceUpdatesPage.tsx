@@ -19,6 +19,7 @@ import {
 	formatDateTime,
 	formatVnd,
 	getPlatformMeta,
+	getServiceOpStatusMeta,
 	IServiceUpdate,
 	ISmmService,
 	PLATFORM_LIST,
@@ -81,7 +82,10 @@ const ServiceUpdatesPage = () => {
 	);
 
 	const fastCount = services.filter(
-		(s) => s.health?.status !== 'issue' && s.health?.status !== 'slow',
+		(s) =>
+			(s.service_status || 'active') === 'active' &&
+			s.health?.status !== 'issue' &&
+			s.health?.status !== 'slow',
 	).length;
 
 	return (
@@ -300,6 +304,7 @@ const ServiceUpdatesPage = () => {
 										{filteredServices.map((s) => {
 											const pm = getPlatformMeta(s.platform);
 											const h = s.health;
+											const op = getServiceOpStatusMeta(s.service_status);
 											return (
 												<tr key={s.id}>
 													<td>
@@ -316,6 +321,12 @@ const ServiceUpdatesPage = () => {
 																</div>
 																<div className='small text-muted'>
 																	{s.category}
+																	{s.status_note && (
+																		<span
+																			className={`ms-2 text-${op.color} fw-semibold`}>
+																			• {s.status_note}
+																		</span>
+																	)}
 																</div>
 															</div>
 														</div>
@@ -325,20 +336,11 @@ const ServiceUpdatesPage = () => {
 													</td>
 													<td>
 														<span
-															className={`badge px-3 py-2 ${
-																h?.status === 'issue'
-																	? 'bg-l10-danger text-danger'
-																	: h?.status === 'slow'
-																	? 'bg-l10-warning text-warning'
-																	: 'bg-l10-success text-success'
-															}`}>
-															{h?.status === 'issue'
-																? '🔴'
-																: h?.status === 'slow'
-																? '🟡'
-																: '🟢'}{' '}
-															{h?.success_rate ?? 99}%{' '}
-															{h?.label || 'Ổn định'}
+															className={`badge px-3 py-2 bg-l10-${op.color} text-${op.color}`}>
+															{op.dot} {op.label}
+															{op.key === 'active' && h
+																? ` · ${h.success_rate}%`
+																: ''}
 														</span>
 													</td>
 													<td className='small text-muted'>
@@ -349,15 +351,26 @@ const ServiceUpdatesPage = () => {
 													<td className='text-end'>
 														<Button
 															size='sm'
-															color='primary'
+															color={
+																op.key === 'maintenance'
+																	? 'light'
+																	: 'primary'
+															}
 															isLight
-															icon='AddShoppingCart'
+															icon={
+																op.key === 'maintenance'
+																	? 'Block'
+																	: 'AddShoppingCart'
+															}
+															isDisable={op.key === 'maintenance'}
 															onClick={() =>
 																navigate(
 																	`/new-order?service=${s.id}`,
 																)
 															}>
-															Đặt ngay
+															{op.key === 'maintenance'
+																? 'Đang bảo trì'
+																: 'Đặt ngay'}
 														</Button>
 													</td>
 												</tr>

@@ -24,6 +24,7 @@ import {
 	downloadTextFile,
 	formatNumber,
 	formatVnd,
+	getServiceOpStatusMeta,
 	IResourceOrder,
 	IResourceProduct,
 	ISmmUser,
@@ -226,16 +227,26 @@ const ResourcesStorePage = () => {
 					<div className='row g-4'>
 						{filtered.map((p) => {
 							const inStock = (p.stock_count || 0) > 0;
+							const op = getServiceOpStatusMeta(p.service_status);
+							const isMaint = op.key === 'maintenance';
+							const canBuy = inStock && !isMaint;
 							return (
 								<div className='col-md-6 col-xl-4' key={p.id}>
 									<Card
 										stretch
-										className='border-0 shadow-sm mb-0 s88-card-hover'>
+										className={classNames(
+											'border-0 shadow-sm mb-0 s88-card-hover',
+											{ 'opacity-75': isMaint },
+										)}>
 										<CardHeader borderSize={1} className='py-3'>
 											<CardLabel icon='Storefront' iconColor='primary'>
 												<CardTitle className='fs-6'>{p.category}</CardTitle>
 											</CardLabel>
-											<div className='d-flex gap-1 align-items-center'>
+											<div className='d-flex gap-1 align-items-center flex-wrap'>
+												<span
+													className={`badge bg-l10-${op.color} text-${op.color}`}>
+													{op.dot} {op.shortLabel}
+												</span>
 												<span className='badge bg-l10-info text-info'>
 													{p.country}
 												</span>
@@ -249,6 +260,22 @@ const ResourcesStorePage = () => {
 										<CardBody className='d-flex flex-column justify-content-between'>
 											<div>
 												<h5 className='fw-bold mb-2'>{p.name}</h5>
+												{(isMaint || op.key === 'slow') && (
+													<div
+														className={`alert ${
+															isMaint
+																? 'alert-danger'
+																: 'alert-warning'
+														} py-1 px-2 small mb-2`}>
+														<strong>
+															{op.dot} {op.label}:
+														</strong>{' '}
+														{p.status_note ||
+															(isMaint
+																? 'Đang tạm bảo trì nguồn kho.'
+																: 'Số lượng có hạn / cập nhật chậm.')}
+													</div>
+												)}
 												<p className='small text-muted mb-3'>
 													{p.description}
 												</p>
@@ -310,11 +337,22 @@ const ResourcesStorePage = () => {
 													)}
 												</div>
 												<Button
-													color={inStock ? 'primary' : 'light'}
-													icon='ShoppingCart'
-													isDisable={!inStock}
+													color={
+														isMaint
+															? 'danger'
+															: canBuy
+															? 'primary'
+															: 'light'
+													}
+													isLight={isMaint}
+													icon={isMaint ? 'Block' : 'ShoppingCart'}
+													isDisable={!canBuy}
 													onClick={() => openBuyModal(p)}>
-													{inStock ? 'Mua ngay' : 'Tạm hết hàng'}
+													{isMaint
+														? 'Đang bảo trì'
+														: inStock
+														? 'Mua ngay'
+														: 'Tạm hết hàng'}
 												</Button>
 											</div>
 										</CardBody>

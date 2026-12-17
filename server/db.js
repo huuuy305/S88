@@ -1260,6 +1260,12 @@ function migratePhase2Competitive() {
 	ensureColumn('deposits', 'network', "TEXT DEFAULT ''");
 	ensureColumn('deposits', 'tx_hash', "TEXT DEFAULT ''");
 
+	// 3-State Operational Status (active / slow / maintenance) + status_note on services & resource_products
+	ensureColumn('services', 'service_status', "TEXT NOT NULL DEFAULT 'active'");
+	ensureColumn('services', 'status_note', "TEXT DEFAULT ''");
+	ensureColumn('resource_products', 'service_status', "TEXT NOT NULL DEFAULT 'active'");
+	ensureColumn('resource_products', 'status_note', "TEXT DEFAULT ''");
+
 	db.run(`
 		-- Gói A: Service Changelog / Updates Feed
 		CREATE TABLE IF NOT EXISTS service_updates (
@@ -1383,6 +1389,7 @@ function migratePhase2Competitive() {
 		usdt_min_amount: '5',
 		checkin_enabled: '1',
 		checkin_rewards: '200,200,200,200,200,200,200',
+		vip_discount_percent: '10',
 		child_panel_price_monthly: '299000',
 		child_panel_nameservers: 'ns1.s88cloud.vn\nns2.s88cloud.vn',
 	};

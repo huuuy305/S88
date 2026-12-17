@@ -51,7 +51,17 @@ async function placeOrder({
 		  ]);
 
 	if (!service) {
-		throw Object.assign(new Error('Dịch vụ không tồn tại hoặc đang tạm bảo trì.'), { status: 404 });
+		throw Object.assign(new Error('Dịch vụ không tồn tại hoặc đang tạm ẩn.'), { status: 404 });
+	}
+	if (service.service_status === 'maintenance') {
+		throw Object.assign(
+			new Error(
+				service.status_note
+					? `Server này đang bảo trì: ${service.status_note}. Vui lòng chọn Server ổn định khác!`
+					: 'Server này hiện đang bảo trì tạm thời. Vui lòng chọn Server hoạt động tốt khác!',
+			),
+			{ status: 400 },
+		);
 	}
 
 	if (qty < service.min_qty || qty > service.max_qty) {
