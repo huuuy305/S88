@@ -1,4 +1,5 @@
 import React, { useCallback, useContext, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
@@ -22,6 +23,7 @@ import {
 const TicketsPage = () => {
 	const { isAdmin } = useContext(AuthContext);
 	const { darkModeStatus } = useDarkMode();
+	const [searchParams] = useSearchParams();
 
 	const [tickets, setTickets] = useState<ITicket[]>([]);
 	const [selectedTicket, setSelectedTicket] = useState<ITicket | null>(null);
@@ -38,12 +40,23 @@ const TicketsPage = () => {
 	const [replying, setReplying] = useState<boolean>(false);
 	const [showAllAdmin, setShowAllAdmin] = useState<boolean>(false);
 
-	// New ticket form
+	// New ticket form (supports ?orderId= prefill from OrdersPage)
+	const prefillOrder = searchParams.get('orderId') || '';
 	const [category, setCategory] = useState<string>('warranty');
-	const [orderId, setOrderId] = useState<string>('');
-	const [subject, setSubject] = useState<string>('');
+	const [orderId, setOrderId] = useState<string>(prefillOrder);
+	const [subject, setSubject] = useState<string>(
+		prefillOrder ? `Hỗ trợ / Bảo hành đơn hàng #${prefillOrder}` : '',
+	);
 	const [message, setMessage] = useState<string>('');
 	const [replyText, setReplyText] = useState<string>('');
+
+	useEffect(() => {
+		const qOrder = searchParams.get('orderId');
+		if (qOrder) {
+			setOrderId(qOrder);
+			setSubject((prev) => prev || `Hỗ trợ / Bảo hành đơn hàng #${qOrder}`);
+		}
+	}, [searchParams]);
 
 	const loadTickets = useCallback(async () => {
 		setLoading(true);
@@ -159,8 +172,9 @@ const TicketsPage = () => {
 					<div>
 						<div className='fw-bold fs-5'>Trung tâm Hỗ trợ & Bảo hành đơn hàng</div>
 						<div className='small text-muted'>
-							Hỗ trợ trực tuyến từ 08:00 – 24:00 hằng ngày (Bảo hành, Lỗi nạp tiền,
-							Hủy / Tăng tốc)
+							Hỗ trợ trực tuyến{' '}
+							{contactInfo?.support_hours || '08:00 – 24:00 hằng ngày'} (Bảo hành, Lỗi
+							nạp tiền, Hủy / Tăng tốc)
 						</div>
 					</div>
 				</SubHeaderLeft>
@@ -188,15 +202,21 @@ const TicketsPage = () => {
 										<div className='small text-muted'>Kênh Zalo hỗ trợ</div>
 										<div className='fw-bold'>Liên hệ nhanh</div>
 									</div>
-									<Button
-										size='sm'
-										color='info'
-										isLight
-										tag='a'
-										href={contactInfo.support_zalo || '#'}
-										target='_blank'>
-										Mở Zalo
-									</Button>
+									{contactInfo.support_zalo ? (
+										<Button
+											size='sm'
+											color='info'
+											isLight
+											tag='a'
+											href={contactInfo.support_zalo}
+											target='_blank'>
+											Mở Zalo
+										</Button>
+									) : (
+										<span className='badge bg-l10-light text-muted'>
+											Chưa cài
+										</span>
+									)}
 								</CardBody>
 							</Card>
 						</div>
@@ -207,15 +227,21 @@ const TicketsPage = () => {
 										<div className='small text-muted'>Telegram CSKH</div>
 										<div className='fw-bold'>Phản hồi tức thì</div>
 									</div>
-									<Button
-										size='sm'
-										color='primary'
-										isLight
-										tag='a'
-										href={contactInfo.support_telegram || '#'}
-										target='_blank'>
-										Mở Telegram
-									</Button>
+									{contactInfo.support_telegram ? (
+										<Button
+											size='sm'
+											color='primary'
+											isLight
+											tag='a'
+											href={contactInfo.support_telegram}
+											target='_blank'>
+											Mở Telegram
+										</Button>
+									) : (
+										<span className='badge bg-l10-light text-muted'>
+											Chưa cài
+										</span>
+									)}
 								</CardBody>
 							</Card>
 						</div>

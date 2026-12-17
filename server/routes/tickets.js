@@ -33,7 +33,8 @@ router.post('/', requireAuth, (req, res) => {
 		const category = String(req.body.category || 'warranty').trim();
 		const subject = String(req.body.subject || '').trim();
 		const message = String(req.body.message || '').trim();
-		const orderId = req.body.order_id ? Number(req.body.order_id) : null;
+		const rawOrderId = req.body.order_id ? Number(req.body.order_id) : null;
+		const orderId = Number.isInteger(rawOrderId) && rawOrderId > 0 ? rawOrderId : null;
 
 		if (!subject || !message) {
 			return res.status(400).json({ error: 'Vui lòng nhập tiêu đề và nội dung cần hỗ trợ.' });
@@ -135,7 +136,11 @@ router.post('/:id/reply', requireAuth, (req, res) => {
 
 router.patch('/:id/status', requireAuth, (req, res) => {
 	const ticketId = Number(req.params.id);
-	const status = String(req.body.status || 'closed');
+	const status = String(req.body.status || 'closed').trim().toLowerCase();
+	const allowed = req.user.role === 'admin' ? ['open', 'answered', 'closed'] : ['open', 'closed'];
+	if (!allowed.includes(status)) {
+		return res.status(400).json({ error: 'Trạng thái phiếu hỗ trợ không hợp lệ.' });
+	}
 	const ticket = get('SELECT * FROM tickets WHERE id = ?', [ticketId]);
 	if (!ticket) return res.status(404).json({ error: 'Không tìm thấy phiếu hỗ trợ.' });
 	if (req.user.role !== 'admin' && ticket.user_id !== req.user.id) {

@@ -1,5 +1,5 @@
 const express = require('express');
-const { all, get, run, execTransaction, getAllSettings } = require('../db');
+const { all, get, run, execTransaction, getAllSettings, hasActiveLiveProvider } = require('../db');
 const { requireAuth, sanitizeUser, computeTierFromDeposited, getTierConfigMap } = require('../middleware/auth');
 
 const router = express.Router();
@@ -70,7 +70,7 @@ router.get('/summary', requireAuth, (req, res) => {
 		transfer_code: transferCode,
 		bonus_percent: Number(settings.deposit_bonus_percent || 0),
 		min_amount: Number(settings.deposit_min_amount || 20000),
-		provider_mode: settings.provider_mode === 'live' && settings.provider_api_key ? 'live' : 'demo',
+		provider_mode: hasActiveLiveProvider() ? 'live' : 'demo',
 	};
 
 	const tierMap = getTierConfigMap();
@@ -128,6 +128,11 @@ router.post('/deposits', requireAuth, (req, res) => {
 				error: `Số tiền nạp tối thiểu là ${minAmount.toLocaleString('vi-VN')} đ.`,
 			});
 		}
+		if (amount > 1000000000) {
+			return res.status(400).json({
+				error: 'Số tiền nạp mỗi giao dịch không vượt quá 1.000.000.000 đ.',
+			});
+		}
 
 		const bonusPercent = Number(settings.deposit_bonus_percent || 0);
 		const bonus = Math.round((amount * bonusPercent) / 100);
@@ -135,9 +140,7 @@ router.post('/deposits', requireAuth, (req, res) => {
 		const transferCode = `${prefix} ${req.user.username.toUpperCase()}`;
 		const bankName = settings.bank_name || 'MB Bank';
 		const note = String(req.body.note || '').trim();
-		const isDemoInstant =
-			!!req.body.demo_instant &&
-			!(settings.provider_mode === 'live' && settings.provider_api_key);
+		const isDemoInstant = !!req.body.demo_instant && !hasActiveLiveProvider();
 
 		const depositId = execTransaction(() => {
 			const status = isDemoInstant ? 'approved' : 'pending';

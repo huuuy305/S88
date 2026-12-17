@@ -249,17 +249,67 @@ async function syncOrders(ordersList) {
 			groupOrders.forEach((order) => {
 				const res = map[order.provider_order_id] || map[String(order.provider_order_id)];
 				if (!res || res.error) return;
-				const newStatus = res.status || order.status;
+				const newStatus = String(res.status || order.status);
 				const startCount = Number.isFinite(Number(res.start_count))
 					? Number(res.start_count)
 					: order.start_count;
 				const remains = Number.isFinite(Number(res.remains))
-					? Math.max(0, Number(res.remains))
+					? Math.max(0, Math.min(Number(order.quantity), Number(res.remains)))
 					: order.remains;
-				run(
-					`UPDATE orders SET status = ?, start_count = ?, remains = ?, updated_at = datetime('now') WHERE id = ?`,
-					[newStatus, startCount, remains, order.id],
+
+				const normalizedNext = newStatus.toLowerCase();
+				const alreadyRefunded = ['canceled', 'cancelled', 'partial'].includes(
+					String(order.status || '').toLowerCase(),
 				);
+				const shouldFullRefund =
+					!alreadyRefunded && (normalizedNext === 'canceled' || normalizedNext === 'cancelled');
+				const shouldPartialRefund = !alreadyRefunded && normalizedNext === 'partial' && remains > 0;
+
+				execTransaction(() => {
+					run(
+						`UPDATE orders SET status = ?, start_count = ?, remains = ?, updated_at = datetime('now') WHERE id = ?`,
+						[
+							normalizedNext === 'cancelled' ? 'Canceled' : newStatus,
+							startCount,
+							remains,
+							order.id,
+						],
+						{ skipSave: true },
+					);
+
+					if (shouldFullRefund || shouldPartialRefund) {
+						const refundAmount = shouldFullRefund
+							? Number(order.charge)
+							: Math.round((Number(order.charge) * remains) / Math.max(1, Number(order.quantity)));
+						if (refundAmount > 0) {
+							const freshUser = get('SELECT * FROM users WHERE id = ?', [order.user_id]);
+							if (freshUser) {
+								const balanceBefore = Number(freshUser.balance);
+								const balanceAfter = balanceBefore + refundAmount;
+								run(
+									'UPDATE users SET balance = ?, total_spent = MAX(0, total_spent - ?) WHERE id = ?',
+									[balanceAfter, refundAmount, order.user_id],
+									{ skipSave: true },
+								);
+								run(
+									`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id)
+									 VALUES (?, 'refund', ?, ?, ?, ?, ?)`,
+									[
+										order.user_id,
+										refundAmount,
+										balanceBefore,
+										balanceAfter,
+										shouldFullRefund
+											? `Hoàn tiền tự động đơn #${order.id} (nguồn hủy đơn)`
+											: `Hoàn 1 phần tự động đơn #${order.id} (thiếu ${remains}/${order.quantity})`,
+										`SYNC-REFUND-${order.id}`,
+									],
+									{ skipSave: true },
+								);
+							}
+						}
+					}
+				});
 				updatedIds.push(order.id);
 			});
 		} catch (err) {

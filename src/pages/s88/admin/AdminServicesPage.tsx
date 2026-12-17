@@ -287,10 +287,10 @@ const AdminServicesPage = () => {
 						<CardLabel icon='ListAlt' iconColor='primary'>
 							<CardTitle>Toàn bộ dịch vụ ({sortedServices.length})</CardTitle>
 						</CardLabel>
-						<div className='d-flex gap-2 flex-wrap'>
+						<div className='d-flex gap-2 flex-wrap w-100 w-xl-auto'>
 							<select
 								className='form-select'
-								style={{ width: 200 }}
+								style={{ minWidth: 160, maxWidth: 220, flex: '1 1 160px' }}
 								value={providerFilter}
 								onChange={(e) => setProviderFilter(e.target.value)}>
 								<option value='all'>Tất cả Nguồn API</option>
@@ -302,7 +302,7 @@ const AdminServicesPage = () => {
 							</select>
 							<select
 								className='form-select'
-								style={{ width: 190 }}
+								style={{ minWidth: 160, maxWidth: 210, flex: '1 1 160px' }}
 								value={sortBy}
 								onChange={(e) =>
 									setSortBy(e.target.value as 'default' | 'cost_asc' | 'sell_asc')
@@ -317,12 +317,12 @@ const AdminServicesPage = () => {
 								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
 									setSearch(e.target.value)
 								}
-								style={{ width: 210 }}
+								style={{ minWidth: 170, maxWidth: 240, flex: '1 1 170px' }}
 							/>
 						</div>
 					</CardHeader>
 					<CardBody>
-						<div className='d-flex flex-wrap gap-2 mb-4'>
+						<div className='s88-scroll-x mb-4'>
 							{PLATFORM_LIST.map((p) => (
 								<Button
 									key={p.key}

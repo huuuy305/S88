@@ -108,38 +108,34 @@ const ResourceOrdersPage = () => {
 							<div className='text-center py-5'>
 								<Spinner color='primary' />
 							</div>
+						) : orders.length === 0 ? (
+							<div className='text-center py-5 text-muted'>
+								Bạn chưa mua tài nguyên nào.{' '}
+								<Button
+									size='sm'
+									color='primary'
+									isLink
+									onClick={() => navigate('/resources')}>
+									Vào kho tài nguyên ngay!
+								</Button>
+							</div>
 						) : (
-							<div className='table-responsive'>
-								<table className='table table-modern table-hover align-middle mb-0'>
-									<thead>
-										<tr>
-											<th>Mã đơn</th>
-											<th>Sản phẩm tài nguyên</th>
-											<th>Số lượng</th>
-											<th>Đơn giá</th>
-											<th>Tổng tiền</th>
-											<th>Thời gian mua</th>
-											<th className='text-end'>Dữ liệu</th>
-										</tr>
-									</thead>
-									<tbody>
-										{orders.length === 0 ? (
+							<>
+								<div className='table-responsive d-none d-md-block'>
+									<table className='table table-modern table-hover align-middle mb-0'>
+										<thead>
 											<tr>
-												<td
-													colSpan={7}
-													className='text-center py-5 text-muted'>
-													Bạn chưa mua tài nguyên nào.{' '}
-													<Button
-														size='sm'
-														color='primary'
-														isLink
-														onClick={() => navigate('/resources')}>
-														Vào kho tài nguyên ngay!
-													</Button>
-												</td>
+												<th>Mã đơn</th>
+												<th>Sản phẩm tài nguyên</th>
+												<th>Số lượng</th>
+												<th>Đơn giá</th>
+												<th>Tổng tiền</th>
+												<th>Thời gian mua</th>
+												<th className='text-end'>Dữ liệu</th>
 											</tr>
-										) : (
-											orders.map((o) => (
+										</thead>
+										<tbody>
+											{orders.map((o) => (
 												<tr key={o.id}>
 													<td className='fw-bold'>
 														<code>{o.order_code}</code>
@@ -175,11 +171,44 @@ const ResourceOrdersPage = () => {
 														</Button>
 													</td>
 												</tr>
-											))
-										)}
-									</tbody>
-								</table>
-							</div>
+											))}
+										</tbody>
+									</table>
+								</div>
+
+								{/* Mobile Card View */}
+								<div className='d-md-none d-flex flex-column gap-3'>
+									{orders.map((o) => (
+										<div key={o.id} className='p-3 rounded-3 border'>
+											<div className='d-flex justify-content-between align-items-center mb-1'>
+												<code className='fw-bold'>{o.order_code}</code>
+												<span className='badge bg-l10-success text-success'>
+													SL: {formatNumber(o.quantity)}
+												</span>
+											</div>
+											<div className='fw-bold small mb-1'>
+												{o.product_name}
+											</div>
+											<div className='small text-muted mb-2'>
+												{o.category} • {formatDateTime(o.created_at)}
+											</div>
+											<div className='d-flex justify-content-between align-items-center pt-2 border-top'>
+												<span className='fw-bold text-primary'>
+													{formatVnd(o.total_price)}
+												</span>
+												<Button
+													size='sm'
+													color='primary'
+													isLight
+													icon='Visibility'
+													onClick={() => openOrderItems(o)}>
+													Xem & Tải .TXT
+												</Button>
+											</div>
+										</div>
+									))}
+								</div>
+							</>
 						)}
 					</CardBody>
 				</Card>

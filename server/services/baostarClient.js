@@ -22,14 +22,23 @@ function detectPlatform(category = '', name = '') {
  */
 async function callBaostarApi(apiUrl, payload) {
 	const url = (apiUrl || DEFAULT_API_URL).trim();
-	const response = await fetch(url, {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			Accept: 'application/json',
-		},
-		body: JSON.stringify(payload),
-	});
+	let response;
+	try {
+		response = await fetch(url, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				Accept: 'application/json',
+			},
+			body: JSON.stringify(payload),
+			signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
+		});
+	} catch (netErr) {
+		if (netErr && (netErr.name === 'TimeoutError' || netErr.name === 'AbortError')) {
+			throw new Error('Nhà cung cấp API phản hồi quá chậm (quá 20 giây). Vui lòng thử lại.');
+		}
+		throw new Error(`Không thể kết nối tới API nguồn (${url}): ${netErr.message}`);
+	}
 
 	const rawText = await response.text();
 	let data;

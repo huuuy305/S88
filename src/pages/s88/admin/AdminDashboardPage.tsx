@@ -126,10 +126,12 @@ const AdminDashboardPage = () => {
 				<SubHeaderLeft>
 					<Icon icon='AdminPanelSettings' size='2x' color='warning' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>Bảng điều khiển Quản trị viên S88</div>
+						<div className='fw-bold fs-5'>
+							Bảng điều khiển Quản trị viên S88 Social Media
+						</div>
 						<div className='small text-muted'>
-							Theo dõi doanh thu, lợi nhuận, duyệt nạp VietQR và đồng bộ API nguồn
-							smm.baostar.net
+							Theo dõi doanh thu, lợi nhuận, duyệt nạp VietQR và quản lý Đa Nguồn API
+							SMM
 						</div>
 					</div>
 				</SubHeaderLeft>
@@ -138,7 +140,7 @@ const AdminDashboardPage = () => {
 						color='primary'
 						icon='SyncAlt'
 						onClick={() => navigate('/admin/provider')}>
-						Cấu hình API Baostar
+						Quản lý Đa Nguồn API
 					</Button>
 					<Button color='light' icon='Refresh' onClick={loadStats}>
 						Làm mới
@@ -256,7 +258,7 @@ const AdminDashboardPage = () => {
 												Doanh thu & Lợi nhuận 7 ngày gần nhất
 											</CardTitle>
 											<CardSubTitle>
-												Trạng thái nguồn Baostar:{' '}
+												Trạng thái Đa Nguồn API:{' '}
 												<strong
 													className={
 														st?.provider_mode === 'live'

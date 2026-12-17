@@ -20,7 +20,7 @@ interface ILoginProps {
 }
 
 const Login: FC<ILoginProps> = ({ isSignUp }) => {
-	const { login, register, isAuthenticated } = useContext(AuthContext);
+	const { login, register, isAuthenticated, isAdmin } = useContext(AuthContext);
 	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
 	const navigate = useNavigate();
 
@@ -45,9 +45,9 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 
 	useEffect(() => {
 		if (isAuthenticated) {
-			navigate('/dashboard', { replace: true });
+			navigate(isAdmin ? '/admin' : '/dashboard', { replace: true });
 		}
-	}, [isAuthenticated, navigate]);
+	}, [isAuthenticated, isAdmin, navigate]);
 
 	const handleLoginSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -131,7 +131,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 			})}>
 			<Page className='p-0'>
 				<div
-					className='row align-items-center justify-content-center py-4'
+					className='row align-items-center justify-content-center py-4 mx-0 px-2'
 					style={{ minHeight: '100vh' }}>
 					<div className='col-xl-4 col-lg-6 col-md-8 col-sm-10 shadow-3d-container'>
 						<Card className='shadow-3d-dark border-0'>
@@ -194,12 +194,14 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 
 								<div className='text-center mb-4'>
 									<h2 className='fw-bold mb-1'>
-										{signUpMode ? 'Tạo tài khoản S88' : 'Chào mừng trở lại!'}
+										{signUpMode
+											? 'Tạo tài khoản S88 Social Media'
+											: 'Chào mừng trở lại!'}
 									</h2>
 									<div className='text-muted'>
 										{signUpMode
-											? 'Đăng ký miễn phí trong 15 giây để bắt đầu tăng tương tác MXH.'
-											: 'Đăng nhập để đặt đơn dịch vụ, nạp tiền VietQR và quản lý API.'}
+											? 'Đăng ký miễn phí trong 15 giây để tăng tương tác MXH & mua tài nguyên số.'
+											: 'Đăng nhập S88 Social Media để đặt đơn, mua tài nguyên & nạp VietQR.'}
 									</div>
 								</div>
 

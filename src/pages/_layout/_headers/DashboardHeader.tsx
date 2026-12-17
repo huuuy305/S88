@@ -28,6 +28,7 @@ const DashboardHeader = () => {
 						color='primary'
 						isLight
 						icon='AddShoppingCart'
+						className='d-none d-md-inline-flex'
 						onClick={() => navigate('/new-order')}>
 						Tạo đơn MXH
 					</Button>
@@ -35,6 +36,7 @@ const DashboardHeader = () => {
 						color='info'
 						isLight
 						icon='Storefront'
+						className='d-none d-md-inline-flex'
 						onClick={() => navigate('/resources')}>
 						Mua Tài Nguyên
 					</Button>
@@ -62,11 +64,11 @@ const DashboardHeader = () => {
 			<HeaderRight>
 				<div className='row g-2 align-items-center'>
 					{currentUser && (
-						<div className='col-auto d-none d-sm-block'>
+						<div className='col-auto'>
 							<div
 								role='presentation'
 								onClick={() => navigate('/deposit')}
-								className='d-flex align-items-center px-3 py-2 rounded-pill cursor-pointer'
+								className='d-flex align-items-center px-2 px-sm-3 py-1 py-sm-2 rounded-pill cursor-pointer'
 								style={{
 									backgroundColor: darkModeStatus
 										? 'rgba(70,188,170,0.16)'
@@ -75,15 +77,15 @@ const DashboardHeader = () => {
 								<Icon
 									icon='AccountBalanceWallet'
 									color='primary'
-									className='me-2'
+									className='me-1 me-sm-2'
 								/>
 								<div className='lh-1'>
 									<div
-										className='small text-muted'
+										className='small text-muted d-none d-sm-block'
 										style={{ fontSize: '0.7rem' }}>
 										Số dư ví ({currentUser.tier_label})
 									</div>
-									<div className='fw-bold text-primary'>
+									<div className='fw-bold text-primary small'>
 										{formatVnd(currentUser.balance)}
 									</div>
 								</div>

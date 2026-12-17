@@ -1,6 +1,6 @@
-# Hướng Dẫn Chạy Dự Án S88 Bằng Yarn (Chỉ Dùng Terminal)
+# Hướng Dẫn Chạy Dự Án S88 Social Media Bằng Yarn (Chỉ Dùng Terminal)
 
-Tài liệu này hướng dẫn toàn bộ quy trình tải, cài đặt, build, khởi chạy và kết nối API nguồn `smm.baostar.net` cho dự án **S88 Fullstack** (React Facit + Node.js/Express + SQLite) **chỉ dùng dòng lệnh Terminal với Yarn**.
+Tài liệu này hướng dẫn toàn bộ quy trình tải, cài đặt, build, khởi chạy và kết nối **Đa Nguồn API SMM V2** (`smm.baostar.net` & các nguồn giá rẻ khác) cho dự án **S88 Social Media Fullstack** (React Facit + Node.js/Express + SQLite) **chỉ dùng dòng lệnh Terminal với Yarn**.
 
 ---
 
@@ -106,11 +106,14 @@ Khi chạy lần đầu, hệ thống tự động tạo database SQLite tại `
 
 ---
 
-## 6. Cách cắm API nguồn `smm.baostar.net` & Ngân hàng VietQR thật
+## 6. Cách gắn Đa Nguồn API ngoài (`smm.baostar.net` & các nguồn rẻ khác) + VietQR
 
 1. Đăng nhập cổng quản trị **`/admin/login`** bằng tài khoản `admin`.
-2. Vào **API Baostar & VietQR** (`/admin/provider`): dán **API Key** từ `smm.baostar.net`, cài **% Lợi nhuận**, cấu hình **Ngân hàng VietQR nhận tiền** rồi bấm **Lưu**.
-3. Bấm **Kiểm tra số dư nguồn** → bấm **Đồng bộ dịch vụ Baostar** → chuyển sang **Chế độ Live** khi sẵn sàng chạy đơn thật.
+2. Vào **Đa Nguồn API & VietQR** (`/admin/provider`):
+   - **Tab 1 — Danh sách Nguồn API:** Bấm **Sửa** nguồn #1 (`Baostar SMM`) để dán API Key, hoặc bấm **+ Thêm Nguồn API mới** để gắn thêm bao nhiêu nhà cung cấp chuẩn `/api/v2` tùy thích (hỗ trợ cả tiền tệ `VND` và `USD` tự nhân tỉ giá).
+   - **Tab 2 — Duyệt & Nhập dịch vụ giá rẻ:** Chọn nguồn API → bấm **Tải bảng giá từ nguồn** → hệ thống tự sắp xếp từ **Rẻ → Đắt** → tích chọn đúng những gói ngon/rẻ nhất và bấm **Nhập gói đã chọn** với mức `% Lãi` mong muốn.
+   - **Tab 3 — Ngân hàng VietQR:** Chọn ngân hàng nhận tiền, nhập Số tài khoản, Chủ tài khoản và cú pháp nội dung nạp, xem trước QR rồi bấm **Lưu**.
+3. Khi sẵn sàng chạy đơn thật, chuyển chế độ nguồn sang **Live** — mọi đơn hàng đặt trên dịch vụ thuộc nguồn nào sẽ tự động đẩy lên đúng API của nguồn đó!
 4. Vào **Giao diện & Nội dung (CMS)** (`/admin/cms`) để chỉnh tiêu đề Landing Page, Footer, liên hệ Zalo/Telegram/Hotline và Cấp bậc chiết khấu.
 5. Vào **Kho Tài Nguyên Số** (`/admin/resources`) để thêm/sửa sản phẩm tài nguyên và **Nhập kho hàng loạt**.
 

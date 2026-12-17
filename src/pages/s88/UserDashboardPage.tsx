@@ -104,7 +104,7 @@ const UserDashboardPage = () => {
 						}`}>
 						<Icon icon='SyncAlt' size='sm' className='me-1' />
 						{data?.bank?.provider_mode === 'live'
-							? 'API Baostar: Live'
+							? 'Đa Nguồn API: Live'
 							: 'Chế độ Demo (Thử nghiệm)'}
 					</span>
 					<Button
@@ -123,6 +123,62 @@ const UserDashboardPage = () => {
 					</div>
 				) : (
 					<>
+						{/* Quick Action Shortcuts (1-tap on Mobile & Desktop) */}
+						<div className='row g-3 mb-4'>
+							{[
+								{
+									title: 'Tạo đơn MXH',
+									sub: 'Like, Follow, View, Live...',
+									icon: 'AddShoppingCart' as const,
+									color: 'primary' as const,
+									path: '/new-order',
+								},
+								{
+									title: 'Mua Tài Nguyên',
+									sub: 'Via, Kênh, Proxy, AI...',
+									icon: 'Storefront' as const,
+									color: 'info' as const,
+									path: '/resources',
+								},
+								{
+									title: 'Nạp tiền VietQR',
+									sub: 'Quét QR cộng ví nhanh',
+									icon: 'QrCode2' as const,
+									color: 'success' as const,
+									path: '/deposit',
+								},
+								{
+									title: 'Hỗ trợ & Bảo hành',
+									sub: 'Gửi ticket & Refill đơn',
+									icon: 'SupportAgent' as const,
+									color: 'warning' as const,
+									path: '/tickets',
+								},
+							].map((q) => (
+								<div className='col-6 col-xl-3' key={q.path}>
+									<Card
+										stretch
+										className='mb-0 border-0 shadow-sm s88-quick-tile'
+										onClick={() => navigate(q.path)}>
+										<CardBody className='p-3 d-flex align-items-center gap-3'>
+											<div
+												className={`p-2 p-sm-3 rounded-3 bg-l10-${q.color} flex-shrink-0`}>
+												<Icon icon={q.icon} size='lg' color={q.color} />
+											</div>
+											<div className='min-w-0'>
+												<div className='fw-bold small text-truncate'>
+													{q.title}
+												</div>
+												<div className='small text-muted text-truncate d-none d-sm-block'>
+													{q.sub}
+												</div>
+											</div>
+										</CardBody>
+									</Card>
+								</div>
+							))}
+						</div>
+
 						{/* Top 4 KPI Cards */}
 						<div className='row g-4 mb-4'>
 							<div className='col-sm-6 col-xl-3'>
@@ -413,7 +469,7 @@ const UserDashboardPage = () => {
 								</CardActions>
 							</CardHeader>
 							<CardBody>
-								<div className='table-responsive'>
+								<div className='table-responsive d-none d-md-block'>
 									<table className='table table-modern table-hover align-middle mb-0'>
 										<thead>
 											<tr>
@@ -490,6 +546,58 @@ const UserDashboardPage = () => {
 											)}
 										</tbody>
 									</table>
+								</div>
+
+								{/* Mobile Card View for Recent Orders */}
+								<div className='d-md-none d-flex flex-column gap-2'>
+									{!data?.recent_orders || data.recent_orders.length === 0 ? (
+										<div className='text-center py-4 text-muted small'>
+											Bạn chưa có đơn hàng nào.{' '}
+											<Button
+												size='sm'
+												color='primary'
+												isLink
+												onClick={() => navigate('/new-order')}>
+												Tạo đơn ngay!
+											</Button>
+										</div>
+									) : (
+										data.recent_orders.map((o) => {
+											const pm = getPlatformMeta(o.platform);
+											const sm = getOrderStatusMeta(o.status);
+											return (
+												<div
+													key={o.id}
+													role='presentation'
+													className='p-3 rounded-3 border cursor-pointer'
+													onClick={() => navigate('/orders')}>
+													<div className='d-flex justify-content-between align-items-center mb-1'>
+														<span className='fw-bold small d-flex align-items-center gap-1'>
+															<Icon
+																icon={pm.icon}
+																color={pm.color}
+																size='sm'
+															/>
+															#{o.id}
+														</span>
+														<span
+															className={`badge bg-l10-${sm.color} text-${sm.color}`}>
+															{sm.label}
+														</span>
+													</div>
+													<div className='fw-semibold small text-truncate mb-1'>
+														{o.service_name}
+													</div>
+													<div className='d-flex justify-content-between small text-muted'>
+														<span>SL: {formatNumber(o.quantity)}</span>
+														<strong className='text-primary'>
+															{formatVnd(o.charge)}
+														</strong>
+													</div>
+												</div>
+											);
+										})
+									)}
 								</div>
 							</CardBody>
 						</Card>

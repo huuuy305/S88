@@ -30,6 +30,7 @@ const AdminHeader = () => {
 						isLight
 						size='sm'
 						icon='Edit'
+						className='d-none d-md-inline-flex'
 						onClick={() => navigate('/admin/cms')}>
 						Sửa Giao diện & Nội dung Web
 					</Button>
@@ -38,8 +39,9 @@ const AdminHeader = () => {
 						isLight
 						size='sm'
 						icon='SyncAlt'
+						className='d-none d-md-inline-flex'
 						onClick={() => navigate('/admin/provider')}>
-						API Baostar & VietQR
+						Đa Nguồn API & VietQR
 					</Button>
 				</div>
 			</HeaderLeft>

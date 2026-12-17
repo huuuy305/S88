@@ -50,9 +50,12 @@ async function handleApiV2(req, res) {
 
 		if (action === 'add') {
 			const svcParam = String(payload.service || '').trim();
+			const numericSvcId = Number(svcParam);
 			const svcRow =
 				get('SELECT * FROM services WHERE provider_service_id = ? AND is_active = 1', [svcParam]) ||
-				get('SELECT * FROM services WHERE id = ? AND is_active = 1', [Number(svcParam)]);
+				(Number.isInteger(numericSvcId) && numericSvcId > 0
+					? get('SELECT * FROM services WHERE id = ? AND is_active = 1', [numericSvcId])
+					: null);
 
 			if (!svcRow) {
 				return res.status(400).json({ error: 'Incorrect service ID' });

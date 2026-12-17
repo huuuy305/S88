@@ -14,6 +14,8 @@ import COLORS from '../common/data/enumColors';
 import { getOS } from '../helpers/helpers';
 // import steps, { styles } from '../steps';
 import AsideRoutes from '../layout/Aside/AsideRoutes';
+import FloatingSupportWidget from '../components/s88/FloatingSupportWidget';
+import MobileBottomNav from '../components/s88/MobileBottomNav';
 
 const App = () => {
 	getOS();
@@ -79,6 +81,8 @@ const App = () => {
 					<AsideRoutes />
 					<Wrapper />
 				</div>
+				<MobileBottomNav />
+				<FloatingSupportWidget />
 				<Portal id='portal-notification'>
 					<ReactNotifications />
 				</Portal>

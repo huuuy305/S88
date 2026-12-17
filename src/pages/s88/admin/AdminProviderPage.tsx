@@ -108,16 +108,19 @@ const AdminProviderPage = () => {
 			const pList = pRes.providers || [];
 			setProviders(pList);
 			setBankSettings(bRes.settings);
-			if (pList.length > 0 && !pList.some((p) => p.id === selectedImportProviderId)) {
-				setSelectedImportProviderId(pList[0].id);
-				setImportMarkup(pList[0].default_markup || 25);
+			if (pList.length > 0) {
+				setSelectedImportProviderId((prev) => {
+					if (pList.some((p) => p.id === prev)) return prev;
+					setImportMarkup(pList[0].default_markup || 25);
+					return pList[0].id;
+				});
 			}
 		} catch (err: any) {
 			showNotification('Lỗi tải dữ liệu nguồn API', err.message, 'danger');
 		} finally {
 			setLoading(false);
 		}
-	}, [selectedImportProviderId]);
+	}, []);
 
 	useEffect(() => {
 		loadAll();
@@ -728,7 +731,7 @@ const AdminProviderPage = () => {
 												</div>
 											</div>
 
-											<div className='d-flex flex-wrap gap-2 mb-3'>
+											<div className='s88-scroll-x mb-3'>
 												{PLATFORM_LIST.map((p) => (
 													<Button
 														key={p.key}

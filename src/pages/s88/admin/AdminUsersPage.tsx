@@ -63,15 +63,15 @@ const AdminUsersPage = () => {
 			setUsers(uRes.users || []);
 			setDeposits(dRes.deposits || []);
 			setAnnouncements(aRes.announcements || []);
-			if (!adjustUserId && uRes.users?.length > 0) {
-				setAdjustUserId(uRes.users[0].id);
+			if (uRes.users?.length > 0) {
+				setAdjustUserId((prev) => prev || uRes.users[0].id);
 			}
 		} catch (err: any) {
 			showNotification('Lỗi tải dữ liệu', err.message, 'danger');
 		} finally {
 			setLoading(false);
 		}
-	}, [adjustUserId]);
+	}, []);
 
 	useEffect(() => {
 		loadAll();

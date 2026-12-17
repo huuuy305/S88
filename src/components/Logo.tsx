@@ -7,18 +7,18 @@ interface ILogoProps {
 }
 
 const Logo: FC<ILogoProps> = ({ width, height }) => {
-	const computedHeight = height || (width ? Math.round(width * 0.36) : 34);
-	const computedWidth = width || Math.round(computedHeight * 3.1);
+	const computedHeight = height || (width ? Math.round(width * 0.34) : 36);
+	const computedWidth = width || Math.round(computedHeight * 3.35);
 
 	return (
 		<svg
 			width={computedWidth}
 			height={computedHeight}
-			viewBox='0 0 220 72'
+			viewBox='0 0 242 72'
 			fill='none'
 			xmlns='http://www.w3.org/2000/svg'
-			aria-label='S88 SMM Panel Logo'>
-			{/* Modern Facit-inspired geometric badge */}
+			aria-label='S88 Social Media Logo'>
+			{/* Modern Facit-inspired geometric icon badge */}
 			<rect x='2' y='8' width='56' height='56' rx='18' fill='#6C5DD3' />
 			<rect x='34' y='8' width='24' height='24' rx='10' fill='#46BCAA' />
 			<circle cx='18' cy='50' r='9' fill='#FFCF52' />
@@ -29,7 +29,7 @@ const Logo: FC<ILogoProps> = ({ width, height }) => {
 			{/* Wordmark S88 */}
 			<text
 				x='72'
-				y='44'
+				y='42'
 				fill='currentColor'
 				fontFamily='Poppins, system-ui, -apple-system, sans-serif'
 				fontSize='34'
@@ -37,27 +37,27 @@ const Logo: FC<ILogoProps> = ({ width, height }) => {
 				letterSpacing='-0.5'>
 				S88
 			</text>
-			<rect x='144' y='19' width='66' height='22' rx='11' fill='#46BCAA' fillOpacity='0.18' />
+			<rect x='145' y='17' width='86' height='22' rx='11' fill='#46BCAA' fillOpacity='0.18' />
 			<text
-				x='155'
-				y='34'
+				x='156'
+				y='32'
 				fill='#46BCAA'
 				fontFamily='Poppins, system-ui, -apple-system, sans-serif'
-				fontSize='12'
+				fontSize='11'
 				fontWeight='700'
-				letterSpacing='0.8'>
-				SMM V2
+				letterSpacing='0.6'>
+				AUTO 24/7
 			</text>
 			<text
 				x='73'
-				y='61'
+				y='60'
 				fill='currentColor'
-				fillOpacity='0.55'
+				fillOpacity='0.62'
 				fontFamily='Poppins, system-ui, -apple-system, sans-serif'
-				fontSize='11'
-				fontWeight='600'
-				letterSpacing='0.6'>
-				SOCIAL GROWTH HUB
+				fontSize='11.5'
+				fontWeight='700'
+				letterSpacing='1.1'>
+				SOCIAL MEDIA
 			</text>
 		</svg>
 	);

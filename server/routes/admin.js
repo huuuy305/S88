@@ -146,18 +146,21 @@ router.get('/cms', (_req, res) => {
 	const s = getAllSettings();
 	return res.json({
 		cms: {
-			site_name: s.site_name || 'S88',
-			site_tagline: s.site_tagline || 'Hệ thống dịch vụ tăng tương tác Mạng Xã Hội tự động #1',
+			site_name: s.site_name || 'S88 Social Media',
+			site_tagline:
+				s.site_tagline ||
+				'Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7',
 			hero_badge:
-				s.hero_badge || 'Tự động 24/7 • Chuẩn kết nối API V2 Baostar • Nạp tiền VietQR',
-			hero_title: s.hero_title || 'Tăng Tương Tác Mạng Xã Hội',
-			hero_highlight: s.hero_highlight || 'Nhanh – Chuẩn – Giá Sỉ',
+				s.hero_badge ||
+				'Hệ thống hoạt động 24/7 • Đa Nguồn API Giá Sỉ • Nạp tiền VietQR tức thì',
+			hero_title: s.hero_title || 'Bùng Nổ Tương Tác cùng',
+			hero_highlight: s.hero_highlight || 'S88 Social Media',
 			hero_description:
 				s.hero_description ||
-				'Nền tảng S88 SMM Panel giúp chủ shop, creator và đại lý tăng Like, Follow, View, Mắt Livestream trên Facebook, TikTok, Instagram, YouTube, Telegram, Shopee chỉ trong vài cú click với giao diện quản trị hiện đại.',
+				'Nền tảng S88 Social Media giúp chủ shop, creator và agency tăng Like, Follow, View, Mắt Livestream trên Facebook, TikTok, Instagram, YouTube, Telegram, Shopee và mua Kho Tài Nguyên Số tự động chỉ trong 30 giây.',
 			footer_text:
 				s.footer_text ||
-				'S88 SMM Panel — Hệ thống tăng tương tác Mạng Xã Hội tự động chuẩn API V2.',
+				'S88 Social Media — Hệ sinh thái Dịch vụ Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7.',
 			order_notice:
 				s.order_notice ||
 				'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.\nKhông đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.\nKhông đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
@@ -218,7 +221,7 @@ router.get('/provider', (_req, res) => {
 	const s = getAllSettings();
 	return res.json({
 		settings: {
-			site_name: s.site_name || 'S88',
+			site_name: s.site_name || 'S88 Social Media',
 			site_tagline: s.site_tagline || '',
 			provider_api_url: s.provider_api_url || 'https://smm.baostar.net/api/v2',
 			provider_api_key_masked: maskSecret(s.provider_api_key || ''),
@@ -371,9 +374,10 @@ router.post('/provider/sync', async (req, res) => {
 					updated += 1;
 				} else {
 					run(
-						`INSERT INTO services (provider_service_id, platform, category, name, description, type, provider_rate, sell_rate, markup_percent, min_qty, max_qty, refill, cancel, is_active, sort_order)
-						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+						`INSERT INTO services (provider_id, remote_service_id, provider_service_id, platform, category, name, description, type, provider_rate, sell_rate, markup_percent, min_qty, max_qty, refill, cancel, is_active, sort_order)
+						 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
 						[
+							providerServiceId,
 							providerServiceId,
 							platform,
 							category,
@@ -551,6 +555,8 @@ router.post('/providers', (req, res) => {
 		if (!name || !apiUrl) {
 			return res.status(400).json({ error: 'Vui lòng nhập tên nhà cung cấp và API URL.' });
 		}
+		const exchangeRate = Number(req.body.exchange_rate);
+		const defaultMarkup = Number(req.body.default_markup);
 		const r = run(
 			`INSERT INTO api_providers (name, api_url, api_key, mode, currency, exchange_rate, default_markup, note, is_active)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -560,8 +566,8 @@ router.post('/providers', (req, res) => {
 				String(req.body.api_key || '').trim(),
 				req.body.mode === 'live' ? 'live' : 'demo',
 				String(req.body.currency || 'VND').toUpperCase() === 'USD' ? 'USD' : 'VND',
-				Number(req.body.exchange_rate || 27000),
-				Number(req.body.default_markup ?? 25),
+				Number.isFinite(exchangeRate) && exchangeRate > 0 ? exchangeRate : 27000,
+				Number.isFinite(defaultMarkup) && defaultMarkup >= 0 ? defaultMarkup : 25,
 				String(req.body.note || '').trim(),
 				req.body.is_active === false ? 0 : 1,
 			],
@@ -1206,9 +1212,22 @@ router.patch('/orders/:id', (req, res) => {
 		const order = get('SELECT * FROM orders WHERE id = ?', [id]);
 		if (!order) return res.status(404).json({ error: 'Không tìm thấy đơn hàng.' });
 
+		const validStatuses = ['Pending', 'Processing', 'In progress', 'Completed', 'Partial', 'Canceled'];
 		const newStatus = String(req.body.status || order.status);
-		const refundUser = !!req.body.refund && newStatus === 'Canceled' && order.status !== 'Canceled';
-		const remains = req.body.remains !== undefined ? Number(req.body.remains) : newStatus === 'Completed' ? 0 : order.remains;
+		if (!validStatuses.includes(newStatus)) {
+			return res.status(400).json({ error: 'Trạng thái đơn hàng không hợp lệ.' });
+		}
+		const refundUser =
+			!!req.body.refund &&
+			newStatus === 'Canceled' &&
+			!['Canceled', 'Partial'].includes(order.status);
+		const parsedRemains = Number(req.body.remains);
+		const remains =
+			req.body.remains !== undefined && Number.isFinite(parsedRemains)
+				? Math.max(0, Math.round(parsedRemains))
+				: newStatus === 'Completed'
+				? 0
+				: order.remains;
 
 		execTransaction(() => {
 			run(
@@ -1287,7 +1306,9 @@ router.post('/users/:id/adjust-balance', (req, res) => {
 		const userId = Number(req.params.id);
 		const amount = Math.round(Number(req.body.amount || 0));
 		const reason = String(req.body.reason || 'Admin điều chỉnh số dư').trim();
-		if (!amount) return res.status(400).json({ error: 'Số tiền điều chỉnh phải khác 0.' });
+		if (!Number.isFinite(amount) || amount === 0) {
+			return res.status(400).json({ error: 'Số tiền điều chỉnh phải là số hợp lệ khác 0.' });
+		}
 
 		const user = get('SELECT * FROM users WHERE id = ?', [userId]);
 		if (!user) return res.status(404).json({ error: 'Không tìm thấy thành viên.' });
@@ -1334,9 +1355,21 @@ router.patch('/users/:id', (req, res) => {
 	const user = get('SELECT * FROM users WHERE id = ?', [userId]);
 	if (!user) return res.status(404).json({ error: 'Không tìm thấy thành viên.' });
 
-	const tier = req.body.tier || user.tier;
-	const role = req.body.role || user.role;
+	const allowedTiers = ['member', 'ctv', 'agency', 'npp'];
+	const allowedRoles = ['user', 'admin'];
+	const tier = req.body.tier !== undefined ? String(req.body.tier) : user.tier;
+	const role = req.body.role !== undefined ? String(req.body.role) : user.role;
 	const isActive = req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : user.is_active;
+
+	if (!allowedTiers.includes(tier)) {
+		return res.status(400).json({ error: 'Cấp bậc thành viên không hợp lệ.' });
+	}
+	if (!allowedRoles.includes(role)) {
+		return res.status(400).json({ error: 'Vai trò tài khoản không hợp lệ.' });
+	}
+	if (userId === req.user.id && (!isActive || role !== 'admin')) {
+		return res.status(400).json({ error: 'Không thể tự khóa hoặc hạ quyền tài khoản Admin đang đăng nhập.' });
+	}
 
 	run('UPDATE users SET tier = ?, role = ?, is_active = ? WHERE id = ?', [
 		tier,
@@ -1471,6 +1504,10 @@ router.post('/resources/products', (req, res) => {
 		if (!category || !name) {
 			return res.status(400).json({ error: 'Vui lòng nhập danh mục và tên sản phẩm tài nguyên.' });
 		}
+		const safePrice = Number.isFinite(Number(price)) ? Math.max(0, Math.round(Number(price))) : 0;
+		const safeOriginal = Number.isFinite(Number(original_price))
+			? Math.max(0, Math.round(Number(original_price)))
+			: 0;
 		const r = run(
 			`INSERT INTO resource_products (category, name, description, country, warranty, format_hint, price, original_price, badge, is_active)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -1481,8 +1518,8 @@ router.post('/resources/products', (req, res) => {
 				String(country || 'VN').trim(),
 				String(warranty || 'Bảo hành đăng nhập lần đầu 24h').trim(),
 				String(format_hint || 'UID|PASS|2FA|MAIL').trim(),
-				Math.max(0, Math.round(Number(price || 0))),
-				Math.max(0, Math.round(Number(original_price || 0))),
+				safePrice,
+				safeOriginal,
 				String(badge || '').trim(),
 				is_active === false ? 0 : 1,
 			],
@@ -1512,8 +1549,10 @@ router.put('/resources/products/:id', (req, res) => {
 			req.body.country ?? existing.country,
 			req.body.warranty ?? existing.warranty,
 			req.body.format_hint ?? existing.format_hint,
-			req.body.price !== undefined ? Math.max(0, Math.round(Number(req.body.price))) : existing.price,
-			req.body.original_price !== undefined
+			req.body.price !== undefined && Number.isFinite(Number(req.body.price))
+				? Math.max(0, Math.round(Number(req.body.price)))
+				: existing.price,
+			req.body.original_price !== undefined && Number.isFinite(Number(req.body.original_price))
 				? Math.max(0, Math.round(Number(req.body.original_price)))
 				: existing.original_price,
 			req.body.badge ?? existing.badge,

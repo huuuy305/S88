@@ -55,7 +55,7 @@ const AdminLoginPage = () => {
 		<PageWrapper isProtected={false} title='Đăng nhập Quản trị (Admin)' className='bg-dark'>
 			<Page className='p-0'>
 				<div
-					className='row align-items-center justify-content-center py-4'
+					className='row align-items-center justify-content-center py-4 mx-0 px-2'
 					style={{ minHeight: '100vh' }}>
 					<div className='col-xl-4 col-lg-5 col-md-7 col-sm-10'>
 						<Card className='border-0 shadow-lg'>
@@ -73,12 +73,13 @@ const AdminLoginPage = () => {
 												size='sm'
 												className='me-1'
 											/>
-											S88 ADMIN PORTAL
+											S88 SOCIAL MEDIA — ADMIN
 										</span>
 									</div>
 									<h3 className='fw-bold mt-3 mb-1'>Đăng nhập Quản trị viên</h3>
 									<div className='small text-muted'>
-										Cổng quản trị riêng biệt dành cho chủ hệ thống S88
+										Cổng quản trị riêng biệt dành cho chủ hệ thống S88 Social
+										Media
 									</div>
 								</div>
 

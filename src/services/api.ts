@@ -132,7 +132,7 @@ export interface IDeposit {
 export interface ITransaction {
 	id: number;
 	user_id: number;
-	type: 'deposit' | 'order' | 'refund' | 'adjust';
+	type: 'deposit' | 'order' | 'resource' | 'refund' | 'adjust';
 	amount: number;
 	balance_before: number;
 	balance_after: number;
@@ -330,6 +330,13 @@ export const BANK_OPTIONS = [
 export function formatVnd(value: number | string | undefined | null): string {
 	const num = Math.round(Number(value || 0));
 	return `${num.toLocaleString('vi-VN')} đ`;
+}
+
+export function formatPerUnitVnd(ratePer1000: number | string | undefined | null): string {
+	const unit = Number(ratePer1000 || 0) / 1000;
+	if (unit <= 0) return '0 đ';
+	if (unit < 10) return `${unit.toFixed(1).replace('.', ',')} đ`;
+	return `${Math.round(unit).toLocaleString('vi-VN')} đ`;
 }
 
 export function formatNumber(value: number | string | undefined | null): string {

@@ -40,6 +40,13 @@ const ProfilePage = () => {
 	const [phone, setPhone] = useState<string>(currentUser?.phone || '');
 	const [savingProfile, setSavingProfile] = useState<boolean>(false);
 
+	useEffect(() => {
+		if (currentUser) {
+			setFullName(currentUser.full_name || '');
+			setPhone(currentUser.phone || '');
+		}
+	}, [currentUser]);
+
 	const [currentPassword, setCurrentPassword] = useState<string>('');
 	const [newPassword, setNewPassword] = useState<string>('');
 	const [confirmPassword, setConfirmPassword] = useState<string>('');

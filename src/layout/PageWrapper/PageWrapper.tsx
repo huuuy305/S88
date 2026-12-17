@@ -24,7 +24,7 @@ interface IPageWrapperProps {
 const PageWrapper = forwardRef<HTMLDivElement, IPageWrapperProps>(
 	({ isProtected, requireAdmin, title, description, className, children }, ref) => {
 		useLayoutEffect(() => {
-			const siteName = process.env.REACT_APP_SITE_NAME || 'S88';
+			const siteName = process.env.REACT_APP_SITE_NAME || 'S88 Social Media';
 			document.title = `${title ? `${title} | ` : ''}${siteName}`;
 			const metaDesc = document.querySelector('meta[name="description"]');
 			if (metaDesc) {
@@ -32,7 +32,7 @@ const PageWrapper = forwardRef<HTMLDivElement, IPageWrapperProps>(
 					'content',
 					description ||
 						process.env.REACT_APP_META_DESC ||
-						'S88 - Hệ thống dịch vụ tăng tương tác Mạng Xã Hội tự động',
+						'S88 Social Media - Hệ sinh thái dịch vụ tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7',
 				);
 			}
 		}, [title, description]);
@@ -67,7 +67,9 @@ const PageWrapper = forwardRef<HTMLDivElement, IPageWrapperProps>(
 					style={{ minHeight: '60vh' }}>
 					<div className='text-center'>
 						<Spinner color='primary' size='3rem' />
-						<div className='mt-3 text-muted fw-semibold'>Đang tải dữ liệu S88...</div>
+						<div className='mt-3 text-muted fw-semibold'>
+							Đang tải dữ liệu S88 Social Media...
+						</div>
 					</div>
 				</div>
 			);

@@ -153,7 +153,7 @@ const OrdersPage = () => {
 						<CardLabel icon='FilterList' iconColor='primary'>
 							<CardTitle>Danh sách đơn hàng ({orders.length})</CardTitle>
 						</CardLabel>
-						<div style={{ minWidth: 260 }}>
+						<div className='w-100 w-sm-auto' style={{ maxWidth: 300 }}>
 							<Input
 								placeholder='Tìm mã đơn, link, tên dịch vụ...'
 								value={search}
@@ -164,7 +164,7 @@ const OrdersPage = () => {
 						</div>
 					</CardHeader>
 					<CardBody>
-						<div className='d-flex flex-wrap gap-2 mb-4'>
+						<div className='s88-scroll-x mb-4'>
 							{STATUS_TABS.map((tab) => (
 								<Button
 									key={tab.key}
@@ -181,31 +181,28 @@ const OrdersPage = () => {
 							<div className='text-center py-5'>
 								<Spinner color='primary' />
 							</div>
+						) : orders.length === 0 ? (
+							<div className='text-center py-5 text-muted'>
+								Chưa có đơn hàng nào khớp bộ lọc.
+							</div>
 						) : (
-							<div className='table-responsive'>
-								<table className='table table-modern table-hover align-middle'>
-									<thead>
-										<tr>
-											<th>Mã đơn</th>
-											<th>Dịch vụ & Link</th>
-											<th>Tiến độ</th>
-											<th>Thành tiền</th>
-											<th>Trạng thái</th>
-											<th>Thời gian</th>
-											<th className='text-end'>Thao tác</th>
-										</tr>
-									</thead>
-									<tbody>
-										{orders.length === 0 ? (
+							<>
+								{/* Desktop Table */}
+								<div className='table-responsive d-none d-md-block'>
+									<table className='table table-modern table-hover align-middle mb-0'>
+										<thead>
 											<tr>
-												<td
-													colSpan={7}
-													className='text-center py-5 text-muted'>
-													Chưa có đơn hàng nào khớp bộ lọc.
-												</td>
+												<th>Mã đơn</th>
+												<th>Dịch vụ & Link</th>
+												<th>Tiến độ</th>
+												<th>Thành tiền</th>
+												<th>Trạng thái</th>
+												<th>Thời gian</th>
+												<th className='text-end'>Thao tác</th>
 											</tr>
-										) : (
-											orders.map((o) => {
+										</thead>
+										<tbody>
+											{orders.map((o) => {
 												const pm = getPlatformMeta(o.platform);
 												const sm = getOrderStatusMeta(o.status);
 												const delivered = Math.max(
@@ -265,7 +262,7 @@ const OrdersPage = () => {
 															<div className='d-flex align-items-center gap-2'>
 																<span
 																	className='small text-muted text-truncate d-inline-block'
-																	style={{ maxWidth: 260 }}
+																	style={{ maxWidth: 240 }}
 																	title={o.link}>
 																	{o.link}
 																</span>
@@ -286,7 +283,7 @@ const OrdersPage = () => {
 																/>
 															</div>
 														</td>
-														<td style={{ minWidth: 165 }}>
+														<td style={{ minWidth: 160 }}>
 															<div className='d-flex justify-content-between small mb-1'>
 																<span>
 																	SL:{' '}
@@ -332,7 +329,7 @@ const OrdersPage = () => {
 															{formatDateTime(o.created_at)}
 														</td>
 														<td className='text-end'>
-															<div className='d-flex justify-content-end gap-1'>
+															<div className='d-flex justify-content-end gap-1 flex-wrap'>
 																{![
 																	'Completed',
 																	'Canceled',
@@ -366,15 +363,130 @@ const OrdersPage = () => {
 																		Bảo hành
 																	</Button>
 																)}
+																<Button
+																	size='sm'
+																	color='light'
+																	icon='SupportAgent'
+																	onClick={() =>
+																		navigate(
+																			`/tickets?orderId=${o.id}`,
+																		)
+																	}>
+																	Hỗ trợ
+																</Button>
 															</div>
 														</td>
 													</tr>
 												);
-											})
-										)}
-									</tbody>
-								</table>
-							</div>
+											})}
+										</tbody>
+									</table>
+								</div>
+
+								{/* Mobile Card View */}
+								<div className='d-md-none d-flex flex-column gap-3'>
+									{orders.map((o) => {
+										const pm = getPlatformMeta(o.platform);
+										const sm = getOrderStatusMeta(o.status);
+										const delivered = Math.max(0, o.quantity - o.remains);
+										const pct =
+											o.status === 'Completed'
+												? 100
+												: o.quantity > 0
+												? Math.min(
+														100,
+														Math.round((delivered / o.quantity) * 100),
+												  )
+												: 0;
+										const canRefill =
+											Boolean(o.refill_available) &&
+											['Completed', 'Partial'].includes(o.status);
+
+										return (
+											<div key={o.id} className='p-3 rounded-3 border'>
+												<div className='d-flex justify-content-between align-items-center mb-2'>
+													<div className='fw-bold d-flex align-items-center gap-1'>
+														<Icon
+															icon={pm.icon}
+															color={pm.color}
+															size='sm'
+														/>
+														<span>Đơn #{o.id}</span>
+													</div>
+													<span
+														className={`badge bg-l10-${sm.color} text-${sm.color}`}>
+														{sm.label}
+													</span>
+												</div>
+												<div className='fw-semibold small mb-1'>
+													{o.service_name}
+												</div>
+												<div className='small text-muted text-truncate mb-2'>
+													{o.link}
+												</div>
+												<div className='d-flex justify-content-between small mb-1'>
+													<span>
+														SL:{' '}
+														<strong>{formatNumber(o.quantity)}</strong>{' '}
+														(Còn {formatNumber(o.remains)})
+													</span>
+													<span className='fw-bold text-primary'>
+														{formatVnd(o.charge)}
+													</span>
+												</div>
+												<div
+													className='progress mb-2'
+													style={{ height: 6 }}>
+													<div
+														className={`progress-bar bg-${sm.color}`}
+														style={{ width: `${pct}%` }}
+													/>
+												</div>
+												<div className='d-flex justify-content-between align-items-center pt-2 border-top flex-wrap gap-2'>
+													<span className='small text-muted'>
+														{formatDateTime(o.created_at)}
+													</span>
+													<div className='d-flex gap-1'>
+														{!['Completed', 'Canceled'].includes(
+															o.status,
+														) && (
+															<Button
+																size='sm'
+																color='info'
+																isLight
+																icon='Sync'
+																isDisable={busyOrderId === o.id}
+																onClick={() => handleSyncOne(o.id)}>
+																Sync
+															</Button>
+														)}
+														{canRefill && (
+															<Button
+																size='sm'
+																color='success'
+																isLight
+																icon='Verified'
+																isDisable={busyOrderId === o.id}
+																onClick={() => handleRefill(o.id)}>
+																Refill
+															</Button>
+														)}
+														<Button
+															size='sm'
+															color='light'
+															icon='SupportAgent'
+															onClick={() =>
+																navigate(`/tickets?orderId=${o.id}`)
+															}>
+															Hỗ trợ
+														</Button>
+													</div>
+												</div>
+											</div>
+										);
+									})}
+								</div>
+							</>
 						)}
 					</CardBody>
 				</Card>

@@ -1,0 +1,236 @@
+// ============================================================================
+// S88 Social Media — Modern Responsive UI Polish (Desktop + Mobile)
+// ============================================================================
+
+.s88-hero-bg {
+	position: relative;
+	overflow: hidden;
+	background: radial-gradient(circle at 12% 18%, rgba(108, 93, 211, 0.16) 0%, transparent 45%),
+		radial-gradient(circle at 88% 12%, rgba(77, 105, 250, 0.15) 0%, transparent 42%),
+		radial-gradient(circle at 72% 85%, rgba(70, 188, 170, 0.14) 0%, transparent 45%);
+}
+
+[theme='dark'] .s88-hero-bg {
+	background: radial-gradient(circle at 12% 18%, rgba(108, 93, 211, 0.25) 0%, transparent 45%),
+		radial-gradient(circle at 88% 12%, rgba(77, 105, 250, 0.22) 0%, transparent 42%),
+		radial-gradient(circle at 72% 85%, rgba(70, 188, 170, 0.18) 0%, transparent 45%);
+}
+
+.s88-gradient-text {
+	background: linear-gradient(135deg, #6c5dd3 0%, #4d69fa 52%, #46bcaa 100%);
+	-webkit-background-clip: text;
+	-webkit-text-fill-color: transparent;
+	background-clip: text;
+}
+
+.s88-gradient-banner {
+	background: linear-gradient(135deg, #6c5dd3 0%, #4d69fa 55%, #46bcaa 100%);
+	color: #fff;
+}
+
+.s88-promo-bar {
+	background: linear-gradient(90deg, #6c5dd3 0%, #4d69fa 55%, #46bcaa 100%);
+	color: #fff;
+	font-size: 0.85rem;
+}
+
+.s88-glass-nav {
+	backdrop-filter: blur(16px);
+	-webkit-backdrop-filter: blur(16px);
+	transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.s88-card-hover {
+	transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+
+	&:hover {
+		transform: translateY(-4px);
+		box-shadow: 0 14px 32px rgba(108, 93, 211, 0.14) !important;
+	}
+}
+
+.s88-quick-tile {
+	transition: transform 0.18s ease, box-shadow 0.18s ease;
+	cursor: pointer;
+
+	&:hover {
+		transform: translateY(-3px);
+		box-shadow: 0 10px 24px rgba(108, 93, 211, 0.14);
+	}
+}
+
+.s88-pulse-dot {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background-color: #46bcaa;
+	box-shadow: 0 0 0 0 rgba(70, 188, 170, 0.7);
+	animation: s88Pulse 1.8s infinite;
+}
+
+@keyframes s88Pulse {
+	0% {
+		box-shadow: 0 0 0 0 rgba(70, 188, 170, 0.65);
+	}
+	70% {
+		box-shadow: 0 0 0 8px rgba(70, 188, 170, 0);
+	}
+	100% {
+		box-shadow: 0 0 0 0 rgba(70, 188, 170, 0);
+	}
+}
+
+// Smooth horizontal scroll strip for platform/category filter pills on mobile
+.s88-scroll-x {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+
+	@media (max-width: 767.98px) {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+		padding-bottom: 0.35rem;
+		scrollbar-width: none;
+
+		&::-webkit-scrollbar {
+			display: none;
+		}
+
+		> * {
+			flex-shrink: 0;
+		}
+	}
+}
+
+// Step number badge on Landing Page "How It Works"
+.s88-step-num {
+	width: 44px;
+	height: 44px;
+	border-radius: 14px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-weight: 800;
+	font-size: 1.1rem;
+	background: linear-gradient(135deg, #6c5dd3 0%, #4d69fa 100%);
+	color: #fff;
+	box-shadow: 0 8px 18px rgba(108, 93, 211, 0.28);
+}
+
+// Native-app-like Mobile Bottom Navigation Bar (visible only on mobile < 768px)
+.s88-mobile-bottom-nav {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 1035;
+	display: flex;
+	align-items: center;
+	justify-content: space-around;
+	padding: 0.45rem 0.35rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
+	background: rgba(255, 255, 255, 0.94);
+	backdrop-filter: blur(14px);
+	-webkit-backdrop-filter: blur(14px);
+	border-top: 1px solid rgba(0, 0, 0, 0.08);
+	box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.06);
+
+	[theme='dark'] & {
+		background: rgba(31, 33, 40, 0.95);
+		border-top-color: rgba(255, 255, 255, 0.09);
+		box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.35);
+	}
+}
+
+.s88-mobile-nav-item {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	min-width: 58px;
+	padding: 0.25rem 0.4rem;
+	border-radius: 12px;
+	border: none;
+	background: transparent;
+	color: inherit;
+	opacity: 0.68;
+	font-size: 0.68rem;
+	font-weight: 600;
+	text-decoration: none;
+	transition: all 0.16s ease;
+
+	&.active {
+		opacity: 1;
+		color: #6c5dd3;
+		background: rgba(108, 93, 211, 0.12);
+	}
+}
+
+// Extra bottom padding on mobile ONLY when fixed mobile bottom nav is visible
+@media (max-width: 767.98px) {
+	body.s88-mobile-nav-visible .app {
+		padding-bottom: 78px !important;
+	}
+
+	.s88-hero-title {
+		font-size: 2rem !important;
+	}
+}
+
+// Floating Quick Support Widget (Zalo / Telegram / Hotline)
+.s88-floating-support {
+	position: fixed;
+	right: 18px;
+	bottom: 22px;
+	z-index: 1040;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 10px;
+
+	@media (max-width: 767.98px) {
+		right: 12px;
+		bottom: 18px;
+	}
+}
+
+@media (max-width: 767.98px) {
+	body.s88-mobile-nav-visible .s88-floating-support {
+		bottom: 78px;
+	}
+}
+
+.s88-floating-fab {
+	width: 52px;
+	height: 52px;
+	border-radius: 50%;
+	border: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: linear-gradient(135deg, #6c5dd3 0%, #4d69fa 100%);
+	color: #fff;
+	box-shadow: 0 10px 26px rgba(108, 93, 211, 0.42);
+	cursor: pointer;
+	transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+	&:hover {
+		transform: scale(1.06);
+		box-shadow: 0 12px 30px rgba(108, 93, 211, 0.52);
+	}
+}
+
+.s88-floating-panel {
+	width: 265px;
+	border-radius: 18px;
+	padding: 14px;
+	box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+}
+
+// Prevent accidental horizontal page overflow on narrow smartphones
+html,
+body {
+	overflow-x: hidden;
+}

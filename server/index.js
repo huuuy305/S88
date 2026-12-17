@@ -25,7 +25,11 @@ async function startServer() {
 
 	// Health check
 	app.get('/api/health', (_req, res) => {
-		res.json({ ok: true, service: 'S88 SMM Backend', timestamp: new Date().toISOString() });
+		res.json({
+			ok: true,
+			service: 'S88 Social Media Backend',
+			timestamp: new Date().toISOString(),
+		});
 	});
 
 	// API routes

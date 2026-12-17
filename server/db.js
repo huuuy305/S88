@@ -683,15 +683,15 @@ function seedInitialData() {
 	execTransaction(() => {
 		// Default settings
 		const defaultSettings = {
-			site_name: 'S88',
-			site_tagline: 'Hệ thống dịch vụ tăng tương tác Mạng Xã Hội tự động #1',
-			hero_badge: 'Tự động 24/7 • Chuẩn kết nối API V2 Baostar • Nạp tiền VietQR',
-			hero_title: 'Tăng Tương Tác Mạng Xã Hội',
-			hero_highlight: 'Nhanh – Chuẩn – Giá Sỉ',
+			site_name: 'S88 Social Media',
+			site_tagline: 'Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7',
+			hero_badge: 'Hệ thống hoạt động 24/7 • Đa Nguồn API Giá Sỉ • Nạp tiền VietQR tức thì',
+			hero_title: 'Bùng Nổ Tương Tác cùng',
+			hero_highlight: 'S88 Social Media',
 			hero_description:
-				'Nền tảng S88 SMM Panel giúp chủ shop, creator và đại lý tăng Like, Follow, View, Mắt Livestream trên Facebook, TikTok, Instagram, YouTube, Telegram, Shopee chỉ trong vài cú click với giao diện quản trị hiện đại.',
+				'Nền tảng S88 Social Media giúp chủ shop, creator và agency tăng Like, Follow, View, Mắt Livestream trên Facebook, TikTok, Instagram, YouTube, Telegram, Shopee và mua Kho Tài Nguyên Số tự động chỉ trong 30 giây.',
 			footer_text:
-				'S88 SMM Panel — Hệ thống tăng tương tác Mạng Xã Hội tự động chuẩn API V2.',
+				'S88 Social Media — Hệ sinh thái Dịch vụ Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7.',
 			order_notice:
 				'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.\nKhông đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.\nKhông đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
 			deposit_notice:
@@ -870,9 +870,9 @@ function seedInitialData() {
 		// Seed announcements
 		const announcements = [
 			{
-				title: 'Chào mừng đến với hệ thống S88 SMM Panel!',
+				title: 'Chào mừng đến với hệ thống S88 Social Media!',
 				content:
-					'Hệ thống hỗ trợ tự động tăng tương tác Facebook, TikTok, Instagram, YouTube, Telegram, Shopee 24/7. Nạp tiền qua VietQR xử lý nhanh chóng, hỗ trợ kết nối API V2 chuẩn Baostar.',
+					'Hệ thống hỗ trợ tự động tăng tương tác Facebook, TikTok, Instagram, YouTube, Telegram, Shopee & Kho Tài Nguyên Số 24/7. Nạp tiền qua VietQR xử lý nhanh chóng, hỗ trợ kết nối Đa Nguồn API V2.',
 				level: 'primary',
 				is_pinned: 1,
 			},
@@ -914,7 +914,7 @@ function seedInitialData() {
 		);
 		run(
 			`INSERT INTO ticket_messages (ticket_id, sender_id, sender_role, message)
-			 VALUES (?, ?, 'admin', 'Chào bạn! Đơn #3 đã chạy được hơn 75%, dự kiến hoàn thành trong khoảng 20-30 phút tới nhé. Cảm ơn bạn đã sử dụng S88!')`,
+			 VALUES (?, ?, 'admin', 'Chào bạn! Đơn #3 đã chạy được hơn 75%, dự kiến hoàn thành trong khoảng 20-30 phút tới nhé. Cảm ơn bạn đã sử dụng S88 Social Media!')`,
 			[tRes.lastInsertRowid, adminRes.lastInsertRowid],
 			{ skipSave: true },
 		);
@@ -1138,6 +1138,15 @@ async function initDb() {
 	return initPromise;
 }
 
+function hasActiveLiveProvider() {
+	const liveRow = get(
+		"SELECT id FROM api_providers WHERE is_active = 1 AND mode = 'live' AND api_key != '' LIMIT 1",
+	);
+	if (liveRow) return true;
+	const settings = getAllSettings();
+	return settings.provider_mode === 'live' && Boolean(settings.provider_api_key);
+}
+
 module.exports = {
 	initDb,
 	all,
@@ -1148,6 +1157,7 @@ module.exports = {
 	getSetting,
 	setSetting,
 	getAllSettings,
+	hasActiveLiveProvider,
 	generateApiKey,
 	DATA_DIR,
 	DB_PATH,

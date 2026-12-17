@@ -177,7 +177,7 @@ const ResourcesStorePage = () => {
 				<Card className='border-0 shadow-sm mb-4'>
 					<CardBody className='py-3'>
 						<div className='row g-3 align-items-center'>
-							<div className='col-lg-8 d-flex flex-wrap gap-2'>
+							<div className='col-lg-8 s88-scroll-x'>
 								<Button
 									size='sm'
 									color={selectedCategory === 'all' ? 'primary' : 'light'}
@@ -228,7 +228,9 @@ const ResourcesStorePage = () => {
 							const inStock = (p.stock_count || 0) > 0;
 							return (
 								<div className='col-md-6 col-xl-4' key={p.id}>
-									<Card stretch className='border-0 shadow-sm mb-0'>
+									<Card
+										stretch
+										className='border-0 shadow-sm mb-0 s88-card-hover'>
 										<CardHeader borderSize={1} className='py-3'>
 											<CardLabel icon='Storefront' iconColor='primary'>
 												<CardTitle className='fs-6'>{p.category}</CardTitle>

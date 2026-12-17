@@ -21,6 +21,7 @@ import useDarkMode from '../../hooks/useDarkMode';
 import {
 	apiRequest,
 	formatNumber,
+	formatPerUnitVnd,
 	formatVnd,
 	getPlatformMeta,
 	ISmmOrder,
@@ -43,6 +44,7 @@ const NewOrderPage = () => {
 	const [platform, setPlatform] = useState<string>('facebook');
 	const [selectedCategory, setSelectedCategory] = useState<string>('');
 	const [selectedServiceId, setSelectedServiceId] = useState<number>(0);
+	const [serviceSearch, setServiceSearch] = useState<string>('');
 
 	const [link, setLink] = useState<string>('');
 	const [quantity, setQuantity] = useState<number>(1000);
@@ -108,9 +110,18 @@ const NewOrderPage = () => {
 	}, [platformServices]);
 
 	const categoryServices = useMemo(() => {
+		const q = serviceSearch.trim().toLowerCase();
+		if (q) {
+			return services.filter(
+				(s) =>
+					s.name.toLowerCase().includes(q) ||
+					s.category.toLowerCase().includes(q) ||
+					s.provider_service_id.toLowerCase().includes(q),
+			);
+		}
 		if (!selectedCategory) return platformServices;
 		return platformServices.filter((s) => s.category === selectedCategory);
-	}, [platformServices, selectedCategory]);
+	}, [services, platformServices, selectedCategory, serviceSearch]);
 
 	const activeService = useMemo(
 		() =>
@@ -119,6 +130,7 @@ const NewOrderPage = () => {
 	);
 
 	const handleSelectPlatform = (newPlatform: string) => {
+		setServiceSearch('');
 		setPlatform(newPlatform);
 		const list =
 			newPlatform === 'all' ? services : services.filter((s) => s.platform === newPlatform);
@@ -254,10 +266,10 @@ const NewOrderPage = () => {
 					</div>
 				) : (
 					<>
-						{/* Platform Selection Strip */}
+						{/* Platform Selection Strip (Horizontal Scroll on Mobile) */}
 						<Card className='border-0 shadow-sm mb-4'>
 							<CardBody className='py-3'>
-								<div className='d-flex flex-wrap gap-2'>
+								<div className='s88-scroll-x'>
 									{PLATFORM_LIST.map((p) => {
 										const count = platformCounts[p.key] || 0;
 										if (p.key !== 'all' && count === 0) return null;
@@ -304,27 +316,57 @@ const NewOrderPage = () => {
 									</CardHeader>
 									<CardBody>
 										<form onSubmit={handleSubmitOrder}>
-											{/* Category */}
-											<div className='mb-4'>
-												<label
-													htmlFor='order-category'
-													className='form-label fw-bold'>
-													1. Danh mục dịch vụ
-												</label>
-												<select
-													id='order-category'
-													className='form-select form-select-lg'
-													value={selectedCategory}
-													onChange={(e) =>
-														handleSelectCategory(e.target.value)
-													}>
-													{categories.map((cat) => (
-														<option key={cat} value={cat}>
-															{cat}
-														</option>
-													))}
-												</select>
+											{/* Instant Search Across All Services */}
+											<div className='mb-3'>
+												<div className='d-flex justify-content-between align-items-center mb-1'>
+													<label
+														htmlFor='order-search-svc'
+														className='form-label small fw-bold mb-0'>
+														Tìm nhanh gói dịch vụ theo từ khóa hoặc mã
+														ID
+													</label>
+													{serviceSearch.trim() && (
+														<Button
+															size='sm'
+															color='light'
+															onClick={() => setServiceSearch('')}>
+															✕ Xóa tìm kiếm
+														</Button>
+													)}
+												</div>
+												<Input
+													id='order-search-svc'
+													placeholder='Gõ nhanh: like việt, follow tiktok, mắt live, #101...'
+													value={serviceSearch}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setServiceSearch(e.target.value)}
+												/>
 											</div>
+
+											{/* Category */}
+											{!serviceSearch.trim() && (
+												<div className='mb-4'>
+													<label
+														htmlFor='order-category'
+														className='form-label fw-bold'>
+														1. Danh mục dịch vụ
+													</label>
+													<select
+														id='order-category'
+														className='form-select form-select-lg'
+														value={selectedCategory}
+														onChange={(e) =>
+															handleSelectCategory(e.target.value)
+														}>
+														{categories.map((cat) => (
+															<option key={cat} value={cat}>
+																{cat}
+															</option>
+														))}
+													</select>
+												</div>
+											)}
 
 											{/* Server / Service radio cards */}
 											<div className='mb-4'>
@@ -332,101 +374,131 @@ const NewOrderPage = () => {
 													2. Chọn Server / Gói dịch vụ
 												</div>
 												<div className='d-flex flex-column gap-2'>
-													{categoryServices.map((svc) => {
-														const isSelected =
-															activeService?.id === svc.id;
-														return (
-															<div
-																key={svc.id}
-																role='presentation'
-																onClick={() => {
-																	setSelectedServiceId(svc.id);
-																	setQuantity(
-																		Math.max(
-																			svc.min_qty,
-																			Math.min(
-																				quantity || 1000,
-																				svc.max_qty,
-																			),
-																		),
-																	);
-																}}
-																className={classNames(
-																	'p-3 rounded-3 border cursor-pointer transition',
-																	{
-																		'border-primary bg-l10-primary':
-																			isSelected &&
-																			!darkModeStatus,
-																		'border-primary bg-lo10-primary':
-																			isSelected &&
-																			darkModeStatus,
-																		'border-light':
-																			!isSelected &&
-																			!darkModeStatus,
-																		'border-secondary':
-																			!isSelected &&
-																			darkModeStatus,
-																	},
-																)}>
-																<div className='d-flex justify-content-between align-items-start gap-2 flex-wrap'>
-																	<div className='d-flex align-items-start gap-2'>
-																		<input
-																			type='radio'
-																			className='form-check-input mt-1'
-																			checked={isSelected}
-																			onChange={() =>
-																				setSelectedServiceId(
-																					svc.id,
-																				)
-																			}
-																		/>
-																		<div>
-																			<div className='fw-bold'>
-																				<span className='badge bg-primary me-2'>
-																					#
-																					{
-																						svc.provider_service_id
-																					}
-																				</span>
-																				{svc.name}
-																			</div>
-																			<div className='small text-muted mt-1'>
-																				Min:{' '}
-																				{formatNumber(
-																					svc.min_qty,
-																				)}{' '}
-																				• Max:{' '}
-																				{formatNumber(
+													{categoryServices.length === 0 ? (
+														<div className='p-4 rounded-3 border text-center text-muted small'>
+															Không tìm thấy gói dịch vụ nào khớp từ
+															khóa “<strong>{serviceSearch}</strong>”.
+															<div className='mt-2'>
+																<Button
+																	size='sm'
+																	color='primary'
+																	isLight
+																	onClick={() =>
+																		setServiceSearch('')
+																	}>
+																	Hiện lại danh sách dịch vụ
+																</Button>
+															</div>
+														</div>
+													) : (
+														categoryServices.map((svc) => {
+															const isSelected =
+																activeService?.id === svc.id;
+															return (
+																<div
+																	key={svc.id}
+																	role='presentation'
+																	onClick={() => {
+																		setSelectedServiceId(
+																			svc.id,
+																		);
+																		setQuantity(
+																			Math.max(
+																				svc.min_qty,
+																				Math.min(
+																					quantity ||
+																						1000,
 																					svc.max_qty,
-																				)}{' '}
-																				• TB:{' '}
-																				{svc.average_time}
+																				),
+																			),
+																		);
+																	}}
+																	className={classNames(
+																		'p-3 rounded-3 border cursor-pointer transition',
+																		{
+																			'border-primary bg-l10-primary':
+																				isSelected &&
+																				!darkModeStatus,
+																			'border-primary bg-lo10-primary':
+																				isSelected &&
+																				darkModeStatus,
+																			'border-light':
+																				!isSelected &&
+																				!darkModeStatus,
+																			'border-secondary':
+																				!isSelected &&
+																				darkModeStatus,
+																		},
+																	)}>
+																	<div className='d-flex justify-content-between align-items-start gap-2 flex-wrap'>
+																		<div className='d-flex align-items-start gap-2'>
+																			<input
+																				type='radio'
+																				className='form-check-input mt-1'
+																				checked={isSelected}
+																				onChange={() =>
+																					setSelectedServiceId(
+																						svc.id,
+																					)
+																				}
+																			/>
+																			<div>
+																				<div className='fw-bold'>
+																					<span className='badge bg-primary me-2'>
+																						#
+																						{
+																							svc.provider_service_id
+																						}
+																					</span>
+																					{svc.name}
+																				</div>
+																				<div className='small text-muted mt-1'>
+																					Min:{' '}
+																					{formatNumber(
+																						svc.min_qty,
+																					)}{' '}
+																					• Max:{' '}
+																					{formatNumber(
+																						svc.max_qty,
+																					)}{' '}
+																					• TB:{' '}
+																					{
+																						svc.average_time
+																					}
+																				</div>
 																			</div>
 																		</div>
-																	</div>
-																	<div className='text-end'>
-																		<div className='fw-bold text-primary fs-6'>
-																			{formatVnd(
-																				svc.effective_rate,
-																			)}{' '}
-																			/ 1.000
-																		</div>
-																		<div className='mt-1'>
-																			{svc.refill ? (
-																				<span className='badge bg-l10-success text-success'>
-																					Có bảo hành
-																				</span>
-																			) : (
-																				<span className='badge bg-l10-light text-muted'>
-																					Không BH
-																				</span>
-																			)}
+																		<div className='text-end'>
+																			<div className='fw-bold text-primary fs-6'>
+																				{formatVnd(
+																					svc.effective_rate,
+																				)}{' '}
+																				/ 1.000
+																			</div>
+																			<div className='small text-muted'>
+																				≈{' '}
+																				{formatPerUnitVnd(
+																					svc.effective_rate,
+																				)}{' '}
+																				/ lượt
+																			</div>
+																			<div className='mt-1'>
+																				{svc.refill ? (
+																					<span className='badge bg-l10-success text-success'>
+																						Có bảo hành
+																					</span>
+																				) : (
+																					<span className='badge bg-l10-light text-muted'>
+																						Không BH
+																					</span>
+																				)}
+																			</div>
 																		</div>
 																	</div>
 																</div>
-															</div>
-														);
-													})}
+															);
+														})
+													)}
 												</div>
 											</div>
 
