@@ -81,17 +81,17 @@ const contents = [
 	{ path: demoPagesMenu.adminLogin.path, element: <ADMIN_LOGIN /> },
 	{ path: demoPagesMenu.page404.path, element: <PAGE_404 /> },
 
-	// User Portal (Gọn gàng các chức năng cốt lõi)
+	// User Portal (Cấu trúc tinh gọn — mọi sub-module vẫn truy cập trực tiếp qua URL/Tab)
 	{ path: dashboardPagesMenu.dashboard.path, element: <USER_DASHBOARD /> },
 	{ path: dashboardPagesMenu.newOrder.path, element: <NEW_ORDER /> },
-	{ path: dashboardPagesMenu.combos.path, element: <COMBOS /> },
+	{ path: 'combos', element: <COMBOS /> },
 	{ path: dashboardPagesMenu.orders.path, element: <ORDERS /> },
-	{ path: dashboardPagesMenu.vip.path, element: <VIP_SUBSCRIPTIONS /> },
+	{ path: 'vip', element: <VIP_SUBSCRIPTIONS /> },
 	{ path: resourcesStoreMenu.resources.path, element: <RESOURCES_STORE /> },
 	{ path: resourcesStoreMenu.myResources.path, element: <MY_RESOURCES /> },
 	{ path: financeAndSupportMenu.deposit.path, element: <DEPOSIT /> },
 	{ path: financeAndSupportMenu.tools.path, element: <TOOLS_AFFILIATE /> },
-	{ path: financeAndSupportMenu.serviceUpdates.path, element: <SERVICE_UPDATES /> },
+	{ path: 'updates', element: <SERVICE_UPDATES /> },
 	{ path: financeAndSupportMenu.tickets.path, element: <TICKETS /> },
 	{ path: 'profile', element: <PROFILE /> },
 

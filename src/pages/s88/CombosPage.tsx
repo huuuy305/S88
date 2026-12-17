@@ -24,6 +24,7 @@ import Modal, {
 import showNotification from '../../components/extras/showNotification';
 import AuthContext from '../../contexts/authContext';
 import useDarkMode from '../../hooks/useDarkMode';
+import { SmmHubTabs } from '../../components/s88/SmmHubTabs';
 import {
 	apiRequest,
 	formatDateTime,
@@ -186,6 +187,7 @@ const CombosPage = () => {
 			</SubHeader>
 
 			<Page>
+				<SmmHubTabs />
 				{loading ? (
 					<div className='text-center py-5'>
 						<Spinner color='primary' size='3rem' />

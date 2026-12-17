@@ -16,6 +16,7 @@ import Icon from '../../components/icon/Icon';
 import Chart from '../../components/extras/Chart';
 import Spinner from '../../components/bootstrap/Spinner';
 import AuthContext from '../../contexts/authContext';
+import SiteConfigContext from '../../contexts/siteConfigContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import showNotification from '../../components/extras/showNotification';
 import {
@@ -55,6 +56,7 @@ interface IWalletSummary {
 
 const UserDashboardPage = () => {
 	const { currentUser, setCurrentUser } = useContext(AuthContext);
+	const { modules } = useContext(SiteConfigContext);
 	const { darkModeStatus } = useDarkMode();
 	const navigate = useNavigate();
 
@@ -139,13 +141,15 @@ const UserDashboardPage = () => {
 							? 'Đa Nguồn API: Live'
 							: 'Chế độ Demo (Thử nghiệm)'}
 					</span>
-					<Button
-						color='warning'
-						isLight
-						icon='AutoAwesome'
-						onClick={() => navigate('/combos')}>
-						Combo 1 chạm &amp; 0đ
-					</Button>
+					{modules.combos && (
+						<Button
+							color='warning'
+							isLight
+							icon='AutoAwesome'
+							onClick={() => navigate('/combos')}>
+							Combo 1 chạm &amp; 0đ
+						</Button>
+					)}
 					<Button
 						color='primary'
 						icon='AddShoppingCart'
@@ -172,6 +176,7 @@ const UserDashboardPage = () => {
 									color: 'primary' as const,
 									path: '/new-order',
 									tourKey: 's88-tile-order',
+									show: true,
 								},
 								{
 									title: 'Mua Tài Nguyên',
@@ -180,6 +185,7 @@ const UserDashboardPage = () => {
 									color: 'info' as const,
 									path: '/resources',
 									tourKey: 's88-tile-resources',
+									show: modules.resources,
 								},
 								{
 									title: 'Nạp tiền VietQR',
@@ -188,6 +194,7 @@ const UserDashboardPage = () => {
 									color: 'success' as const,
 									path: '/deposit',
 									tourKey: 's88-tile-deposit',
+									show: true,
 								},
 								{
 									title: 'Hỗ trợ & Bảo hành',
@@ -196,30 +203,36 @@ const UserDashboardPage = () => {
 									color: 'warning' as const,
 									path: '/tickets',
 									tourKey: 's88-tile-support',
+									show: true,
 								},
-							].map((q) => (
-								<div className='col-6 col-xl-3' key={q.path} data-tour={q.tourKey}>
-									<Card
-										stretch
-										className='mb-0 border-0 shadow-sm s88-quick-tile'
-										onClick={() => navigate(q.path)}>
-										<CardBody className='p-3 d-flex align-items-center gap-3'>
-											<div
-												className={`p-2 p-sm-3 rounded-3 bg-l10-${q.color} flex-shrink-0`}>
-												<Icon icon={q.icon} size='lg' color={q.color} />
-											</div>
-											<div className='min-w-0'>
-												<div className='fw-bold small text-truncate'>
-													{q.title}
+							]
+								.filter((q) => q.show)
+								.map((q) => (
+									<div
+										className='col-6 col-xl-3'
+										key={q.path}
+										data-tour={q.tourKey}>
+										<Card
+											stretch
+											className='mb-0 border-0 shadow-sm s88-quick-tile'
+											onClick={() => navigate(q.path)}>
+											<CardBody className='p-3 d-flex align-items-center gap-3'>
+												<div
+													className={`p-2 p-sm-3 rounded-3 bg-l10-${q.color} flex-shrink-0`}>
+													<Icon icon={q.icon} size='lg' color={q.color} />
 												</div>
-												<div className='small text-muted text-truncate d-none d-sm-block'>
-													{q.sub}
+												<div className='min-w-0'>
+													<div className='fw-bold small text-truncate'>
+														{q.title}
+													</div>
+													<div className='small text-muted text-truncate d-none d-sm-block'>
+														{q.sub}
+													</div>
 												</div>
-											</div>
-										</CardBody>
-									</Card>
-								</div>
-							))}
+											</CardBody>
+										</Card>
+									</div>
+								))}
 						</div>
 
 						{/* 7-Day Daily Check-in Streak Widget */}

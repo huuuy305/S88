@@ -5,6 +5,7 @@ import { useFullscreen } from 'react-use';
 import { ToastProvider } from 'react-toast-notifications';
 import { TourProvider } from '@reactour/tour';
 import ThemeContext from '../contexts/themeContext';
+import { SiteConfigProvider } from '../contexts/siteConfigContext';
 import Wrapper from '../layout/Wrapper/Wrapper';
 import Portal from '../layout/Portal/Portal';
 import { Toast, ToastContainer } from '../components/bootstrap/Toasts';
@@ -66,38 +67,40 @@ const App = () => {
 	});
 
 	return (
-		<ThemeProvider theme={theme}>
-			<ToastProvider components={{ ToastContainer, Toast }}>
-				<TourProvider
-					steps={steps}
-					styles={styles}
-					showNavigation={false}
-					showBadge={false}
-					showCloseButton={false}
-					onClickMask={({ setIsOpen }) => {
-						localStorage.setItem(TOUR_SEEN_KEY, '1');
-						setIsOpen(false);
-					}}>
-					<TourController />
-					<div
-						ref={ref}
-						className='app'
-						style={{
-							backgroundColor: fullScreenStatus ? 'var(--bs-body-bg)' : undefined,
-							zIndex: fullScreenStatus ? 1 : undefined,
-							overflow: fullScreenStatus ? 'scroll' : undefined,
+		<SiteConfigProvider>
+			<ThemeProvider theme={theme}>
+				<ToastProvider components={{ ToastContainer, Toast }}>
+					<TourProvider
+						steps={steps}
+						styles={styles}
+						showNavigation={false}
+						showBadge={false}
+						showCloseButton={false}
+						onClickMask={({ setIsOpen }) => {
+							localStorage.setItem(TOUR_SEEN_KEY, '1');
+							setIsOpen(false);
 						}}>
-						<AsideRoutes />
-						<Wrapper />
-					</div>
-					<MobileBottomNav />
-					<FloatingSupportWidget />
-					<Portal id='portal-notification'>
-						<ReactNotifications />
-					</Portal>
-				</TourProvider>
-			</ToastProvider>
-		</ThemeProvider>
+						<TourController />
+						<div
+							ref={ref}
+							className='app'
+							style={{
+								backgroundColor: fullScreenStatus ? 'var(--bs-body-bg)' : undefined,
+								zIndex: fullScreenStatus ? 1 : undefined,
+								overflow: fullScreenStatus ? 'scroll' : undefined,
+							}}>
+							<AsideRoutes />
+							<Wrapper />
+						</div>
+						<MobileBottomNav />
+						<FloatingSupportWidget />
+						<Portal id='portal-notification'>
+							<ReactNotifications />
+						</Portal>
+					</TourProvider>
+				</ToastProvider>
+			</ThemeProvider>
+		</SiteConfigProvider>
 	);
 };
 

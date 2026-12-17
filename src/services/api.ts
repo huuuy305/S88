@@ -470,6 +470,28 @@ export interface IFreeTrialAdminConfig {
 	note: string;
 }
 
+export interface ISiteModules {
+	resources: boolean;
+	combos: boolean;
+	vip: boolean;
+	tools: boolean;
+	updates: boolean;
+	checkin: boolean;
+	usdt: boolean;
+	show_demo_login: boolean;
+}
+
+export const DEFAULT_SITE_MODULES: ISiteModules = {
+	resources: true,
+	combos: true,
+	vip: true,
+	tools: true,
+	updates: true,
+	checkin: true,
+	usdt: true,
+	show_demo_login: true,
+};
+
 export const SEEDING_PRESETS: Record<string, { label: string; comments: string[] }> = {
 	livestream: {
 		label: 'Livestream chốt đơn',

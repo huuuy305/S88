@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageWrapper from '../../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../../layout/SubHeader/SubHeader';
@@ -15,7 +15,8 @@ import Icon from '../../../components/icon/Icon';
 import Input from '../../../components/bootstrap/forms/Input';
 import Spinner from '../../../components/bootstrap/Spinner';
 import showNotification from '../../../components/extras/showNotification';
-import { apiRequest, ITierInfo } from '../../../services/api';
+import SiteConfigContext from '../../../contexts/siteConfigContext';
+import { apiRequest, DEFAULT_SITE_MODULES, ISiteModules, ITierInfo } from '../../../services/api';
 
 interface ICmsSettings {
 	site_name: string;
@@ -32,11 +33,56 @@ interface ICmsSettings {
 	support_facebook: string;
 	support_hotline: string;
 	support_hours: string;
+	modules: ISiteModules;
 	tiers: ITierInfo[];
 }
 
+const MODULE_CONTROLS: { key: keyof ISiteModules; title: string; desc: string }[] = [
+	{
+		key: 'resources',
+		title: 'Kho Tài Nguyên Số (Via, Clone, Proxy, AI...)',
+		desc: 'Tắt nếu bạn chỉ muốn chạy web thuần dịch vụ SMM giống Baostar.',
+	},
+	{
+		key: 'combos',
+		title: 'Combo 1 Chạm & Quà Dùng Thử 0đ',
+		desc: 'Gói ghép nhiều dịch vụ chạy chung 1 link + quà tặng chạy thử miễn phí 0đ.',
+	},
+	{
+		key: 'vip',
+		title: 'Gói VIP Tự Động Theo Tháng',
+		desc: 'Bán gói Auto-Like / Auto-View định kỳ theo tháng cho Fanpage & Kênh.',
+	},
+	{
+		key: 'tools',
+		title: 'Tiện ích MMO, Affiliate, Thuê Web Con & API',
+		desc: 'Trang /tools gồm Hoa hồng giới thiệu, 2FA TOTP, Lọc định dạng, Thuê Web Con & API.',
+	},
+	{
+		key: 'updates',
+		title: 'Nhật ký Biến động & Sức khỏe Server',
+		desc: 'Hiển thị lịch sử giảm giá/bảo trì và bảng đo tỉ lệ ổn định từng Server.',
+	},
+	{
+		key: 'checkin',
+		title: 'Điểm danh hằng ngày (200đ / ngày)',
+		desc: 'Vòng lặp điểm danh tự động reset mỗi tuần trên trang Tổng quan.',
+	},
+	{
+		key: 'usdt',
+		title: 'Cổng nạp tiền USDT Crypto (TRC20 / BEP20)',
+		desc: 'Hiển thị thêm tab nạp USDT cạnh VietQR cho dân MMO & khách quốc tế.',
+	},
+	{
+		key: 'show_demo_login',
+		title: 'Nút "Đăng nhập nhanh Demo / Admin"',
+		desc: 'Bật khi đang thử nghiệm — hãy TẮT 1 chạm khi đưa web lên chạy thật!',
+	},
+];
+
 const AdminCmsPage = () => {
 	const navigate = useNavigate();
+	const { refreshSiteConfig } = useContext(SiteConfigContext);
 	const [cms, setCms] = useState<ICmsSettings | null>(null);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [saving, setSaving] = useState<boolean>(false);
@@ -44,7 +90,10 @@ const AdminCmsPage = () => {
 	const loadCms = useCallback(async () => {
 		try {
 			const res = await apiRequest<{ cms: ICmsSettings }>('/api/admin/cms');
-			setCms(res.cms);
+			setCms({
+				...res.cms,
+				modules: { ...DEFAULT_SITE_MODULES, ...(res.cms.modules || {}) },
+			});
 		} catch (err: any) {
 			showNotification('Lỗi tải cấu hình CMS', err.message, 'danger');
 		} finally {
@@ -58,6 +107,17 @@ const AdminCmsPage = () => {
 
 	const updateField = <K extends keyof ICmsSettings>(key: K, value: ICmsSettings[K]) => {
 		setCms((prev) => (prev ? { ...prev, [key]: value } : prev));
+	};
+
+	const toggleModule = (key: keyof ISiteModules, enabled: boolean) => {
+		setCms((prev) =>
+			prev
+				? {
+						...prev,
+						modules: { ...prev.modules, [key]: enabled },
+				  }
+				: prev,
+		);
 	};
 
 	const updateTier = (index: number, field: keyof ITierInfo, value: string | number) => {
@@ -79,7 +139,8 @@ const AdminCmsPage = () => {
 				method: 'PUT',
 				body: cms,
 			});
-			showNotification('Lưu nội dung Web thành công', res.message, 'success');
+			await refreshSiteConfig();
+			showNotification('Lưu nội dung & phân hệ thành công', res.message, 'success');
 		} catch (err: any) {
 			showNotification('Lỗi lưu CMS', err.message, 'danger');
 		} finally {
@@ -120,6 +181,53 @@ const AdminCmsPage = () => {
 					</div>
 				) : (
 					<form onSubmit={handleSave}>
+						{/* 0. Dynamic Module Control Center */}
+						<Card className='border-0 shadow-sm mb-4'>
+							<CardHeader borderSize={1}>
+								<CardLabel icon='Tune' iconColor='warning'>
+									<CardTitle>
+										0. Bật / Tắt Linh Động Các Phân Hệ Website (Module Control)
+									</CardTitle>
+									<CardSubTitle>
+										Tắt bất kỳ tính năng nào bạn chưa dùng để giao diện khách
+										hàng siêu tinh gọn — bật lại bất cứ lúc nào trong 1 giây!
+									</CardSubTitle>
+								</CardLabel>
+							</CardHeader>
+							<CardBody>
+								<div className='row g-3'>
+									{MODULE_CONTROLS.map((m) => (
+										<div className='col-md-6 col-xl-3' key={m.key}>
+											<div
+												className={`p-3 rounded-3 border h-100 ${
+													cms.modules[m.key]
+														? 'bg-l10-success border-success'
+														: 'bg-l10-light'
+												}`}>
+												<div className='form-check form-switch mb-1'>
+													<input
+														id={`mod-${m.key}`}
+														type='checkbox'
+														className='form-check-input'
+														checked={Boolean(cms.modules[m.key])}
+														onChange={(e) =>
+															toggleModule(m.key, e.target.checked)
+														}
+													/>
+													<label
+														htmlFor={`mod-${m.key}`}
+														className='form-check-label fw-bold small'>
+														{m.title}
+													</label>
+												</div>
+												<div className='small text-muted'>{m.desc}</div>
+											</div>
+										</div>
+									))}
+								</div>
+							</CardBody>
+						</Card>
+
 						<div className='row g-4 mb-4'>
 							{/* 1. Branding & Landing Page Hero */}
 							<div className='col-lg-7'>

@@ -8,58 +8,38 @@ export const dashboardPagesMenu = {
 	},
 	newOrder: {
 		id: 'newOrder',
-		text: 'Tạo đơn MXH',
+		text: 'Đặt dịch vụ MXH',
 		path: 'new-order',
 		icon: 'AddShoppingCart',
 		subMenu: null,
 	},
-	combos: {
-		id: 'combos',
-		text: 'Combo 1 chạm & 0đ',
-		path: 'combos',
-		icon: 'AutoAwesome',
+	resources: {
+		id: 'resources',
+		text: 'Kho Tài Nguyên Số',
+		path: 'resources',
+		icon: 'Storefront',
 		subMenu: null,
 	},
 	orders: {
 		id: 'orders',
-		text: 'Lịch sử đơn MXH',
+		text: 'Lịch sử đơn hàng',
 		path: 'orders',
 		icon: 'ReceiptLong',
 		subMenu: null,
 	},
-	vip: {
-		id: 'vip',
-		text: 'Gói VIP Tự động',
-		path: 'vip',
-		icon: 'WorkspacePremium',
-		subMenu: null,
-	},
 	/* =========================================================================
-	 * [TẠM ẨN - TÍNH NĂNG MỞ RỘNG SMM]
-	 * Mở comment các mục bên dưới (và route tương ứng trong src/routes/contentRoutes.tsx)
-	 * khi muốn hiển thị lại trên thanh điều hướng khách hàng:
-	 *
-	 * massOrder: {
-	 * 	id: 'massOrder',
-	 * 	text: 'Đặt nhiều đơn',
-	 * 	path: 'mass-order',
-	 * 	icon: 'PlaylistAdd',
-	 * 	subMenu: null,
-	 * },
-	 * services: {
-	 * 	id: 'services',
-	 * 	text: 'Bảng giá dịch vụ',
-	 * 	path: 'services',
-	 * 	icon: 'ListAlt',
-	 * 	subMenu: null,
-	 * },
+	 * [TINH GỌN SIDEBAR]
+	 * - Combo 1 chạm & 0đ (/combos) và Gói VIP Tự động (/vip) đã gộp thành Tab
+	 *   chuyển 1 chạm ngay trong trang Đặt dịch vụ MXH (/new-order).
+	 * - Tài nguyên đã mua (/my-resources) đã gộp thành Tab ngay trong Lịch sử (/orders).
+	 * - Các trang mở rộng khác (mass-order, services) vẫn giữ nguyên code sẵn sàng bật lại.
 	 * ========================================================================= */
 };
 
 export const resourcesStoreMenu = {
 	resources: {
 		id: 'resources',
-		text: 'Mua Tài Nguyên Số',
+		text: 'Kho Tài Nguyên Số',
 		path: 'resources',
 		icon: 'Storefront',
 		subMenu: null,
@@ -76,51 +56,29 @@ export const resourcesStoreMenu = {
 export const financeAndSupportMenu = {
 	deposit: {
 		id: 'deposit',
-		text: 'Nạp tiền VietQR',
+		text: 'Nạp tiền & Ví',
 		path: 'deposit',
 		icon: 'AccountBalanceWallet',
 		subMenu: null,
 	},
 	tools: {
 		id: 'tools',
-		text: 'Tiện ích, Web Con & API',
+		text: 'Tiện ích & Đại lý',
 		path: 'tools',
 		icon: 'CardGiftcard',
 		subMenu: null,
 	},
-	serviceUpdates: {
-		id: 'serviceUpdates',
-		text: 'Nhật ký & Sức khỏe SV',
-		path: 'updates',
-		icon: 'Timeline',
-		subMenu: null,
-	},
 	tickets: {
 		id: 'tickets',
-		text: 'Hỗ trợ & Bảo hành',
+		text: 'Hỗ trợ & Trạng thái',
 		path: 'tickets',
 		icon: 'SupportAgent',
 		subMenu: null,
 	},
 	/* =========================================================================
-	 * [TẠM ẨN - MỞ COMMENT KHI CẦN HIỂN THỊ TRÊN MENU]
-	 * - apiDocs: Tài liệu API V2 cho đại lý web con (backend /api/v2 vẫn chạy sẵn)
-	 * - profile: Hồ sơ tài khoản & cấp bậc (đã có sẵn khi bấm vào Avatar ở góc dưới Sidebar)
-	 *
-	 * apiDocs: {
-	 * 	id: 'apiDocs',
-	 * 	text: 'Tài liệu API V2',
-	 * 	path: 'api-docs',
-	 * 	icon: 'Code',
-	 * 	subMenu: null,
-	 * },
-	 * profile: {
-	 * 	id: 'profile',
-	 * 	text: 'Tài khoản & Cấp bậc',
-	 * 	path: 'profile',
-	 * 	icon: 'ManageAccounts',
-	 * 	subMenu: null,
-	 * },
+	 * [TINH GỌN SIDEBAR]
+	 * - Nhật ký & Sức khỏe Server (/updates) mở nhanh ngay từ thanh Hỗ trợ & Đặt đơn.
+	 * - Hồ sơ tài khoản (/profile) bấm trực tiếp vào Avatar góc dưới Sidebar.
 	 * ========================================================================= */
 };
 

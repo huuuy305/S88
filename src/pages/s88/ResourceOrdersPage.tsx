@@ -15,6 +15,7 @@ import Modal, {
 } from '../../components/bootstrap/Modal';
 import Input from '../../components/bootstrap/forms/Input';
 import showNotification from '../../components/extras/showNotification';
+import { OrderHistoryHubTabs } from '../../components/s88/SmmHubTabs';
 import {
 	apiRequest,
 	copyTextToClipboard,
@@ -141,6 +142,7 @@ const ResourceOrdersPage = () => {
 			</SubHeader>
 
 			<Page>
+				<OrderHistoryHubTabs />
 				{/* Cross-Sell SMM Banner */}
 				<div className='p-3 px-4 rounded-3 bg-l10-primary border border-primary mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3'>
 					<div className='d-flex align-items-center gap-3'>

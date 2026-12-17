@@ -14,6 +14,7 @@ import Button from '../../components/bootstrap/Button';
 import Icon from '../../components/icon/Icon';
 import Spinner from '../../components/bootstrap/Spinner';
 import showNotification from '../../components/extras/showNotification';
+import { SmmHubTabs } from '../../components/s88/SmmHubTabs';
 import {
 	apiRequest,
 	formatDateTime,
@@ -111,6 +112,7 @@ const ServiceUpdatesPage = () => {
 			</SubHeader>
 
 			<Page>
+				<SmmHubTabs />
 				<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4'>
 					<div className='d-flex gap-2 flex-wrap'>
 						<Button

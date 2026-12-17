@@ -11,6 +11,7 @@ import Button from '../../../components/bootstrap/Button';
 import Logo from '../../../components/Logo';
 import useDarkMode from '../../../hooks/useDarkMode';
 import AuthContext from '../../../contexts/authContext';
+import SiteConfigContext from '../../../contexts/siteConfigContext';
 import Spinner from '../../../components/bootstrap/Spinner';
 import Icon from '../../../components/icon/Icon';
 import showNotification from '../../../components/extras/showNotification';
@@ -21,6 +22,7 @@ interface ILoginProps {
 
 const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	const { login, register, isAuthenticated, isAdmin } = useContext(AuthContext);
+	const { modules } = useContext(SiteConfigContext);
 	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
@@ -385,42 +387,50 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 									</form>
 								)}
 
-								<hr className='my-4' />
+								{modules.show_demo_login && (
+									<>
+										<hr className='my-4' />
 
-								<div
-									className={classNames('p-3 rounded-3', {
-										'bg-l10-primary': !darkModeStatus,
-										'bg-lo10-primary': darkModeStatus,
-									})}>
-									<div className='small fw-bold text-primary mb-2 d-flex align-items-center'>
-										<Icon icon='Bolt' size='sm' className='me-1' />
-										Đăng nhập nhanh tài khoản trải nghiệm:
-									</div>
-									<div className='row g-2'>
-										<div className='col-6'>
-											<Button
-												color='primary'
-												isOutline
-												size='sm'
-												className='w-100'
-												isDisable={isLoading}
-												onClick={() => quickLogin('demo', 'demo123')}>
-												Khách Demo (demo)
-											</Button>
+										<div
+											className={classNames('p-3 rounded-3', {
+												'bg-l10-primary': !darkModeStatus,
+												'bg-lo10-primary': darkModeStatus,
+											})}>
+											<div className='small fw-bold text-primary mb-2 d-flex align-items-center'>
+												<Icon icon='Bolt' size='sm' className='me-1' />
+												Đăng nhập nhanh tài khoản trải nghiệm:
+											</div>
+											<div className='row g-2'>
+												<div className='col-6'>
+													<Button
+														color='primary'
+														isOutline
+														size='sm'
+														className='w-100'
+														isDisable={isLoading}
+														onClick={() =>
+															quickLogin('demo', 'demo123')
+														}>
+														Khách Demo (demo)
+													</Button>
+												</div>
+												<div className='col-6'>
+													<Button
+														color='warning'
+														isOutline
+														size='sm'
+														className='w-100'
+														isDisable={isLoading}
+														onClick={() =>
+															quickLogin('admin', 'admin123')
+														}>
+														Quản trị (admin)
+													</Button>
+												</div>
+											</div>
 										</div>
-										<div className='col-6'>
-											<Button
-												color='warning'
-												isOutline
-												size='sm'
-												className='w-100'
-												isDisable={isLoading}
-												onClick={() => quickLogin('admin', 'admin123')}>
-												Quản trị (admin)
-											</Button>
-										</div>
-									</div>
-								</div>
+									</>
+								)}
 							</CardBody>
 						</Card>
 					</div>

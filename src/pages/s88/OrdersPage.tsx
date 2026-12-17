@@ -9,6 +9,7 @@ import Icon from '../../components/icon/Icon';
 import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import showNotification from '../../components/extras/showNotification';
+import { OrderHistoryHubTabs } from '../../components/s88/SmmHubTabs';
 import {
 	apiRequest,
 	copyTextToClipboard,
@@ -148,6 +149,7 @@ const OrdersPage = () => {
 			</SubHeader>
 
 			<Page>
+				<OrderHistoryHubTabs />
 				<Card className='border-0 shadow-sm'>
 					<CardHeader borderSize={1}>
 						<CardLabel icon='FilterList' iconColor='primary'>

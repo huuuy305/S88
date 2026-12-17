@@ -1547,6 +1547,12 @@ function migrateCombosAndTrial() {
 		free_trial_title: 'Quà Tặng Dùng Thử Miễn Phí 0đ — Kiểm Chứng Tốc Độ Thật',
 		free_trial_note:
 			'Mỗi tài khoản mới nhận ngay 1 lượt chạy miễn phí 0đ để kiểm chứng tốc độ lên thật trước khi nạp tiền!',
+		module_resources: '1',
+		module_combos: '1',
+		module_vip: '1',
+		module_tools: '1',
+		module_updates: '1',
+		show_demo_login: '1',
 	};
 	Object.entries(trialDefaults).forEach(([k, v]) => {
 		const existing = get('SELECT key FROM settings WHERE key = ?', [k]);

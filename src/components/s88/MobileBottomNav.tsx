@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import classNames from 'classnames';
 import Icon from '../icon/Icon';
 import AuthContext from '../../contexts/authContext';
+import SiteConfigContext from '../../contexts/siteConfigContext';
 import { TIcons } from '../../type/icons-type';
 
 interface IMobileNavItem {
@@ -21,7 +22,10 @@ const CUSTOMER_MOBILE_TABS: IMobileNavItem[] = [
 
 const MobileBottomNav = () => {
 	const { isAuthenticated } = useContext(AuthContext);
+	const { modules } = useContext(SiteConfigContext);
 	const location = useLocation();
+
+	const tabs = CUSTOMER_MOBILE_TABS.filter((t) => t.path !== '/resources' || modules.resources);
 
 	const shouldShow =
 		isAuthenticated &&
@@ -43,9 +47,11 @@ const MobileBottomNav = () => {
 
 	return (
 		<nav className='s88-mobile-bottom-nav d-md-none' aria-label='Điều hướng nhanh di động'>
-			{CUSTOMER_MOBILE_TABS.map((tab) => {
+			{tabs.map((tab) => {
 				const isActive =
 					location.pathname === tab.path ||
+					(tab.path === '/new-order' &&
+						(location.pathname === '/combos' || location.pathname === '/vip')) ||
 					(tab.path === '/orders' && location.pathname === '/my-resources');
 				return (
 					<Link

@@ -192,6 +192,16 @@ router.get('/cms', (_req, res) => {
 			support_facebook: s.support_facebook || '',
 			support_hotline: s.support_hotline || '0988 888 888',
 			support_hours: s.support_hours || '08:00 - 24:00 hằng ngày (kể cả T7, CN)',
+			modules: {
+				resources: s.module_resources !== '0',
+				combos: s.module_combos !== '0',
+				vip: s.module_vip !== '0',
+				tools: s.module_tools !== '0',
+				updates: s.module_updates !== '0',
+				checkin: s.checkin_enabled === '1',
+				usdt: s.usdt_enabled === '1',
+				show_demo_login: s.show_demo_login !== '0',
+			},
 			tiers: Object.values(getTierConfigMap()),
 		},
 	});
@@ -230,6 +240,24 @@ router.put('/cms', (req, res) => {
 				color: String(t.color || 'primary'),
 			}));
 			setSetting('tiers_json', JSON.stringify(sanitizedTiers), { skipSave: true });
+		}
+		if (req.body.modules && typeof req.body.modules === 'object') {
+			const m = req.body.modules;
+			const flagMap = {
+				resources: 'module_resources',
+				combos: 'module_combos',
+				vip: 'module_vip',
+				tools: 'module_tools',
+				updates: 'module_updates',
+				checkin: 'checkin_enabled',
+				usdt: 'usdt_enabled',
+				show_demo_login: 'show_demo_login',
+			};
+			Object.entries(flagMap).forEach(([prop, dbKey]) => {
+				if (m[prop] !== undefined) {
+					setSetting(dbKey, m[prop] ? '1' : '0', { skipSave: true });
+				}
+			});
 		}
 	});
 

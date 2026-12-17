@@ -1,11 +1,12 @@
-import React, { useContext } from 'react';
+import React, { useContext, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Brand from '../../../layout/Brand/Brand';
 import Navigation, { NavigationLine, NavigationTitle } from '../../../layout/Navigation/Navigation';
 import User from '../../../layout/User/User';
-import { dashboardPagesMenu, financeAndSupportMenu, resourcesStoreMenu } from '../../../menu';
+import { dashboardPagesMenu, financeAndSupportMenu } from '../../../menu';
 import ThemeContext from '../../../contexts/themeContext';
 import AuthContext from '../../../contexts/authContext';
+import SiteConfigContext from '../../../contexts/siteConfigContext';
 import Aside, { AsideBody, AsideFoot, AsideHead } from '../../../layout/Aside/Aside';
 import Icon from '../../../components/icon/Icon';
 import { formatVnd } from '../../../services/api';
@@ -13,7 +14,31 @@ import { formatVnd } from '../../../services/api';
 const DefaultAside = () => {
 	const { asideStatus, setAsideStatus } = useContext(ThemeContext);
 	const { currentUser, isAdmin } = useContext(AuthContext);
+	const { modules } = useContext(SiteConfigContext);
 	const navigate = useNavigate();
+
+	const coreNavMenu = useMemo(() => {
+		const m: Record<string, any> = {
+			dashboard: dashboardPagesMenu.dashboard,
+			newOrder: dashboardPagesMenu.newOrder,
+		};
+		if (modules.resources) {
+			m.resources = dashboardPagesMenu.resources;
+		}
+		m.orders = dashboardPagesMenu.orders;
+		return m;
+	}, [modules.resources]);
+
+	const financeNavMenu = useMemo(() => {
+		const m: Record<string, any> = {
+			deposit: financeAndSupportMenu.deposit,
+		};
+		if (modules.tools) {
+			m.tools = financeAndSupportMenu.tools;
+		}
+		m.tickets = financeAndSupportMenu.tickets;
+		return m;
+	}, [modules.tools]);
 
 	return (
 		<Aside>
@@ -53,26 +78,18 @@ const DefaultAside = () => {
 
 				<nav aria-label='aside-services'>
 					<ul className='navigation'>
-						<NavigationTitle>Dịch vụ MXH (SMM)</NavigationTitle>
+						<NavigationTitle>Dịch vụ &amp; Mua sắm</NavigationTitle>
 					</ul>
 				</nav>
-				<Navigation menu={dashboardPagesMenu} id='aside-dashboard' />
-				<NavigationLine />
-
-				<nav aria-label='aside-resources'>
-					<ul className='navigation'>
-						<NavigationTitle>Kho Tài Nguyên Số</NavigationTitle>
-					</ul>
-				</nav>
-				<Navigation menu={resourcesStoreMenu} id='aside-resources-store' />
+				<Navigation menu={coreNavMenu} id='aside-dashboard' />
 				<NavigationLine />
 
 				<nav aria-label='aside-wallet'>
 					<ul className='navigation'>
-						<NavigationTitle>Ví tiền & Hỗ trợ</NavigationTitle>
+						<NavigationTitle>Ví tiền &amp; Hỗ trợ</NavigationTitle>
 					</ul>
 				</nav>
-				<Navigation menu={financeAndSupportMenu} id='aside-finance' />
+				<Navigation menu={financeNavMenu} id='aside-finance' />
 
 				{isAdmin && (
 					<>
