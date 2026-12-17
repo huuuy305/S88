@@ -106,10 +106,55 @@ function notifySystemAlert(title, detail) {
 	fireSafe('telegram_notify_error', text);
 }
 
+function notifyFundingNeeded({
+	orderId,
+	username,
+	serviceName,
+	quantity,
+	charge,
+	providerCost,
+	providerName,
+	providerUrl,
+	pendingCountForProvider = 1,
+	totalRequiredCost = 0,
+	errorMessage = '',
+}) {
+	const siteBase = String(providerUrl || '').replace(/\/api\/v\d+\/?$/i, '');
+	const text = [
+		`💰🚨 <b>CẦN NẠP VỐN NGUỒN API — ĐƠN #${orderId} ĐANG CHỜ!</b>`,
+		`• Web nguồn thiếu tiền: <b>${escapeHtml(providerName)}</b>`,
+		siteBase ? `• Trang nạp tiền: ${escapeHtml(siteBase)}` : '',
+		`• Khách đặt: <b>@${escapeHtml(username)}</b> — ${escapeHtml(serviceName)} (SL: ${Number(
+			quantity || 0,
+		).toLocaleString('vi-VN')})`,
+		`• Khách đã trả bạn: <b>${fmtVnd(charge)}</b> • Vốn đơn này: <b>~${fmtVnd(providerCost)}</b>`,
+		`• Tổng đang chờ tại nguồn này: <b>${pendingCountForProvider} đơn (~${fmtVnd(
+			totalRequiredCost || providerCost,
+		)} vốn)</b>`,
+		errorMessage ? `• Báo lỗi từ nguồn: <code>${escapeHtml(errorMessage.slice(0, 140))}</code>` : '',
+		`👉 <i>Khách vẫn thấy đơn bình thường (Pending). Bạn chỉ cần vào nạp tiền cho nguồn này, S88 sẽ <b>TỰ ĐỘNG đẩy chạy tiếp</b> ngay sau khi thấy đủ số dư!</i>`,
+	]
+		.filter(Boolean)
+		.join('\n');
+	fireSafe('telegram_notify_error', text);
+}
+
+function notifyFundingResumed({ providerName, dispatchedCount, remainingCount = 0 }) {
+	const text = [
+		`✅🚀 <b>ĐÃ TỰ ĐỘNG ĐẨY CHẠY TIẾP ĐƠN CHỜ NẠP VỐN!</b>`,
+		`• Web nguồn: <b>${escapeHtml(providerName)}</b>`,
+		`• Đã đẩy chạy thành công: <b>${dispatchedCount} đơn</b>`,
+		remainingCount > 0 ? `• Còn chờ nạp thêm: <b>${remainingCount} đơn</b>` : '• Hàng đợi nguồn này đã trống 100%!',
+	].join('\n');
+	fireSafe('telegram_notify_order', text);
+}
+
 module.exports = {
 	sendTelegramMessage,
 	notifyDeposit,
 	notifyNewOrder,
 	notifyTicket,
 	notifySystemAlert,
+	notifyFundingNeeded,
+	notifyFundingResumed,
 };

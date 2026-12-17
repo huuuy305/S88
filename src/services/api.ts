@@ -123,6 +123,7 @@ export interface IAutomationStatus {
 	run_count: number;
 	live_active_orders: number;
 	all_active_orders: number;
+	awaiting_funding_orders?: number;
 }
 
 export interface IWatchdogStatus {
@@ -131,6 +132,7 @@ export interface IWatchdogStatus {
 	fail_threshold: number;
 	slow_ms: number;
 	auto_recover: boolean;
+	funding_queue_enabled?: boolean;
 	order_breaker_threshold: number;
 	min_balance_vnd: number;
 	is_running: boolean;
@@ -178,9 +180,28 @@ export interface ISmmOrder {
 	drip_runs?: number;
 	drip_interval?: number;
 	failover_used?: number;
+	awaiting_funding?: number | boolean;
+	funding_error?: string;
+	dispatch_attempts?: number;
 	mode: 'demo' | 'live';
 	created_at: string;
 	updated_at: string;
+}
+
+export interface IAwaitingFundingGroup {
+	provider_id: number;
+	provider_name: string;
+	api_url: string;
+	site_url: string;
+	currency: string;
+	exchange_rate: number;
+	last_balance: number;
+	last_balance_currency: string;
+	mode: string;
+	order_count: number;
+	total_charge: number;
+	total_cost: number;
+	oldest_created_at: string;
 }
 
 export interface IDeposit {

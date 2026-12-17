@@ -39,6 +39,7 @@ function getWatchdogConfig() {
 	const recoverRaw = getSetting('watchdog_auto_recover', '1');
 	const breakerRaw = Number(getSetting('watchdog_order_breaker_threshold', '2'));
 	const minBalRaw = Number(getSetting('watchdog_min_balance_vnd', '50000'));
+	const fundingQueueRaw = getSetting('funding_queue_enabled', '1');
 
 	return {
 		enabled: enabledRaw === '1' || enabledRaw === 'true',
@@ -48,6 +49,7 @@ function getWatchdogConfig() {
 		autoRecover: recoverRaw === '1' || recoverRaw === 'true',
 		orderBreakerThreshold: Number.isFinite(breakerRaw) ? Math.max(1, Math.min(5, Math.round(breakerRaw))) : 2,
 		minBalanceVnd: Number.isFinite(minBalRaw) ? Math.max(0, Math.round(minBalRaw)) : 50000,
+		fundingQueueEnabled: fundingQueueRaw === '1' || fundingQueueRaw === 'true',
 	};
 }
 
@@ -592,6 +594,9 @@ function updateWatchdogConfig(patch = {}) {
 			const v = Math.max(0, Math.round(Number(patch.min_balance_vnd) || 0));
 			setSetting('watchdog_min_balance_vnd', String(v), { skipSave: true });
 		}
+		if (patch.funding_queue_enabled !== undefined) {
+			setSetting('funding_queue_enabled', patch.funding_queue_enabled ? '1' : '0', { skipSave: true });
+		}
 	});
 	startWatchdog();
 	return getWatchdogStatus();
@@ -618,6 +623,7 @@ function getWatchdogStatus() {
 		fail_threshold: cfg.failThreshold,
 		slow_ms: cfg.slowMs,
 		auto_recover: cfg.autoRecover,
+		funding_queue_enabled: cfg.fundingQueueEnabled,
 		order_breaker_threshold: cfg.orderBreakerThreshold,
 		min_balance_vnd: cfg.minBalanceVnd,
 		is_running: state.isRunning,

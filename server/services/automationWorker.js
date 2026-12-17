@@ -1,5 +1,5 @@
 const { all, getSetting, setSetting } = require('../db');
-const { syncOrders } = require('./orderService');
+const { syncOrders, processAwaitingFundingQueue } = require('./orderService');
 
 /**
  * Lightweight, zero-dependency Background Automation Worker.
@@ -32,10 +32,15 @@ async function runSyncCycle({ includeDemo = false } = {}) {
 	state.isRunning = true;
 	state.lastError = '';
 	try {
+		// 1. Auto-resume any orders awaiting upstream funding as soon as provider balance is topped up
+		const fundingRes = await processAwaitingFundingQueue({ forceDispatch: false });
+
+		// 2. Sync status of active orders across external providers
 		const modeClause = includeDemo ? '' : "AND mode = 'live'";
 		const activeOrders = all(
 			`SELECT * FROM orders
-			 WHERE status NOT IN ('Completed', 'Canceled', 'Partial') ${modeClause}
+			 WHERE status NOT IN ('Completed', 'Canceled', 'Partial')
+			   AND COALESCE(awaiting_funding, 0) = 0 ${modeClause}
 			 ORDER BY id DESC LIMIT 200`,
 		);
 
@@ -45,9 +50,14 @@ async function runSyncCycle({ includeDemo = false } = {}) {
 			updatedCount = updated.length;
 		}
 		state.lastRunAt = new Date().toISOString();
-		state.lastSyncedCount = updatedCount;
+		state.lastSyncedCount = updatedCount + Number(fundingRes.dispatched || 0);
 		state.runCount += 1;
-		return { skipped: false, checked: activeOrders.length, updatedCount };
+		return {
+			skipped: false,
+			checked: activeOrders.length,
+			updatedCount,
+			fundingDispatched: Number(fundingRes.dispatched || 0),
+		};
 	} catch (err) {
 		state.lastError = err.message || 'Auto-sync error';
 		return { skipped: false, error: state.lastError };
@@ -98,6 +108,9 @@ function getWorkerStatus() {
 	const allActiveOrders = all(
 		`SELECT COUNT(*) AS count FROM orders WHERE status NOT IN ('Completed', 'Canceled', 'Partial')`,
 	)[0]?.count || 0;
+	const awaitingFundingOrders = all(
+		`SELECT COUNT(*) AS count FROM orders WHERE awaiting_funding = 1 AND status = 'Pending'`,
+	)[0]?.count || 0;
 
 	return {
 		enabled: cfg.enabled,
@@ -109,6 +122,7 @@ function getWorkerStatus() {
 		run_count: state.runCount,
 		live_active_orders: Number(liveActiveOrders),
 		all_active_orders: Number(allActiveOrders),
+		awaiting_funding_orders: Number(awaitingFundingOrders),
 	};
 }
 

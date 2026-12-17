@@ -1,15 +1,60 @@
-const { get, all, run, execTransaction } = require('../db');
+const { get, all, run, execTransaction, getSetting } = require('../db');
 const {
 	getEffectiveRate,
 	computeOrderCharge,
 	computeProviderCost,
 	computePartialRefund,
+	toVndCost,
 } = require('./pricingEngine');
 const { applyWalletDelta } = require('./walletService');
 const { validateOrderVoucher, recordOrderVoucherUsage } = require('./voucherService');
 const telegramService = require('./telegramService');
 const baostarClient = require('./baostarClient');
 const providerWatchdog = require('./providerWatchdog');
+
+const INSUFFICIENT_FUNDS_REGEX =
+	/not enough funds|insufficient.*balance|insufficient.*funds|no balance|low balance|không đủ tiền|không đủ số dư|hết tiền|hết số dư/i;
+
+function isInsufficientFundsError(message = '') {
+	return INSUFFICIENT_FUNDS_REGEX.test(String(message || ''));
+}
+
+function getAwaitingFundingSummary() {
+	return all(
+		`SELECT
+			o.provider_id,
+			COALESCE(p.name, o.provider_name, 'Nguồn API') AS provider_name,
+			COALESCE(p.api_url, '') AS api_url,
+			COALESCE(p.currency, 'VND') AS currency,
+			COALESCE(p.exchange_rate, 25800) AS exchange_rate,
+			COALESCE(p.last_balance, 0) AS last_balance,
+			COALESCE(p.last_balance_currency, p.currency, 'VND') AS last_balance_currency,
+			COALESCE(p.mode, 'demo') AS mode,
+			COUNT(o.id) AS order_count,
+			SUM(o.charge) AS total_charge,
+			SUM(o.provider_cost) AS total_cost,
+			MIN(o.created_at) AS oldest_created_at
+		 FROM orders o
+		 LEFT JOIN api_providers p ON p.id = o.provider_id
+		 WHERE o.awaiting_funding = 1 AND o.status = 'Pending'
+		 GROUP BY o.provider_id
+		 ORDER BY order_count DESC, o.provider_id ASC`,
+	).map((r) => ({
+		provider_id: Number(r.provider_id || 1),
+		provider_name: r.provider_name,
+		api_url: r.api_url,
+		site_url: String(r.api_url || '').replace(/\/api\/v\d+\/?$/i, ''),
+		currency: r.currency,
+		exchange_rate: Number(r.exchange_rate || 25800),
+		last_balance: Number(r.last_balance || 0),
+		last_balance_currency: r.last_balance_currency,
+		mode: r.mode,
+		order_count: Number(r.order_count || 0),
+		total_charge: Math.round(Number(r.total_charge || 0)),
+		total_cost: Math.round(Number(r.total_cost || 0)),
+		oldest_created_at: r.oldest_created_at,
+	}));
+}
 
 function resolveProviderForService(providerId) {
 	if (providerId) {
@@ -273,6 +318,47 @@ async function placeOrder({
 			}
 
 			if (!failoverSucceeded) {
+				const fundingQueueEnabled = getSetting('funding_queue_enabled', '1') === '1';
+				if (fundingQueueEnabled && isInsufficientFundsError(primaryErr.message)) {
+					// Zero-Loss Upstream Funding Queue:
+					// Hold order safely as Pending (customer sees smooth checkout!),
+					// alert Admin privately with exact provider & capital needed,
+					// and automatically resume once Admin tops up the provider wallet!
+					const cleanErr = String(primaryErr.message || 'Nguồn API không đủ số dư').slice(0, 220);
+					run(
+						`UPDATE orders
+						 SET status = 'Pending', awaiting_funding = 1, funding_error = ?,
+						     dispatch_attempts = dispatch_attempts + 1, updated_at = datetime('now')
+						 WHERE id = ?`,
+						[cleanErr, createdOrderId],
+					);
+					run(
+						`UPDATE api_providers
+						 SET last_health_error = ?, updated_at = datetime('now')
+						 WHERE id = ?`,
+						[`Thiếu vốn chạy đơn #${createdOrderId}: ${cleanErr}`, provider.id],
+					);
+					const provAgg = get(
+						`SELECT COUNT(*) AS cnt, COALESCE(SUM(provider_cost), 0) AS total_cost
+						 FROM orders WHERE provider_id = ? AND awaiting_funding = 1 AND status = 'Pending'`,
+						[provider.id],
+					);
+					telegramService.notifyFundingNeeded({
+						orderId: createdOrderId,
+						username: user.username,
+						serviceName: service.name,
+						quantity: totalQty,
+						charge,
+						providerCost,
+						providerName: provider.name,
+						providerUrl: provider.api_url,
+						pendingCountForProvider: Number(provAgg?.cnt || 1),
+						totalRequiredCost: Math.round(Number(provAgg?.total_cost || providerCost)),
+						errorMessage: cleanErr,
+					});
+					return get('SELECT * FROM orders WHERE id = ?', [createdOrderId]);
+				}
+
 				// Automatically refund user via unified ledger when no provider accepted the order
 				execTransaction(() => {
 					run(
@@ -339,6 +425,7 @@ async function syncOrders(ordersList) {
 	const demoOrders = [];
 
 	ordersList.forEach((o) => {
+		if (Number(o.awaiting_funding) === 1) return;
 		if (o.mode === 'live' && o.provider_order_id) {
 			const pid = Number(o.provider_id || 1);
 			if (!liveByProvider[pid]) liveByProvider[pid] = [];
@@ -497,9 +584,315 @@ async function requestOrderRefill(order) {
 	return { refill: demoRefillId, status: 'Completed' };
 }
 
+/**
+ * Retry dispatching a single held order (awaiting_funding = 1),
+ * optionally redirecting it to another provider / remote service ID.
+ */
+async function retryAwaitingOrder(orderId, { overrideProviderId = null, overrideRemoteServiceId = '' } = {}) {
+	const order = get('SELECT * FROM orders WHERE id = ?', [Number(orderId)]);
+	if (!order) {
+		throw Object.assign(new Error('Không tìm thấy đơn hàng.'), { status: 404 });
+	}
+	if (['Completed', 'Canceled', 'Partial'].includes(order.status)) {
+		throw Object.assign(new Error('Đơn hàng đã kết thúc, không thể đẩy chạy lại.'), { status: 400 });
+	}
+
+	const service = get('SELECT * FROM services WHERE id = ?', [Number(order.service_id)]);
+	const targetProviderId = overrideProviderId ? Number(overrideProviderId) : Number(order.provider_id || 1);
+	const provider = resolveProviderForService(targetProviderId);
+	if (!provider) {
+		throw Object.assign(new Error('Không tìm thấy nguồn API để đẩy đơn.'), { status: 404 });
+	}
+
+	const remoteServiceId =
+		String(overrideRemoteServiceId || '').trim() ||
+		(service && Number(service.provider_id) === provider.id
+			? String(service.remote_service_id || service.provider_service_id)
+			: service && Number(service.backup_provider_id) === provider.id && service.backup_remote_service_id
+			? String(service.backup_remote_service_id)
+			: String(order.provider_service_id));
+
+	const isLive = Boolean(provider.is_active && provider.mode === 'live' && provider.api_key);
+	const useDrip = Number(order.drip_runs || 0) > 1 && Number(order.drip_interval || 0) > 0;
+	const perRunQty = useDrip ? Math.max(1, Math.round(Number(order.quantity) / Number(order.drip_runs))) : Number(order.quantity);
+
+	if (isLive) {
+		try {
+			const providerRes = await baostarClient.createOrder(provider.api_url, provider.api_key, {
+				service: remoteServiceId,
+				link: order.link,
+				quantity: perRunQty,
+				comments: order.comments || '',
+				runs: useDrip ? Number(order.drip_runs) : undefined,
+				interval: useDrip ? Number(order.drip_interval) : undefined,
+			});
+			const providerOrderId = String(providerRes.order || '');
+			run(
+				`UPDATE orders
+				 SET provider_id = ?, provider_name = ?, provider_order_id = ?, mode = 'live',
+				     awaiting_funding = 0, funding_error = '', status = 'Processing',
+				     dispatch_attempts = dispatch_attempts + 1, updated_at = datetime('now')
+				 WHERE id = ?`,
+				[provider.id, provider.name, providerOrderId, order.id],
+			);
+			run(
+				`UPDATE api_providers SET last_health_error = '', updated_at = datetime('now') WHERE id = ?`,
+				[provider.id],
+			);
+			return {
+				ok: true,
+				mode: 'live',
+				order: get('SELECT * FROM orders WHERE id = ?', [order.id]),
+				message: `Đã đẩy đơn #${order.id} sang "${provider.name}" thành công (Mã nguồn: #${providerOrderId})!`,
+			};
+		} catch (err) {
+			const errMsg = String(err.message || 'Lỗi đẩy đơn lại').slice(0, 220);
+			run(
+				`UPDATE orders
+				 SET funding_error = ?, dispatch_attempts = dispatch_attempts + 1, updated_at = datetime('now')
+				 WHERE id = ?`,
+				[errMsg, order.id],
+			);
+			return {
+				ok: false,
+				insufficientFunds: isInsufficientFundsError(errMsg),
+				error: errMsg,
+				order: get('SELECT * FROM orders WHERE id = ?', [order.id]),
+			};
+		}
+	}
+
+	// Demo provider dispatch (lets Admin verify resume flow immediately before plugging live keys)
+	const fakeProviderId = `P${provider.id}-DEMO-${100000 + order.id}`;
+	const fakeStartCount = Math.floor(50 + Math.random() * 450);
+	run(
+		`UPDATE orders
+		 SET provider_id = ?, provider_name = ?, provider_order_id = ?, mode = 'demo',
+		     start_count = ?, awaiting_funding = 0, funding_error = '', status = 'In progress',
+		     dispatch_attempts = dispatch_attempts + 1, updated_at = datetime('now')
+		 WHERE id = ?`,
+		[provider.id, provider.name, fakeProviderId, fakeStartCount, order.id],
+	);
+	run(
+		`UPDATE api_providers SET last_health_error = '', updated_at = datetime('now') WHERE id = ?`,
+		[provider.id],
+	);
+	return {
+		ok: true,
+		mode: 'demo',
+		order: get('SELECT * FROM orders WHERE id = ?', [order.id]),
+		message: `Đã đẩy tiếp đơn #${order.id} sang "${provider.name}" (${fakeProviderId}) thành công!`,
+	};
+}
+
+/**
+ * Automatically inspect providers that have awaiting_funding orders:
+ * - For LIVE providers: check real balance first; if funded (or forceDispatch = true), dispatch queued orders FIFO!
+ * - For Demo providers: only dispatch when explicitly triggered with forceDispatch = true.
+ */
+async function processAwaitingFundingQueue({ providerId = null, forceDispatch = false } = {}) {
+	const whereClause = providerId
+		? "WHERE awaiting_funding = 1 AND status = 'Pending' AND provider_id = ?"
+		: "WHERE awaiting_funding = 1 AND status = 'Pending'";
+	const heldOrders = all(
+		`SELECT * FROM orders ${whereClause} ORDER BY id ASC LIMIT 100`,
+		providerId ? [Number(providerId)] : [],
+	);
+	if (heldOrders.length === 0) {
+		return { checked: 0, dispatched: 0, failed: 0, remaining: 0, details: [] };
+	}
+
+	const byProvider = {};
+	heldOrders.forEach((o) => {
+		const pid = Number(o.provider_id || 1);
+		if (!byProvider[pid]) byProvider[pid] = [];
+		byProvider[pid].push(o);
+	});
+
+	let totalDispatched = 0;
+	let totalFailed = 0;
+	const details = [];
+
+	for (const pidStr of Object.keys(byProvider)) {
+		const pid = Number(pidStr);
+		const provider = resolveProviderForService(pid);
+		const queue = byProvider[pid];
+		if (!provider) continue;
+
+		const isLive = Boolean(provider.is_active && provider.mode === 'live' && provider.api_key);
+		if (!isLive && !forceDispatch) {
+			// Do not auto-clear simulated demo holds during background ticks unless Admin clicks Resume
+			continue;
+		}
+
+		if (isLive) {
+			try {
+				const balRes = await baostarClient.getBalance(provider.api_url, provider.api_key);
+				const balNum = Number(balRes.balance || 0);
+				const balCur = balRes.currency || provider.currency || 'VND';
+				run(
+					`UPDATE api_providers SET last_balance = ?, last_balance_currency = ?, updated_at = datetime('now') WHERE id = ?`,
+					[balNum, balCur, provider.id],
+				);
+				const balVnd = toVndCost(balNum, balCur, provider.exchange_rate);
+				const minCostNeeded = Math.max(1, Number(queue[0].provider_cost || 0));
+				if (!forceDispatch && balVnd < minCostNeeded) {
+					details.push({
+						provider_id: provider.id,
+						provider_name: provider.name,
+						skipped: true,
+						reason: `Số dư hiện tại (~${balVnd.toLocaleString('vi-VN')} đ) chưa đủ vốn đơn kế tiếp (~${minCostNeeded.toLocaleString('vi-VN')} đ).`,
+					});
+					continue;
+				}
+			} catch (balErr) {
+				if (!forceDispatch) {
+					details.push({
+						provider_id: provider.id,
+						provider_name: provider.name,
+						skipped: true,
+						reason: balErr.message,
+					});
+					continue;
+				}
+			}
+		}
+
+		let provDispatched = 0;
+		let provFailed = 0;
+		for (const ord of queue) {
+			// eslint-disable-next-line no-await-in-loop
+			const r = await retryAwaitingOrder(ord.id);
+			if (r.ok) {
+				provDispatched += 1;
+				totalDispatched += 1;
+			} else {
+				provFailed += 1;
+				totalFailed += 1;
+				if (r.insufficientFunds) {
+					// Stop pushing further orders for this provider once balance runs out again
+					break;
+				}
+			}
+		}
+
+		const remainingForProv =
+			get(
+				"SELECT COUNT(*) AS count FROM orders WHERE provider_id = ? AND awaiting_funding = 1 AND status = 'Pending'",
+				[provider.id],
+			)?.count || 0;
+
+		if (provDispatched > 0) {
+			telegramService.notifyFundingResumed({
+				providerName: provider.name,
+				dispatchedCount: provDispatched,
+				remainingCount: Number(remainingForProv),
+			});
+		}
+
+		details.push({
+			provider_id: provider.id,
+			provider_name: provider.name,
+			dispatched: provDispatched,
+			failed: provFailed,
+			remaining: Number(remainingForProv),
+		});
+	}
+
+	const totalRemaining =
+		get("SELECT COUNT(*) AS count FROM orders WHERE awaiting_funding = 1 AND status = 'Pending'")?.count || 0;
+
+	return {
+		checked: heldOrders.length,
+		dispatched: totalDispatched,
+		failed: totalFailed,
+		remaining: Number(totalRemaining),
+		details,
+	};
+}
+
+/**
+ * Create a realistic demo held order (awaiting_funding = 1) so Admin can test
+ * the entire "Low Upstream Balance -> Alert -> Top-Up -> Resume" workflow in 1 click.
+ */
+function simulateAwaitingFundingOrder({ providerId = null } = {}) {
+	const demoUser = get("SELECT * FROM users WHERE username = 'demo'") || get('SELECT * FROM users ORDER BY id ASC LIMIT 1');
+	if (!demoUser) {
+		throw Object.assign(new Error('Không tìm thấy tài khoản mẫu để mô phỏng.'), { status: 400 });
+	}
+	const svc = providerId
+		? get('SELECT * FROM services WHERE provider_id = ? AND is_active = 1 ORDER BY id ASC LIMIT 1', [Number(providerId)]) ||
+		  get('SELECT * FROM services WHERE is_active = 1 ORDER BY id ASC LIMIT 1')
+		: get("SELECT * FROM services WHERE provider_service_id = '209' AND is_active = 1") ||
+		  get('SELECT * FROM services WHERE is_active = 1 ORDER BY id ASC LIMIT 1');
+	if (!svc) {
+		throw Object.assign(new Error('Chưa có dịch vụ nào để mô phỏng.'), { status: 400 });
+	}
+
+	const provider = resolveProviderForService(providerId || svc.provider_id);
+	const qty = Math.max(Number(svc.min_qty || 100), 1000);
+	const charge = computeOrderCharge(svc.sell_rate, qty);
+	const providerCost = computeProviderCost(svc.provider_rate, qty);
+	const errText = 'Not enough funds on balance (Mô phỏng thiếu vốn trên web nguồn)';
+
+	const orderRes = run(
+		`INSERT INTO orders (
+			user_id, service_id, provider_id, provider_name, provider_service_id, provider_order_id,
+			platform, service_name, link, quantity, comments, note, unit_rate, provider_cost, charge,
+			voucher_code, discount_amount, drip_runs, drip_interval, failover_used,
+			awaiting_funding, funding_error, dispatch_attempts,
+			start_count, remains, status, refill_available, mode
+		) VALUES (?, ?, ?, ?, ?, '', ?, ?, 'https://www.tiktok.com/@s88demo/video/7399999999', ?, '', 'Đơn mô phỏng chờ nạp vốn nguồn', ?, ?, ?, '', 0, 0, 0, 0, 1, ?, 1, 0, ?, 'Pending', ?, 'demo')`,
+		[
+			demoUser.id,
+			svc.id,
+			provider.id,
+			provider.name,
+			svc.provider_service_id,
+			svc.platform,
+			svc.name,
+			qty,
+			svc.sell_rate,
+			providerCost,
+			charge,
+			errText,
+			qty,
+			svc.refill ? 1 : 0,
+		],
+	);
+	const orderId = orderRes.lastInsertRowid;
+
+	const provAgg = get(
+		`SELECT COUNT(*) AS cnt, COALESCE(SUM(provider_cost), 0) AS total_cost
+		 FROM orders WHERE provider_id = ? AND awaiting_funding = 1 AND status = 'Pending'`,
+		[provider.id],
+	);
+
+	telegramService.notifyFundingNeeded({
+		orderId,
+		username: demoUser.username,
+		serviceName: svc.name,
+		quantity: qty,
+		charge,
+		providerCost,
+		providerName: provider.name,
+		providerUrl: provider.api_url,
+		pendingCountForProvider: Number(provAgg?.cnt || 1),
+		totalRequiredCost: Math.round(Number(provAgg?.total_cost || providerCost)),
+		errorMessage: errText,
+	});
+
+	return get('SELECT * FROM orders WHERE id = ?', [orderId]);
+}
+
 module.exports = {
 	resolveProviderForService,
+	isInsufficientFundsError,
+	getAwaitingFundingSummary,
 	placeOrder,
 	syncOrders,
 	requestOrderRefill,
+	retryAwaitingOrder,
+	processAwaitingFundingQueue,
+	simulateAwaitingFundingOrder,
 };

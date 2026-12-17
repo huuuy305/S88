@@ -3,7 +3,13 @@ const crypto = require('crypto');
 const { all, get, run, execTransaction, getAllSettings, setSetting } = require('../db');
 const { requireAdmin, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
 const baostarClient = require('../services/baostarClient');
-const { syncOrders } = require('../services/orderService');
+const {
+	syncOrders,
+	getAwaitingFundingSummary,
+	retryAwaitingOrder,
+	processAwaitingFundingQueue,
+	simulateAwaitingFundingOrder,
+} = require('../services/orderService');
 const {
 	toVndCost,
 	computeSellRate,
@@ -121,6 +127,9 @@ router.get('/stats', (_req, res) => {
 	const revenue = smmRevenue + resRevenue;
 	const cost = Number(orderTotals?.total_cost || 0);
 
+	const awaitingFundingSummary = getAwaitingFundingSummary();
+	const awaitingFundingOrders = awaitingFundingSummary.reduce((sum, g) => sum + g.order_count, 0);
+
 	return res.json({
 		stats: {
 			total_orders: Number(orderTotals?.total_orders || 0) + Number(resourceStats?.total_orders || 0),
@@ -131,6 +140,7 @@ router.get('/stats', (_req, res) => {
 			resource_stock: Number(resourceStats?.available_stock || 0),
 			resource_revenue: resRevenue,
 			active_orders: Number(orderTotals?.active_orders || 0),
+			awaiting_funding_orders: awaitingFundingOrders,
 			completed_orders: Number(orderTotals?.completed_orders || 0),
 			total_revenue: revenue,
 			total_cost: cost,
@@ -156,6 +166,7 @@ router.get('/stats', (_req, res) => {
 			profit: profitSeries,
 		},
 		providers_summary: providersSummary,
+		awaiting_funding_summary: awaitingFundingSummary,
 		low_stock_resources: lowStockResources,
 		recent_orders: recentOrders,
 		pending_deposits: pendingDeposits,
@@ -528,6 +539,7 @@ router.put('/watchdog', (req, res) => {
 		fail_threshold: req.body.fail_threshold,
 		slow_ms: req.body.slow_ms,
 		auto_recover: req.body.auto_recover,
+		funding_queue_enabled: req.body.funding_queue_enabled,
 		order_breaker_threshold: req.body.order_breaker_threshold,
 		min_balance_vnd: req.body.min_balance_vnd,
 	});
@@ -1515,8 +1527,12 @@ router.get('/orders', (req, res) => {
 	const clauses = ['1=1'];
 	const params = [];
 	if (status && status !== 'all') {
-		clauses.push('LOWER(o.status) = LOWER(?)');
-		params.push(status);
+		if (status === 'awaiting_funding') {
+			clauses.push("o.awaiting_funding = 1 AND o.status = 'Pending'");
+		} else {
+			clauses.push('LOWER(o.status) = LOWER(?)');
+			params.push(status);
+		}
 	}
 	if (providerId && providerId !== 'all') {
 		clauses.push('o.provider_id = ?');
@@ -1531,10 +1547,74 @@ router.get('/orders', (req, res) => {
 		`SELECT o.*, u.username, u.full_name
 		 FROM orders o JOIN users u ON u.id = o.user_id
 		 WHERE ${clauses.join(' AND ')}
-		 ORDER BY o.id DESC LIMIT 250`,
+		 ORDER BY o.awaiting_funding DESC, o.id DESC LIMIT 250`,
 		params,
 	);
-	return res.json({ orders });
+	return res.json({
+		orders,
+		awaiting_summary: getAwaitingFundingSummary(),
+	});
+});
+
+// Retry dispatching a single awaiting_funding order (or switch it to another provider)
+router.post('/orders/:id/retry-dispatch', async (req, res) => {
+	try {
+		const id = Number(req.params.id);
+		const overrideProviderId = req.body?.provider_id ? Number(req.body.provider_id) : null;
+		const overrideRemoteServiceId = String(req.body?.remote_service_id || '').trim();
+		const result = await retryAwaitingOrder(id, { overrideProviderId, overrideRemoteServiceId });
+		if (!result.ok) {
+			return res.status(502).json({
+				error: `Đẩy đơn #${id} chưa thành công: ${result.error}`,
+				insufficient_funds: Boolean(result.insufficientFunds),
+				order: result.order,
+			});
+		}
+		return res.json({
+			order: result.order,
+			awaiting_summary: getAwaitingFundingSummary(),
+			message: result.message,
+		});
+	} catch (err) {
+		return res.status(err.status || 500).json({ error: err.message });
+	}
+});
+
+// Resume ALL awaiting_funding orders (optionally for 1 provider) after Admin tops up
+router.post('/orders/retry-funding-queue', async (req, res) => {
+	try {
+		const providerId = req.body?.provider_id ? Number(req.body.provider_id) : null;
+		const result = await processAwaitingFundingQueue({ providerId, forceDispatch: true });
+		return res.json({
+			result,
+			awaiting_summary: getAwaitingFundingSummary(),
+			message:
+				result.dispatched > 0
+					? `Đã đẩy chạy tiếp thành công ${result.dispatched}/${result.checked} đơn chờ nạp vốn!${
+							result.remaining > 0 ? ` (Còn ${result.remaining} đơn chờ thêm vốn)` : ''
+					  }`
+					: result.checked === 0
+					? 'Hiện không có đơn nào đang chờ nạp vốn.'
+					: `Chưa đẩy được đơn nào (nguồn vẫn báo thiếu số dư hoặc lỗi kết nối — hãy kiểm tra số dư nguồn).`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
+// 1-Click Demo Simulator to test Low-Balance Hold -> Admin Alert -> Resume workflow
+router.post('/orders/simulate-funding-hold', (req, res) => {
+	try {
+		const providerId = req.body?.provider_id ? Number(req.body.provider_id) : null;
+		const order = simulateAwaitingFundingOrder({ providerId });
+		return res.status(201).json({
+			order,
+			awaiting_summary: getAwaitingFundingSummary(),
+			message: `Đã tạo đơn mô phỏng #${order.id} đang chờ nạp vốn tại "${order.provider_name}" (đã gửi cảnh báo Telegram nếu có cấu hình)!`,
+		});
+	} catch (err) {
+		return res.status(err.status || 400).json({ error: err.message });
+	}
 });
 
 router.post('/orders/:id/partial-refund', (req, res) => {
@@ -1609,8 +1689,12 @@ router.patch('/orders/:id', (req, res) => {
 
 		execTransaction(() => {
 			run(
-				`UPDATE orders SET status = ?, remains = ?, updated_at = datetime('now') WHERE id = ?`,
-				[newStatus, remains, id],
+				`UPDATE orders
+				 SET status = ?, remains = ?,
+				     awaiting_funding = CASE WHEN ? IN ('Completed', 'Canceled', 'Partial', 'Processing', 'In progress') THEN 0 ELSE awaiting_funding END,
+				     updated_at = datetime('now')
+				 WHERE id = ?`,
+				[newStatus, remains, newStatus, id],
 				{ skipSave: true },
 			);
 			if (refundUser) {

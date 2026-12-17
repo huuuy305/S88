@@ -24,6 +24,7 @@ import {
 	formatVnd,
 	getOrderStatusMeta,
 	getPlatformMeta,
+	IAwaitingFundingGroup,
 	IDeposit,
 	IProfitAnalytics,
 	ISmmOrder,
@@ -38,6 +39,7 @@ interface IAdminStatsResponse {
 		resource_revenue?: number;
 		resource_stock?: number;
 		active_orders: number;
+		awaiting_funding_orders?: number;
 		completed_orders: number;
 		total_revenue: number;
 		total_cost: number;
@@ -69,6 +71,7 @@ interface IAdminStatsResponse {
 		active_services: number;
 		is_active: number;
 	}[];
+	awaiting_funding_summary?: IAwaitingFundingGroup[];
 	low_stock_resources?: {
 		id: number;
 		name: string;
@@ -162,6 +165,40 @@ const AdminDashboardPage = () => {
 					</div>
 				) : (
 					<>
+						{Number(st?.awaiting_funding_orders || 0) > 0 && (
+							<Card className='border-danger border-opacity-50 shadow-sm mb-4 bg-l10-danger'>
+								<CardBody className='py-3 d-flex flex-wrap justify-content-between align-items-center gap-3'>
+									<div className='d-flex align-items-center gap-3'>
+										<Icon icon='Warning' size='2x' color='danger' />
+										<div>
+											<div className='fw-bold text-danger'>
+												🚨 Có {st?.awaiting_funding_orders} đơn khách đang
+												chờ nạp vốn tại{' '}
+												{data?.awaiting_funding_summary?.length || 1} web
+												nguồn!
+											</div>
+											<div className='small text-muted'>
+												{(data?.awaiting_funding_summary || [])
+													.map(
+														(g) =>
+															`${g.provider_name}: ${
+																g.order_count
+															} đơn (~${formatVnd(g.total_cost)})`,
+													)
+													.join(' • ')}
+											</div>
+										</div>
+									</div>
+									<Button
+										color='danger'
+										icon='ArrowForward'
+										onClick={() => navigate('/admin/orders')}>
+										Vào nạp &amp; Đẩy chạy đơn ngay
+									</Button>
+								</CardBody>
+							</Card>
+						)}
+
 						{/* Admin KPI Row */}
 						<div className='row g-4 mb-4'>
 							<div className='col-sm-6 col-xl-3'>

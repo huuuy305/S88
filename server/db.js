@@ -1662,6 +1662,11 @@ function migrateProviderWatchdog() {
 	ensureColumn('api_providers', 'last_health_check_at', "TEXT DEFAULT ''");
 	ensureColumn('api_providers', 'last_health_error', "TEXT DEFAULT ''");
 
+	// Zero-Loss Upstream Funding Queue columns on orders
+	ensureColumn('orders', 'awaiting_funding', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('orders', 'funding_error', "TEXT DEFAULT ''");
+	ensureColumn('orders', 'dispatch_attempts', 'INTEGER NOT NULL DEFAULT 0');
+
 	const watchdogDefaults = {
 		watchdog_enabled: '1',
 		watchdog_interval_sec: '300',
@@ -1670,6 +1675,7 @@ function migrateProviderWatchdog() {
 		watchdog_auto_recover: '1',
 		watchdog_order_breaker_threshold: '2',
 		watchdog_min_balance_vnd: '50000',
+		funding_queue_enabled: '1',
 	};
 	Object.entries(watchdogDefaults).forEach(([k, v]) => {
 		const existing = get('SELECT key FROM settings WHERE key = ?', [k]);

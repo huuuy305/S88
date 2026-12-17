@@ -26,6 +26,7 @@ import {
 	formatVnd,
 	getOrderStatusMeta,
 	IApiProvider,
+	IAwaitingFundingGroup,
 	ISmmOrder,
 	IVipSubscription,
 } from '../../../services/api';
@@ -33,10 +34,14 @@ import {
 const AdminOrdersPage = () => {
 	const [activeTab, setActiveTab] = useState<'orders' | 'subscriptions'>('orders');
 	const [orders, setOrders] = useState<ISmmOrder[]>([]);
+	const [awaitingSummary, setAwaitingSummary] = useState<IAwaitingFundingGroup[]>([]);
 	const [subscriptions, setSubscriptions] = useState<IVipSubscription[]>([]);
 	const [providers, setProviders] = useState<IApiProvider[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [syncingAll, setSyncingAll] = useState<boolean>(false);
+	const [busyQueueProviderId, setBusyQueueProviderId] = useState<number | null>(null);
+	const [busyRetryOrderId, setBusyRetryOrderId] = useState<number | null>(null);
+	const [simulatingHold, setSimulatingHold] = useState<boolean>(false);
 	const [statusFilter, setStatusFilter] = useState<string>('all');
 	const [providerFilter, setProviderFilter] = useState<string>('all');
 	const [search, setSearch] = useState<string>('');
@@ -54,11 +59,14 @@ const AdminOrdersPage = () => {
 			if (providerFilter !== 'all') params.set('provider_id', providerFilter);
 			if (search.trim()) params.set('q', search.trim());
 			const [ordRes, provRes, subRes] = await Promise.all([
-				apiRequest<{ orders: ISmmOrder[] }>(`/api/admin/orders?${params.toString()}`),
+				apiRequest<{ orders: ISmmOrder[]; awaiting_summary?: IAwaitingFundingGroup[] }>(
+					`/api/admin/orders?${params.toString()}`,
+				),
 				apiRequest<{ providers: IApiProvider[] }>('/api/admin/providers'),
 				apiRequest<{ subscriptions: IVipSubscription[] }>('/api/admin/subscriptions'),
 			]);
 			setOrders(ordRes.orders || []);
+			setAwaitingSummary(ordRes.awaiting_summary || []);
 			setProviders(provRes.providers || []);
 			setSubscriptions(subRes.subscriptions || []);
 		} catch (err: any) {
@@ -86,6 +94,60 @@ const AdminOrdersPage = () => {
 			setSyncingAll(false);
 		}
 	};
+
+	const handleRetryOrder = async (orderId: number) => {
+		setBusyRetryOrderId(orderId);
+		try {
+			const res = await apiRequest<{ message: string }>(
+				`/api/admin/orders/${orderId}/retry-dispatch`,
+				{ method: 'POST' },
+			);
+			showNotification('Đã đẩy đơn chạy tiếp', res.message, 'success');
+			await loadOrders();
+		} catch (err: any) {
+			showNotification('Đẩy đơn chưa thành công', err.message, 'danger');
+		} finally {
+			setBusyRetryOrderId(null);
+		}
+	};
+
+	const handleResumeProviderQueue = async (providerId: number) => {
+		setBusyQueueProviderId(providerId);
+		try {
+			const res = await apiRequest<{ message: string }>(
+				'/api/admin/orders/retry-funding-queue',
+				{
+					method: 'POST',
+					body: { provider_id: providerId },
+				},
+			);
+			showNotification('Đẩy lại hàng đợi nguồn API', res.message, 'success');
+			await loadOrders();
+		} catch (err: any) {
+			showNotification('Lỗi đẩy hàng đợi', err.message, 'danger');
+		} finally {
+			setBusyQueueProviderId(null);
+		}
+	};
+
+	const handleSimulateFundingHold = async () => {
+		setSimulatingHold(true);
+		try {
+			const res = await apiRequest<{ message: string }>(
+				'/api/admin/orders/simulate-funding-hold',
+				{ method: 'POST' },
+			);
+			showNotification('Đã mô phỏng thiếu tiền nguồn', res.message, 'warning');
+			await loadOrders();
+		} catch (err: any) {
+			showNotification('Lỗi mô phỏng', err.message, 'danger');
+		} finally {
+			setSimulatingHold(false);
+		}
+	};
+
+	const totalAwaitingCount = awaitingSummary.reduce((sum, g) => sum + g.order_count, 0);
+	const totalAwaitingCost = awaitingSummary.reduce((sum, g) => sum + g.total_cost, 0);
 
 	const handleChangeStatus = async (orderId: number, status: string, refund = false) => {
 		try {
@@ -164,6 +226,15 @@ const AdminOrdersPage = () => {
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
+					<Button
+						color='warning'
+						isLight
+						icon='Warning'
+						isDisable={simulatingHold}
+						onClick={handleSimulateFundingHold}>
+						{simulatingHold && <Spinner isSmall inButton isGrow />}
+						Test thiếu vốn nguồn
+					</Button>
 					<Button color='info' icon='Sync' isDisable={syncingAll} onClick={handleSyncAll}>
 						{syncingAll && <Spinner isSmall inButton isGrow />}
 						Đồng bộ tất cả nguồn
@@ -172,6 +243,92 @@ const AdminOrdersPage = () => {
 			</SubHeader>
 
 			<Page>
+				{awaitingSummary.length > 0 && (
+					<Card className='border-danger border-opacity-50 shadow-sm mb-4 bg-l10-danger'>
+						<CardBody className='py-3'>
+							<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3'>
+								<div className='d-flex align-items-center gap-2'>
+									<Icon icon='Warning' size='2x' color='danger' />
+									<div>
+										<div className='fw-bold text-danger fs-5'>
+											🚨 Có {totalAwaitingCount} đơn hàng đang chờ nạp vốn
+											nguồn API (~{formatVnd(totalAwaitingCost)} vốn cần nạp)
+										</div>
+										<div className='small text-muted'>
+											Khách vẫn thấy đơn bình thường (Chờ xử lý). Bạn nạp đủ
+											tiền vào web nguồn bên dưới → S88 tự động đẩy chạy tiếp
+											sau 1–2 phút, hoặc bấm <strong>Đẩy chạy ngay</strong>!
+										</div>
+									</div>
+								</div>
+								<Button
+									size='sm'
+									color={statusFilter === 'awaiting_funding' ? 'danger' : 'light'}
+									onClick={() => {
+										setActiveTab('orders');
+										setStatusFilter(
+											statusFilter === 'awaiting_funding'
+												? 'all'
+												: 'awaiting_funding',
+										);
+									}}>
+									{statusFilter === 'awaiting_funding'
+										? 'Hiện tất cả đơn'
+										: `Chỉ lọc ${totalAwaitingCount} đơn chờ vốn`}
+								</Button>
+							</div>
+							<div className='row g-3'>
+								{awaitingSummary.map((g) => (
+									<div className='col-lg-6' key={g.provider_id}>
+										<div className='p-3 rounded-3 bg-white border border-danger border-opacity-25 d-flex flex-wrap justify-content-between align-items-center gap-3'>
+											<div>
+												<div className='fw-bold text-dark d-flex align-items-center gap-2 flex-wrap'>
+													<span>{g.provider_name}</span>
+													<span className='badge bg-l10-danger text-danger'>
+														{g.order_count} đơn chờ
+													</span>
+												</div>
+												<div className='small text-muted mt-1'>
+													Vốn cần nạp:{' '}
+													<strong className='text-danger'>
+														~{formatVnd(g.total_cost)}
+													</strong>{' '}
+													• Khách đã trả:{' '}
+													<strong className='text-success'>
+														{formatVnd(g.total_charge)}
+													</strong>
+												</div>
+												{g.site_url && (
+													<a
+														href={g.site_url}
+														target='_blank'
+														rel='noreferrer'
+														className='small fw-semibold text-primary text-decoration-none'>
+														Mở trang nạp tiền: {g.site_url} ↗
+													</a>
+												)}
+											</div>
+											<Button
+												size='sm'
+												color='success'
+												icon='Bolt'
+												isDisable={busyQueueProviderId === g.provider_id}
+												onClick={() =>
+													handleResumeProviderQueue(g.provider_id)
+												}>
+												{busyQueueProviderId === g.provider_id && (
+													<Spinner isSmall inButton isGrow />
+												)}
+												Đã nạp xong → Đẩy chạy ngay
+											</Button>
+										</div>
+									</div>
+								))}
+							</div>
+						</CardBody>
+					</Card>
+				)}
+
 				<div className='d-flex flex-wrap gap-2 mb-4'>
 					<Button
 						color={activeTab === 'orders' ? 'primary' : 'light'}
@@ -358,6 +515,9 @@ const AdminOrdersPage = () => {
 									value={statusFilter}
 									onChange={(e) => setStatusFilter(e.target.value)}>
 									<option value='all'>Tất cả trạng thái</option>
+									<option value='awaiting_funding'>
+										🚨 Chờ nạp vốn nguồn ({totalAwaitingCount})
+									</option>
 									<option value='Pending'>Chờ xử lý</option>
 									<option value='Processing'>Đang xử lý</option>
 									<option value='In progress'>Đang chạy</option>
@@ -445,13 +605,54 @@ const AdminOrdersPage = () => {
 															</div>
 														</td>
 														<td>
-															<span
-																className={`badge bg-l10-${sm.color} text-${sm.color} px-2 py-1`}>
-																{sm.label}
-															</span>
+															{Boolean(o.awaiting_funding) ? (
+																<div>
+																	<span className='badge bg-l10-danger text-danger px-2 py-1'>
+																		💰 Chờ nạp vốn nguồn
+																	</span>
+																	{o.funding_error && (
+																		<div
+																			className='small text-danger mt-1 text-truncate'
+																			style={{
+																				maxWidth: 180,
+																			}}
+																			title={o.funding_error}>
+																			{o.funding_error}
+																		</div>
+																	)}
+																</div>
+															) : (
+																<span
+																	className={`badge bg-l10-${sm.color} text-${sm.color} px-2 py-1`}>
+																	{sm.label}
+																</span>
+															)}
 														</td>
 														<td className='text-end'>
 															<div className='d-flex justify-content-end gap-1 flex-wrap'>
+																{Boolean(o.awaiting_funding) && (
+																	<Button
+																		size='sm'
+																		color='success'
+																		icon='Bolt'
+																		isDisable={
+																			busyRetryOrderId ===
+																			o.id
+																		}
+																		onClick={() =>
+																			handleRetryOrder(o.id)
+																		}>
+																		{busyRetryOrderId ===
+																			o.id && (
+																			<Spinner
+																				isSmall
+																				inButton
+																				isGrow
+																			/>
+																		)}
+																		Đẩy chạy ngay
+																	</Button>
+																)}
 																{![
 																	'Completed',
 																	'Canceled',

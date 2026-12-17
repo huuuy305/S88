@@ -1109,6 +1109,26 @@ const AdminProviderPage = () => {
 													<Button
 														size='sm'
 														color={
+															watchdog.funding_queue_enabled !== false
+																? 'success'
+																: 'secondary'
+														}
+														isLight
+														isDisable={busyWatchdog}
+														onClick={() =>
+															handleUpdateWatchdog({
+																funding_queue_enabled:
+																	watchdog.funding_queue_enabled ===
+																	false,
+															})
+														}>
+														{watchdog.funding_queue_enabled !== false
+															? '💰 Giữ đơn chờ vốn: BẬT'
+															: '💰 Giữ đơn chờ vốn: TẮT'}
+													</Button>
+													<Button
+														size='sm'
+														color={
 															watchdog.auto_recover
 																? 'info'
 																: 'secondary'
