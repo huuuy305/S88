@@ -17,6 +17,7 @@ import Chart from '../../components/extras/Chart';
 import Spinner from '../../components/bootstrap/Spinner';
 import AuthContext from '../../contexts/authContext';
 import useDarkMode from '../../hooks/useDarkMode';
+import showNotification from '../../components/extras/showNotification';
 import {
 	apiRequest,
 	formatDateTime,
@@ -25,6 +26,8 @@ import {
 	getOrderStatusMeta,
 	getPlatformMeta,
 	IAnnouncement,
+	ICheckinStatus,
+	IServiceUpdate,
 	ISmmOrder,
 	ISmmUser,
 	ITierInfo,
@@ -56,12 +59,21 @@ const UserDashboardPage = () => {
 	const navigate = useNavigate();
 
 	const [data, setData] = useState<IWalletSummary | null>(null);
+	const [checkin, setCheckin] = useState<ICheckinStatus | null>(null);
+	const [serviceUpdates, setServiceUpdates] = useState<IServiceUpdate[]>([]);
+	const [claimingCheckin, setClaimingCheckin] = useState<boolean>(false);
 	const [loading, setLoading] = useState<boolean>(true);
 
 	const loadSummary = useCallback(async () => {
 		try {
-			const res = await apiRequest<IWalletSummary>('/api/wallet/summary');
+			const [res, chkRes, updRes] = await Promise.all([
+				apiRequest<IWalletSummary>('/api/wallet/summary'),
+				apiRequest<{ checkin: ICheckinStatus }>('/api/growth/checkin/status'),
+				apiRequest<{ updates: IServiceUpdate[] }>('/api/public/service-updates?limit=4'),
+			]);
 			setData(res);
+			setCheckin(chkRes.checkin || null);
+			setServiceUpdates(updRes.updates || []);
 			if (res.user) setCurrentUser(res.user);
 		} catch (err) {
 			// ignore silently
@@ -69,6 +81,23 @@ const UserDashboardPage = () => {
 			setLoading(false);
 		}
 	}, [setCurrentUser]);
+
+	const handleDailyCheckin = async () => {
+		setClaimingCheckin(true);
+		try {
+			const res = await apiRequest<{ user: ISmmUser; message: string }>(
+				'/api/growth/checkin',
+				{ method: 'POST' },
+			);
+			if (res.user) setCurrentUser(res.user);
+			showNotification('Điểm danh nhận thưởng', res.message, 'success');
+			await loadSummary();
+		} catch (err: any) {
+			showNotification('Điểm danh', err.message, 'warning');
+		} finally {
+			setClaimingCheckin(false);
+		}
+	};
 
 	useEffect(() => {
 		loadSummary();
@@ -185,6 +214,96 @@ const UserDashboardPage = () => {
 								</div>
 							))}
 						</div>
+
+						{/* 7-Day Daily Check-in Streak Widget */}
+						{checkin?.enabled && (
+							<Card className='border-0 shadow-sm mb-4'>
+								<CardBody className='p-3 p-sm-4'>
+									<div className='d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3'>
+										<div className='d-flex align-items-center gap-2'>
+											<div className='p-2 rounded-3 bg-l10-warning'>
+												<Icon
+													icon='CardGiftcard'
+													color='warning'
+													size='lg'
+												/>
+											</div>
+											<div>
+												<div className='fw-bold'>
+													Điểm danh hằng ngày — Nhận quà miễn phí chuỗi 7
+													ngày!
+												</div>
+												<div className='small text-muted'>
+													Chuỗi hiện tại:{' '}
+													<strong className='text-primary'>
+														{checkin.current_streak}/7 ngày
+													</strong>{' '}
+													•{' '}
+													{checkin.checked_today
+														? 'Hôm nay bạn đã nhận thưởng, quay lại ngày mai để giữ chuỗi!'
+														: `Điểm danh ngay hôm nay để nhận +${formatVnd(
+																checkin.next_reward,
+														  )} vào ví!`}
+												</div>
+											</div>
+										</div>
+										<Button
+											color={checkin.checked_today ? 'success' : 'warning'}
+											isLight={checkin.checked_today}
+											icon={
+												checkin.checked_today
+													? 'CheckCircle'
+													: 'CardGiftcard'
+											}
+											className='fw-bold'
+											isDisable={checkin.checked_today || claimingCheckin}
+											onClick={handleDailyCheckin}>
+											{claimingCheckin && <Spinner isSmall inButton isGrow />}
+											{checkin.checked_today
+												? 'Đã điểm danh hôm nay'
+												: `Điểm danh nhận +${formatVnd(
+														checkin.next_reward,
+												  )}`}
+										</Button>
+									</div>
+									<div className='row g-2'>
+										{checkin.rewards.map((amt, idx) => {
+											const dayNum = idx + 1;
+											const isDone = dayNum <= checkin.current_streak;
+											const isTodayTarget =
+												!checkin.checked_today &&
+												dayNum === checkin.next_day;
+											return (
+												<div className='col' key={dayNum}>
+													<div
+														className={`p-2 rounded-3 text-center border ${
+															isDone
+																? 'bg-l10-success border-success'
+																: isTodayTarget
+																? 'bg-l10-warning border-warning'
+																: 'bg-l10-light'
+														}`}>
+														<div className='small text-muted'>
+															Ngày {dayNum}
+														</div>
+														<div
+															className={`fw-bold small ${
+																isDone
+																	? 'text-success'
+																	: isTodayTarget
+																	? 'text-warning'
+																	: 'text-primary'
+															}`}>
+															+{formatVnd(amt)}
+														</div>
+													</div>
+												</div>
+											);
+										})}
+									</div>
+								</CardBody>
+							</Card>
+						)}
 
 						{/* Top 4 KPI Cards */}
 						<div className='row g-4 mb-4'>
@@ -425,10 +544,63 @@ const UserDashboardPage = () => {
 										<Card stretch className='mb-0 border-0 shadow-sm'>
 											<CardHeader borderSize={1}>
 												<CardLabel icon='Campaign' iconColor='info'>
-													<CardTitle>Thông báo hệ thống</CardTitle>
+													<CardTitle>
+														Thông báo &amp; Biến động dịch vụ
+													</CardTitle>
 												</CardLabel>
+												<Button
+													size='sm'
+													color='primary'
+													isLight
+													onClick={() => navigate('/updates')}>
+													Nhật ký giá →
+												</Button>
 											</CardHeader>
 											<CardBody style={{ maxHeight: 260, overflowY: 'auto' }}>
+												{serviceUpdates.slice(0, 2).map((u) => (
+													<div
+														key={`upd-${u.id}`}
+														role='presentation'
+														onClick={() => navigate('/updates')}
+														className='p-2 px-3 rounded-3 mb-2 border cursor-pointer d-flex justify-content-between align-items-center gap-2'>
+														<div className='min-w-0'>
+															<div className='d-flex align-items-center gap-1'>
+																<span
+																	className={`badge ${
+																		u.change_type ===
+																		'price_down'
+																			? 'bg-l10-success text-success'
+																			: u.change_type ===
+																			  'disabled'
+																			? 'bg-l10-danger text-danger'
+																			: 'bg-l10-primary text-primary'
+																	}`}>
+																	{u.change_type === 'price_down'
+																		? 'Giảm giá'
+																		: u.change_type === 'new'
+																		? 'Mới mở'
+																		: u.change_type ===
+																		  'disabled'
+																		? 'Bảo trì'
+																		: 'Cập nhật'}
+																</span>
+																<span className='fw-semibold small text-truncate'>
+																	{u.service_name}
+																</span>
+															</div>
+															{u.new_value && (
+																<div className='small text-muted'>
+																	{u.old_value
+																		? `${u.old_value} → `
+																		: ''}
+																	<strong className='text-primary'>
+																		{u.new_value}
+																	</strong>
+																</div>
+															)}
+														</div>
+													</div>
+												))}
 												{(data?.announcements || []).map((a) => (
 													<div
 														key={a.id}

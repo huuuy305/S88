@@ -20,6 +20,13 @@ export const dashboardPagesMenu = {
 		icon: 'ReceiptLong',
 		subMenu: null,
 	},
+	vip: {
+		id: 'vip',
+		text: 'Gói VIP Tự động',
+		path: 'vip',
+		icon: 'WorkspacePremium',
+		subMenu: null,
+	},
 	/* =========================================================================
 	 * [TẠM ẨN - TÍNH NĂNG MỞ RỘNG SMM]
 	 * Mở comment các mục bên dưới (và route tương ứng trong src/routes/contentRoutes.tsx)
@@ -69,9 +76,16 @@ export const financeAndSupportMenu = {
 	},
 	tools: {
 		id: 'tools',
-		text: 'Tiện ích & Hoa hồng',
+		text: 'Tiện ích, Web Con & API',
 		path: 'tools',
 		icon: 'CardGiftcard',
+		subMenu: null,
+	},
+	serviceUpdates: {
+		id: 'serviceUpdates',
+		text: 'Nhật ký & Sức khỏe SV',
+		path: 'updates',
+		icon: 'Timeline',
 		subMenu: null,
 	},
 	tickets: {

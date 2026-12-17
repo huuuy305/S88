@@ -1976,6 +1976,311 @@ const AdminProviderPage = () => {
 										</Card>
 									</div>
 
+									{/* USDT Crypto Payment Config Card */}
+									<div className='col-lg-7'>
+										<Card stretch className='border-0 shadow-sm mb-0'>
+											<CardHeader borderSize={1}>
+												<CardLabel icon='CurrencyExchange' iconColor='info'>
+													<CardTitle>
+														Cổng nạp USDT Crypto (TRC20 / BEP20)
+													</CardTitle>
+													<CardSubTitle>
+														Thu hút dân MMO &amp; khách quốc tế, tự quy
+														đổi VNĐ + thưởng % nạp Crypto
+													</CardSubTitle>
+												</CardLabel>
+												<div className='form-check form-switch mb-0'>
+													<input
+														id='usdt-enabled'
+														type='checkbox'
+														className='form-check-input'
+														checked={Boolean(integrations.usdt_enabled)}
+														onChange={(e) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			usdt_enabled:
+																				e.target.checked,
+																	  }
+																	: prev,
+															)
+														}
+													/>
+													<label
+														htmlFor='usdt-enabled'
+														className='form-check-label small fw-bold'>
+														{integrations.usdt_enabled
+															? 'Đang bật'
+															: 'Tắt'}
+													</label>
+												</div>
+											</CardHeader>
+											<CardBody className='row g-3'>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='usdt-trc20'
+														className='form-label small fw-bold'>
+														Địa chỉ ví nhận USDT (TRC20)
+													</label>
+													<Input
+														id='usdt-trc20'
+														className='font-monospace small'
+														value={integrations.usdt_wallet_trc20 || ''}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			usdt_wallet_trc20:
+																				e.target.value,
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='usdt-bep20'
+														className='form-label small fw-bold'>
+														Địa chỉ ví nhận USDT (BEP20)
+													</label>
+													<Input
+														id='usdt-bep20'
+														className='font-monospace small'
+														value={integrations.usdt_wallet_bep20 || ''}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			usdt_wallet_bep20:
+																				e.target.value,
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+												<div className='col-sm-4'>
+													<label
+														htmlFor='usdt-rate'
+														className='form-label small fw-bold'>
+														Tỉ giá 1 USDT → VNĐ
+													</label>
+													<Input
+														id='usdt-rate'
+														type='number'
+														value={integrations.usdt_rate_vnd || 25500}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			usdt_rate_vnd: Number(
+																				e.target.value,
+																			),
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+												<div className='col-sm-4'>
+													<label
+														htmlFor='usdt-bonus'
+														className='form-label small fw-bold'>
+														Thưởng nạp Crypto (%)
+													</label>
+													<Input
+														id='usdt-bonus'
+														type='number'
+														min={0}
+														max={50}
+														value={integrations.usdt_bonus_percent ?? 3}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			usdt_bonus_percent:
+																				Number(
+																					e.target.value,
+																				),
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+												<div className='col-sm-4'>
+													<label
+														htmlFor='usdt-min'
+														className='form-label small fw-bold'>
+														Nạp tối thiểu (USDT)
+													</label>
+													<Input
+														id='usdt-min'
+														type='number'
+														min={1}
+														value={integrations.usdt_min_amount ?? 5}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			usdt_min_amount: Number(
+																				e.target.value,
+																			),
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+											</CardBody>
+										</Card>
+									</div>
+
+									{/* Daily Check-in + Child Panel Pricing Card */}
+									<div className='col-lg-5'>
+										<Card stretch className='border-0 shadow-sm mb-0'>
+											<CardHeader borderSize={1}>
+												<CardLabel icon='Public' iconColor='warning'>
+													<CardTitle>
+														Điểm danh 7 ngày &amp; Giá Web Con
+													</CardTitle>
+												</CardLabel>
+												<div className='form-check form-switch mb-0'>
+													<input
+														id='chk-enabled'
+														type='checkbox'
+														className='form-check-input'
+														checked={Boolean(
+															integrations.checkin_enabled,
+														)}
+														onChange={(e) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			checkin_enabled:
+																				e.target.checked,
+																	  }
+																	: prev,
+															)
+														}
+													/>
+													<label
+														htmlFor='chk-enabled'
+														className='form-check-label small fw-bold'>
+														Điểm danh
+													</label>
+												</div>
+											</CardHeader>
+											<CardBody className='row g-3'>
+												<div className='col-12'>
+													<label
+														htmlFor='chk-rewards'
+														className='form-label small fw-bold'>
+														Thưởng Điểm danh 7 ngày (VNĐ, cách nhau dấu
+														phẩy)
+													</label>
+													<Input
+														id='chk-rewards'
+														className='font-monospace small'
+														value={
+															integrations.checkin_rewards ||
+															'500,800,1000,1500,2000,3000,5000'
+														}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			checkin_rewards:
+																				e.target.value,
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+												<div className='col-12'>
+													<label
+														htmlFor='cp-price'
+														className='form-label small fw-bold'>
+														Giá thuê Web Con hàng tháng (VNĐ)
+													</label>
+													<Input
+														id='cp-price'
+														type='number'
+														step={10000}
+														value={
+															integrations.child_panel_price_monthly ||
+															299000
+														}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			child_panel_price_monthly:
+																				Number(
+																					e.target.value,
+																				),
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+												<div className='col-12'>
+													<label
+														htmlFor='cp-ns'
+														className='form-label small fw-bold'>
+														Nameservers trỏ DNS Web Con (mỗi dòng 1 NS)
+													</label>
+													<textarea
+														id='cp-ns'
+														className='form-control font-monospace small'
+														rows={2}
+														value={
+															integrations.child_panel_nameservers ||
+															'ns1.s88cloud.vn\nns2.s88cloud.vn'
+														}
+														onChange={(e) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			child_panel_nameservers:
+																				e.target.value,
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+											</CardBody>
+										</Card>
+									</div>
+
 									<div className='col-12'>
 										<Button
 											type='submit'
@@ -1987,7 +2292,7 @@ const AdminProviderPage = () => {
 											{savingIntegrations && (
 												<Spinner isSmall inButton isGrow />
 											)}
-											Lưu toàn bộ cấu hình Webhook, Telegram & Affiliate
+											Lưu toàn bộ cấu hình Tích hợp, Crypto &amp; Tăng trưởng
 										</Button>
 									</div>
 								</div>

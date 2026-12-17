@@ -1,6 +1,7 @@
 const express = require('express');
 const { all, get, getAllSettings, hasActiveLiveProvider } = require('../db');
 const { optionalAuth, getEffectiveRate, getTierConfigMap } = require('../middleware/auth');
+const { getServiceHealthMap, getDefaultHealth } = require('../services/healthMetricsService');
 
 const router = express.Router();
 
@@ -106,6 +107,7 @@ router.get('/services', optionalAuth, (req, res) => {
 	const userTier = req.user ? req.user.tier : 'member';
 	const tierMap = getTierConfigMap();
 	const discountPercent = (tierMap[userTier] || tierMap.member).discountPercent;
+	const healthMap = getServiceHealthMap();
 
 	const services = rows.map((s) => ({
 		...s,
@@ -116,9 +118,34 @@ router.get('/services', optionalAuth, (req, res) => {
 		base_rate: Number(s.sell_rate),
 		effective_rate: getEffectiveRate(s.sell_rate, userTier),
 		discount_percent: discountPercent,
+		health: healthMap[Number(s.id)] || getDefaultHealth(),
 	}));
 
 	return res.json({ services, tier: userTier, discount_percent: discountPercent });
+});
+
+router.get('/public/service-updates', (req, res) => {
+	const type = String(req.query.type || '').trim();
+	const platform = String(req.query.platform || '').trim().toLowerCase();
+	const limit = Math.max(1, Math.min(200, Number(req.query.limit || 80)));
+
+	const clauses = ['1=1'];
+	const params = [];
+	if (type && type !== 'all') {
+		clauses.push('change_type = ?');
+		params.push(type);
+	}
+	if (platform && platform !== 'all') {
+		clauses.push('platform = ?');
+		params.push(platform);
+	}
+	params.push(limit);
+
+	const updates = all(
+		`SELECT * FROM service_updates WHERE ${clauses.join(' AND ')} ORDER BY id DESC LIMIT ?`,
+		params,
+	);
+	return res.json({ updates });
 });
 
 module.exports = router;

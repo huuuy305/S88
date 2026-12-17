@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
@@ -15,6 +15,7 @@ import Icon from '../../components/icon/Icon';
 import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import showNotification from '../../components/extras/showNotification';
+import AuthContext from '../../contexts/authContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import {
 	apiRequest,
@@ -23,6 +24,8 @@ import {
 	formatDateTime,
 	formatVnd,
 	IAffiliateSummary,
+	IChildPanelRequest,
+	ISmmUser,
 } from '../../services/api';
 
 // ==================== PURE BROWSER RFC-6238 TOTP (2FA) ENGINE ====================
@@ -137,11 +140,27 @@ interface ITotpResult {
 }
 
 const ToolsAndAffiliatePage = () => {
+	const { currentUser, setCurrentUser } = useContext(AuthContext);
 	const { darkModeStatus } = useDarkMode();
 
-	const [activeTab, setActiveTab] = useState<'affiliate' | 'tools'>('affiliate');
+	const [activeTab, setActiveTab] = useState<'affiliate' | 'tools' | 'childpanel' | 'api'>(
+		'affiliate',
+	);
 	const [affiliate, setAffiliate] = useState<IAffiliateSummary | null>(null);
 	const [loadingAff, setLoadingAff] = useState<boolean>(true);
+
+	// Child Panel (White-Label Reseller) state
+	const [childPanels, setChildPanels] = useState<IChildPanelRequest[]>([]);
+	const [cpPrice, setCpPrice] = useState<number>(299000);
+	const [cpNameservers, setCpNameservers] = useState<string[]>([
+		'ns1.s88cloud.vn',
+		'ns2.s88cloud.vn',
+	]);
+	const [cpDomain, setCpDomain] = useState<string>('');
+	const [cpBrand, setCpBrand] = useState<string>('');
+	const [cpAdminUser, setCpAdminUser] = useState<string>('admin');
+	const [cpCurrency, setCpCurrency] = useState<'VND' | 'USD'>('VND');
+	const [submittingCp, setSubmittingCp] = useState<boolean>(false);
 
 	// Tool 1: 2FA Authenticator
 	const [totpInput, setTotpInput] = useState<string>('JBSWY3DPEHPK3PXP');
@@ -167,16 +186,56 @@ const ToolsAndAffiliatePage = () => {
 	const loadAffiliate = useCallback(async () => {
 		setLoadingAff(true);
 		try {
-			const res = await apiRequest<{ affiliate: IAffiliateSummary }>(
-				'/api/marketing/affiliate',
-			);
+			const [res, cpRes] = await Promise.all([
+				apiRequest<{ affiliate: IAffiliateSummary }>('/api/marketing/affiliate'),
+				apiRequest<{
+					config: { monthly_price: number; nameservers: string[] };
+					panels: IChildPanelRequest[];
+				}>('/api/growth/child-panels'),
+			]);
 			setAffiliate(res.affiliate);
+			setChildPanels(cpRes.panels || []);
+			if (cpRes.config) {
+				setCpPrice(cpRes.config.monthly_price || 299000);
+				setCpNameservers(
+					cpRes.config.nameservers || ['ns1.s88cloud.vn', 'ns2.s88cloud.vn'],
+				);
+			}
 		} catch (err: any) {
 			showNotification('Lỗi tải dữ liệu hoa hồng', err.message, 'danger');
 		} finally {
 			setLoadingAff(false);
 		}
 	}, []);
+
+	const handleSubmitChildPanel = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setSubmittingCp(true);
+		try {
+			const res = await apiRequest<{
+				panel: IChildPanelRequest;
+				user: ISmmUser;
+				message: string;
+			}>('/api/growth/child-panels', {
+				method: 'POST',
+				body: {
+					domain: cpDomain.trim(),
+					brand_name: cpBrand.trim(),
+					admin_username: cpAdminUser.trim() || 'admin',
+					currency: cpCurrency,
+				},
+			});
+			if (res.user) setCurrentUser(res.user);
+			showNotification('Đăng ký Web Con thành công', res.message, 'success');
+			setCpDomain('');
+			setCpBrand('');
+			await loadAffiliate();
+		} catch (err: any) {
+			showNotification('Không thể đăng ký Web Con', err.message, 'danger');
+		} finally {
+			setSubmittingCp(false);
+		}
+	};
 
 	useEffect(() => {
 		loadAffiliate();
@@ -273,28 +332,46 @@ const ToolsAndAffiliatePage = () => {
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<div className='d-flex gap-2'>
+					<div className='d-flex gap-2 flex-wrap'>
 						<Button
+							size='sm'
 							color={activeTab === 'affiliate' ? 'primary' : 'light'}
 							isLight={activeTab !== 'affiliate'}
 							icon='Share'
 							onClick={() => setActiveTab('affiliate')}>
-							Hoa hồng giới thiệu
+							Hoa hồng Affiliate
 						</Button>
 						<Button
+							size='sm'
 							color={activeTab === 'tools' ? 'info' : 'light'}
 							isLight={activeTab !== 'tools'}
 							icon='Build'
 							onClick={() => setActiveTab('tools')}>
-							Công cụ MMO (2FA / Lọc)
+							Công cụ MMO (2FA)
+						</Button>
+						<Button
+							size='sm'
+							color={activeTab === 'childpanel' ? 'warning' : 'light'}
+							isLight={activeTab !== 'childpanel'}
+							icon='Public'
+							onClick={() => setActiveTab('childpanel')}>
+							Thuê Web Con
+						</Button>
+						<Button
+							size='sm'
+							color={activeTab === 'api' ? 'success' : 'light'}
+							isLight={activeTab !== 'api'}
+							icon='Code'
+							onClick={() => setActiveTab('api')}>
+							API Kho &amp; SMM
 						</Button>
 					</div>
 				</SubHeaderRight>
 			</SubHeader>
 
 			<Page>
-				{activeTab === 'affiliate' ? (
-					loadingAff ? (
+				{activeTab === 'affiliate' &&
+					(loadingAff ? (
 						<div className='text-center py-5'>
 							<Spinner color='primary' size='3rem' />
 						</div>
@@ -561,8 +638,9 @@ const ToolsAndAffiliatePage = () => {
 								</div>
 							</div>
 						</>
-					)
-				) : (
+					))}
+
+				{activeTab === 'tools' && (
 					/* ==================== TAB 2: CLIENT-SIDE MMO UTILITIES ==================== */
 					<div className='row g-4'>
 						{/* Tool 1: Real RFC-6238 2FA Authenticator */}
@@ -932,6 +1010,321 @@ const ToolsAndAffiliatePage = () => {
 												</div>
 											))
 										)}
+									</div>
+								</CardBody>
+							</Card>
+						</div>
+					</div>
+				)}
+
+				{activeTab === 'childpanel' && (
+					/* ==================== TAB 3: WHITE-LABEL CHILD PANEL RESELLER ==================== */
+					<div className='row g-4'>
+						<div className='col-lg-5'>
+							<Card className='border-0 shadow-sm mb-0'>
+								<CardHeader borderSize={1}>
+									<CardLabel icon='Public' iconColor='warning'>
+										<CardTitle>Thuê Web Con mang thương hiệu riêng</CardTitle>
+										<CardSubTitle>
+											Sở hữu website bán dịch vụ MXH &amp; Tài nguyên riêng —
+											tự đặt giá bán &amp; đồng bộ API tự động từ S88
+										</CardSubTitle>
+									</CardLabel>
+								</CardHeader>
+								<CardBody>
+									<div className='p-3 rounded-3 bg-l10-warning mb-3 small'>
+										<div className='fw-bold text-warning mb-1'>
+											Phí duy trì hệ thống: {formatVnd(cpPrice)} / tháng
+										</div>
+										<div>
+											Trỏ Nameservers tên miền của bạn về máy chủ S88 Cloud:
+										</div>
+										<div className='mt-1 d-flex flex-column gap-1'>
+											{cpNameservers.map((ns) => (
+												<code key={ns} className='fw-bold text-dark'>
+													{ns}
+												</code>
+											))}
+										</div>
+									</div>
+									<form onSubmit={handleSubmitChildPanel} className='row g-3'>
+										<div className='col-12'>
+											<label
+												htmlFor='cp-domain'
+												className='form-label small fw-bold'>
+												Tên miền của bạn (VD: shopsubcuaban.vn)
+											</label>
+											<Input
+												id='cp-domain'
+												placeholder='VD: subgiare247.vn'
+												value={cpDomain}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => setCpDomain(e.target.value)}
+												required
+											/>
+										</div>
+										<div className='col-12'>
+											<label
+												htmlFor='cp-brand'
+												className='form-label small fw-bold'>
+												Tên thương hiệu hiển thị trên Web Con
+											</label>
+											<Input
+												id='cp-brand'
+												placeholder='VD: SubGiaRe 247 Agency'
+												value={cpBrand}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => setCpBrand(e.target.value)}
+												required
+											/>
+										</div>
+										<div className='col-sm-6'>
+											<label
+												htmlFor='cp-admin'
+												className='form-label small fw-bold'>
+												Tài khoản Admin Web Con
+											</label>
+											<Input
+												id='cp-admin'
+												value={cpAdminUser}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => setCpAdminUser(e.target.value)}
+												required
+											/>
+										</div>
+										<div className='col-sm-6'>
+											<label
+												htmlFor='cp-cur'
+												className='form-label small fw-bold'>
+												Tiền tệ mặc định
+											</label>
+											<select
+												id='cp-cur'
+												className='form-select'
+												value={cpCurrency}
+												onChange={(e) =>
+													setCpCurrency(e.target.value as 'VND' | 'USD')
+												}>
+												<option value='VND'>VND (Việt Nam Đồng)</option>
+												<option value='USD'>USD (Quốc tế)</option>
+											</select>
+										</div>
+										<div className='col-12'>
+											<Button
+												type='submit'
+												color='warning'
+												icon='Public'
+												className='w-100 fw-bold py-2'
+												isDisable={submittingCp}>
+												{submittingCp && (
+													<Spinner isSmall inButton isGrow />
+												)}
+												Đăng ký khởi tạo Web Con ({formatVnd(cpPrice)}
+												/tháng)
+											</Button>
+										</div>
+									</form>
+								</CardBody>
+							</Card>
+						</div>
+
+						<div className='col-lg-7'>
+							<Card stretch className='border-0 shadow-sm mb-0'>
+								<CardHeader borderSize={1}>
+									<CardLabel icon='ListAlt' iconColor='primary'>
+										<CardTitle>
+											Danh sách Web Con của bạn ({childPanels.length})
+										</CardTitle>
+									</CardLabel>
+								</CardHeader>
+								<CardBody>
+									<div className='table-responsive'>
+										<table className='table table-modern table-hover align-middle mb-0'>
+											<thead>
+												<tr>
+													<th>Tên miền &amp; Thương hiệu</th>
+													<th>Admin</th>
+													<th>Trạng thái</th>
+													<th>Hạn sử dụng</th>
+												</tr>
+											</thead>
+											<tbody>
+												{childPanels.length === 0 ? (
+													<tr>
+														<td
+															colSpan={4}
+															className='text-center py-4 text-muted small'>
+															Bạn chưa đăng ký Web Con nào. Sở hữu
+															ngay website riêng chỉ với{' '}
+															{formatVnd(cpPrice)}/tháng!
+														</td>
+													</tr>
+												) : (
+													childPanels.map((p) => (
+														<tr key={p.id}>
+															<td>
+																<div className='fw-bold text-primary'>
+																	{p.domain}
+																</div>
+																<div className='small text-muted'>
+																	{p.brand_name} ({p.currency})
+																</div>
+																{p.admin_note && (
+																	<div className='small text-info'>
+																		Ghi chú: {p.admin_note}
+																	</div>
+																)}
+															</td>
+															<td className='small'>
+																<code>{p.admin_username}</code>
+															</td>
+															<td>
+																{p.status === 'active' && (
+																	<span className='badge bg-l10-success text-success'>
+																		Đang hoạt động
+																	</span>
+																)}
+																{p.status === 'pending' && (
+																	<span className='badge bg-l10-warning text-warning'>
+																		Đang cài đặt
+																	</span>
+																)}
+																{p.status === 'suspended' && (
+																	<span className='badge bg-l10-secondary text-secondary'>
+																		Tạm ngưng
+																	</span>
+																)}
+																{p.status === 'rejected' && (
+																	<span className='badge bg-l10-danger text-danger'>
+																		Từ chối (Đã hoàn phí)
+																	</span>
+																)}
+															</td>
+															<td className='small text-muted'>
+																{formatDateTime(p.expires_at)}
+															</td>
+														</tr>
+													))
+												)}
+											</tbody>
+										</table>
+									</div>
+								</CardBody>
+							</Card>
+						</div>
+					</div>
+				)}
+
+				{activeTab === 'api' && (
+					/* ==================== TAB 4: RESOURCE STORE & SMM API V2 DOCS ==================== */
+					<div className='row g-4'>
+						<div className='col-12'>
+							<Card className='border-0 shadow-sm mb-0'>
+								<CardHeader borderSize={1}>
+									<CardLabel icon='Code' iconColor='success'>
+										<CardTitle>
+											API V2 Tự Động — Mua Tài Nguyên Số &amp; Đặt Đơn SMM
+										</CardTitle>
+										<CardSubTitle>
+											Tích hợp thẳng vào phần mềm nuôi nick, tool auto, hoặc
+											Web Con — Endpoint duy nhất:{' '}
+											<code>{window.location.origin}/api/v2</code>
+										</CardSubTitle>
+									</CardLabel>
+								</CardHeader>
+								<CardBody>
+									<div className='p-3 rounded-3 border bg-l10-success mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2'>
+										<div>
+											<div className='small text-muted'>
+												API Key cá nhân của bạn (bảo mật, không chia sẻ công
+												khai):
+											</div>
+											<code className='fw-bold fs-6 text-success'>
+												{currentUser?.api_key || 'Chưa có API Key'}
+											</code>
+										</div>
+										<Button
+											size='sm'
+											color='success'
+											icon='ContentCopy'
+											onClick={() =>
+												handleCopy(
+													'Đã sao chép API Key!',
+													currentUser?.api_key || '',
+												)
+											}>
+											Sao chép API Key
+										</Button>
+									</div>
+
+									<div className='row g-3'>
+										{[
+											{
+												title: '1. Lấy danh sách sản phẩm Kho Tài Nguyên & tồn kho thật',
+												cmd: `curl -X POST "${
+													window.location.origin
+												}/api/v2" -H "Content-Type: application/json" -d '{"key":"${
+													currentUser?.api_key || 'YOUR_API_KEY'
+												}","action":"resource_products"}'`,
+											},
+											{
+												title: '2. Mua Tài Nguyên tự động (trả thẳng mảng tài khoản UID|PASS|2FA)',
+												cmd: `curl -X POST "${
+													window.location.origin
+												}/api/v2" -H "Content-Type: application/json" -d '{"key":"${
+													currentUser?.api_key || 'YOUR_API_KEY'
+												}","action":"buy_resource","product_id":1,"quantity":2}'`,
+											},
+											{
+												title: '3. Đặt đơn SMM tự động chuẩn Baostar / Perfect Panel V2',
+												cmd: `curl -X POST "${
+													window.location.origin
+												}/api/v2" -H "Content-Type: application/json" -d '{"key":"${
+													currentUser?.api_key || 'YOUR_API_KEY'
+												}","action":"add","service":101,"link":"https://facebook.com/...","quantity":1000}'`,
+											},
+											{
+												title: '4. Kiểm tra số dư ví (balance) hoặc trạng thái đơn (status)',
+												cmd: `curl -X POST "${
+													window.location.origin
+												}/api/v2" -H "Content-Type: application/json" -d '{"key":"${
+													currentUser?.api_key || 'YOUR_API_KEY'
+												}","action":"balance"}'`,
+											},
+										].map((ex) => (
+											<div className='col-lg-6' key={ex.title}>
+												<div className='p-3 rounded-3 border h-100'>
+													<div className='d-flex justify-content-between align-items-center mb-2 gap-2'>
+														<span className='fw-bold small'>
+															{ex.title}
+														</span>
+														<Button
+															size='sm'
+															color='light'
+															icon='ContentCopy'
+															onClick={() =>
+																handleCopy(
+																	'Đã sao chép lệnh API!',
+																	ex.cmd,
+																)
+															}>
+															Copy
+														</Button>
+													</div>
+													<pre
+														className='p-2 rounded-2 bg-dark text-light small mb-0'
+														style={{
+															whiteSpace: 'pre-wrap',
+															wordBreak: 'break-all',
+														}}>
+														{ex.cmd}
+													</pre>
+												</div>
+											</div>
+										))}
 									</div>
 								</CardBody>
 							</Card>

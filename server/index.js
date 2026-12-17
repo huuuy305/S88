@@ -15,6 +15,7 @@ const smmApiV2Routes = require('./routes/smmApiV2');
 const resourcesRoutes = require('./routes/resources');
 const webhooksRoutes = require('./routes/webhooks');
 const marketingRoutes = require('./routes/marketing');
+const growthRoutes = require('./routes/growth');
 
 const PORT = Number(process.env.API_PORT || process.env.PORT || 4000);
 
@@ -44,6 +45,7 @@ async function startServer() {
 	app.use('/api/tickets', ticketsRoutes);
 	app.use('/api/resources', resourcesRoutes);
 	app.use('/api/marketing', marketingRoutes);
+	app.use('/api/growth', growthRoutes);
 	app.use('/api/webhooks', webhooksRoutes);
 	app.use('/api/admin', adminRoutes);
 	app.use('/api/v2', smmApiV2Routes);

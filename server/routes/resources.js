@@ -2,6 +2,7 @@ const express = require('express');
 const { all, get, run, execTransaction } = require('../db');
 const { optionalAuth, requireAuth, sanitizeUser, getEffectiveRate, getTierConfigMap } = require('../middleware/auth');
 const { applyWalletDelta } = require('../services/walletService');
+const telegramService = require('../services/telegramService');
 
 const router = express.Router();
 
@@ -180,7 +181,86 @@ router.get('/orders/:id', requireAuth, (req, res) => {
 		'SELECT id, content, sold_at FROM resource_stock_items WHERE order_id = ? ORDER BY id ASC',
 		[id],
 	);
-	return res.json({ order, items });
+	const claims = all(
+		'SELECT * FROM resource_warranty_claims WHERE order_id = ? ORDER BY id DESC',
+		[id],
+	);
+	return res.json({ order, items, claims });
+});
+
+// Customer: View all my Digital Resource Warranty Claims
+router.get('/warranties', requireAuth, (req, res) => {
+	const claims = all(
+		'SELECT * FROM resource_warranty_claims WHERE user_id = ? ORDER BY id DESC LIMIT 100',
+		[req.user.id],
+	);
+	return res.json({ claims });
+});
+
+// Customer: 1-Click Warranty Replacement Claim on a faulty purchased stock item
+router.post('/orders/:orderId/warranty', requireAuth, (req, res) => {
+	try {
+		const orderId = Number(req.params.orderId);
+		const stockItemId = Number(req.body.stock_item_id);
+		const reason = String(req.body.reason || '').trim();
+
+		if (!reason || reason.length < 4) {
+			return res.status(400).json({ error: 'Vui lòng mô tả ngắn gọn lỗi tài khoản (VD: sai pass, die checkpoint).' });
+		}
+
+		const order = get('SELECT * FROM resource_orders WHERE id = ? AND user_id = ?', [
+			orderId,
+			req.user.id,
+		]);
+		if (!order) {
+			return res.status(404).json({ error: 'Không tìm thấy đơn mua tài nguyên.' });
+		}
+		const stockItem = get(
+			'SELECT * FROM resource_stock_items WHERE id = ? AND order_id = ?',
+			[stockItemId, orderId],
+		);
+		if (!stockItem) {
+			return res.status(404).json({ error: 'Không tìm thấy dòng tài nguyên thuộc đơn hàng này.' });
+		}
+
+		const existingClaim = get(
+			'SELECT id, status FROM resource_warranty_claims WHERE stock_item_id = ? AND user_id = ?',
+			[stockItemId, req.user.id],
+		);
+		if (existingClaim) {
+			return res.status(400).json({
+				error: `Dòng tài nguyên này đã gửi yêu cầu bảo hành #${existingClaim.id} (${existingClaim.status}).`,
+			});
+		}
+
+		const r = run(
+			`INSERT INTO resource_warranty_claims
+			 (order_id, order_code, user_id, product_id, product_name, stock_item_id, faulty_content, reason, status)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+			[
+				order.id,
+				order.order_code,
+				req.user.id,
+				order.product_id,
+				order.product_name,
+				stockItem.id,
+				stockItem.content,
+				reason,
+			],
+		);
+
+		const claim = get('SELECT * FROM resource_warranty_claims WHERE id = ?', [r.lastInsertRowid]);
+		telegramService.sendTelegramMessage(
+			`🛡️ <b>YÊU CẦU ĐỔI LỖI TÀI NGUYÊN #${claim.id}</b>\nKhách: <code>@${req.user.username}</code>\nĐơn: <code>${order.order_code}</code> — ${order.product_name}\nLý do: ${reason}`,
+		);
+
+		return res.status(201).json({
+			claim,
+			message: `Đã gửi yêu cầu đổi bảo hành #${claim.id}! Admin sẽ kiểm tra và đổi dòng mới ngay.`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
 });
 
 module.exports = router;

@@ -23,6 +23,7 @@ import {
 	copyTextToClipboard,
 	formatDateTime,
 	formatVnd,
+	ICryptoConfig,
 	IDeposit,
 	ISmmUser,
 	ITransaction,
@@ -49,6 +50,11 @@ const DepositPage = () => {
 	const { darkModeStatus } = useDarkMode();
 
 	const [bank, setBank] = useState<IBankInfo | null>(null);
+	const [crypto, setCrypto] = useState<ICryptoConfig | null>(null);
+	const [payMethod, setPayMethod] = useState<'vietqr' | 'usdt'>('vietqr');
+	const [usdtAmount, setUsdtAmount] = useState<number>(20);
+	const [usdtNetwork, setUsdtNetwork] = useState<'TRC20' | 'BEP20'>('TRC20');
+	const [usdtTxHash, setUsdtTxHash] = useState<string>('');
 	const [deposits, setDeposits] = useState<IDeposit[]>([]);
 	const [transactions, setTransactions] = useState<ITransaction[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
@@ -63,11 +69,14 @@ const DepositPage = () => {
 	const loadData = useCallback(async () => {
 		try {
 			const [sumRes, depRes, txRes] = await Promise.all([
-				apiRequest<{ bank: IBankInfo; user: ISmmUser }>('/api/wallet/summary'),
+				apiRequest<{ bank: IBankInfo; crypto?: ICryptoConfig; user: ISmmUser }>(
+					'/api/wallet/summary',
+				),
 				apiRequest<{ deposits: IDeposit[] }>('/api/wallet/deposits'),
 				apiRequest<{ transactions: ITransaction[] }>('/api/wallet/transactions'),
 			]);
 			setBank(sumRes.bank);
+			setCrypto(sumRes.crypto || null);
 			if (sumRes.user) setCurrentUser(sumRes.user);
 			setDeposits(depRes.deposits || []);
 			setTransactions(txRes.transactions || []);
@@ -121,6 +130,46 @@ const DepositPage = () => {
 			showNotification('Không thể đổi Giftcode', err.message, 'danger');
 		} finally {
 			setRedeemingGift(false);
+		}
+	};
+
+	const handleSubmitUsdtDeposit = async (demoInstant: boolean) => {
+		const minU = crypto?.min_amount || 5;
+		if (!usdtAmount || usdtAmount < minU) {
+			showNotification('Số USDT không hợp lệ', `Nạp tối thiểu ${minU} USDT.`, 'warning');
+			return;
+		}
+		if (!demoInstant && usdtTxHash.trim().length < 8) {
+			showNotification(
+				'Thiếu mã giao dịch TxHash',
+				'Vui lòng dán TxHash / TxID từ ví Binance/OKX/TrustWallet để đối soát.',
+				'warning',
+			);
+			return;
+		}
+		setSubmitting(true);
+		try {
+			const res = await apiRequest<{ deposit: IDeposit; user: ISmmUser; message: string }>(
+				'/api/wallet/deposits',
+				{
+					method: 'POST',
+					body: {
+						method: 'usdt',
+						usdt_amount: usdtAmount,
+						network: usdtNetwork,
+						tx_hash: usdtTxHash.trim(),
+						demo_instant: demoInstant,
+					},
+				},
+			);
+			if (res.user) setCurrentUser(res.user);
+			showNotification('Yêu cầu nạp USDT', res.message, 'success');
+			setUsdtTxHash('');
+			await loadData();
+		} catch (err: any) {
+			showNotification('Lỗi nạp USDT', err.message, 'danger');
+		} finally {
+			setSubmitting(false);
 		}
 	};
 
@@ -180,230 +229,498 @@ const DepositPage = () => {
 					</div>
 				) : (
 					<>
-						<div className='row g-4 mb-4'>
-							{/* VietQR Info & Amount */}
-							<div className='col-lg-7'>
-								<Card stretch className='border-0 shadow-sm mb-0'>
-									<CardHeader borderSize={1}>
-										<CardLabel icon='AccountBalance' iconColor='success'>
-											<CardTitle>
-												Thông tin chuyển khoản Ngân hàng (VietQR)
-											</CardTitle>
-											<CardSubTitle>
-												Nạp tối thiểu {formatVnd(bank?.min_amount || 20000)}
-												{bank && bank.bonus_percent > 0
-													? ` • Đang khuyến mãi +${bank.bonus_percent}% giá trị nạp!`
-													: ''}
-											</CardSubTitle>
-										</CardLabel>
-										{bank?.webhook_enabled && (
-											<span className='badge bg-l10-success text-success px-3 py-2'>
-												<Icon icon='Bolt' size='sm' className='me-1' />
-												Auto-Bank 24/7 (
-												{(bank.webhook_provider || 'SePay').toUpperCase()})
-											</span>
-										)}
-									</CardHeader>
-									<CardBody>
-										<div className='mb-4'>
-											<label
-												htmlFor='deposit-amount'
-												className='form-label fw-bold'>
-												1. Chọn hoặc nhập số tiền muốn nạp (VNĐ)
-											</label>
-											<Input
-												id='deposit-amount'
-												type='number'
-												size='lg'
-												min={bank?.min_amount || 20000}
-												step={10000}
-												value={amount}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) => setAmount(Number(e.target.value))}
-											/>
-											<div className='d-flex flex-wrap gap-2 mt-2'>
-												{PRESET_AMOUNTS.map((val) => (
+						{/* Payment Method Switcher: VietQR Bank vs USDT Crypto */}
+						{crypto?.enabled && (
+							<div className='d-flex flex-wrap gap-2 mb-4'>
+								<Button
+									color={payMethod === 'vietqr' ? 'success' : 'light'}
+									isLight={payMethod !== 'vietqr'}
+									icon='QrCode2'
+									onClick={() => setPayMethod('vietqr')}>
+									Chuyển khoản Ngân hàng VietQR (VNĐ)
+								</Button>
+								<Button
+									color={payMethod === 'usdt' ? 'info' : 'light'}
+									isLight={payMethod !== 'usdt'}
+									icon='CurrencyExchange'
+									onClick={() => setPayMethod('usdt')}>
+									Nạp USDT Crypto (TRC20 / BEP20){' '}
+									{crypto.bonus_percent > 0 && (
+										<span className='badge bg-warning text-dark ms-1'>
+											+{crypto.bonus_percent}% thưởng
+										</span>
+									)}
+								</Button>
+							</div>
+						)}
+
+						{payMethod === 'usdt' && crypto?.enabled ? (
+							<div className='row g-4 mb-4'>
+								<div className='col-lg-7'>
+									<Card stretch className='border-0 shadow-sm mb-0'>
+										<CardHeader borderSize={1}>
+											<CardLabel icon='CurrencyExchange' iconColor='info'>
+												<CardTitle>
+													Nạp tiền điện tử USDT (Binance / OKX / Web3)
+												</CardTitle>
+												<CardSubTitle>
+													Tỉ giá tự động: 1 USDT ={' '}
+													{formatVnd(crypto.rate_vnd)} • Thưởng ngay +
+													{crypto.bonus_percent}%
+												</CardSubTitle>
+											</CardLabel>
+										</CardHeader>
+										<CardBody>
+											<div className='row g-3 mb-3'>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='usdt-net'
+														className='form-label small fw-bold'>
+														1. Chọn mạng lưới chuyển USDT
+													</label>
+													<select
+														id='usdt-net'
+														className='form-select form-select-lg'
+														value={usdtNetwork}
+														onChange={(e) =>
+															setUsdtNetwork(
+																e.target.value as 'TRC20' | 'BEP20',
+															)
+														}>
+														<option value='TRC20'>
+															TRON (TRC20) — Phổ biến nhất
+														</option>
+														<option value='BEP20'>
+															BNB Smart Chain (BEP20) — Phí siêu rẻ
+														</option>
+													</select>
+												</div>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='usdt-amt'
+														className='form-label small fw-bold'>
+														2. Số lượng USDT muốn nạp (Min{' '}
+														{crypto.min_amount} USDT)
+													</label>
+													<Input
+														id='usdt-amt'
+														type='number'
+														size='lg'
+														min={crypto.min_amount}
+														step={5}
+														value={usdtAmount}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setUsdtAmount(Number(e.target.value))}
+													/>
+												</div>
+											</div>
+
+											<div className='d-flex flex-wrap gap-2 mb-4'>
+												{[10, 20, 50, 100, 250, 500].map((u) => (
 													<Button
-														key={val}
+														key={u}
 														size='sm'
-														color={amount === val ? 'success' : 'light'}
-														isLight={amount !== val}
-														onClick={() => setAmount(val)}>
-														{formatVnd(val)}
+														color={usdtAmount === u ? 'info' : 'light'}
+														isLight={usdtAmount !== u}
+														onClick={() => setUsdtAmount(u)}>
+														{u} USDT
 													</Button>
 												))}
 											</div>
-										</div>
 
-										<div
-											className={classNames('p-3 rounded-3 mb-4 border', {
-												'bg-light': !darkModeStatus,
-												'bg-dark border-secondary': darkModeStatus,
-											})}>
-											<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 border-bottom'>
-												<span className='text-muted small'>Ngân hàng:</span>
-												<span className='fw-bold'>{bank?.bank_name}</span>
-											</div>
-											<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 border-bottom'>
-												<span className='text-muted small'>
-													Số tài khoản:
-												</span>
-												<div className='d-flex align-items-center gap-2'>
-													<span className='fw-bold fs-5 text-primary'>
-														{bank?.bank_account_no}
-													</span>
+											<div
+												className={classNames('p-3 rounded-3 border mb-3', {
+													'bg-light': !darkModeStatus,
+													'bg-dark border-secondary': darkModeStatus,
+												})}>
+												<div className='small text-muted mb-1'>
+													Địa chỉ ví nhận USDT ({usdtNetwork}):
+												</div>
+												<div className='d-flex align-items-center justify-content-between gap-2 flex-wrap'>
+													<code className='fw-bold fs-6 text-info text-break'>
+														{usdtNetwork === 'TRC20'
+															? crypto.wallet_trc20
+															: crypto.wallet_bep20}
+													</code>
 													<Button
 														size='sm'
+														color='info'
+														icon='ContentCopy'
+														onClick={() =>
+															handleCopy(
+																`Địa chỉ ví USDT ${usdtNetwork}`,
+																usdtNetwork === 'TRC20'
+																	? crypto.wallet_trc20
+																	: crypto.wallet_bep20,
+															)
+														}>
+														Copy địa chỉ ví
+													</Button>
+												</div>
+											</div>
+
+											<div className='mb-3'>
+												<label
+													htmlFor='usdt-txhash'
+													className='form-label small fw-bold'>
+													3. Mã giao dịch Blockchain (TxHash / TxID)
+												</label>
+												<Input
+													id='usdt-txhash'
+													placeholder='Dán TxHash giao dịch USDT sau khi chuyển thành công...'
+													value={usdtTxHash}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setUsdtTxHash(e.target.value)}
+												/>
+											</div>
+
+											<div className='d-flex flex-wrap gap-2'>
+												<Button
+													color='info'
+													size='lg'
+													icon='CheckCircle'
+													className='flex-grow-1 fw-bold'
+													isDisable={submitting}
+													onClick={() => handleSubmitUsdtDeposit(false)}>
+													{submitting && (
+														<Spinner isSmall inButton isGrow />
+													)}
+													Xác nhận đã chuyển {usdtAmount} USDT
+												</Button>
+												{bank?.provider_mode === 'demo' && (
+													<Button
 														color='primary'
 														isLight
-														icon='ContentCopy'
+														size='lg'
+														icon='Bolt'
+														isDisable={submitting}
 														onClick={() =>
-															handleCopy(
-																'Số tài khoản',
-																bank?.bank_account_no || '',
-															)
+															handleSubmitUsdtDeposit(true)
 														}>
-														Copy
+														Nạp thử USDT tức thì (Demo)
 													</Button>
-												</div>
-											</div>
-											<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 border-bottom'>
-												<span className='text-muted small'>
-													Chủ tài khoản:
-												</span>
-												<span className='fw-bold'>
-													{bank?.bank_account_name}
-												</span>
-											</div>
-											<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2'>
-												<span className='text-muted small'>
-													Nội dung chuyển khoản (Bắt buộc):
-												</span>
-												<div className='d-flex align-items-center gap-2'>
-													<span className='badge bg-danger fs-6 px-3 py-2'>
-														{bank?.transfer_code}
-													</span>
-													<Button
-														size='sm'
-														color='danger'
-														isLight
-														icon='ContentCopy'
-														onClick={() =>
-															handleCopy(
-																'Nội dung chuyển khoản',
-																bank?.transfer_code || '',
-															)
-														}>
-														Copy
-													</Button>
-												</div>
-											</div>
-										</div>
-
-										<div className='mb-3'>
-											<label
-												htmlFor='deposit-note'
-												className='form-label small fw-semibold'>
-												Ghi chú / Mã giao dịch ngân hàng (tùy chọn)
-											</label>
-											<Input
-												id='deposit-note'
-												placeholder='Ví dụ: Đã chuyển lúc 15:30 từ Vietcombank...'
-												value={note}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) => setNote(e.target.value)}
-											/>
-										</div>
-
-										<div className='d-flex flex-wrap gap-2'>
-											<Button
-												color='success'
-												size='lg'
-												icon='CheckCircle'
-												className='flex-grow-1 fw-bold'
-												isDisable={submitting}
-												onClick={() => handleSubmitDeposit(false)}>
-												{submitting && <Spinner isSmall inButton isGrow />}
-												Tôi đã chuyển khoản ({formatVnd(amount)})
-											</Button>
-											{bank?.provider_mode === 'demo' && (
-												<Button
-													color='primary'
-													isLight
-													size='lg'
-													icon='Bolt'
-													isDisable={submitting}
-													onClick={() => handleSubmitDeposit(true)}>
-													Nạp thử tức thì (Demo)
-												</Button>
-											)}
-										</div>
-									</CardBody>
-								</Card>
-							</div>
-
-							{/* Live VietQR Image */}
-							<div className='col-lg-5'>
-								<Card stretch className='border-0 shadow-sm mb-0'>
-									<CardHeader borderSize={1}>
-										<CardLabel icon='QrCodeScanner' iconColor='primary'>
-											<CardTitle>Quét mã VietQR tự động</CardTitle>
-										</CardLabel>
-									</CardHeader>
-									<CardBody className='text-center d-flex flex-column justify-content-between'>
-										<div>
-											<div className='p-3 bg-white rounded-3 d-inline-block shadow-sm border mb-3'>
-												{qrUrl ? (
-													<img
-														src={qrUrl}
-														alt='Mã QR chuyển khoản VietQR S88'
-														style={{
-															maxWidth: 260,
-															width: '100%',
-															height: 'auto',
-														}}
-													/>
-												) : (
-													<Spinner color='primary' />
 												)}
 											</div>
-											<div className='small text-muted mb-3'>
-												Mở App Ngân hàng → Chọn <strong>Quét QR</strong> →
-												Kiểm tra đúng nội dung{' '}
-												<strong className='text-danger'>
-													{bank?.transfer_code}
-												</strong>{' '}
-												và số tiền{' '}
-												<strong className='text-primary'>
-													{formatVnd(amount)}
-												</strong>
-												.
+										</CardBody>
+									</Card>
+								</div>
+
+								<div className='col-lg-5'>
+									<Card stretch className='border-0 shadow-sm mb-0'>
+										<CardHeader borderSize={1}>
+											<CardLabel icon='Payments' iconColor='success'>
+												<CardTitle>Quy đổi thực nhận vào ví S88</CardTitle>
+											</CardLabel>
+										</CardHeader>
+										<CardBody className='d-flex flex-column justify-content-between'>
+											<div className='p-4 rounded-3 bg-l10-info mb-3'>
+												<div className='d-flex justify-content-between small mb-2'>
+													<span className='text-muted'>
+														Giá trị quy đổi ({usdtAmount} ×{' '}
+														{formatVnd(crypto.rate_vnd)}):
+													</span>
+													<span className='fw-semibold'>
+														{formatVnd(usdtAmount * crypto.rate_vnd)}
+													</span>
+												</div>
+												<div className='d-flex justify-content-between small text-success mb-2'>
+													<span>
+														Thưởng nạp Crypto (+{crypto.bonus_percent}
+														%):
+													</span>
+													<span className='fw-bold'>
+														+
+														{formatVnd(
+															Math.round(
+																(usdtAmount *
+																	crypto.rate_vnd *
+																	crypto.bonus_percent) /
+																	100,
+															),
+														)}
+													</span>
+												</div>
+												<hr />
+												<div className='d-flex justify-content-between align-items-center'>
+													<span className='fw-bold'>
+														Tổng thực nhận về ví:
+													</span>
+													<span className='fs-3 fw-bold text-primary'>
+														{formatVnd(
+															Math.round(
+																usdtAmount *
+																	crypto.rate_vnd *
+																	(1 +
+																		crypto.bonus_percent / 100),
+															),
+														)}
+													</span>
+												</div>
 											</div>
-										</div>
-										<div className='p-3 rounded-3 bg-l10-warning text-start small'>
-											<div className='fw-bold mb-1'>Lưu ý nạp tiền:</div>
-											<ul className='mb-0 ps-3'>
-												{(bank?.deposit_notice
-													? bank.deposit_notice
-															.split('\n')
-															.map((l) => l.trim())
-															.filter(Boolean)
-													: [
-															'Nhập chính xác nội dung chuyển khoản để được cộng tiền nhanh nhất.',
-															'Sau khi chuyển khoản, bấm nút xác nhận để Admin duyệt tức thì.',
-															'Nếu quá 10 phút chưa thấy cộng tiền, gửi phiếu hỗ trợ kèm ảnh biên lai.',
-													  ]
-												).map((line) => (
-													<li key={line}>{line}</li>
-												))}
-											</ul>
-										</div>
-									</CardBody>
-								</Card>
+											<div className='p-3 rounded-3 bg-l10-warning small'>
+												<div className='fw-bold mb-1'>
+													Lưu ý nạp USDT an toàn:
+												</div>
+												<ul className='mb-0 ps-3'>
+													<li>
+														Chọn đúng mạng lưới{' '}
+														<strong>{usdtNetwork}</strong> khớp với ví
+														nhận.
+													</li>
+													<li>
+														Gửi đúng đồng <strong>USDT</strong>, không
+														gửi nhầm token khác.
+													</li>
+													<li>
+														Không giới hạn quốc gia, không lo lỗi ngân
+														hàng bảo trì ban đêm.
+													</li>
+												</ul>
+											</div>
+										</CardBody>
+									</Card>
+								</div>
 							</div>
-						</div>
+						) : (
+							<div className='row g-4 mb-4'>
+								{/* VietQR Info & Amount */}
+								<div className='col-lg-7'>
+									<Card stretch className='border-0 shadow-sm mb-0'>
+										<CardHeader borderSize={1}>
+											<CardLabel icon='AccountBalance' iconColor='success'>
+												<CardTitle>
+													Thông tin chuyển khoản Ngân hàng (VietQR)
+												</CardTitle>
+												<CardSubTitle>
+													Nạp tối thiểu{' '}
+													{formatVnd(bank?.min_amount || 20000)}
+													{bank && bank.bonus_percent > 0
+														? ` • Đang khuyến mãi +${bank.bonus_percent}% giá trị nạp!`
+														: ''}
+												</CardSubTitle>
+											</CardLabel>
+											{bank?.webhook_enabled && (
+												<span className='badge bg-l10-success text-success px-3 py-2'>
+													<Icon icon='Bolt' size='sm' className='me-1' />
+													Auto-Bank 24/7 (
+													{(
+														bank.webhook_provider || 'SePay'
+													).toUpperCase()}
+													)
+												</span>
+											)}
+										</CardHeader>
+										<CardBody>
+											<div className='mb-4'>
+												<label
+													htmlFor='deposit-amount'
+													className='form-label fw-bold'>
+													1. Chọn hoặc nhập số tiền muốn nạp (VNĐ)
+												</label>
+												<Input
+													id='deposit-amount'
+													type='number'
+													size='lg'
+													min={bank?.min_amount || 20000}
+													step={10000}
+													value={amount}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setAmount(Number(e.target.value))}
+												/>
+												<div className='d-flex flex-wrap gap-2 mt-2'>
+													{PRESET_AMOUNTS.map((val) => (
+														<Button
+															key={val}
+															size='sm'
+															color={
+																amount === val ? 'success' : 'light'
+															}
+															isLight={amount !== val}
+															onClick={() => setAmount(val)}>
+															{formatVnd(val)}
+														</Button>
+													))}
+												</div>
+											</div>
+
+											<div
+												className={classNames('p-3 rounded-3 mb-4 border', {
+													'bg-light': !darkModeStatus,
+													'bg-dark border-secondary': darkModeStatus,
+												})}>
+												<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 border-bottom'>
+													<span className='text-muted small'>
+														Ngân hàng:
+													</span>
+													<span className='fw-bold'>
+														{bank?.bank_name}
+													</span>
+												</div>
+												<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 border-bottom'>
+													<span className='text-muted small'>
+														Số tài khoản:
+													</span>
+													<div className='d-flex align-items-center gap-2'>
+														<span className='fw-bold fs-5 text-primary'>
+															{bank?.bank_account_no}
+														</span>
+														<Button
+															size='sm'
+															color='primary'
+															isLight
+															icon='ContentCopy'
+															onClick={() =>
+																handleCopy(
+																	'Số tài khoản',
+																	bank?.bank_account_no || '',
+																)
+															}>
+															Copy
+														</Button>
+													</div>
+												</div>
+												<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 border-bottom'>
+													<span className='text-muted small'>
+														Chủ tài khoản:
+													</span>
+													<span className='fw-bold'>
+														{bank?.bank_account_name}
+													</span>
+												</div>
+												<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2'>
+													<span className='text-muted small'>
+														Nội dung chuyển khoản (Bắt buộc):
+													</span>
+													<div className='d-flex align-items-center gap-2'>
+														<span className='badge bg-danger fs-6 px-3 py-2'>
+															{bank?.transfer_code}
+														</span>
+														<Button
+															size='sm'
+															color='danger'
+															isLight
+															icon='ContentCopy'
+															onClick={() =>
+																handleCopy(
+																	'Nội dung chuyển khoản',
+																	bank?.transfer_code || '',
+																)
+															}>
+															Copy
+														</Button>
+													</div>
+												</div>
+											</div>
+
+											<div className='mb-3'>
+												<label
+													htmlFor='deposit-note'
+													className='form-label small fw-semibold'>
+													Ghi chú / Mã giao dịch ngân hàng (tùy chọn)
+												</label>
+												<Input
+													id='deposit-note'
+													placeholder='Ví dụ: Đã chuyển lúc 15:30 từ Vietcombank...'
+													value={note}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setNote(e.target.value)}
+												/>
+											</div>
+
+											<div className='d-flex flex-wrap gap-2'>
+												<Button
+													color='success'
+													size='lg'
+													icon='CheckCircle'
+													className='flex-grow-1 fw-bold'
+													isDisable={submitting}
+													onClick={() => handleSubmitDeposit(false)}>
+													{submitting && (
+														<Spinner isSmall inButton isGrow />
+													)}
+													Tôi đã chuyển khoản ({formatVnd(amount)})
+												</Button>
+												{bank?.provider_mode === 'demo' && (
+													<Button
+														color='primary'
+														isLight
+														size='lg'
+														icon='Bolt'
+														isDisable={submitting}
+														onClick={() => handleSubmitDeposit(true)}>
+														Nạp thử tức thì (Demo)
+													</Button>
+												)}
+											</div>
+										</CardBody>
+									</Card>
+								</div>
+
+								{/* Live VietQR Image */}
+								<div className='col-lg-5'>
+									<Card stretch className='border-0 shadow-sm mb-0'>
+										<CardHeader borderSize={1}>
+											<CardLabel icon='QrCodeScanner' iconColor='primary'>
+												<CardTitle>Quét mã VietQR tự động</CardTitle>
+											</CardLabel>
+										</CardHeader>
+										<CardBody className='text-center d-flex flex-column justify-content-between'>
+											<div>
+												<div className='p-3 bg-white rounded-3 d-inline-block shadow-sm border mb-3'>
+													{qrUrl ? (
+														<img
+															src={qrUrl}
+															alt='Mã QR chuyển khoản VietQR S88'
+															style={{
+																maxWidth: 260,
+																width: '100%',
+																height: 'auto',
+															}}
+														/>
+													) : (
+														<Spinner color='primary' />
+													)}
+												</div>
+												<div className='small text-muted mb-3'>
+													Mở App Ngân hàng → Chọn <strong>Quét QR</strong>{' '}
+													→ Kiểm tra đúng nội dung{' '}
+													<strong className='text-danger'>
+														{bank?.transfer_code}
+													</strong>{' '}
+													và số tiền{' '}
+													<strong className='text-primary'>
+														{formatVnd(amount)}
+													</strong>
+													.
+												</div>
+											</div>
+											<div className='p-3 rounded-3 bg-l10-warning text-start small'>
+												<div className='fw-bold mb-1'>Lưu ý nạp tiền:</div>
+												<ul className='mb-0 ps-3'>
+													{(bank?.deposit_notice
+														? bank.deposit_notice
+																.split('\n')
+																.map((l) => l.trim())
+																.filter(Boolean)
+														: [
+																'Nhập chính xác nội dung chuyển khoản để được cộng tiền nhanh nhất.',
+																'Sau khi chuyển khoản, bấm nút xác nhận để Admin duyệt tức thì.',
+																'Nếu quá 10 phút chưa thấy cộng tiền, gửi phiếu hỗ trợ kèm ảnh biên lai.',
+														  ]
+													).map((line) => (
+														<li key={line}>{line}</li>
+													))}
+												</ul>
+											</div>
+										</CardBody>
+									</Card>
+								</div>
+							</div>
+						)}
 
 						{/* Giftcode Redemption Card */}
 						<Card className='border-0 shadow-sm mb-4'>

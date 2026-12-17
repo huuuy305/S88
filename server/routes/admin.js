@@ -21,6 +21,7 @@ const {
 	switchServiceProvider,
 } = require('../services/providerRouter');
 const automationWorker = require('../services/automationWorker');
+const { recordServiceChange, getProfitAnalytics } = require('../services/healthMetricsService');
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -533,6 +534,16 @@ router.get('/integrations', (_req, res) => {
 			telegram_notify_error: s.telegram_notify_error === '1',
 			affiliate_enabled: s.affiliate_enabled === '1',
 			affiliate_percent: Number(s.affiliate_percent || 5),
+			usdt_enabled: s.usdt_enabled === '1',
+			usdt_wallet_trc20: s.usdt_wallet_trc20 || '',
+			usdt_wallet_bep20: s.usdt_wallet_bep20 || '',
+			usdt_rate_vnd: Number(s.usdt_rate_vnd || 25500),
+			usdt_bonus_percent: Number(s.usdt_bonus_percent || 3),
+			usdt_min_amount: Number(s.usdt_min_amount || 5),
+			checkin_enabled: s.checkin_enabled === '1',
+			checkin_rewards: s.checkin_rewards || '500,800,1000,1500,2000,3000,5000',
+			child_panel_price_monthly: Number(s.child_panel_price_monthly || 299000),
+			child_panel_nameservers: s.child_panel_nameservers || 'ns1.s88cloud.vn\nns2.s88cloud.vn',
 		},
 	});
 });
@@ -573,6 +584,43 @@ router.put('/integrations', (req, res) => {
 		if (b.affiliate_percent !== undefined && Number.isFinite(Number(b.affiliate_percent))) {
 			const pct = Math.max(0, Math.min(50, Number(b.affiliate_percent)));
 			setSetting('affiliate_percent', String(pct), { skipSave: true });
+		}
+		// USDT Crypto, Daily Check-in & Child Panel settings
+		if (b.usdt_enabled !== undefined) {
+			setSetting('usdt_enabled', b.usdt_enabled ? '1' : '0', { skipSave: true });
+		}
+		if (b.usdt_wallet_trc20 !== undefined) {
+			setSetting('usdt_wallet_trc20', String(b.usdt_wallet_trc20).trim(), { skipSave: true });
+		}
+		if (b.usdt_wallet_bep20 !== undefined) {
+			setSetting('usdt_wallet_bep20', String(b.usdt_wallet_bep20).trim(), { skipSave: true });
+		}
+		if (b.usdt_rate_vnd !== undefined && Number(b.usdt_rate_vnd) > 0) {
+			setSetting('usdt_rate_vnd', String(Math.round(Number(b.usdt_rate_vnd))), { skipSave: true });
+		}
+		if (b.usdt_bonus_percent !== undefined && Number.isFinite(Number(b.usdt_bonus_percent))) {
+			setSetting('usdt_bonus_percent', String(Math.max(0, Math.min(50, Number(b.usdt_bonus_percent)))), {
+				skipSave: true,
+			});
+		}
+		if (b.usdt_min_amount !== undefined && Number(b.usdt_min_amount) > 0) {
+			setSetting('usdt_min_amount', String(Number(b.usdt_min_amount)), { skipSave: true });
+		}
+		if (b.checkin_enabled !== undefined) {
+			setSetting('checkin_enabled', b.checkin_enabled ? '1' : '0', { skipSave: true });
+		}
+		if (b.checkin_rewards !== undefined && String(b.checkin_rewards).trim()) {
+			setSetting('checkin_rewards', String(b.checkin_rewards).trim(), { skipSave: true });
+		}
+		if (b.child_panel_price_monthly !== undefined && Number(b.child_panel_price_monthly) > 0) {
+			setSetting('child_panel_price_monthly', String(Math.round(Number(b.child_panel_price_monthly))), {
+				skipSave: true,
+			});
+		}
+		if (b.child_panel_nameservers !== undefined) {
+			setSetting('child_panel_nameservers', String(b.child_panel_nameservers).trim(), {
+				skipSave: true,
+			});
 		}
 	});
 	const s = getAllSettings();
@@ -1150,7 +1198,17 @@ router.post('/services', (req, res) => {
 				String(average_time || '15 - 60 phút'),
 			],
 		);
-		return res.status(201).json({ service: get('SELECT * FROM services WHERE id = ?', [r.lastInsertRowid]) });
+		const createdSvc = get('SELECT * FROM services WHERE id = ?', [r.lastInsertRowid]);
+		recordServiceChange({
+			serviceId: createdSvc.id,
+			providerServiceId: createdSvc.provider_service_id,
+			serviceName: createdSvc.name,
+			platform: createdSvc.platform,
+			changeType: 'new',
+			newValue: `${Math.round(Number(createdSvc.sell_rate)).toLocaleString('vi-VN')} đ`,
+			note: 'Vừa mở bán gói dịch vụ mới trên hệ thống S88.',
+		});
+		return res.status(201).json({ service: createdSvc });
 	} catch (err) {
 		return res.status(400).json({ error: err.message });
 	}
@@ -1206,7 +1264,37 @@ router.put('/services/:id', (req, res) => {
 			id,
 		],
 	);
-	return res.json({ service: get('SELECT * FROM services WHERE id = ?', [id]) });
+	const updatedSvc = get('SELECT * FROM services WHERE id = ?', [id]);
+	if (Number(updatedSvc.sell_rate) !== Number(existing.sell_rate)) {
+		const isDown = Number(updatedSvc.sell_rate) < Number(existing.sell_rate);
+		recordServiceChange({
+			serviceId: updatedSvc.id,
+			providerServiceId: updatedSvc.provider_service_id,
+			serviceName: updatedSvc.name,
+			platform: updatedSvc.platform,
+			changeType: isDown ? 'price_down' : 'price_up',
+			oldValue: `${Math.round(Number(existing.sell_rate)).toLocaleString('vi-VN')} đ`,
+			newValue: `${Math.round(Number(updatedSvc.sell_rate)).toLocaleString('vi-VN')} đ`,
+			note: isDown
+				? 'Đã giảm giá bán lẻ cho toàn bộ thành viên & đại lý.'
+				: 'Cập nhật giá theo biến động từ nguồn cung cấp.',
+		});
+	} else if (Number(updatedSvc.is_active) !== Number(existing.is_active)) {
+		const nowActive = Boolean(updatedSvc.is_active);
+		recordServiceChange({
+			serviceId: updatedSvc.id,
+			providerServiceId: updatedSvc.provider_service_id,
+			serviceName: updatedSvc.name,
+			platform: updatedSvc.platform,
+			changeType: nowActive ? 'enabled' : 'disabled',
+			oldValue: nowActive ? 'Tạm bảo trì' : 'Đang hoạt động',
+			newValue: nowActive ? 'Đang hoạt động' : 'Tạm bảo trì',
+			note: nowActive
+				? 'Server đã mở lại và sẵn sàng nhận đơn.'
+				: 'Server tạm ẩn để bảo trì / cập nhật thuật toán.',
+		});
+	}
+	return res.json({ service: updatedSvc });
 });
 
 router.delete('/services/:id', (req, res) => {
@@ -1793,6 +1881,236 @@ router.get('/resources/orders', (_req, res) => {
 		 LIMIT 200`,
 	);
 	return res.json({ orders });
+});
+
+// ==================== PHASE 2 COMPETITIVE ADMIN ROUTES ====================
+
+// Gói A: Net Profit Analytics & Provider Reliability Scorecard
+router.get('/analytics/profit', (req, res) => {
+	const days = Number(req.query.days || 14);
+	return res.json({ analytics: getProfitAnalytics(days) });
+});
+
+router.post('/service-updates', (req, res) => {
+	const serviceName = String(req.body.service_name || '').trim();
+	const note = String(req.body.note || '').trim();
+	if (!serviceName || !note) {
+		return res.status(400).json({ error: 'Vui lòng nhập tên dịch vụ và nội dung cập nhật.' });
+	}
+	recordServiceChange({
+		serviceId: req.body.service_id || null,
+		providerServiceId: req.body.provider_service_id || '',
+		serviceName,
+		platform: req.body.platform || 'other',
+		changeType: req.body.change_type || 'info',
+		oldValue: req.body.old_value || '',
+		newValue: req.body.new_value || '',
+		note,
+	});
+	return res.status(201).json({ message: 'Đã đăng bản tin cập nhật dịch vụ!' });
+});
+
+// Gói B: VIP Monthly Subscriptions Management
+router.get('/subscriptions', (_req, res) => {
+	const subscriptions = all(
+		`SELECT s.*, u.username, u.full_name
+		 FROM vip_subscriptions s
+		 JOIN users u ON u.id = s.user_id
+		 ORDER BY s.id DESC
+		 LIMIT 200`,
+	);
+	return res.json({ subscriptions });
+});
+
+router.patch('/subscriptions/:id', (req, res) => {
+	const id = Number(req.params.id);
+	const sub = get('SELECT * FROM vip_subscriptions WHERE id = ?', [id]);
+	if (!sub) return res.status(404).json({ error: 'Không tìm thấy gói VIP.' });
+
+	const allowed = ['active', 'paused', 'expired', 'canceled'];
+	const nextStatus =
+		req.body.status && allowed.includes(req.body.status) ? req.body.status : sub.status;
+	const nextPosts =
+		req.body.posts_delivered !== undefined
+			? Math.max(0, Math.round(Number(req.body.posts_delivered)))
+			: sub.posts_delivered;
+	const nextNote = req.body.note !== undefined ? String(req.body.note).trim() : sub.note;
+
+	run(
+		`UPDATE vip_subscriptions
+		 SET status = ?, posts_delivered = ?, note = ?, updated_at = datetime('now')
+		 WHERE id = ?`,
+		[nextStatus, nextPosts, nextNote, id],
+	);
+	return res.json({
+		subscription: get('SELECT * FROM vip_subscriptions WHERE id = ?', [id]),
+		message: `Đã cập nhật gói VIP #${id}!`,
+	});
+});
+
+// Gói C: 1-Click Digital Resource Warranty Claims Resolution (Replace from stock OR Refund)
+router.get('/resource-warranties', (_req, res) => {
+	const claims = all(
+		`SELECT c.*, u.username, u.full_name,
+		        (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = c.product_id AND s.status = 'available') AS available_stock
+		 FROM resource_warranty_claims c
+		 JOIN users u ON u.id = c.user_id
+		 ORDER BY CASE WHEN c.status = 'pending' THEN 0 ELSE 1 END, c.id DESC
+		 LIMIT 200`,
+	);
+	return res.json({ claims });
+});
+
+router.post('/resource-warranties/:id/resolve', (req, res) => {
+	try {
+		const id = Number(req.params.id);
+		const action = String(req.body.action || '').toLowerCase(); // 'replace' | 'refund' | 'reject'
+		const adminNote = String(req.body.admin_note || '').trim();
+
+		const claim = get('SELECT * FROM resource_warranty_claims WHERE id = ?', [id]);
+		if (!claim) return res.status(404).json({ error: 'Không tìm thấy yêu cầu bảo hành.' });
+		if (claim.status !== 'pending') {
+			return res.status(400).json({ error: 'Yêu cầu bảo hành này đã được xử lý trước đó.' });
+		}
+
+		if (action === 'replace') {
+			const result = execTransaction(() => {
+				const freshStock = get(
+					`SELECT id, content FROM resource_stock_items
+					 WHERE product_id = ? AND status = 'available'
+					 ORDER BY id ASC LIMIT 1`,
+					[claim.product_id],
+				);
+				if (!freshStock) {
+					throw Object.assign(
+						new Error(
+							'Sản phẩm này hiện đã hết tồn kho để đổi mới. Hãy nhập thêm kho hoặc chọn Hoàn tiền ví!',
+						),
+						{ status: 400 },
+					);
+				}
+				run(
+					`UPDATE resource_stock_items SET status = 'sold', order_id = ?, sold_at = datetime('now') WHERE id = ?`,
+					[claim.order_id, freshStock.id],
+					{ skipSave: true },
+				);
+				run(
+					`UPDATE resource_warranty_claims
+					 SET status = 'replaced', replacement_stock_id = ?, replacement_content = ?,
+					     admin_note = ?, updated_at = datetime('now')
+					 WHERE id = ?`,
+					[freshStock.id, freshStock.content, adminNote || 'Đã đổi tự động 1 dòng mới từ kho', id],
+					{ skipSave: true },
+				);
+				return freshStock;
+			});
+
+			return res.json({
+				claim: get('SELECT * FROM resource_warranty_claims WHERE id = ?', [id]),
+				replacement_content: result.content,
+				message: `Đã tự động xuất 1 dòng mới từ kho đổi bảo hành cho yêu cầu #${id}!`,
+			});
+		}
+
+		if (action === 'refund') {
+			const order = get('SELECT unit_price FROM resource_orders WHERE id = ?', [claim.order_id]);
+			const refundAmt = Math.max(0, Math.round(Number(req.body.refund_amount || order?.unit_price || 0)));
+			execTransaction(() => {
+				if (refundAmt > 0) {
+					applyWalletDelta({
+						userId: claim.user_id,
+						type: 'refund',
+						delta: refundAmt,
+						spentDelta: -refundAmt,
+						description: `Hoàn tiền bảo hành tài nguyên đơn ${claim.order_code} (Yêu cầu #${id})`,
+						refId: `RES-WAR-${id}`,
+						inTransaction: true,
+					});
+				}
+				run(
+					`UPDATE resource_warranty_claims
+					 SET status = 'refunded', refund_amount = ?, admin_note = ?, updated_at = datetime('now')
+					 WHERE id = ?`,
+					[refundAmt, adminNote || 'Đã hoàn tiền vào ví khách', id],
+					{ skipSave: true },
+				);
+			});
+			return res.json({
+				claim: get('SELECT * FROM resource_warranty_claims WHERE id = ?', [id]),
+				message: `Đã hoàn ${refundAmt.toLocaleString('vi-VN')} đ vào ví khách cho yêu cầu #${id}!`,
+			});
+		}
+
+		if (action === 'reject') {
+			run(
+				`UPDATE resource_warranty_claims
+				 SET status = 'rejected', admin_note = ?, updated_at = datetime('now')
+				 WHERE id = ?`,
+				[adminNote || 'Không đủ điều kiện bảo hành', id],
+			);
+			return res.json({
+				claim: get('SELECT * FROM resource_warranty_claims WHERE id = ?', [id]),
+				message: `Đã từ chối yêu cầu bảo hành #${id}.`,
+			});
+		}
+
+		return res.status(400).json({ error: 'Hành động xử lý không hợp lệ (replace / refund / reject).' });
+	} catch (err) {
+		return res.status(err.status || 500).json({ error: err.message });
+	}
+});
+
+// Gói D: White-Label Child Panel Reseller Requests Management
+router.get('/child-panels', (_req, res) => {
+	const panels = all(
+		`SELECT c.*, u.username, u.full_name
+		 FROM child_panel_requests c
+		 JOIN users u ON u.id = c.user_id
+		 ORDER BY CASE WHEN c.status = 'pending' THEN 0 ELSE 1 END, c.id DESC
+		 LIMIT 100`,
+	);
+	return res.json({ panels });
+});
+
+router.patch('/child-panels/:id', (req, res) => {
+	try {
+		const id = Number(req.params.id);
+		const panel = get('SELECT * FROM child_panel_requests WHERE id = ?', [id]);
+		if (!panel) return res.status(404).json({ error: 'Không tìm thấy yêu cầu Web Con.' });
+
+		const allowed = ['pending', 'active', 'suspended', 'rejected'];
+		const nextStatus =
+			req.body.status && allowed.includes(req.body.status) ? req.body.status : panel.status;
+		const adminNote = req.body.admin_note !== undefined ? String(req.body.admin_note).trim() : panel.admin_note;
+
+		execTransaction(() => {
+			if (nextStatus === 'rejected' && panel.status === 'pending' && Number(panel.monthly_price) > 0) {
+				applyWalletDelta({
+					userId: panel.user_id,
+					type: 'refund',
+					delta: Number(panel.monthly_price),
+					spentDelta: -Number(panel.monthly_price),
+					description: `Hoàn phí thuê Web Con ${panel.domain} (từ chối yêu cầu #${id})`,
+					refId: `CP-REF-${id}`,
+					inTransaction: true,
+				});
+			}
+			run(
+				`UPDATE child_panel_requests
+				 SET status = ?, admin_note = ?, updated_at = datetime('now')
+				 WHERE id = ?`,
+				[nextStatus, adminNote, id],
+				{ skipSave: true },
+			);
+		});
+
+		return res.json({
+			panel: get('SELECT * FROM child_panel_requests WHERE id = ?', [id]),
+			message: `Đã cập nhật trạng thái Web Con ${panel.domain} → ${nextStatus.toUpperCase()}!`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
 });
 
 module.exports = router;

@@ -109,6 +109,14 @@ router.get('/summary', requireAuth, (req, res) => {
 				transferCode,
 			}),
 		},
+		crypto: {
+			enabled: settings.usdt_enabled === '1',
+			wallet_trc20: settings.usdt_wallet_trc20 || '',
+			wallet_bep20: settings.usdt_wallet_bep20 || '',
+			rate_vnd: Number(settings.usdt_rate_vnd || 25500),
+			bonus_percent: Number(settings.usdt_bonus_percent || 3),
+			min_amount: Number(settings.usdt_min_amount || 5),
+		},
 		next_tier: nextTier,
 		tiers: Object.values(tierMap),
 		recent_orders: recentOrders,
@@ -126,40 +134,82 @@ router.get('/deposits', requireAuth, (req, res) => {
 router.post('/deposits', requireAuth, (req, res) => {
 	try {
 		const settings = getAllSettings();
-		const amount = Math.round(Number(req.body.amount || 0));
-		const minAmount = Number(settings.deposit_min_amount || 20000);
-		if (!Number.isFinite(amount) || amount < minAmount) {
-			return res.status(400).json({
-				error: `Số tiền nạp tối thiểu là ${minAmount.toLocaleString('vi-VN')} đ.`,
-			});
-		}
-		if (amount > 1000000000) {
-			return res.status(400).json({
-				error: 'Số tiền nạp mỗi giao dịch không vượt quá 1.000.000.000 đ.',
-			});
-		}
-
-		const bonusPercent = Number(settings.deposit_bonus_percent || 0);
-		const bonus = Math.round((amount * bonusPercent) / 100);
+		const method = String(req.body.method || 'vietqr').toLowerCase() === 'usdt' ? 'usdt' : 'vietqr';
 		const prefix = (settings.deposit_prefix || 'S88').trim().toUpperCase();
 		const transferCode = `${prefix} ${req.user.username.toUpperCase()}`;
-		const bankName = settings.bank_name || 'MB Bank';
 		const note = String(req.body.note || '').trim();
 		const isDemoInstant = !!req.body.demo_instant && !hasActiveLiveProvider();
 
+		let amount = 0;
+		let bonus = 0;
+		let bankName = settings.bank_name || 'MB Bank';
+		let usdtAmount = 0;
+		let network = '';
+		let txHash = '';
+
+		if (method === 'usdt') {
+			if (settings.usdt_enabled !== '1') {
+				return res.status(400).json({ error: 'Cổng nạp USDT Crypto hiện đang tạm tắt.' });
+			}
+			usdtAmount = Number(req.body.usdt_amount || 0);
+			const minUsdt = Number(settings.usdt_min_amount || 5);
+			const rateVnd = Number(settings.usdt_rate_vnd || 25500);
+			const cryptoBonusPct = Number(settings.usdt_bonus_percent || 3);
+			network = String(req.body.network || 'TRC20').toUpperCase() === 'BEP20' ? 'BEP20' : 'TRC20';
+			txHash = String(req.body.tx_hash || '').trim();
+
+			if (!Number.isFinite(usdtAmount) || usdtAmount < minUsdt) {
+				return res.status(400).json({ error: `Số lượng nạp USDT tối thiểu là ${minUsdt} USDT.` });
+			}
+			if (usdtAmount > 50000) {
+				return res.status(400).json({ error: 'Số lượng nạp mỗi giao dịch tối đa 50.000 USDT.' });
+			}
+			if (!isDemoInstant && txHash.length < 8) {
+				return res.status(400).json({ error: 'Vui lòng nhập mã giao dịch (TxHash / TxID) để đối soát.' });
+			}
+			amount = Math.round(usdtAmount * rateVnd);
+			bonus = Math.round((amount * cryptoBonusPct) / 100);
+			bankName = `USDT (${network})`;
+		} else {
+			amount = Math.round(Number(req.body.amount || 0));
+			const minAmount = Number(settings.deposit_min_amount || 20000);
+			if (!Number.isFinite(amount) || amount < minAmount) {
+				return res.status(400).json({
+					error: `Số tiền nạp tối thiểu là ${minAmount.toLocaleString('vi-VN')} đ.`,
+				});
+			}
+			if (amount > 1000000000) {
+				return res.status(400).json({
+					error: 'Số tiền nạp mỗi giao dịch không vượt quá 1.000.000.000 đ.',
+				});
+			}
+			const bonusPercent = Number(settings.deposit_bonus_percent || 0);
+			bonus = Math.round((amount * bonusPercent) / 100);
+		}
+
 		const depositId = execTransaction(() => {
 			const status = isDemoInstant ? 'approved' : 'pending';
+			const depNote =
+				method === 'usdt'
+					? note || `Nạp ${usdtAmount} USDT (${network})${txHash ? ` · TxHash: ${txHash}` : ''}`
+					: isDemoInstant
+					? note || 'Nạp thử tức thì (Chế độ Demo)'
+					: note || 'Khách xác nhận đã chuyển khoản VietQR';
 			const depRes = run(
-				`INSERT INTO deposits (user_id, amount, bonus, method, bank_name, transfer_code, status, note)
-				 VALUES (?, ?, ?, 'vietqr', ?, ?, ?, ?)`,
+				`INSERT INTO deposits (user_id, amount, bonus, method, bank_name, transfer_code, usdt_amount, network, tx_hash, status, note)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				[
 					req.user.id,
 					amount,
 					bonus,
+					method,
 					bankName,
-					transferCode,
+					method === 'usdt' ? `${usdtAmount} USDT (${network})` : transferCode,
+					usdtAmount,
+					network,
+					txHash,
 					status,
-					isDemoInstant ? note || 'Nạp thử tức thì (Chế độ Demo)' : note || 'Khách xác nhận đã chuyển khoản VietQR',
+					depNote,
 				],
 				{ skipSave: true },
 			);
@@ -170,9 +220,14 @@ router.post('/deposits', requireAuth, (req, res) => {
 					type: 'deposit',
 					delta: amount + bonus,
 					countAsDepositAmount: amount,
-					description: `Nạp tiền VietQR #${depRes.lastInsertRowid} (${transferCode})${
-						bonus > 0 ? ` + thưởng ${bonus.toLocaleString('vi-VN')} đ` : ''
-					}`,
+					description:
+						method === 'usdt'
+							? `Nạp USDT (${network}) #${depRes.lastInsertRowid} (${usdtAmount} USDT)${
+									bonus > 0 ? ` + thưởng ${bonus.toLocaleString('vi-VN')} đ` : ''
+							  }`
+							: `Nạp tiền VietQR #${depRes.lastInsertRowid} (${transferCode})${
+									bonus > 0 ? ` + thưởng ${bonus.toLocaleString('vi-VN')} đ` : ''
+							  }`,
 					refId: `DEP-${depRes.lastInsertRowid}`,
 					inTransaction: true,
 				});
@@ -195,8 +250,8 @@ router.post('/deposits', requireAuth, (req, res) => {
 				username: req.user.username,
 				amount,
 				bonus,
-				source: 'VietQR (Demo tức thì)',
-				transferCode,
+				source: method === 'usdt' ? `USDT ${network} (Demo tức thì)` : 'VietQR (Demo tức thì)',
+				transferCode: method === 'usdt' ? `${usdtAmount} USDT` : transferCode,
 			});
 		}
 
@@ -205,6 +260,10 @@ router.post('/deposits', requireAuth, (req, res) => {
 			user: sanitizeUser(updatedUser),
 			message: isDemoInstant
 				? `Đã cộng ${(amount + bonus).toLocaleString('vi-VN')} đ vào ví (chế độ Demo)!`
+				: method === 'usdt'
+				? `Đã gửi xác nhận nạp ${usdtAmount} USDT (${network}) ≈ ${(amount + bonus).toLocaleString(
+						'vi-VN',
+				  )} đ. Hệ thống sẽ duyệt ngay sau khi xác nhận trên Blockchain!`
 				: `Đã tạo yêu cầu nạp ${amount.toLocaleString('vi-VN')} đ. Hệ thống/Admin sẽ duyệt ngay sau khi nhận được giao dịch!`,
 		});
 	} catch (err) {

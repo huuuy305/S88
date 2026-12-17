@@ -1247,6 +1247,228 @@ function migrateGrowthAndAutomation() {
 	}
 }
 
+function migratePhase2Competitive() {
+	const ensureColumn = (table, column, definition) => {
+		const cols = all(`PRAGMA table_info(${table})`);
+		if (!cols.some((c) => c.name === column)) {
+			db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+		}
+	};
+
+	// Crypto deposit metadata on deposits table
+	ensureColumn('deposits', 'usdt_amount', 'REAL DEFAULT 0');
+	ensureColumn('deposits', 'network', "TEXT DEFAULT ''");
+	ensureColumn('deposits', 'tx_hash', "TEXT DEFAULT ''");
+
+	db.run(`
+		-- Gói A: Service Changelog / Updates Feed
+		CREATE TABLE IF NOT EXISTS service_updates (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			service_id INTEGER,
+			provider_service_id TEXT DEFAULT '',
+			service_name TEXT NOT NULL,
+			platform TEXT DEFAULT 'other',
+			change_type TEXT NOT NULL DEFAULT 'info',
+			old_value TEXT DEFAULT '',
+			new_value TEXT DEFAULT '',
+			note TEXT DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+
+		-- Gói B: VIP Monthly Auto-Like / Auto-View Subscriptions
+		CREATE TABLE IF NOT EXISTS vip_subscriptions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			service_id INTEGER NOT NULL,
+			platform TEXT NOT NULL DEFAULT 'facebook',
+			service_name TEXT NOT NULL,
+			target_link TEXT NOT NULL,
+			target_label TEXT DEFAULT '',
+			posts_per_day INTEGER NOT NULL DEFAULT 5,
+			qty_per_post INTEGER NOT NULL DEFAULT 100,
+			duration_days INTEGER NOT NULL DEFAULT 30,
+			reactions TEXT DEFAULT 'like',
+			unit_rate REAL NOT NULL DEFAULT 0,
+			total_charge REAL NOT NULL DEFAULT 0,
+			provider_cost REAL NOT NULL DEFAULT 0,
+			posts_delivered INTEGER NOT NULL DEFAULT 0,
+			status TEXT NOT NULL DEFAULT 'active',
+			expires_at TEXT NOT NULL,
+			note TEXT DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (user_id) REFERENCES users(id),
+			FOREIGN KEY (service_id) REFERENCES services(id)
+		);
+
+		-- Gói C: 1-Click Digital Resource Warranty Replacement Claims
+		CREATE TABLE IF NOT EXISTS resource_warranty_claims (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			order_id INTEGER NOT NULL,
+			order_code TEXT NOT NULL,
+			user_id INTEGER NOT NULL,
+			product_id INTEGER NOT NULL,
+			product_name TEXT NOT NULL,
+			stock_item_id INTEGER NOT NULL,
+			faulty_content TEXT NOT NULL,
+			reason TEXT NOT NULL,
+			status TEXT NOT NULL DEFAULT 'pending',
+			replacement_stock_id INTEGER,
+			replacement_content TEXT DEFAULT '',
+			refund_amount REAL NOT NULL DEFAULT 0,
+			admin_note TEXT DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (order_id) REFERENCES resource_orders(id),
+			FOREIGN KEY (user_id) REFERENCES users(id)
+		);
+
+		-- Gói C: Agency Saved Client Links / Targets
+		CREATE TABLE IF NOT EXISTS saved_targets (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			platform TEXT NOT NULL DEFAULT 'facebook',
+			label TEXT NOT NULL,
+			link TEXT NOT NULL,
+			note TEXT DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (user_id) REFERENCES users(id)
+		);
+
+		-- Gói D: 7-Day Daily Check-in Streak Rewards
+		CREATE TABLE IF NOT EXISTS daily_checkins (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			checkin_date TEXT NOT NULL,
+			streak_day INTEGER NOT NULL DEFAULT 1,
+			reward_amount REAL NOT NULL DEFAULT 500,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			UNIQUE(user_id, checkin_date),
+			FOREIGN KEY (user_id) REFERENCES users(id)
+		);
+
+		-- Gói D: White-Label Child Panel Reseller Rental
+		CREATE TABLE IF NOT EXISTS child_panel_requests (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			domain TEXT NOT NULL,
+			brand_name TEXT NOT NULL,
+			admin_username TEXT NOT NULL DEFAULT 'admin',
+			currency TEXT NOT NULL DEFAULT 'VND',
+			monthly_price REAL NOT NULL DEFAULT 299000,
+			status TEXT NOT NULL DEFAULT 'pending',
+			nameservers TEXT DEFAULT '',
+			admin_note TEXT DEFAULT '',
+			expires_at TEXT DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (user_id) REFERENCES users(id)
+		);
+
+		CREATE INDEX IF NOT EXISTS idx_service_updates_created ON service_updates(id DESC);
+		CREATE INDEX IF NOT EXISTS idx_vip_subs_user ON vip_subscriptions(user_id, status);
+		CREATE INDEX IF NOT EXISTS idx_res_warranty_status ON resource_warranty_claims(status, user_id);
+		CREATE INDEX IF NOT EXISTS idx_saved_targets_user ON saved_targets(user_id);
+		CREATE INDEX IF NOT EXISTS idx_daily_checkins_user ON daily_checkins(user_id, checkin_date);
+		CREATE INDEX IF NOT EXISTS idx_child_panels_user ON child_panel_requests(user_id, status);
+	`);
+
+	// Default settings for USDT Crypto, Daily Check-in & Child Panel
+	const phase2Defaults = {
+		usdt_enabled: '1',
+		usdt_wallet_trc20: 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE',
+		usdt_wallet_bep20: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
+		usdt_rate_vnd: '25500',
+		usdt_bonus_percent: '3',
+		usdt_min_amount: '5',
+		checkin_enabled: '1',
+		checkin_rewards: '500,800,1000,1500,2000,3000,5000',
+		child_panel_price_monthly: '299000',
+		child_panel_nameservers: 'ns1.s88cloud.vn\nns2.s88cloud.vn',
+	};
+	Object.entries(phase2Defaults).forEach(([k, v]) => {
+		const existing = get('SELECT key FROM settings WHERE key = ?', [k]);
+		if (!existing) setSetting(k, v, { skipSave: true });
+	});
+
+	// Seed initial realistic service changelog entries if empty
+	const updCount = get('SELECT COUNT(*) AS count FROM service_updates');
+	if (!updCount || updCount.count === 0) {
+		const starterUpdates = [
+			[
+				1,
+				'101',
+				'SV1 - Like bài viết Facebook Việt Nam [Nhanh - Ổn định]',
+				'facebook',
+				'price_down',
+				'26.000 đ',
+				'22.000 đ',
+				'Giảm giá trực tiếp 15% nhờ tối ưu nguồn API đa nhà cung cấp.',
+			],
+			[
+				4,
+				'201',
+				'SV1 - Follow TikTok Quốc tế [Tốc độ cao - Bảo hành 30 ngày]',
+				'tiktok',
+				'new',
+				'',
+				'35.000 đ',
+				'Hỗ trợ chạy nhỏ giọt Drip-Feed & bảo hành 1 chạm Refill ổn định.',
+			],
+			[
+				7,
+				'301',
+				'SV1 - Follow Instagram Cao cấp [Ổn định - BH 30 ngày]',
+				'instagram',
+				'enabled',
+				'Tạm bảo trì',
+				'Đang hoạt động',
+				'Server đã hoàn tất nâng cấp thuật toán chống tụt, hoạt động mượt 24/7.',
+			],
+			[
+				9,
+				'401',
+				'SV1 - View YouTube Ổn định [Hỗ trợ đề xuất]',
+				'youtube',
+				'price_down',
+				'48.000 đ',
+				'38.000 đ',
+				'Hạ giá sỉ cho đại lý & bật chế độ Auto-Failover dự phòng nguồn.',
+			],
+		];
+		starterUpdates.forEach((row) => {
+			run(
+				`INSERT INTO service_updates (service_id, provider_service_id, service_name, platform, change_type, old_value, new_value, note)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				row,
+				{ skipSave: true },
+			);
+		});
+	}
+
+	// Seed 2 demo saved client links for `demo` user if empty
+	const demoUser = get("SELECT id FROM users WHERE username = 'demo'");
+	if (demoUser) {
+		const savedCount = get('SELECT COUNT(*) AS count FROM saved_targets WHERE user_id = ?', [
+			demoUser.id,
+		]);
+		if (!savedCount || savedCount.count === 0) {
+			run(
+				`INSERT INTO saved_targets (user_id, platform, label, link, note)
+				 VALUES (?, 'facebook', 'Fanpage S88 Chính', 'https://www.facebook.com/s88socialmedia', 'Khách VIP chạy đều mỗi ngày')`,
+				[demoUser.id],
+				{ skipSave: true },
+			);
+			run(
+				`INSERT INTO saved_targets (user_id, platform, label, link, note)
+				 VALUES (?, 'tiktok', 'Kênh TikTok Shop Demo', 'https://www.tiktok.com/@s88socialmedia', 'Chạy view + thả tim video mới')`,
+				[demoUser.id],
+				{ skipSave: true },
+			);
+		}
+	}
+}
+
 async function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
@@ -1265,6 +1487,7 @@ async function initDb() {
 		seedResourcesIfEmpty();
 		migrateMultiProvider();
 		migrateGrowthAndAutomation();
+		migratePhase2Competitive();
 		saveDb();
 		return db;
 	})();

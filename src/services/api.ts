@@ -20,6 +20,14 @@ export interface ISmmUser {
 	created_at: string;
 }
 
+export interface IServiceHealth {
+	status: 'fast' | 'slow' | 'issue';
+	label: string;
+	success_rate: number;
+	avg_minutes: number | null;
+	sample_size: number;
+}
+
 export interface ISmmService {
 	id: number;
 	provider_id?: number;
@@ -43,6 +51,7 @@ export interface ISmmService {
 	cancel: boolean;
 	dripfeed?: boolean;
 	is_favorite?: boolean;
+	health?: IServiceHealth;
 	backup_provider_id?: number | null;
 	backup_provider_name?: string;
 	backup_remote_service_id?: string;
@@ -161,7 +170,15 @@ export interface IDeposit {
 export interface ITransaction {
 	id: number;
 	user_id: number;
-	type: 'deposit' | 'order' | 'resource' | 'refund' | 'adjust' | 'affiliate' | 'giftcode';
+	type:
+		| 'deposit'
+		| 'order'
+		| 'resource'
+		| 'refund'
+		| 'adjust'
+		| 'affiliate'
+		| 'giftcode'
+		| 'checkin';
 	amount: number;
 	balance_before: number;
 	balance_after: number;
@@ -199,6 +216,267 @@ export interface IIntegrationsConfig {
 	telegram_notify_error: boolean;
 	affiliate_enabled: boolean;
 	affiliate_percent: number;
+	usdt_enabled?: boolean;
+	usdt_wallet_trc20?: string;
+	usdt_wallet_bep20?: string;
+	usdt_rate_vnd?: number;
+	usdt_bonus_percent?: number;
+	usdt_min_amount?: number;
+	checkin_enabled?: boolean;
+	checkin_rewards?: string;
+	child_panel_price_monthly?: number;
+	child_panel_nameservers?: string;
+}
+
+export interface ICryptoConfig {
+	enabled: boolean;
+	wallet_trc20: string;
+	wallet_bep20: string;
+	rate_vnd: number;
+	bonus_percent: number;
+	min_amount: number;
+}
+
+export interface IServiceUpdate {
+	id: number;
+	service_id: number | null;
+	provider_service_id: string;
+	service_name: string;
+	platform: string;
+	change_type: 'price_down' | 'price_up' | 'new' | 'enabled' | 'disabled' | 'info' | string;
+	old_value: string;
+	new_value: string;
+	note: string;
+	created_at: string;
+}
+
+export interface IVipSubscription {
+	id: number;
+	user_id: number;
+	username?: string;
+	full_name?: string;
+	service_id: number;
+	platform: string;
+	service_name: string;
+	target_link: string;
+	target_label: string;
+	posts_per_day: number;
+	qty_per_post: number;
+	duration_days: number;
+	reactions: string;
+	unit_rate: number;
+	total_charge: number;
+	provider_cost: number;
+	posts_delivered: number;
+	status: 'active' | 'paused' | 'expired' | 'canceled' | string;
+	expires_at: string;
+	note: string;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface IResourceWarrantyClaim {
+	id: number;
+	order_id: number;
+	order_code: string;
+	user_id: number;
+	username?: string;
+	full_name?: string;
+	product_id: number;
+	product_name: string;
+	stock_item_id: number;
+	faulty_content: string;
+	reason: string;
+	status: 'pending' | 'replaced' | 'refunded' | 'rejected' | string;
+	replacement_stock_id?: number | null;
+	replacement_content: string;
+	refund_amount: number;
+	admin_note: string;
+	available_stock?: number;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface ISavedTarget {
+	id: number;
+	user_id: number;
+	platform: string;
+	label: string;
+	link: string;
+	note: string;
+	created_at: string;
+}
+
+export interface ICheckinStatus {
+	enabled: boolean;
+	today: string;
+	checked_today: boolean;
+	current_streak: number;
+	next_day: number;
+	next_reward: number;
+	rewards: number[];
+}
+
+export interface IChildPanelRequest {
+	id: number;
+	user_id: number;
+	username?: string;
+	full_name?: string;
+	domain: string;
+	brand_name: string;
+	admin_username: string;
+	currency: string;
+	monthly_price: number;
+	status: 'pending' | 'active' | 'suspended' | 'rejected' | string;
+	nameservers: string;
+	admin_note: string;
+	expires_at: string;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface IProfitAnalytics {
+	days: number;
+	summary: {
+		revenue: number;
+		cost: number;
+		profit: number;
+		margin_percent: number;
+	};
+	chart: {
+		categories: string[];
+		revenue: number[];
+		cost: number[];
+		profit: number[];
+	};
+	top_services: {
+		service_id: number;
+		service_name: string;
+		platform: string;
+		order_count: number;
+		revenue: number;
+		cost: number;
+		profit: number;
+		margin_percent: number;
+	}[];
+	provider_scorecard: {
+		id: number;
+		name: string;
+		mode: string;
+		total_orders: number;
+		canceled_orders: number;
+		partial_orders: number;
+		cancel_rate: number;
+		revenue: number;
+		profit: number;
+		health: 'healthy' | 'warning';
+	}[];
+}
+
+export const SEEDING_PRESETS: Record<string, { label: string; comments: string[] }> = {
+	livestream: {
+		label: 'Livestream chốt đơn',
+		comments: [
+			'Chốt cho mình mẫu đang cầm trên tay nha shop!',
+			'Mình đã đặt ở giỏ hàng rồi, shop kiểm tra giúp mình nhé',
+			'Shop ơi mẫu này còn size M không ạ?',
+			'Giá trên live hôm nay hời quá trời luôn',
+			'Lần trước mua của shop rồi, đóng gói cẩn thận lắm mọi người ạ',
+			'Cho mình xem cận chất vải thêm chút được không shop?',
+			'Chốt đơn mã 01 nha, gửi sớm giúp mình với',
+			'Miễn phí ship đúng không shop ơi?',
+			'Chị chủ tư vấn nhiệt tình ghê, ủng hộ shop 2 món luôn',
+			'Màu be ngoài đời có giống trên live không ạ?',
+			'Đã áp mã giảm giá đặt thành công, hóng hàng quá!',
+			'Shop live khung giờ này tiện thật, dễ săn deal',
+			'Mẫu này nhìn sang thật sự, mọi người nên chốt sớm kẻo hết',
+			'Ship về Hà Nội mấy hôm nhận được vậy shop?',
+			'Đặt thêm cho em gái 1 cái nữa nhé shop ơi!',
+		],
+	},
+	cosmetics: {
+		label: 'Mỹ phẩm / Skincare',
+		comments: [
+			'Mình dùng lọ thứ 2 rồi, thấm nhanh không bị bết dính luôn',
+			'Da nhạy cảm dùng dòng này có ổn không ạ shop?',
+			'Mùi thơm nhẹ nhàng dễ chịu lắm, 10 điểm!',
+			'Shop tư vấn đúng loại da nên dùng 2 tuần thấy dịu hẳn',
+			'Hàng chuẩn chính hãng check mã vạch đầy đủ, rất yên tâm',
+			'Cho mình xin giá combo dưỡng ẩm với ạ',
+			'Đặt hôm qua hôm nay đã nhận được rồi, gói chống sốc siêu kỹ',
+			'Dùng trước khi makeup giữ nền cực mượt mọi người ơi',
+			'Inbox tư vấn giúp mình chu trình chăm da dầu mụn nhé shop',
+			'Mua làm quà tặng mẹ mà mẹ khen nức nở luôn',
+			'Chất kem mỏng nhẹ, bôi xong da căng bóng tự nhiên',
+			'Đang có ưu đãi tặng kèm mini size hả shop?',
+		],
+	},
+	fashion: {
+		label: 'Thời trang / Quần áo',
+		comments: [
+			'Form đứng dáng đẹp quá, cao 1m60 nặng 50kg mặc size gì vừa ạ?',
+			'Chất vải dày dặn mát tay, không bị xù lông sau khi giặt',
+			'Màu này tôn da cực kỳ, cho mình xin giá với shop ơi',
+			'Đường may chắc chắn, nhận hàng đẹp y như hình mẫu mặc',
+			'Mẫu này đi làm hay đi chơi đều hợp, dễ phối đồ quá',
+			'Shop còn màu đen size L không inbox mình nhé!',
+			'Lần nào ghé shop cũng ưng từ kiểu dáng tới thái độ tư vấn',
+			'Giá hợp lý so với chất lượng vải như này, đáng mua lắm',
+			'Cho mình hỏi shop có hỗ trợ đổi size nếu không vừa không ạ?',
+			'Đẹp xuất sắc luôn, vừa rủ bạn thân đặt chung 2 bộ',
+			'Ship hỏa tốc nội thành trong ngày có không shop?',
+			'Mặc lên che khuyết điểm tốt ghê, rất ưng!',
+		],
+	},
+	fnb: {
+		label: 'F&B / Quán ăn & Đồ uống',
+		comments: [
+			'Nhìn hấp dẫn quá, cuối tuần phải rủ hội bạn qua thử ngay!',
+			'Món này ở quán vừa miệng lắm, không bị ngọt gắt',
+			'Không gian quán chụp ảnh góc nào cũng đẹp mê ly',
+			'Quán mở cửa tới mấy giờ tối vậy ạ?',
+			'Order giao về vẫn nóng hổi nguyên vẹn, đóng hộp sạch sẽ',
+			'Nhân viên phục vụ nhanh nhẹn dễ thương, sẽ quay lại dài dài',
+			'Cho mình xin địa chỉ chi nhánh gần nhất với ạ',
+			'Giá cả quá hợp lý cho chất lượng đồ ăn tươi ngon như vậy',
+			'Thích nhất món best-seller này, tuần nào cũng ghé',
+			'Có đặt bàn trước cho nhóm 8 người tối nay được không quán?',
+			'Topping đầy ắp luôn, nhìn là thấy uy tín rồi!',
+			'Đồ uống pha chuẩn vị, đậm đà cực kỳ',
+		],
+	},
+	general: {
+		label: 'Tương tác tự nhiên / Khen chung',
+		comments: [
+			'Nội dung quá hữu ích, cảm ơn bạn đã chia sẻ nhé!',
+			'Chất lượng thật sự, theo dõi kênh từ lâu rồi',
+			'Bài viết rất chỉn chu và dễ hiểu, lưu lại áp dụng ngay',
+			'Đỉnh quá luôn, mong ra thêm nhiều nội dung hay như này nữa',
+			'Đúng thứ mình đang tìm hiểu bấy lâu nay!',
+			'Xem cuốn quá không rời mắt được luôn ấy',
+			'Ủng hộ nhiệt tình nha, chúc bạn ngày càng phát triển!',
+			'Cách truyền đạt rất tự nhiên và gần gũi',
+			'Hay quá ạ, cho mình xin thêm thông tin chi tiết với nhé',
+			'Thả tim ngay lập tức, làm rất có tâm!',
+			'Thông tin rõ ràng, thực tế và áp dụng được ngay',
+			'Quá tuyệt vời, chia sẻ cho bạn bè cùng xem mới được',
+		],
+	},
+};
+
+export function generateSeedingComments(nicheKey: string, count = 10): string {
+	const preset = SEEDING_PRESETS[nicheKey] || SEEDING_PRESETS.general;
+	const pool = [...preset.comments];
+	// Fisher-Yates shuffle
+	for (let i = pool.length - 1; i > 0; i -= 1) {
+		const j = Math.floor(Math.random() * (i + 1));
+		[pool[i], pool[j]] = [pool[j], pool[i]];
+	}
+	const result: string[] = [];
+	for (let i = 0; i < count; i += 1) {
+		result.push(pool[i % pool.length]);
+	}
+	return result.join('\n');
 }
 
 export interface IAffiliateSummary {

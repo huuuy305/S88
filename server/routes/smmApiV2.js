@@ -1,7 +1,8 @@
 const express = require('express');
-const { all, get } = require('../db');
-const { getEffectiveRate } = require('../middleware/auth');
+const { all, get, run, execTransaction } = require('../db');
+const { getEffectiveRate, getTierConfigMap } = require('../middleware/auth');
 const { placeOrder, syncOrders, requestOrderRefill } = require('../services/orderService');
+const { applyWalletDelta } = require('../services/walletService');
 
 const router = express.Router();
 
@@ -143,6 +144,140 @@ async function handleApiV2(req, res) {
 				return res.status(404).json({ error: 'Incorrect refill ID' });
 			}
 			return res.json({ status: order.refill_status || 'Completed' });
+		}
+
+		// ==================== DIGITAL RESOURCE STORE API (TOOL / RESELLER) ====================
+		if (action === 'resource_products') {
+			const rows = all(
+				`SELECT p.id, p.category, p.name, p.country, p.warranty, p.format_hint, p.price,
+				        (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = p.id AND s.status = 'available') AS stock
+				 FROM resource_products p
+				 WHERE p.is_active = 1
+				 ORDER BY p.sort_order ASC, p.id ASC`,
+			);
+			return res.json(
+				rows.map((p) => ({
+					product_id: p.id,
+					category: p.category,
+					name: p.name,
+					country: p.country,
+					warranty: p.warranty,
+					format: p.format_hint,
+					price: getEffectiveRate(p.price, user.tier),
+					stock: Number(p.stock || 0),
+					currency: 'VND',
+				})),
+			);
+		}
+
+		if (action === 'buy_resource') {
+			const productId = Number(payload.product_id);
+			const quantity = Number(payload.quantity || 1);
+			if (!Number.isInteger(productId) || productId <= 0) {
+				return res.status(400).json({ error: 'Invalid product_id' });
+			}
+			if (!Number.isInteger(quantity) || quantity <= 0 || quantity > 500) {
+				return res.status(400).json({ error: 'Quantity must be between 1 and 500' });
+			}
+			const product = get('SELECT * FROM resource_products WHERE id = ? AND is_active = 1', [
+				productId,
+			]);
+			if (!product) return res.status(404).json({ error: 'Product not found' });
+
+			const tierMap = getTierConfigMap();
+			const discountPercent = (tierMap[user.tier] || tierMap.member).discountPercent;
+			const unitPrice = getEffectiveRate(product.price, user.tier);
+			const totalPrice = unitPrice * quantity;
+
+			const purchase = execTransaction(() => {
+				const stockRows = all(
+					`SELECT id, content FROM resource_stock_items
+					 WHERE product_id = ? AND status = 'available'
+					 ORDER BY id ASC LIMIT ?`,
+					[productId, quantity],
+				);
+				if (stockRows.length < quantity) {
+					throw Object.assign(
+						new Error(`Not enough stock (available: ${stockRows.length})`),
+						{ status: 400 },
+					);
+				}
+				const orderCode = `RESAPI-${Date.now().toString().slice(-6)}-${Math.floor(
+					100 + Math.random() * 899,
+				)}`;
+				applyWalletDelta({
+					userId: user.id,
+					type: 'resource',
+					delta: -totalPrice,
+					spentDelta: totalPrice,
+					description: `API V2 mua tài nguyên ${orderCode} - ${product.name} (SL: ${quantity})`,
+					refId: orderCode,
+					inTransaction: true,
+				});
+				const orderRes = run(
+					`INSERT INTO resource_orders (order_code, user_id, product_id, product_name, category, quantity, unit_price, total_price, discount_percent, status)
+					 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed')`,
+					[
+						orderCode,
+						user.id,
+						product.id,
+						product.name,
+						product.category,
+						quantity,
+						unitPrice,
+						totalPrice,
+						discountPercent,
+					],
+					{ skipSave: true },
+				);
+				const orderId = orderRes.lastInsertRowid;
+				stockRows.forEach((row) => {
+					run(
+						`UPDATE resource_stock_items SET status = 'sold', order_id = ?, sold_at = datetime('now') WHERE id = ?`,
+						[orderId, row.id],
+						{ skipSave: true },
+					);
+				});
+				run(
+					`UPDATE resource_products SET sold_count = sold_count + ?, updated_at = datetime('now') WHERE id = ?`,
+					[quantity, product.id],
+					{ skipSave: true },
+				);
+				return { orderCode, orderId, items: stockRows.map((r) => r.content) };
+			});
+
+			return res.json({
+				ok: true,
+				order_id: purchase.orderId,
+				order_code: purchase.orderCode,
+				product_id: product.id,
+				quantity,
+				unit_price: unitPrice,
+				total_price: totalPrice,
+				currency: 'VND',
+				items: purchase.items,
+			});
+		}
+
+		if (action === 'resource_order') {
+			const orderCode = String(payload.order_code || '').trim();
+			const order = get('SELECT * FROM resource_orders WHERE order_code = ? AND user_id = ?', [
+				orderCode,
+				user.id,
+			]);
+			if (!order) return res.status(404).json({ error: 'Resource order not found' });
+			const items = all(
+				'SELECT content FROM resource_stock_items WHERE order_id = ? ORDER BY id ASC',
+				[order.id],
+			).map((r) => r.content);
+			return res.json({
+				order_code: order.order_code,
+				product_name: order.product_name,
+				quantity: order.quantity,
+				total_price: order.total_price,
+				status: order.status,
+				items,
+			});
 		}
 
 		return res.status(400).json({ error: 'Incorrect request action' });

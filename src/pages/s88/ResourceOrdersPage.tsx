@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
 import Page from '../../layout/Page/Page';
-import Card, { CardBody, CardHeader, CardLabel, CardTitle } from '../../components/bootstrap/Card';
+import Card, { CardBody, CardHeader } from '../../components/bootstrap/Card';
 import Button from '../../components/bootstrap/Button';
 import Icon from '../../components/icon/Icon';
 import Spinner from '../../components/bootstrap/Spinner';
@@ -13,6 +13,7 @@ import Modal, {
 	ModalHeader,
 	ModalTitle,
 } from '../../components/bootstrap/Modal';
+import Input from '../../components/bootstrap/forms/Input';
 import showNotification from '../../components/extras/showNotification';
 import {
 	apiRequest,
@@ -23,23 +24,38 @@ import {
 	formatVnd,
 	IResourceOrder,
 	IResourceStockItem,
+	IResourceWarrantyClaim,
 } from '../../services/api';
 
 const ResourceOrdersPage = () => {
 	const navigate = useNavigate();
+	const [activeTab, setActiveTab] = useState<'orders' | 'warranties'>('orders');
 	const [orders, setOrders] = useState<IResourceOrder[]>([]);
+	const [allClaims, setAllClaims] = useState<IResourceWarrantyClaim[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 
 	const [viewModalOpen, setViewModalOpen] = useState<boolean>(false);
 	const [viewingOrder, setViewingOrder] = useState<IResourceOrder | null>(null);
 	const [viewingItems, setViewingItems] = useState<IResourceStockItem[]>([]);
+	const [orderClaims, setOrderClaims] = useState<IResourceWarrantyClaim[]>([]);
 	const [loadingItems, setLoadingItems] = useState<boolean>(false);
+
+	// 1-Click Warranty Report state
+	const [reportingItem, setReportingItem] = useState<IResourceStockItem | null>(null);
+	const [reportReason, setReportReason] = useState<string>(
+		'Tài khoản die / sai mật khẩu ngay lúc kiểm tra',
+	);
+	const [submittingClaim, setSubmittingClaim] = useState<boolean>(false);
 
 	const loadOrders = useCallback(async () => {
 		setLoading(true);
 		try {
-			const res = await apiRequest<{ orders: IResourceOrder[] }>('/api/resources/orders');
-			setOrders(res.orders || []);
+			const [ordRes, warRes] = await Promise.all([
+				apiRequest<{ orders: IResourceOrder[] }>('/api/resources/orders'),
+				apiRequest<{ claims: IResourceWarrantyClaim[] }>('/api/resources/warranties'),
+			]);
+			setOrders(ordRes.orders || []);
+			setAllClaims(warRes.claims || []);
 		} catch (err: any) {
 			showNotification('Lỗi tải đơn tài nguyên', err.message, 'danger');
 		} finally {
@@ -54,17 +70,48 @@ const ResourceOrdersPage = () => {
 	const openOrderItems = async (order: IResourceOrder) => {
 		setViewingOrder(order);
 		setViewingItems([]);
+		setOrderClaims([]);
+		setReportingItem(null);
 		setViewModalOpen(true);
 		setLoadingItems(true);
 		try {
-			const res = await apiRequest<{ order: IResourceOrder; items: IResourceStockItem[] }>(
-				`/api/resources/orders/${order.id}`,
-			);
+			const res = await apiRequest<{
+				order: IResourceOrder;
+				items: IResourceStockItem[];
+				claims?: IResourceWarrantyClaim[];
+			}>(`/api/resources/orders/${order.id}`);
 			setViewingItems(res.items || []);
+			setOrderClaims(res.claims || []);
 		} catch (err: any) {
 			showNotification('Lỗi tải dữ liệu đơn', err.message, 'danger');
 		} finally {
 			setLoadingItems(false);
+		}
+	};
+
+	const handleSubmitWarrantyClaim = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!viewingOrder || !reportingItem) return;
+		setSubmittingClaim(true);
+		try {
+			const res = await apiRequest<{ claim: IResourceWarrantyClaim; message: string }>(
+				`/api/resources/orders/${viewingOrder.id}/warranty`,
+				{
+					method: 'POST',
+					body: {
+						stock_item_id: reportingItem.id,
+						reason: reportReason.trim(),
+					},
+				},
+			);
+			showNotification('Đã gửi bảo hành đổi lỗi', res.message, 'success');
+			setOrderClaims((prev) => [res.claim, ...prev]);
+			setAllClaims((prev) => [res.claim, ...prev]);
+			setReportingItem(null);
+		} catch (err: any) {
+			showNotification('Không thể gửi bảo hành', err.message, 'danger');
+		} finally {
+			setSubmittingClaim(false);
 		}
 	};
 
@@ -94,11 +141,47 @@ const ResourceOrdersPage = () => {
 			</SubHeader>
 
 			<Page>
+				{/* Cross-Sell SMM Banner */}
+				<div className='p-3 px-4 rounded-3 bg-l10-primary border border-primary mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3'>
+					<div className='d-flex align-items-center gap-3'>
+						<Icon icon='Bolt' size='2x' color='primary' />
+						<div>
+							<div className='fw-bold'>
+								Vừa mua Via / Fanpage / Kênh TikTok? Tăng tương tác ngay để tạo độ
+								uy tín!
+							</div>
+							<div className='small text-muted'>
+								Buff Follow, Like bài viết, Mắt livestream chung 1 ví S88 — hỗ trợ
+								chạy nhỏ giọt Drip-Feed tự nhiên chống tụt.
+							</div>
+						</div>
+					</div>
+					<Button
+						color='primary'
+						icon='AddShoppingCart'
+						onClick={() => navigate('/new-order')}>
+						Tăng tương tác MXH ngay →
+					</Button>
+				</div>
+
 				<Card className='border-0 shadow-sm'>
 					<CardHeader borderSize={1}>
-						<CardLabel icon='Storefront' iconColor='primary'>
-							<CardTitle>Đơn hàng tài nguyên ({orders.length})</CardTitle>
-						</CardLabel>
+						<div className='d-flex gap-2 flex-wrap'>
+							<Button
+								color={activeTab === 'orders' ? 'primary' : 'light'}
+								isLight={activeTab !== 'orders'}
+								icon='Storefront'
+								onClick={() => setActiveTab('orders')}>
+								Đơn hàng tài nguyên ({orders.length})
+							</Button>
+							<Button
+								color={activeTab === 'warranties' ? 'warning' : 'light'}
+								isLight={activeTab !== 'warranties'}
+								icon='Verified'
+								onClick={() => setActiveTab('warranties')}>
+								Bảo hành đổi lỗi ({allClaims.length})
+							</Button>
+						</div>
 						<Button size='sm' color='light' icon='Refresh' onClick={loadOrders}>
 							Làm mới
 						</Button>
@@ -107,6 +190,118 @@ const ResourceOrdersPage = () => {
 						{loading ? (
 							<div className='text-center py-5'>
 								<Spinner color='primary' />
+							</div>
+						) : activeTab === 'warranties' ? (
+							<div className='table-responsive'>
+								<table className='table table-modern table-hover align-middle mb-0'>
+									<thead>
+										<tr>
+											<th>#YC</th>
+											<th>Đơn / Sản phẩm</th>
+											<th>Dòng lỗi & Lý do</th>
+											<th>Trạng thái</th>
+											<th>Kết quả đổi / hoàn</th>
+											<th>Thời gian</th>
+										</tr>
+									</thead>
+									<tbody>
+										{allClaims.length === 0 ? (
+											<tr>
+												<td
+													colSpan={6}
+													className='text-center py-4 text-muted small'>
+													Chưa có yêu cầu bảo hành đổi lỗi nào. Để báo
+													lỗi, bấm “Xem &amp; Tải .TXT” ở đơn đã mua rồi
+													bấm nút Đổi lỗi trên từng dòng.
+												</td>
+											</tr>
+										) : (
+											allClaims.map((c) => (
+												<tr key={c.id}>
+													<td className='fw-bold'>#{c.id}</td>
+													<td>
+														<code className='fw-bold'>
+															{c.order_code}
+														</code>
+														<div className='small text-muted'>
+															{c.product_name}
+														</div>
+													</td>
+													<td>
+														<code
+															className='small text-danger d-block text-truncate'
+															style={{ maxWidth: 220 }}>
+															{c.faulty_content}
+														</code>
+														<div className='small text-muted'>
+															{c.reason}
+														</div>
+													</td>
+													<td>
+														{c.status === 'pending' && (
+															<span className='badge bg-l10-warning text-warning'>
+																Đang xử lý
+															</span>
+														)}
+														{c.status === 'replaced' && (
+															<span className='badge bg-l10-success text-success'>
+																Đã đổi dòng mới
+															</span>
+														)}
+														{c.status === 'refunded' && (
+															<span className='badge bg-l10-info text-info'>
+																Đã hoàn tiền ví
+															</span>
+														)}
+														{c.status === 'rejected' && (
+															<span className='badge bg-l10-danger text-danger'>
+																Từ chối
+															</span>
+														)}
+													</td>
+													<td>
+														{c.replacement_content ? (
+															<div className='d-flex align-items-center gap-1'>
+																<code
+																	className='small text-success text-truncate d-inline-block'
+																	style={{ maxWidth: 200 }}>
+																	{c.replacement_content}
+																</code>
+																<Button
+																	size='sm'
+																	color='success'
+																	isLight
+																	icon='ContentCopy'
+																	onClick={async () => {
+																		await copyTextToClipboard(
+																			c.replacement_content,
+																		);
+																		showNotification(
+																			'Đã sao chép dòng đổi mới',
+																			c.replacement_content,
+																			'success',
+																		);
+																	}}
+																/>
+															</div>
+														) : c.refund_amount > 0 ? (
+															<span className='fw-bold text-info'>
+																+{formatVnd(c.refund_amount)}
+															</span>
+														) : (
+															<span className='small text-muted'>
+																{c.admin_note || 'Đang chờ duyệt'}
+															</span>
+														)}
+													</td>
+													<td className='small text-muted'>
+														{formatDateTime(c.created_at)}
+													</td>
+												</tr>
+											))
+										)}
+									</tbody>
+								</table>
 							</div>
 						) : orders.length === 0 ? (
 							<div className='text-center py-5 text-muted'>
@@ -235,10 +430,123 @@ const ResourceOrdersPage = () => {
 							<div className='small fw-bold mb-2'>{viewingOrder?.product_name}</div>
 							<textarea
 								readOnly
-								className='form-control font-monospace small'
-								rows={Math.min(12, Math.max(5, viewingItems.length + 1))}
+								className='form-control font-monospace small mb-3'
+								rows={Math.min(8, Math.max(4, viewingItems.length + 1))}
 								value={joinedText}
 							/>
+
+							{/* Individual items with 1-Click Warranty Report */}
+							<div className='small fw-bold mb-2 d-flex align-items-center justify-content-between'>
+								<span>
+									Chi tiết từng dòng &amp; Bảo hành đổi lỗi 1 chạm (
+									{viewingItems.length})
+								</span>
+								<span className='text-muted fw-normal'>
+									Gặp tài khoản die/sai pass? Bấm Báo lỗi ngay!
+								</span>
+							</div>
+							<div
+								className='border rounded-3 p-2 d-flex flex-column gap-2'
+								style={{ maxHeight: 240, overflowY: 'auto' }}>
+								{viewingItems.map((item) => {
+									const claim = orderClaims.find(
+										(c) => c.stock_item_id === item.id,
+									);
+									return (
+										<div
+											key={item.id}
+											className='p-2 rounded-2 border d-flex justify-content-between align-items-center flex-wrap gap-2'>
+											<code
+												className='small text-truncate'
+												style={{ maxWidth: '68%' }}
+												title={item.content}>
+												{item.content}
+											</code>
+											<div className='d-flex align-items-center gap-1'>
+												<Button
+													size='sm'
+													color='light'
+													icon='ContentCopy'
+													onClick={async () => {
+														await copyTextToClipboard(item.content);
+														showNotification(
+															'Đã sao chép',
+															'Đã copy dòng tài nguyên.',
+															'info',
+														);
+													}}
+												/>
+												{claim ? (
+													<span
+														className={`badge ${
+															claim.status === 'replaced'
+																? 'bg-l10-success text-success'
+																: claim.status === 'refunded'
+																? 'bg-l10-info text-info'
+																: claim.status === 'rejected'
+																? 'bg-l10-danger text-danger'
+																: 'bg-l10-warning text-warning'
+														}`}>
+														{claim.status === 'replaced'
+															? 'Đã đổi mới'
+															: claim.status === 'refunded'
+															? 'Đã hoàn tiền'
+															: claim.status === 'rejected'
+															? 'Từ chối'
+															: 'Đang chờ đổi'}
+													</span>
+												) : (
+													<Button
+														size='sm'
+														color='warning'
+														isLight
+														icon='Verified'
+														onClick={() => setReportingItem(item)}>
+														Báo lỗi
+													</Button>
+												)}
+											</div>
+										</div>
+									);
+								})}
+							</div>
+
+							{reportingItem && (
+								<form
+									onSubmit={handleSubmitWarrantyClaim}
+									className='mt-3 p-3 rounded-3 border border-warning bg-l10-warning'>
+									<div className='small fw-bold text-warning mb-2'>
+										Gửi yêu cầu bảo hành đổi lỗi cho dòng:{' '}
+										<code>{reportingItem.content.slice(0, 40)}...</code>
+									</div>
+									<div className='d-flex gap-2 flex-wrap'>
+										<Input
+											className='flex-grow-1'
+											size='sm'
+											placeholder='Mô tả lỗi: sai pass, checkpoint, die...'
+											value={reportReason}
+											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+												setReportReason(e.target.value)
+											}
+											required
+										/>
+										<Button
+											type='submit'
+											size='sm'
+											color='warning'
+											isDisable={submittingClaim}>
+											{submittingClaim && <Spinner isSmall inButton isGrow />}
+											Gửi đổi bảo hành
+										</Button>
+										<Button
+											size='sm'
+											color='light'
+											onClick={() => setReportingItem(null)}>
+											Hủy
+										</Button>
+									</div>
+								</form>
+							)}
 						</>
 					)}
 				</ModalBody>

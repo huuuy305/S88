@@ -27,10 +27,13 @@ import {
 	getOrderStatusMeta,
 	IApiProvider,
 	ISmmOrder,
+	IVipSubscription,
 } from '../../../services/api';
 
 const AdminOrdersPage = () => {
+	const [activeTab, setActiveTab] = useState<'orders' | 'subscriptions'>('orders');
 	const [orders, setOrders] = useState<ISmmOrder[]>([]);
+	const [subscriptions, setSubscriptions] = useState<IVipSubscription[]>([]);
 	const [providers, setProviders] = useState<IApiProvider[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [syncingAll, setSyncingAll] = useState<boolean>(false);
@@ -50,12 +53,14 @@ const AdminOrdersPage = () => {
 			if (statusFilter !== 'all') params.set('status', statusFilter);
 			if (providerFilter !== 'all') params.set('provider_id', providerFilter);
 			if (search.trim()) params.set('q', search.trim());
-			const [ordRes, provRes] = await Promise.all([
+			const [ordRes, provRes, subRes] = await Promise.all([
 				apiRequest<{ orders: ISmmOrder[] }>(`/api/admin/orders?${params.toString()}`),
 				apiRequest<{ providers: IApiProvider[] }>('/api/admin/providers'),
+				apiRequest<{ subscriptions: IVipSubscription[] }>('/api/admin/subscriptions'),
 			]);
 			setOrders(ordRes.orders || []);
 			setProviders(provRes.providers || []);
+			setSubscriptions(subRes.subscriptions || []);
 		} catch (err: any) {
 			showNotification('Lỗi tải đơn hàng', err.message, 'danger');
 		} finally {
@@ -92,6 +97,22 @@ const AdminOrdersPage = () => {
 			await loadOrders();
 		} catch (err: any) {
 			showNotification('Lỗi cập nhật đơn', err.message, 'danger');
+		}
+	};
+
+	const handleUpdateSubscription = async (
+		subId: number,
+		patch: { status?: string; posts_delivered?: number },
+	) => {
+		try {
+			const res = await apiRequest<{ message: string }>(`/api/admin/subscriptions/${subId}`, {
+				method: 'PATCH',
+				body: patch,
+			});
+			showNotification('Cập nhật gói VIP', res.message, 'success');
+			await loadOrders();
+		} catch (err: any) {
+			showNotification('Lỗi cập nhật gói VIP', err.message, 'danger');
 		}
 	};
 
@@ -151,179 +172,344 @@ const AdminOrdersPage = () => {
 			</SubHeader>
 
 			<Page>
-				<Card className='border-0 shadow-sm'>
-					<CardHeader borderSize={1}>
-						<CardLabel icon='ReceiptLong' iconColor='primary'>
-							<CardTitle>Đơn hàng ({orders.length})</CardTitle>
-						</CardLabel>
-						<div className='d-flex gap-2 flex-wrap w-100 w-xl-auto'>
-							<select
-								className='form-select'
-								style={{ minWidth: 160, maxWidth: 220, flex: '1 1 160px' }}
-								value={providerFilter}
-								onChange={(e) => setProviderFilter(e.target.value)}>
-								<option value='all'>Tất cả Nguồn API</option>
-								{providers.map((p) => (
-									<option key={p.id} value={String(p.id)}>
-										#{p.id} — {p.name}
-									</option>
-								))}
-							</select>
-							<select
-								className='form-select'
-								style={{ minWidth: 150, maxWidth: 190, flex: '1 1 150px' }}
-								value={statusFilter}
-								onChange={(e) => setStatusFilter(e.target.value)}>
-								<option value='all'>Tất cả trạng thái</option>
-								<option value='Pending'>Chờ xử lý</option>
-								<option value='Processing'>Đang xử lý</option>
-								<option value='In progress'>Đang chạy</option>
-								<option value='Completed'>Hoàn thành</option>
-								<option value='Partial'>Hoàn 1 phần</option>
-								<option value='Canceled'>Đã hủy</option>
-							</select>
-							<Input
-								placeholder='Tìm mã đơn, username, link...'
-								value={search}
-								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-									setSearch(e.target.value)
-								}
-								style={{ minWidth: 170, maxWidth: 240, flex: '1 1 170px' }}
-							/>
-						</div>
-					</CardHeader>
-					<CardBody>
-						{loading ? (
-							<div className='text-center py-5'>
-								<Spinner color='primary' />
-							</div>
-						) : (
+				<div className='d-flex flex-wrap gap-2 mb-4'>
+					<Button
+						color={activeTab === 'orders' ? 'primary' : 'light'}
+						isLight={activeTab !== 'orders'}
+						icon='ReceiptLong'
+						onClick={() => setActiveTab('orders')}>
+						Đơn hàng lẻ SMM ({orders.length})
+					</Button>
+					<Button
+						color={activeTab === 'subscriptions' ? 'warning' : 'light'}
+						isLight={activeTab !== 'subscriptions'}
+						icon='WorkspacePremium'
+						onClick={() => setActiveTab('subscriptions')}>
+						Gói VIP Tự động tháng ({subscriptions.length})
+					</Button>
+				</div>
+
+				{activeTab === 'subscriptions' ? (
+					<Card className='border-0 shadow-sm'>
+						<CardHeader borderSize={1}>
+							<CardLabel icon='WorkspacePremium' iconColor='warning'>
+								<CardTitle>
+									Danh sách Gói VIP Tự động theo tháng ({subscriptions.length})
+								</CardTitle>
+							</CardLabel>
+						</CardHeader>
+						<CardBody>
 							<div className='table-responsive'>
 								<table className='table table-modern table-hover align-middle mb-0'>
 									<thead>
 										<tr>
-											<th>#ID / Nguồn API</th>
-											<th>Khách</th>
-											<th>Dịch vụ & Link</th>
-											<th>SL / Còn lại</th>
-											<th>Thu / Vốn</th>
+											<th>#VIP</th>
+											<th>Khách hàng</th>
+											<th>Kênh / Dịch vụ</th>
+											<th>Cấu hình &amp; Tiến độ</th>
+											<th>Thanh toán</th>
 											<th>Trạng thái</th>
-											<th className='text-end'>Xử lý nhanh</th>
+											<th className='text-end'>Điều khiển</th>
 										</tr>
 									</thead>
 									<tbody>
-										{orders.map((o) => {
-											const sm = getOrderStatusMeta(o.status);
-											return (
-												<tr key={o.id}>
-													<td>
-														<div className='fw-bold'>#{o.id}</div>
-														<div className='small text-info fw-semibold'>
-															{o.provider_name ||
-																`Nguồn #${o.provider_id || 1}`}
-														</div>
-														<div className='small text-muted'>
-															{o.provider_order_id || o.mode}
-														</div>
-													</td>
+										{subscriptions.length === 0 ? (
+											<tr>
+												<td
+													colSpan={7}
+													className='text-center py-4 text-muted small'>
+													Chưa có khách hàng nào đăng ký Gói VIP tự động.
+												</td>
+											</tr>
+										) : (
+											subscriptions.map((s) => (
+												<tr key={s.id}>
+													<td className='fw-bold'>#{s.id}</td>
 													<td>
 														<div className='fw-semibold'>
-															@{o.username}
+															@{s.username}
 														</div>
 														<div className='small text-muted'>
-															{formatDateTime(o.created_at)}
+															Hết hạn: {formatDateTime(s.expires_at)}
 														</div>
 													</td>
 													<td>
-														<div className='small fw-semibold'>
-															{o.service_name}
+														<div className='fw-semibold small'>
+															{s.target_label} — {s.service_name}
 														</div>
 														<div
 															className='small text-muted text-truncate'
-															style={{ maxWidth: 220 }}
-															title={o.link}>
-															{o.link}
+															style={{ maxWidth: 230 }}>
+															{s.target_link}
 														</div>
 													</td>
 													<td className='small'>
-														<strong>{formatNumber(o.quantity)}</strong>
+														<div>
+															<strong>
+																{s.posts_per_day} bài/ngày ×{' '}
+																{formatNumber(s.qty_per_post)}
+															</strong>{' '}
+															({s.duration_days} ngày)
+														</div>
 														<div className='text-muted'>
-															Còn: {formatNumber(o.remains)}
+															Đã chạy:{' '}
+															<strong>{s.posts_delivered} bài</strong>
 														</div>
 													</td>
-													<td>
-														<div className='fw-bold text-primary'>
-															{formatVnd(o.charge)}
-														</div>
-														<div className='small text-muted'>
-															Vốn: {formatVnd(o.provider_cost)}
-														</div>
+													<td className='fw-bold text-primary'>
+														{formatVnd(s.total_charge)}
 													</td>
 													<td>
 														<span
-															className={`badge bg-l10-${sm.color} text-${sm.color} px-2 py-1`}>
-															{sm.label}
+															className={`badge ${
+																s.status === 'active'
+																	? 'bg-l10-success text-success'
+																	: s.status === 'paused'
+																	? 'bg-l10-warning text-warning'
+																	: 'bg-l10-danger text-danger'
+															}`}>
+															{s.status === 'active'
+																? 'Đang chạy'
+																: s.status === 'paused'
+																? 'Tạm dừng'
+																: s.status}
 														</span>
 													</td>
 													<td className='text-end'>
 														<div className='d-flex justify-content-end gap-1 flex-wrap'>
-															{![
-																'Completed',
-																'Canceled',
-																'Partial',
-															].includes(o.status) && (
-																<>
-																	<Button
-																		size='sm'
-																		color='success'
-																		isLight
-																		onClick={() =>
-																			handleChangeStatus(
-																				o.id,
-																				'Completed',
-																			)
-																		}>
-																		Xong
-																	</Button>
-																	<Button
-																		size='sm'
-																		color='warning'
-																		isLight
-																		onClick={() =>
-																			openPartialModal(o)
-																		}>
-																		Hoàn 1 phần
-																	</Button>
-																</>
-															)}
-															{!['Canceled', 'Partial'].includes(
-																o.status,
-															) && (
+															<Button
+																size='sm'
+																color='info'
+																isLight
+																onClick={() =>
+																	handleUpdateSubscription(s.id, {
+																		posts_delivered:
+																			s.posts_delivered + 1,
+																	})
+																}>
+																+1 bài
+															</Button>
+															<Button
+																size='sm'
+																color={
+																	s.status === 'active'
+																		? 'warning'
+																		: 'success'
+																}
+																isLight
+																onClick={() =>
+																	handleUpdateSubscription(s.id, {
+																		status:
+																			s.status === 'active'
+																				? 'paused'
+																				: 'active',
+																	})
+																}>
+																{s.status === 'active'
+																	? 'Tạm dừng'
+																	: 'Bật lại'}
+															</Button>
+															{s.status !== 'canceled' && (
 																<Button
 																	size='sm'
 																	color='danger'
 																	isLight
 																	onClick={() =>
-																		handleChangeStatus(
-																			o.id,
-																			'Canceled',
-																			true,
+																		handleUpdateSubscription(
+																			s.id,
+																			{ status: 'canceled' },
 																		)
 																	}>
-																	Hủy & Hoàn
+																	Hủy
 																</Button>
 															)}
 														</div>
 													</td>
 												</tr>
-											);
-										})}
+											))
+										)}
 									</tbody>
 								</table>
 							</div>
-						)}
-					</CardBody>
-				</Card>
+						</CardBody>
+					</Card>
+				) : (
+					<Card className='border-0 shadow-sm'>
+						<CardHeader borderSize={1}>
+							<CardLabel icon='ReceiptLong' iconColor='primary'>
+								<CardTitle>Đơn hàng ({orders.length})</CardTitle>
+							</CardLabel>
+							<div className='d-flex gap-2 flex-wrap w-100 w-xl-auto'>
+								<select
+									className='form-select'
+									style={{ minWidth: 160, maxWidth: 220, flex: '1 1 160px' }}
+									value={providerFilter}
+									onChange={(e) => setProviderFilter(e.target.value)}>
+									<option value='all'>Tất cả Nguồn API</option>
+									{providers.map((p) => (
+										<option key={p.id} value={String(p.id)}>
+											#{p.id} — {p.name}
+										</option>
+									))}
+								</select>
+								<select
+									className='form-select'
+									style={{ minWidth: 150, maxWidth: 190, flex: '1 1 150px' }}
+									value={statusFilter}
+									onChange={(e) => setStatusFilter(e.target.value)}>
+									<option value='all'>Tất cả trạng thái</option>
+									<option value='Pending'>Chờ xử lý</option>
+									<option value='Processing'>Đang xử lý</option>
+									<option value='In progress'>Đang chạy</option>
+									<option value='Completed'>Hoàn thành</option>
+									<option value='Partial'>Hoàn 1 phần</option>
+									<option value='Canceled'>Đã hủy</option>
+								</select>
+								<Input
+									placeholder='Tìm mã đơn, username, link...'
+									value={search}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setSearch(e.target.value)
+									}
+									style={{ minWidth: 170, maxWidth: 240, flex: '1 1 170px' }}
+								/>
+							</div>
+						</CardHeader>
+						<CardBody>
+							{loading ? (
+								<div className='text-center py-5'>
+									<Spinner color='primary' />
+								</div>
+							) : (
+								<div className='table-responsive'>
+									<table className='table table-modern table-hover align-middle mb-0'>
+										<thead>
+											<tr>
+												<th>#ID / Nguồn API</th>
+												<th>Khách</th>
+												<th>Dịch vụ & Link</th>
+												<th>SL / Còn lại</th>
+												<th>Thu / Vốn</th>
+												<th>Trạng thái</th>
+												<th className='text-end'>Xử lý nhanh</th>
+											</tr>
+										</thead>
+										<tbody>
+											{orders.map((o) => {
+												const sm = getOrderStatusMeta(o.status);
+												return (
+													<tr key={o.id}>
+														<td>
+															<div className='fw-bold'>#{o.id}</div>
+															<div className='small text-info fw-semibold'>
+																{o.provider_name ||
+																	`Nguồn #${o.provider_id || 1}`}
+															</div>
+															<div className='small text-muted'>
+																{o.provider_order_id || o.mode}
+															</div>
+														</td>
+														<td>
+															<div className='fw-semibold'>
+																@{o.username}
+															</div>
+															<div className='small text-muted'>
+																{formatDateTime(o.created_at)}
+															</div>
+														</td>
+														<td>
+															<div className='small fw-semibold'>
+																{o.service_name}
+															</div>
+															<div
+																className='small text-muted text-truncate'
+																style={{ maxWidth: 220 }}
+																title={o.link}>
+																{o.link}
+															</div>
+														</td>
+														<td className='small'>
+															<strong>
+																{formatNumber(o.quantity)}
+															</strong>
+															<div className='text-muted'>
+																Còn: {formatNumber(o.remains)}
+															</div>
+														</td>
+														<td>
+															<div className='fw-bold text-primary'>
+																{formatVnd(o.charge)}
+															</div>
+															<div className='small text-muted'>
+																Vốn: {formatVnd(o.provider_cost)}
+															</div>
+														</td>
+														<td>
+															<span
+																className={`badge bg-l10-${sm.color} text-${sm.color} px-2 py-1`}>
+																{sm.label}
+															</span>
+														</td>
+														<td className='text-end'>
+															<div className='d-flex justify-content-end gap-1 flex-wrap'>
+																{![
+																	'Completed',
+																	'Canceled',
+																	'Partial',
+																].includes(o.status) && (
+																	<>
+																		<Button
+																			size='sm'
+																			color='success'
+																			isLight
+																			onClick={() =>
+																				handleChangeStatus(
+																					o.id,
+																					'Completed',
+																				)
+																			}>
+																			Xong
+																		</Button>
+																		<Button
+																			size='sm'
+																			color='warning'
+																			isLight
+																			onClick={() =>
+																				openPartialModal(o)
+																			}>
+																			Hoàn 1 phần
+																		</Button>
+																	</>
+																)}
+																{!['Canceled', 'Partial'].includes(
+																	o.status,
+																) && (
+																	<Button
+																		size='sm'
+																		color='danger'
+																		isLight
+																		onClick={() =>
+																			handleChangeStatus(
+																				o.id,
+																				'Canceled',
+																				true,
+																			)
+																		}>
+																		Hủy & Hoàn
+																	</Button>
+																)}
+															</div>
+														</td>
+													</tr>
+												);
+											})}
+										</tbody>
+									</table>
+								</div>
+							)}
+						</CardBody>
+					</Card>
+				)}
 			</Page>
 
 			{/* Partial Refund Modal */}

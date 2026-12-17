@@ -23,11 +23,14 @@ import {
 	formatNumber,
 	formatPerUnitVnd,
 	formatVnd,
+	generateSeedingComments,
 	getPlatformMeta,
+	ISavedTarget,
 	ISmmOrder,
 	ISmmService,
 	ISmmUser,
 	PLATFORM_LIST,
+	SEEDING_PRESETS,
 } from '../../services/api';
 
 const NewOrderPage = () => {
@@ -69,20 +72,32 @@ const NewOrderPage = () => {
 	// Favorite toggle state
 	const [togglingFavId, setTogglingFavId] = useState<number | null>(null);
 
+	// Agency Saved Client Links & Seeding Comment Generator
+	const [savedTargets, setSavedTargets] = useState<ISavedTarget[]>([]);
+	const [showSaveTargetBox, setShowSaveTargetBox] = useState<boolean>(false);
+	const [newTargetLabel, setNewTargetLabel] = useState<string>('');
+	const [savingTarget, setSavingTarget] = useState<boolean>(false);
+	const [seedingNiche, setSeedingNiche] = useState<string>('livestream');
+	const [seedingCount, setSeedingCount] = useState<number>(10);
+
 	useEffect(() => {
 		let mounted = true;
 		const reorderId = Number(searchParams.get('reorder') || 0);
 		Promise.all([
 			apiRequest<{ services: ISmmService[] }>('/api/services'),
 			apiRequest<{ site: { order_notice?: string } }>('/api/public/overview'),
+			apiRequest<{ targets: ISavedTarget[] }>('/api/growth/saved-targets').catch(() => ({
+				targets: [] as ISavedTarget[],
+			})),
 			reorderId > 0
 				? apiRequest<{ orders: ISmmOrder[] }>('/api/orders')
 				: Promise.resolve({ orders: [] as ISmmOrder[] }),
 		])
-			.then(([res, ov, ordRes]) => {
+			.then(([res, ov, tgtRes, ordRes]) => {
 				if (!mounted) return;
 				const list = res.services || [];
 				setServices(list);
+				setSavedTargets(tgtRes.targets || []);
 				if (ov?.site?.order_notice) {
 					setOrderNoticeLines(
 						ov.site.order_notice
@@ -279,6 +294,48 @@ const NewOrderPage = () => {
 		: 0;
 	const totalCharge = Math.max(0, subtotalCharge - discountAmount);
 	const remainingBalance = (currentUser?.balance || 0) - totalCharge;
+
+	const handleSaveTarget = async () => {
+		if (!link.trim() || !newTargetLabel.trim()) {
+			showNotification(
+				'Thiếu thông tin',
+				'Vui lòng nhập Link và Tên gợi nhớ để lưu vào Sổ khách quen.',
+				'warning',
+			);
+			return;
+		}
+		setSavingTarget(true);
+		try {
+			const res = await apiRequest<{ target: ISavedTarget; message: string }>(
+				'/api/growth/saved-targets',
+				{
+					method: 'POST',
+					body: {
+						label: newTargetLabel.trim(),
+						link: link.trim(),
+						platform: activeService?.platform || platform || 'facebook',
+					},
+				},
+			);
+			setSavedTargets((prev) => [res.target, ...prev]);
+			setNewTargetLabel('');
+			setShowSaveTargetBox(false);
+			showNotification('Đã lưu link khách quen', res.message, 'success');
+		} catch (err: any) {
+			showNotification('Lỗi lưu link', err.message, 'danger');
+		} finally {
+			setSavingTarget(false);
+		}
+	};
+
+	const handleDeleteTarget = async (id: number) => {
+		try {
+			await apiRequest(`/api/growth/saved-targets/${id}`, { method: 'DELETE' });
+			setSavedTargets((prev) => prev.filter((t) => t.id !== id));
+		} catch (err: any) {
+			showNotification('Lỗi xóa link', err.message, 'danger');
+		}
+	};
 
 	const handleApplyVoucher = async () => {
 		const code = voucherCode.trim().toUpperCase();
@@ -718,6 +775,39 @@ const NewOrderPage = () => {
 																						Drip-Feed
 																					</span>
 																				)}
+																				{svc.health && (
+																					<span
+																						className={`badge ${
+																							svc
+																								.health
+																								.status ===
+																							'issue'
+																								? 'bg-l10-danger text-danger'
+																								: svc
+																										.health
+																										.status ===
+																								  'slow'
+																								? 'bg-l10-warning text-warning'
+																								: 'bg-l10-success text-success'
+																						}`}>
+																						{svc.health
+																							.status ===
+																						'issue'
+																							? '🔴'
+																							: svc
+																									.health
+																									.status ===
+																							  'slow'
+																							? '🟡'
+																							: '🟢'}{' '}
+																						{
+																							svc
+																								.health
+																								.success_rate
+																						}
+																						%
+																					</span>
+																				)}
 																			</div>
 																		</div>
 																	</div>
@@ -728,14 +818,28 @@ const NewOrderPage = () => {
 												</div>
 											</div>
 
-											{/* Link / UID */}
+											{/* Link / UID + Agency Saved Targets */}
 											<div className='mb-3'>
-												<label
-													htmlFor='order-link'
-													className='form-label fw-bold'>
-													3. Link bài viết / Video / Trang cá nhân (hoặc
-													UID)
-												</label>
+												<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1'>
+													<label
+														htmlFor='order-link'
+														className='form-label fw-bold mb-0'>
+														3. Link bài viết / Video / Trang cá nhân
+														(hoặc UID)
+													</label>
+													<Button
+														size='sm'
+														color='info'
+														isLight
+														icon='Bookmark'
+														onClick={() =>
+															setShowSaveTargetBox((v) => !v)
+														}>
+														{showSaveTargetBox
+															? 'Đóng lưu link'
+															: 'Lưu link khách quen'}
+													</Button>
+												</div>
 												<Input
 													id='order-link'
 													size='lg'
@@ -746,21 +850,129 @@ const NewOrderPage = () => {
 													) => setLink(e.target.value)}
 													required
 												/>
+												{showSaveTargetBox && (
+													<div className='mt-2 p-2 px-3 rounded-3 border bg-l10-info d-flex gap-2 flex-wrap align-items-center'>
+														<Input
+															size='sm'
+															className='flex-grow-1'
+															placeholder='Tên gợi nhớ (VD: Fanpage Shop A, Kênh TikTok B)...'
+															value={newTargetLabel}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) => setNewTargetLabel(e.target.value)}
+														/>
+														<Button
+															size='sm'
+															color='info'
+															isDisable={savingTarget}
+															onClick={handleSaveTarget}>
+															{savingTarget && (
+																<Spinner isSmall inButton isGrow />
+															)}
+															Lưu vào danh bạ
+														</Button>
+													</div>
+												)}
+												{savedTargets.length > 0 && (
+													<div className='mt-2 d-flex flex-wrap gap-1 align-items-center'>
+														<span className='small text-muted me-1'>
+															Chọn nhanh:
+														</span>
+														{savedTargets.slice(0, 8).map((t) => (
+															<span
+																key={t.id}
+																className='badge bg-l10-primary text-primary d-inline-flex align-items-center gap-1 px-2 py-1'>
+																<span
+																	role='presentation'
+																	className='cursor-pointer'
+																	onClick={() => setLink(t.link)}
+																	title={t.link}>
+																	{t.label}
+																</span>
+																<span
+																	role='presentation'
+																	className='cursor-pointer text-danger ms-1'
+																	title='Xóa khỏi danh bạ'
+																	onClick={() =>
+																		handleDeleteTarget(t.id)
+																	}>
+																	×
+																</span>
+															</span>
+														))}
+													</div>
+												)}
 											</div>
 
-											{/* Custom Comments if applicable */}
+											{/* Custom Comments if applicable + Natural Seeding Generator */}
 											{isCustomComment && (
 												<div className='mb-3'>
-													<label
-														htmlFor='order-comments'
-														className='form-label fw-bold'>
-														Nội dung bình luận (mỗi dòng = 1 bình luận,
-														hiện có:{' '}
-														<span className='text-primary'>
-															{commentLineCount}
-														</span>{' '}
-														dòng)
-													</label>
+													<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2'>
+														<label
+															htmlFor='order-comments'
+															className='form-label fw-bold mb-0'>
+															Nội dung bình luận (mỗi dòng = 1 bình
+															luận, hiện có:{' '}
+															<span className='text-primary'>
+																{commentLineCount}
+															</span>{' '}
+															dòng)
+														</label>
+													</div>
+													<div className='p-2 px-3 rounded-3 border bg-l10-info mb-2 d-flex flex-wrap align-items-center gap-2'>
+														<span className='small fw-bold text-info'>
+															✨ Sinh bình luận Seeding tự nhiên:
+														</span>
+														<select
+															aria-label='Chọn ngành hàng seeding'
+															className='form-select form-select-sm'
+															style={{ width: 185 }}
+															value={seedingNiche}
+															onChange={(e) =>
+																setSeedingNiche(e.target.value)
+															}>
+															{Object.entries(SEEDING_PRESETS).map(
+																([k, v]) => (
+																	<option key={k} value={k}>
+																		{v.label}
+																	</option>
+																),
+															)}
+														</select>
+														<select
+															aria-label='Số câu bình luận muốn sinh'
+															className='form-select form-select-sm'
+															style={{ width: 95 }}
+															value={seedingCount}
+															onChange={(e) =>
+																setSeedingCount(
+																	Number(e.target.value),
+																)
+															}>
+															<option value={5}>5 câu</option>
+															<option value={10}>10 câu</option>
+															<option value={20}>20 câu</option>
+														</select>
+														<Button
+															size='sm'
+															color='info'
+															icon='AutoAwesome'
+															onClick={() => {
+																const text =
+																	generateSeedingComments(
+																		seedingNiche,
+																		seedingCount,
+																	);
+																setComments(text);
+																showNotification(
+																	'Đã tạo bình luận Seeding',
+																	`Sinh thành công ${seedingCount} bình luận tự nhiên theo ngành đã chọn.`,
+																	'success',
+																);
+															}}>
+															Sinh ngay
+														</Button>
+													</div>
 													<textarea
 														id='order-comments'
 														className='form-control'
@@ -1166,6 +1378,29 @@ const NewOrderPage = () => {
 												{activeService.dripfeed && (
 													<span className='badge px-3 py-2 bg-l10-primary text-primary'>
 														✓ Hỗ trợ Drip-Feed nhỏ giọt
+													</span>
+												)}
+												{activeService.health && (
+													<span
+														className={`badge px-3 py-2 ${
+															activeService.health.status === 'issue'
+																? 'bg-l10-danger text-danger'
+																: activeService.health.status ===
+																  'slow'
+																? 'bg-l10-warning text-warning'
+																: 'bg-l10-success text-success'
+														}`}>
+														{activeService.health.status === 'issue'
+															? '🔴'
+															: activeService.health.status === 'slow'
+															? '🟡'
+															: '🟢'}{' '}
+														Sức khỏe Server:{' '}
+														{activeService.health.success_rate}%{' '}
+														{activeService.health.label}
+														{activeService.health.avg_minutes
+															? ` · TB ${activeService.health.avg_minutes}p`
+															: ''}
 													</span>
 												)}
 											</div>

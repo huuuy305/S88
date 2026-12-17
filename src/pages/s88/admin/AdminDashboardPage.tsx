@@ -23,7 +23,9 @@ import {
 	formatNumber,
 	formatVnd,
 	getOrderStatusMeta,
+	getPlatformMeta,
 	IDeposit,
+	IProfitAnalytics,
 	ISmmOrder,
 } from '../../../services/api';
 
@@ -82,13 +84,18 @@ const AdminDashboardPage = () => {
 	const navigate = useNavigate();
 
 	const [data, setData] = useState<IAdminStatsResponse | null>(null);
+	const [profitData, setProfitData] = useState<IProfitAnalytics | null>(null);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [busyDepId, setBusyDepId] = useState<number | null>(null);
 
 	const loadStats = useCallback(async () => {
 		try {
-			const res = await apiRequest<IAdminStatsResponse>('/api/admin/stats');
+			const [res, profRes] = await Promise.all([
+				apiRequest<IAdminStatsResponse>('/api/admin/stats'),
+				apiRequest<{ analytics: IProfitAnalytics }>('/api/admin/analytics/profit?days=14'),
+			]);
 			setData(res);
+			setProfitData(profRes.analytics || null);
 		} catch (err: any) {
 			showNotification('Lỗi tải thống kê Admin', err.message, 'danger');
 		} finally {
@@ -504,6 +511,157 @@ const AdminDashboardPage = () => {
 								</Card>
 							</div>
 						</div>
+
+						{/* Profit Intelligence: Top Profitable Services & Provider Reliability Scorecard */}
+						{profitData && (
+							<div className='row g-4 mb-4'>
+								<div className='col-lg-7'>
+									<Card stretch className='mb-0 border-0 shadow-sm'>
+										<CardHeader borderSize={1}>
+											<CardLabel icon='TrendingUp' iconColor='success'>
+												<CardTitle>
+													Báo cáo Lãi ròng 14 ngày &amp; Top gói sinh lời
+												</CardTitle>
+												<CardSubTitle>
+													Doanh thu:{' '}
+													<strong>
+														{formatVnd(profitData.summary.revenue)}
+													</strong>{' '}
+													• Vốn:{' '}
+													<strong>
+														{formatVnd(profitData.summary.cost)}
+													</strong>{' '}
+													• Lãi ròng:{' '}
+													<strong className='text-success'>
+														{formatVnd(profitData.summary.profit)} (
+														{profitData.summary.margin_percent}%)
+													</strong>
+												</CardSubTitle>
+											</CardLabel>
+										</CardHeader>
+										<CardBody>
+											<div className='table-responsive'>
+												<table className='table table-modern table-sm align-middle mb-0'>
+													<thead>
+														<tr>
+															<th>Dịch vụ</th>
+															<th>Đơn</th>
+															<th>Doanh thu</th>
+															<th>Lãi ròng</th>
+															<th>Biên lãi</th>
+														</tr>
+													</thead>
+													<tbody>
+														{profitData.top_services.length === 0 ? (
+															<tr>
+																<td
+																	colSpan={5}
+																	className='text-center py-4 text-muted small'>
+																	Chưa có đủ dữ liệu đơn hàng để
+																	xếp hạng lợi nhuận.
+																</td>
+															</tr>
+														) : (
+															profitData.top_services.map((s) => {
+																const pm = getPlatformMeta(
+																	s.platform,
+																);
+																return (
+																	<tr key={s.service_id}>
+																		<td>
+																			<div className='d-flex align-items-center gap-2'>
+																				<Icon
+																					icon={pm.icon}
+																					color={pm.color}
+																					size='sm'
+																				/>
+																				<span
+																					className='small fw-semibold text-truncate d-inline-block'
+																					style={{
+																						maxWidth: 220,
+																					}}
+																					title={
+																						s.service_name
+																					}>
+																					{s.service_name}
+																				</span>
+																			</div>
+																		</td>
+																		<td className='small fw-bold'>
+																			{s.order_count}
+																		</td>
+																		<td className='small'>
+																			{formatVnd(s.revenue)}
+																		</td>
+																		<td className='small fw-bold text-success'>
+																			+{formatVnd(s.profit)}
+																		</td>
+																		<td>
+																			<span className='badge bg-l10-success text-success'>
+																				{s.margin_percent}%
+																			</span>
+																		</td>
+																	</tr>
+																);
+															})
+														)}
+													</tbody>
+												</table>
+											</div>
+										</CardBody>
+									</Card>
+								</div>
+
+								<div className='col-lg-5'>
+									<Card stretch className='mb-0 border-0 shadow-sm'>
+										<CardHeader borderSize={1}>
+											<CardLabel icon='Verified' iconColor='info'>
+												<CardTitle>
+													Độ ổn định &amp; Tỉ lệ hủy Nguồn API
+												</CardTitle>
+												<CardSubTitle>
+													Tự cảnh báo nguồn có tỉ lệ hủy cao để đổi nguồn
+													rẻ hơn
+												</CardSubTitle>
+											</CardLabel>
+										</CardHeader>
+										<CardBody>
+											<div className='d-flex flex-column gap-2'>
+												{profitData.provider_scorecard.map((p) => (
+													<div
+														key={p.id}
+														className='p-3 rounded-3 border d-flex justify-content-between align-items-center gap-2'>
+														<div>
+															<div className='fw-bold small'>
+																#{p.id} — {p.name}
+															</div>
+															<div className='small text-muted'>
+																{p.total_orders} đơn • Hủy:{' '}
+																<strong>{p.canceled_orders}</strong>{' '}
+																({p.cancel_rate}%) • Lãi:{' '}
+																<strong className='text-success'>
+																	{formatVnd(p.profit)}
+																</strong>
+															</div>
+														</div>
+														<span
+															className={`badge px-2 py-1 ${
+																p.health === 'warning'
+																	? 'bg-l10-danger text-danger'
+																	: 'bg-l10-success text-success'
+															}`}>
+															{p.health === 'warning'
+																? '🔴 Hủy cao'
+																: '🟢 Ổn định'}
+														</span>
+													</div>
+												))}
+											</div>
+										</CardBody>
+									</Card>
+								</div>
+							</div>
+						)}
 
 						{/* Recent Global Orders */}
 						<Card className='border-0 shadow-sm'>

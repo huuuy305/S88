@@ -25,6 +25,7 @@ import {
 	formatNumber,
 	formatVnd,
 	IAnnouncement,
+	IChildPanelRequest,
 	IDeposit,
 	ISmmUser,
 	ITransaction,
@@ -32,13 +33,14 @@ import {
 } from '../../../services/api';
 
 const AdminUsersPage = () => {
-	const [activeTab, setActiveTab] = useState<'users' | 'deposits' | 'announcements' | 'vouchers'>(
-		'users',
-	);
+	const [activeTab, setActiveTab] = useState<
+		'users' | 'deposits' | 'announcements' | 'vouchers' | 'childpanels'
+	>('users');
 	const [users, setUsers] = useState<ISmmUser[]>([]);
 	const [deposits, setDeposits] = useState<IDeposit[]>([]);
 	const [announcements, setAnnouncements] = useState<IAnnouncement[]>([]);
 	const [vouchers, setVouchers] = useState<IVoucher[]>([]);
+	const [childPanels, setChildPanels] = useState<IChildPanelRequest[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 
 	// Balance adjust form
@@ -73,16 +75,18 @@ const AdminUsersPage = () => {
 	const loadAll = useCallback(async () => {
 		setLoading(true);
 		try {
-			const [uRes, dRes, aRes, vRes] = await Promise.all([
+			const [uRes, dRes, aRes, vRes, cpRes] = await Promise.all([
 				apiRequest<{ users: ISmmUser[] }>('/api/admin/users'),
 				apiRequest<{ deposits: IDeposit[] }>('/api/admin/deposits'),
 				apiRequest<{ announcements: IAnnouncement[] }>('/api/admin/announcements'),
 				apiRequest<{ vouchers: IVoucher[] }>('/api/admin/vouchers'),
+				apiRequest<{ panels: IChildPanelRequest[] }>('/api/admin/child-panels'),
 			]);
 			setUsers(uRes.users || []);
 			setDeposits(dRes.deposits || []);
 			setAnnouncements(aRes.announcements || []);
 			setVouchers(vRes.vouchers || []);
+			setChildPanels(cpRes.panels || []);
 			if (uRes.users?.length > 0) {
 				setAdjustUserId((prev) => prev || uRes.users[0].id);
 			}
@@ -256,6 +260,26 @@ const AdminUsersPage = () => {
 		}
 	};
 
+	const handleUpdateChildPanel = async (
+		id: number,
+		status: 'active' | 'suspended' | 'rejected',
+	) => {
+		try {
+			const res = await apiRequest<{ message: string }>(`/api/admin/child-panels/${id}`, {
+				method: 'PATCH',
+				body: { status },
+			});
+			showNotification(
+				'Cập nhật Web Con',
+				res.message,
+				status === 'rejected' ? 'warning' : 'success',
+			);
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi cập nhật Web Con', err.message, 'danger');
+		}
+	};
+
 	const pendingCount = deposits.filter((d) => d.status === 'pending').length;
 
 	return (
@@ -301,7 +325,14 @@ const AdminUsersPage = () => {
 						isLight={activeTab !== 'vouchers'}
 						icon='LocalOffer'
 						onClick={() => setActiveTab('vouchers')}>
-						Voucher & Giftcode ({vouchers.length})
+						Voucher &amp; Giftcode ({vouchers.length})
+					</Button>
+					<Button
+						color={activeTab === 'childpanels' ? 'secondary' : 'light'}
+						isLight={activeTab !== 'childpanels'}
+						icon='Public'
+						onClick={() => setActiveTab('childpanels')}>
+						Web Con Đại lý ({childPanels.length})
 					</Button>
 				</div>
 
@@ -1134,6 +1165,140 @@ const AdminUsersPage = () => {
 									</Card>
 								</div>
 							</div>
+						)}
+
+						{activeTab === 'childpanels' && (
+							<Card className='border-0 shadow-sm'>
+								<CardHeader borderSize={1}>
+									<CardLabel icon='Public' iconColor='primary'>
+										<CardTitle>
+											Yêu cầu thuê Web Con (Child Panel White-Label) (
+											{childPanels.length})
+										</CardTitle>
+									</CardLabel>
+								</CardHeader>
+								<CardBody>
+									<div className='table-responsive'>
+										<table className='table table-modern table-hover align-middle mb-0'>
+											<thead>
+												<tr>
+													<th>#ID</th>
+													<th>Đại lý</th>
+													<th>Tên miền &amp; Thương hiệu</th>
+													<th>Phí tháng</th>
+													<th>Trạng thái</th>
+													<th>Hạn dùng</th>
+													<th className='text-end'>Duyệt</th>
+												</tr>
+											</thead>
+											<tbody>
+												{childPanels.length === 0 ? (
+													<tr>
+														<td
+															colSpan={7}
+															className='text-center py-4 text-muted small'>
+															Chưa có đại lý nào gửi yêu cầu thuê Web
+															Con.
+														</td>
+													</tr>
+												) : (
+													childPanels.map((p) => (
+														<tr key={p.id}>
+															<td className='fw-bold'>#{p.id}</td>
+															<td className='fw-semibold'>
+																@{p.username}
+															</td>
+															<td>
+																<div className='fw-bold text-primary'>
+																	{p.domain}
+																</div>
+																<div className='small text-muted'>
+																	{p.brand_name} • Admin:{' '}
+																	<code>{p.admin_username}</code>{' '}
+																	({p.currency})
+																</div>
+															</td>
+															<td className='fw-bold'>
+																{formatVnd(p.monthly_price)}
+															</td>
+															<td>
+																{p.status === 'pending' && (
+																	<span className='badge bg-l10-warning text-warning'>
+																		Chờ cài đặt
+																	</span>
+																)}
+																{p.status === 'active' && (
+																	<span className='badge bg-l10-success text-success'>
+																		Đang hoạt động
+																	</span>
+																)}
+																{p.status === 'suspended' && (
+																	<span className='badge bg-l10-secondary text-secondary'>
+																		Tạm ngưng
+																	</span>
+																)}
+																{p.status === 'rejected' && (
+																	<span className='badge bg-l10-danger text-danger'>
+																		Từ chối
+																	</span>
+																)}
+															</td>
+															<td className='small text-muted'>
+																{formatDateTime(p.expires_at)}
+															</td>
+															<td className='text-end'>
+																<div className='d-flex justify-content-end gap-1 flex-wrap'>
+																	{p.status !== 'active' && (
+																		<Button
+																			size='sm'
+																			color='success'
+																			onClick={() =>
+																				handleUpdateChildPanel(
+																					p.id,
+																					'active',
+																				)
+																			}>
+																			Kích hoạt
+																		</Button>
+																	)}
+																	{p.status === 'active' && (
+																		<Button
+																			size='sm'
+																			color='warning'
+																			isLight
+																			onClick={() =>
+																				handleUpdateChildPanel(
+																					p.id,
+																					'suspended',
+																				)
+																			}>
+																			Tạm ngưng
+																		</Button>
+																	)}
+																	{p.status === 'pending' && (
+																		<Button
+																			size='sm'
+																			color='danger'
+																			isLight
+																			onClick={() =>
+																				handleUpdateChildPanel(
+																					p.id,
+																					'rejected',
+																				)
+																			}>
+																			Từ chối &amp; Hoàn
+																		</Button>
+																	)}
+																</div>
+															</td>
+														</tr>
+													))
+												)}
+											</tbody>
+										</table>
+									</div>
+								</CardBody>
+							</Card>
 						)}
 					</>
 				)}

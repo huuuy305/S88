@@ -16,6 +16,8 @@ Thay vì viết lẫn logic tính tiền, hoàn tiền, gọi API ngoài vào t�
 | **4. Worker Tự động hóa ngầm** | `server/services/automationWorker.js` | Bộ lập lịch không cần thư viện ngoài (single-flight lock chống chạy chồng), định kỳ đồng bộ tiến độ các đơn Live theo lô 100 đơn/nguồn và tự động hoàn tiền nếu nguồn ngoài báo `Canceled` hoặc `Partial`. |
 | **5. Cảnh báo Telegram & Webhook Ngân hàng** | `server/services/telegramService.js` + `server/routes/webhooks.js` | Nhận Webhook nạp tự động 24/7 từ **SePay / Casso** (chống cộng trùng theo mã giao dịch ngân hàng) và bắn cảnh báo Telegram tức thì khi có nạp tiền, đơn mới, ticket hoặc lỗi nguồn/Failover. |
 | **6. Khuyến mãi, Giftcode & Affiliate** | `server/services/voucherService.js` + `server/services/affiliateService.js` | Hỗ trợ Voucher giảm `%` / giảm thẳng tiền đơn hàng, Giftcode cộng ví 1 lần/tài khoản, và tự động trích `%` hoa hồng trọn đời cho người giới thiệu (`?ref=username`) mỗi khi bạn bè nạp tiền. |
+| **7. Điểm Sức Khỏe Server & Phân Tích Lãi Ròng** | `server/services/healthMetricsService.js` | Tự động đo tỉ lệ ổn định (`🟢/🟡/🔴`) & tốc độ hoàn thành thật cho từng server, tự ghi nhật ký cập nhật giá/bảo trì (`/updates`) và thống kê Lãi ròng + Cảnh báo nguồn API có tỉ lệ hủy cao ngay trên Dashboard Admin. |
+| **8. Tăng trưởng & Đa kênh (VIP, Check-in, Web Con, USDT)** | `server/routes/growth.js` + `server/routes/smmApiV2.js` | Hỗ trợ Gói VIP tự động theo tháng (`/vip`), Sổ Link khách quen, Điểm danh chuỗi 7 ngày, Thuê Web Con (Child Panel), Bảo hành đổi lỗi Tài nguyên 1 chạm, Nạp USDT (TRC20/BEP20) và API V2 mua Kho Tài Nguyên (`resource_products` / `buy_resource`). |
 
 ---
 

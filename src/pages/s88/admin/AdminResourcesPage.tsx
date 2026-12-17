@@ -27,6 +27,7 @@ import {
 	IResourceOrder,
 	IResourceProduct,
 	IResourceStockItem,
+	IResourceWarrantyClaim,
 } from '../../../services/api';
 
 interface IProductForm {
@@ -57,9 +58,11 @@ const EMPTY_PRODUCT: IProductForm = {
 };
 
 const AdminResourcesPage = () => {
-	const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
+	const [activeTab, setActiveTab] = useState<'products' | 'orders' | 'warranties'>('products');
 	const [products, setProducts] = useState<IResourceProduct[]>([]);
 	const [orders, setOrders] = useState<IResourceOrder[]>([]);
+	const [warranties, setWarranties] = useState<IResourceWarrantyClaim[]>([]);
+	const [resolvingClaimId, setResolvingClaimId] = useState<number | null>(null);
 	const [loading, setLoading] = useState<boolean>(true);
 
 	// Create/Edit Product Modal
@@ -83,18 +86,43 @@ const AdminResourcesPage = () => {
 	const loadAll = useCallback(async () => {
 		setLoading(true);
 		try {
-			const [pRes, oRes] = await Promise.all([
+			const [pRes, oRes, wRes] = await Promise.all([
 				apiRequest<{ products: IResourceProduct[] }>('/api/admin/resources/products'),
 				apiRequest<{ orders: IResourceOrder[] }>('/api/admin/resources/orders'),
+				apiRequest<{ claims: IResourceWarrantyClaim[] }>('/api/admin/resource-warranties'),
 			]);
 			setProducts(pRes.products || []);
 			setOrders(oRes.orders || []);
+			setWarranties(wRes.claims || []);
 		} catch (err: any) {
 			showNotification('Lỗi tải kho tài nguyên', err.message, 'danger');
 		} finally {
 			setLoading(false);
 		}
 	}, []);
+
+	const handleResolveWarranty = async (
+		claimId: number,
+		action: 'replace' | 'refund' | 'reject',
+	) => {
+		setResolvingClaimId(claimId);
+		try {
+			const res = await apiRequest<{ message: string }>(
+				`/api/admin/resource-warranties/${claimId}/resolve`,
+				{ method: 'POST', body: { action } },
+			);
+			showNotification(
+				'Xử lý bảo hành',
+				res.message,
+				action === 'reject' ? 'warning' : 'success',
+			);
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Không thể xử lý bảo hành', err.message, 'danger');
+		} finally {
+			setResolvingClaimId(null);
+		}
+	};
 
 	useEffect(() => {
 		loadAll();
@@ -289,12 +317,172 @@ const AdminResourcesPage = () => {
 						onClick={() => setActiveTab('orders')}>
 						Đơn mua tài nguyên ({orders.length})
 					</Button>
+					<Button
+						color={activeTab === 'warranties' ? 'warning' : 'light'}
+						isLight={activeTab !== 'warranties'}
+						icon='Verified'
+						onClick={() => setActiveTab('warranties')}>
+						Bảo hành Đổi lỗi ({warranties.filter((w) => w.status === 'pending').length}{' '}
+						chờ / {warranties.length})
+					</Button>
 				</div>
 
 				{loading ? (
 					<div className='text-center py-5'>
 						<Spinner color='primary' />
 					</div>
+				) : activeTab === 'warranties' ? (
+					<Card className='border-0 shadow-sm'>
+						<CardHeader borderSize={1}>
+							<CardLabel icon='Verified' iconColor='warning'>
+								<CardTitle>
+									Yêu cầu Bảo hành Đổi lỗi 1 chạm ({warranties.length})
+								</CardTitle>
+							</CardLabel>
+						</CardHeader>
+						<CardBody>
+							<div className='table-responsive'>
+								<table className='table table-modern table-hover align-middle mb-0'>
+									<thead>
+										<tr>
+											<th>#YC</th>
+											<th>Khách &amp; Đơn</th>
+											<th>Dòng lỗi &amp; Lý do</th>
+											<th>Tồn kho đổi</th>
+											<th>Trạng thái</th>
+											<th className='text-end'>Xử lý 1 chạm</th>
+										</tr>
+									</thead>
+									<tbody>
+										{warranties.length === 0 ? (
+											<tr>
+												<td
+													colSpan={6}
+													className='text-center py-4 text-muted small'>
+													Chưa có yêu cầu bảo hành tài nguyên nào.
+												</td>
+											</tr>
+										) : (
+											warranties.map((c) => (
+												<tr key={c.id}>
+													<td className='fw-bold'>#{c.id}</td>
+													<td>
+														<div className='fw-semibold'>
+															@{c.username} •{' '}
+															<code>{c.order_code}</code>
+														</div>
+														<div className='small text-muted'>
+															{c.product_name}
+														</div>
+													</td>
+													<td>
+														<code
+															className='small text-danger d-block text-truncate'
+															style={{ maxWidth: 220 }}>
+															{c.faulty_content}
+														</code>
+														<div className='small text-muted'>
+															Lý do: {c.reason}
+														</div>
+														{c.replacement_content && (
+															<div className='small text-success'>
+																Đã đổi:{' '}
+																<code>
+																	{c.replacement_content.slice(
+																		0,
+																		36,
+																	)}
+																	...
+																</code>
+															</div>
+														)}
+													</td>
+													<td>
+														<span className='badge bg-l10-info text-info'>
+															Còn {c.available_stock ?? 0} trong kho
+														</span>
+													</td>
+													<td>
+														{c.status === 'pending' && (
+															<span className='badge bg-l10-warning text-warning'>
+																Chờ xử lý
+															</span>
+														)}
+														{c.status === 'replaced' && (
+															<span className='badge bg-l10-success text-success'>
+																Đã đổi kho
+															</span>
+														)}
+														{c.status === 'refunded' && (
+															<span className='badge bg-l10-info text-info'>
+																Đã hoàn {formatVnd(c.refund_amount)}
+															</span>
+														)}
+														{c.status === 'rejected' && (
+															<span className='badge bg-l10-danger text-danger'>
+																Từ chối
+															</span>
+														)}
+													</td>
+													<td className='text-end'>
+														{c.status === 'pending' && (
+															<div className='d-flex justify-content-end gap-1 flex-wrap'>
+																<Button
+																	size='sm'
+																	color='success'
+																	icon='Autorenew'
+																	isDisable={
+																		resolvingClaimId === c.id
+																	}
+																	onClick={() =>
+																		handleResolveWarranty(
+																			c.id,
+																			'replace',
+																		)
+																	}>
+																	Đổi mới từ kho
+																</Button>
+																<Button
+																	size='sm'
+																	color='info'
+																	isLight
+																	isDisable={
+																		resolvingClaimId === c.id
+																	}
+																	onClick={() =>
+																		handleResolveWarranty(
+																			c.id,
+																			'refund',
+																		)
+																	}>
+																	Hoàn tiền
+																</Button>
+																<Button
+																	size='sm'
+																	color='danger'
+																	isLight
+																	isDisable={
+																		resolvingClaimId === c.id
+																	}
+																	onClick={() =>
+																		handleResolveWarranty(
+																			c.id,
+																			'reject',
+																		)
+																	}>
+																	Từ chối
+																</Button>
+															</div>
+														)}
+													</td>
+												</tr>
+											))
+										)}
+									</tbody>
+								</table>
+							</div>
+						</CardBody>
+					</Card>
 				) : activeTab === 'products' ? (
 					<Card className='border-0 shadow-sm'>
 						<CardHeader borderSize={1}>

@@ -15,10 +15,12 @@ const LANDING_PAGE = lazy(() => import('../pages/s88/LandingPage'));
 const USER_DASHBOARD = lazy(() => import('../pages/s88/UserDashboardPage'));
 const NEW_ORDER = lazy(() => import('../pages/s88/NewOrderPage'));
 const ORDERS = lazy(() => import('../pages/s88/OrdersPage'));
+const VIP_SUBSCRIPTIONS = lazy(() => import('../pages/s88/VipSubscriptionsPage'));
 const RESOURCES_STORE = lazy(() => import('../pages/s88/ResourcesStorePage'));
 const MY_RESOURCES = lazy(() => import('../pages/s88/ResourceOrdersPage'));
 const DEPOSIT = lazy(() => import('../pages/s88/DepositPage'));
 const TOOLS_AFFILIATE = lazy(() => import('../pages/s88/ToolsAndAffiliatePage'));
+const SERVICE_UPDATES = lazy(() => import('../pages/s88/ServiceUpdatesPage'));
 const TICKETS = lazy(() => import('../pages/s88/TicketsPage'));
 const PROFILE = lazy(() => import('../pages/s88/ProfilePage'));
 
@@ -82,10 +84,12 @@ const contents = [
 	{ path: dashboardPagesMenu.dashboard.path, element: <USER_DASHBOARD /> },
 	{ path: dashboardPagesMenu.newOrder.path, element: <NEW_ORDER /> },
 	{ path: dashboardPagesMenu.orders.path, element: <ORDERS /> },
+	{ path: dashboardPagesMenu.vip.path, element: <VIP_SUBSCRIPTIONS /> },
 	{ path: resourcesStoreMenu.resources.path, element: <RESOURCES_STORE /> },
 	{ path: resourcesStoreMenu.myResources.path, element: <MY_RESOURCES /> },
 	{ path: financeAndSupportMenu.deposit.path, element: <DEPOSIT /> },
 	{ path: financeAndSupportMenu.tools.path, element: <TOOLS_AFFILIATE /> },
+	{ path: financeAndSupportMenu.serviceUpdates.path, element: <SERVICE_UPDATES /> },
 	{ path: financeAndSupportMenu.tickets.path, element: <TICKETS /> },
 	{ path: 'profile', element: <PROFILE /> },
 
