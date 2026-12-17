@@ -13,26 +13,60 @@ function detectPlatform(category = '', name = '') {
 	if (text.includes('shopee')) return 'shopee';
 	if (text.includes('thread')) return 'threads';
 	if (text.includes('twitter') || text.includes('tweet') || /\bx\b/.test(text)) return 'twitter';
+	if (text.includes('spotify') || text.includes('soundcloud')) return 'spotify';
+	if (text.includes('discord') || text.includes('twitch') || text.includes('kick')) return 'discord';
 	if (text.includes('google') || text.includes('maps')) return 'google';
 	return 'other';
 }
 
+function extractProviderError(data) {
+	if (!data || typeof data !== 'object' || Array.isArray(data)) return '';
+	if (data.error) return String(data.error);
+	if (data.success === false && data.message) return String(data.message);
+	if (Array.isArray(data.errors) && data.errors.length > 0) return String(data.errors[0]);
+	return '';
+}
+
+async function sendSmmPost(url, payload, useJson = false) {
+	const headers = {
+		'Content-Type': useJson ? 'application/json' : 'application/x-www-form-urlencoded',
+		Accept: 'application/json',
+		'User-Agent': 'S88-SMM-Panel/2.0',
+	};
+	let body;
+	if (useJson) {
+		body = JSON.stringify(payload);
+	} else {
+		const params = new URLSearchParams();
+		Object.entries(payload).forEach(([k, v]) => {
+			if (v !== undefined && v !== null) params.append(k, String(v));
+		});
+		body = params.toString();
+	}
+	return fetch(url, {
+		method: 'POST',
+		headers,
+		body,
+		signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
+	});
+}
+
 /**
- * Call Baostar (or any standard SMM Panel V2) JSON API endpoint.
+ * Call any standard SMM Panel V2 endpoint (both Global PerfectPanel/SmartPanel & Vietnam providers).
+ * Uses application/x-www-form-urlencoded first (universal PHP/PerfectPanel standard) and
+ * automatically retries with application/json if the upstream rejects form-encoded bodies.
  */
 async function callBaostarApi(apiUrl, payload) {
 	const url = (apiUrl || DEFAULT_API_URL).trim();
 	let response;
 	try {
-		response = await fetch(url, {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				Accept: 'application/json',
-			},
-			body: JSON.stringify(payload),
-			signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
-		});
+		response = await sendSmmPost(url, payload, false);
+		if (response.status === 415 || response.status === 400) {
+			const retryRes = await sendSmmPost(url, payload, true);
+			if (retryRes.ok || retryRes.status !== 415) {
+				response = retryRes;
+			}
+		}
 	} catch (netErr) {
 		if (netErr && (netErr.name === 'TimeoutError' || netErr.name === 'AbortError')) {
 			throw new Error('Nhà cung cấp API phản hồi quá chậm (quá 20 giây). Vui lòng thử lại.');
@@ -48,11 +82,12 @@ async function callBaostarApi(apiUrl, payload) {
 		throw new Error(`Phản hồi không hợp lệ từ nhà cung cấp (HTTP ${response.status}): ${rawText.slice(0, 180)}`);
 	}
 
+	const providerErr = extractProviderError(data);
 	if (!response.ok) {
-		throw new Error(data.error || `HTTP ${response.status} từ nhà cung cấp`);
+		throw new Error(providerErr || `HTTP ${response.status} từ nhà cung cấp`);
 	}
-	if (data && typeof data === 'object' && !Array.isArray(data) && data.error) {
-		throw new Error(String(data.error));
+	if (providerErr) {
+		throw new Error(providerErr);
 	}
 	return data;
 }

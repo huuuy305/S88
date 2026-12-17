@@ -758,6 +758,20 @@ export const PLATFORM_LIST: IPlatformMeta[] = [
 		accentHex: '#6c5dd3',
 	},
 	{ key: 'twitter', label: 'X (Twitter)', icon: 'Tag', color: 'primary', accentHex: '#1da1f2' },
+	{
+		key: 'spotify',
+		label: 'Spotify',
+		icon: 'Headphones',
+		color: 'success',
+		accentHex: '#1db954',
+	},
+	{
+		key: 'discord',
+		label: 'Discord / Twitch',
+		icon: 'Forum',
+		color: 'primary',
+		accentHex: '#5865f2',
+	},
 ];
 
 export const getPlatformMeta = (platform: string): IPlatformMeta => {
