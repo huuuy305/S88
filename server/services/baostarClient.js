@@ -5,16 +5,16 @@ const DEFAULT_API_URL = 'https://smm.baostar.net/api/v2';
  */
 function detectPlatform(category = '', name = '') {
 	const text = `${category} ${name}`.toLowerCase();
-	if (text.includes('facebook') || text.includes('fb ') || text.includes('fanpage')) return 'facebook';
 	if (text.includes('tiktok') || text.includes('tik tok')) return 'tiktok';
-	if (text.includes('instagram') || text.includes('insta') || text.includes(' ig ')) return 'instagram';
-	if (text.includes('youtube') || text.includes('yt ')) return 'youtube';
-	if (text.includes('telegram') || text.includes('tele ')) return 'telegram';
+	if (text.includes('facebook') || /\bfb\b/.test(text) || text.includes('fanpage')) return 'facebook';
+	if (text.includes('instagram') || /\big\b/.test(text)) return 'instagram';
+	if (text.includes('youtube') || /\byt\b/.test(text)) return 'youtube';
+	if (text.includes('telegram') || /\btele\b/.test(text)) return 'telegram';
 	if (text.includes('shopee')) return 'shopee';
 	if (text.includes('thread')) return 'threads';
-	if (text.includes('twitter') || text.includes('tweet') || /\bx\b/.test(text)) return 'twitter';
 	if (text.includes('spotify') || text.includes('soundcloud')) return 'spotify';
-	if (text.includes('discord') || text.includes('twitch') || text.includes('kick')) return 'discord';
+	if (text.includes('discord') || text.includes('twitch') || /\bkick\b/.test(text)) return 'discord';
+	if (text.includes('twitter') || text.includes('tweet') || /\bx\.com\b/.test(text) || /\bx\/twitter\b/.test(text)) return 'twitter';
 	if (text.includes('google') || text.includes('maps')) return 'google';
 	return 'other';
 }
