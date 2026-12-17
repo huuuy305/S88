@@ -1,6 +1,7 @@
 const express = require('express');
 const { all, get, run, execTransaction, getAllSettings, hasActiveLiveProvider } = require('../db');
-const { requireAuth, sanitizeUser, computeTierFromDeposited, getTierConfigMap } = require('../middleware/auth');
+const { requireAuth, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
+const { applyWalletDelta } = require('../services/walletService');
 
 const router = express.Router();
 
@@ -160,31 +161,17 @@ router.post('/deposits', requireAuth, (req, res) => {
 			);
 
 			if (isDemoInstant) {
-				const totalCredit = amount + bonus;
-				const freshUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
-				const balanceBefore = Number(freshUser.balance);
-				const balanceAfter = balanceBefore + totalCredit;
-				const newTotalDeposited = Number(freshUser.total_deposited) + amount;
-				const newTier = computeTierFromDeposited(newTotalDeposited, freshUser.tier);
-
-				run(
-					'UPDATE users SET balance = ?, total_deposited = ?, tier = ? WHERE id = ?',
-					[balanceAfter, newTotalDeposited, newTier, req.user.id],
-					{ skipSave: true },
-				);
-				run(
-					`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id)
-					 VALUES (?, 'deposit', ?, ?, ?, ?, ?)`,
-					[
-						req.user.id,
-						totalCredit,
-						balanceBefore,
-						balanceAfter,
-						`Nạp tiền VietQR #${depRes.lastInsertRowid} (${transferCode})${bonus > 0 ? ` + thưởng ${bonus.toLocaleString('vi-VN')} đ` : ''}`,
-						`DEP-${depRes.lastInsertRowid}`,
-					],
-					{ skipSave: true },
-				);
+				applyWalletDelta({
+					userId: req.user.id,
+					type: 'deposit',
+					delta: amount + bonus,
+					countAsDepositAmount: amount,
+					description: `Nạp tiền VietQR #${depRes.lastInsertRowid} (${transferCode})${
+						bonus > 0 ? ` + thưởng ${bonus.toLocaleString('vi-VN')} đ` : ''
+					}`,
+					refId: `DEP-${depRes.lastInsertRowid}`,
+					inTransaction: true,
+				});
 			}
 
 			return depRes.lastInsertRowid;

@@ -1,5 +1,11 @@
 const { get, all, run, execTransaction } = require('../db');
-const { getEffectiveRate } = require('../middleware/auth');
+const {
+	getEffectiveRate,
+	computeOrderCharge,
+	computeProviderCost,
+	computePartialRefund,
+} = require('./pricingEngine');
+const { applyWalletDelta } = require('./walletService');
 const baostarClient = require('./baostarClient');
 
 function resolveProviderForService(providerId) {
@@ -67,33 +73,11 @@ async function placeOrder({
 	const remoteServiceId = service.remote_service_id || service.provider_service_id;
 
 	const unitRate = getEffectiveRate(service.sell_rate, user.tier);
-	const charge = Math.max(1, Math.round((unitRate * qty) / 1000));
-	const providerCost = Math.round((Number(service.provider_rate) * qty) / 1000);
+	const charge = computeOrderCharge(unitRate, qty);
+	const providerCost = computeProviderCost(service.provider_rate, qty);
 
-	if (Number(user.balance) < charge) {
-		throw Object.assign(
-			new Error(
-				`Số dư không đủ. Cần ${charge.toLocaleString('vi-VN')} đ, hiện có ${Math.floor(
-					user.balance,
-				).toLocaleString('vi-VN')} đ.`,
-			),
-			{ status: 400 },
-		);
-	}
-
-	// Step 1: Atomically deduct balance & create Pending order
+	// Step 1: Atomically create order & deduct wallet via unified ledger
 	const createdOrderId = execTransaction(() => {
-		const freshUser = get('SELECT * FROM users WHERE id = ?', [userId]);
-		if (Number(freshUser.balance) < charge) {
-			throw Object.assign(new Error('Số dư không đủ để tạo đơn.'), { status: 400 });
-		}
-		const balanceBefore = Number(freshUser.balance);
-		const balanceAfter = balanceBefore - charge;
-
-		run('UPDATE users SET balance = ?, total_spent = total_spent + ? WHERE id = ?', [balanceAfter, charge, userId], {
-			skipSave: true,
-		});
-
 		const orderRes = run(
 			`INSERT INTO orders (
 				user_id, service_id, provider_id, provider_name, provider_service_id, provider_order_id,
@@ -122,19 +106,15 @@ async function placeOrder({
 			{ skipSave: true },
 		);
 
-		run(
-			`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id)
-			 VALUES (?, 'order', ?, ?, ?, ?, ?)`,
-			[
-				userId,
-				-charge,
-				balanceBefore,
-				balanceAfter,
-				`Đặt đơn #${orderRes.lastInsertRowid} - ${service.name} (SL: ${qty.toLocaleString('vi-VN')})`,
-				`ORD-${orderRes.lastInsertRowid}`,
-			],
-			{ skipSave: true },
-		);
+		applyWalletDelta({
+			userId,
+			type: 'order',
+			delta: -charge,
+			spentDelta: charge,
+			description: `Đặt đơn #${orderRes.lastInsertRowid} - ${service.name} (SL: ${qty.toLocaleString('vi-VN')})`,
+			refId: `ORD-${orderRes.lastInsertRowid}`,
+			inTransaction: true,
+		});
 
 		return orderRes.lastInsertRowid;
 	});
@@ -154,34 +134,22 @@ async function placeOrder({
 				[providerOrderId, createdOrderId],
 			);
 		} catch (providerErr) {
-			// Automatically refund user on provider error
+			// Automatically refund user via unified ledger on provider rejection
 			execTransaction(() => {
-				const freshUser = get('SELECT * FROM users WHERE id = ?', [userId]);
-				const balanceBefore = Number(freshUser.balance);
-				const balanceAfter = balanceBefore + charge;
-				run(
-					'UPDATE users SET balance = ?, total_spent = MAX(0, total_spent - ?) WHERE id = ?',
-					[balanceAfter, charge, userId],
-					{ skipSave: true },
-				);
 				run(
 					`UPDATE orders SET status = 'Canceled', note = ?, updated_at = datetime('now') WHERE id = ?`,
 					[`Lỗi nguồn ${providerName}: ${providerErr.message}`, createdOrderId],
 					{ skipSave: true },
 				);
-				run(
-					`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id)
-					 VALUES (?, 'refund', ?, ?, ?, ?, ?)`,
-					[
-						userId,
-						charge,
-						balanceBefore,
-						balanceAfter,
-						`Hoàn tiền tự động đơn #${createdOrderId} do lỗi kết nối nguồn ${providerName}`,
-						`REFUND-${createdOrderId}`,
-					],
-					{ skipSave: true },
-				);
+				applyWalletDelta({
+					userId,
+					type: 'refund',
+					delta: charge,
+					spentDelta: -charge,
+					description: `Hoàn tiền tự động đơn #${createdOrderId} do lỗi kết nối nguồn ${providerName}`,
+					refId: `REFUND-${createdOrderId}`,
+					inTransaction: true,
+				});
 			});
 			throw Object.assign(
 				new Error(`Không thể đặt đơn lên nguồn ${providerName}: ${providerErr.message}`),
@@ -280,33 +248,19 @@ async function syncOrders(ordersList) {
 					if (shouldFullRefund || shouldPartialRefund) {
 						const refundAmount = shouldFullRefund
 							? Number(order.charge)
-							: Math.round((Number(order.charge) * remains) / Math.max(1, Number(order.quantity)));
+							: computePartialRefund(order.charge, remains, order.quantity);
 						if (refundAmount > 0) {
-							const freshUser = get('SELECT * FROM users WHERE id = ?', [order.user_id]);
-							if (freshUser) {
-								const balanceBefore = Number(freshUser.balance);
-								const balanceAfter = balanceBefore + refundAmount;
-								run(
-									'UPDATE users SET balance = ?, total_spent = MAX(0, total_spent - ?) WHERE id = ?',
-									[balanceAfter, refundAmount, order.user_id],
-									{ skipSave: true },
-								);
-								run(
-									`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id)
-									 VALUES (?, 'refund', ?, ?, ?, ?, ?)`,
-									[
-										order.user_id,
-										refundAmount,
-										balanceBefore,
-										balanceAfter,
-										shouldFullRefund
-											? `Hoàn tiền tự động đơn #${order.id} (nguồn hủy đơn)`
-											: `Hoàn 1 phần tự động đơn #${order.id} (thiếu ${remains}/${order.quantity})`,
-										`SYNC-REFUND-${order.id}`,
-									],
-									{ skipSave: true },
-								);
-							}
+							applyWalletDelta({
+								userId: order.user_id,
+								type: 'refund',
+								delta: refundAmount,
+								spentDelta: -refundAmount,
+								description: shouldFullRefund
+									? `Hoàn tiền tự động đơn #${order.id} (nguồn hủy đơn)`
+									: `Hoàn 1 phần tự động đơn #${order.id} (thiếu ${remains}/${order.quantity})`,
+								refId: `SYNC-REFUND-${order.id}`,
+								inTransaction: true,
+							});
 						}
 					}
 				});

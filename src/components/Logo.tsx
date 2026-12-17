@@ -31,7 +31,7 @@ const Logo: FC<ILogoProps> = ({ width, height }) => {
 				x='72'
 				y='42'
 				fill='currentColor'
-				fontFamily='Poppins, system-ui, -apple-system, sans-serif'
+				fontFamily="'Be Vietnam Pro', system-ui, -apple-system, sans-serif"
 				fontSize='34'
 				fontWeight='800'
 				letterSpacing='-0.5'>
@@ -42,7 +42,7 @@ const Logo: FC<ILogoProps> = ({ width, height }) => {
 				x='156'
 				y='32'
 				fill='#46BCAA'
-				fontFamily='Poppins, system-ui, -apple-system, sans-serif'
+				fontFamily="'Be Vietnam Pro', system-ui, -apple-system, sans-serif"
 				fontSize='11'
 				fontWeight='700'
 				letterSpacing='0.6'>
@@ -53,7 +53,7 @@ const Logo: FC<ILogoProps> = ({ width, height }) => {
 				y='60'
 				fill='currentColor'
 				fillOpacity='0.62'
-				fontFamily='Poppins, system-ui, -apple-system, sans-serif'
+				fontFamily="'Be Vietnam Pro', system-ui, -apple-system, sans-serif"
 				fontSize='11.5'
 				fontWeight='700'
 				letterSpacing='1.1'>

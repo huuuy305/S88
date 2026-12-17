@@ -319,6 +319,7 @@ const UserDashboardPage = () => {
 												chart: {
 													toolbar: { show: false },
 													background: 'transparent',
+													fontFamily: "'Be Vietnam Pro', sans-serif",
 												},
 												theme: { mode: darkModeStatus ? 'dark' : 'light' },
 												stroke: { curve: 'smooth', width: 3 },

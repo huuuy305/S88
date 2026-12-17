@@ -1,6 +1,61 @@
 // ============================================================================
-// S88 Social Media — Modern Responsive UI Polish (Desktop + Mobile)
+// S88 Social Media — Modern Responsive UI & Vietnamese Typography Polish
 // ============================================================================
+
+:root {
+	--bs-font-sans-serif: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+		'Helvetica Neue', Arial, sans-serif;
+	--bs-body-font-family: var(--bs-font-sans-serif);
+	--bs-font-monospace: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+		monospace;
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea {
+	font-family: var(--bs-font-sans-serif);
+	text-rendering: optimizeLegibility;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.h1,
+.h2,
+.h3,
+.h4,
+.h5,
+.h6,
+.display-4 {
+	letter-spacing: -0.015em;
+	line-height: 1.32;
+}
+
+// Keep numeric KPIs, prices, and table numbers cleanly aligned (tabular digits)
+.table,
+.badge,
+.h3,
+.h4,
+.fs-3,
+.fs-4,
+.fs-5,
+.s88-num {
+	font-variant-numeric: tabular-nums;
+}
+
+code,
+pre,
+.font-monospace {
+	font-family: var(--bs-font-monospace) !important;
+}
 
 .s88-hero-bg {
 	position: relative;

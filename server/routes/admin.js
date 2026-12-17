@@ -1,8 +1,22 @@
 const express = require('express');
 const { all, get, run, execTransaction, getAllSettings, setSetting } = require('../db');
-const { requireAdmin, sanitizeUser, computeTierFromDeposited, getTierConfigMap } = require('../middleware/auth');
+const { requireAdmin, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
 const baostarClient = require('../services/baostarClient');
 const { syncOrders } = require('../services/orderService');
+const {
+	toVndCost,
+	computeSellRate,
+	computeMarkupPercent,
+	computePartialRefund,
+} = require('../services/pricingEngine');
+const { applyWalletDelta } = require('../services/walletService');
+const {
+	buildDemoCatalogForProvider,
+	fetchNormalizedCatalog,
+	compareAcrossAllProviders,
+	switchServiceProvider,
+} = require('../services/providerRouter');
+const automationWorker = require('../services/automationWorker');
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -332,10 +346,8 @@ router.post('/provider/sync', async (req, res) => {
 				const category = String(item.category || 'Dịch vụ khác');
 				const platform = baostarClient.detectPlatform(category, name);
 				const rawRate = Number(item.rate || 0);
-				// Convert USD to VND if provider prices in USD (or rate looks like USD < 100 while sourceCurrency === 'USD')
-				const providerRateVnd =
-					sourceCurrency === 'USD' ? Math.round(rawRate * usdToVnd) : Math.round(rawRate);
-				const sellRateVnd = Math.max(100, Math.ceil(providerRateVnd * (1 + markupPercent / 100)));
+				const providerRateVnd = toVndCost(rawRate, sourceCurrency, usdToVnd);
+				const sellRateVnd = computeSellRate(providerRateVnd, markupPercent);
 				const minQty = Number(item.min || 100);
 				const maxQty = Number(item.max || 50000);
 				const refill = item.refill ? 1 : 0;
@@ -434,108 +446,70 @@ function sanitizeProvider(p) {
 	};
 }
 
-function buildDemoCatalogForProvider(provider) {
-	const factor = provider.id === 1 ? 1 : Math.max(0.65, 0.9 - (provider.id % 3) * 0.08);
-	const tag = provider.name.split(' ')[0] || `P${provider.id}`;
-	return [
-		{
-			service: String(1000 + provider.id * 10 + 1),
-			category: `Facebook - Like bài viết (${tag})`,
-			name: `[${tag}] Like bài viết Facebook Siêu rẻ [Lên nhanh]`,
-			type: 'Default',
-			rate: String(Math.round(13500 * factor)),
-			min: '50',
-			max: '100000',
-			refill: true,
-			cancel: true,
-			desc: `Dịch vụ nguồn ${provider.name}, tốc độ cao, giá gốc siêu cạnh tranh.`,
-		},
-		{
-			service: String(1000 + provider.id * 10 + 2),
-			category: `Facebook - Follow & Fanpage (${tag})`,
-			name: `[${tag}] Follow Trang cá nhân / Fanpage Việt [Bảo hành 30 ngày]`,
-			type: 'Default',
-			rate: String(Math.round(28000 * factor)),
-			min: '100',
-			max: '100000',
-			refill: true,
-			cancel: true,
-			desc: `Follow ổn định từ nguồn ${provider.name}, có bảo hành Refill.`,
-		},
-		{
-			service: String(1000 + provider.id * 10 + 3),
-			category: `TikTok - View & Tim (${tag})`,
-			name: `[${tag}] View Video TikTok Giá Sỉ [Siêu rẻ - Tức thì]`,
-			type: 'Default',
-			rate: String(Math.round(1200 * factor)),
-			min: '1000',
-			max: '10000000',
-			refill: false,
-			cancel: false,
-			desc: `View đề xuất cực rẻ từ nguồn ${provider.name}.`,
-		},
-		{
-			service: String(1000 + provider.id * 10 + 4),
-			category: `TikTok - Follow kênh (${tag})`,
-			name: `[${tag}] Follow TikTok Mở Live + Giỏ Hàng [Bảo hành 30 ngày]`,
-			type: 'Default',
-			rate: String(Math.round(38000 * factor)),
-			min: '100',
-			max: '100000',
-			refill: true,
-			cancel: true,
-			desc: `Follow chất lượng cao từ ${provider.name}, ít tụt.`,
-		},
-		{
-			service: String(1000 + provider.id * 10 + 5),
-			category: `Instagram - Follow & Like (${tag})`,
-			name: `[${tag}] Follow Instagram Quốc Tế [Bảo hành 30 ngày]`,
-			type: 'Default',
-			rate: String(Math.round(22000 * factor)),
-			min: '100',
-			max: '200000',
-			refill: true,
-			cancel: true,
-			desc: `Nguồn ${provider.name} hỗ trợ refill tự động.`,
-		},
-		{
-			service: String(1000 + provider.id * 10 + 6),
-			category: `YouTube - View & Sub (${tag})`,
-			name: `[${tag}] View YouTube Bảo hành trọn đời [Không tụt]`,
-			type: 'Default',
-			rate: String(Math.round(41000 * factor)),
-			min: '500',
-			max: '500000',
-			refill: true,
-			cancel: true,
-			desc: `View chất lượng cao từ ${provider.name}.`,
-		},
-		{
-			service: String(1000 + provider.id * 10 + 7),
-			category: `Telegram - Member Channel (${tag})`,
-			name: `[${tag}] Member Channel/Group Telegram Không tụt [30D]`,
-			type: 'Default',
-			rate: String(Math.round(31000 * factor)),
-			min: '100',
-			max: '100000',
-			refill: true,
-			cancel: true,
-			desc: `Thành viên thật từ ${provider.name}.`,
-		},
-		{
-			service: String(1000 + provider.id * 10 + 8),
-			category: `Shopee - Follow Shop (${tag})`,
-			name: `[${tag}] Follow Gian hàng Shopee Việt [Giá sỉ]`,
-			type: 'Default',
-			rate: String(Math.round(44000 * factor)),
-			min: '100',
-			max: '50000',
-			refill: true,
-			cancel: false,
-			desc: `Tăng uy tín gian hàng Shopee từ nguồn ${provider.name}.`,
-		},
-	];
-}
+// 2C. Background Automation Worker Controls (Auto-sync live orders & auto-refund)
+router.get('/automation', (_req, res) => {
+	return res.json({ automation: automationWorker.getWorkerStatus() });
+});
+
+router.put('/automation', (req, res) => {
+	const status = automationWorker.updateWorkerConfig({
+		enabled: req.body.enabled,
+		intervalSec: req.body.interval_sec,
+	});
+	return res.json({
+		automation: status,
+		message: status.enabled
+			? `Đã bật tự động đồng bộ đơn mỗi ${status.interval_sec} giây!`
+			: 'Đã tạm dừng đồng bộ đơn tự động.',
+	});
+});
+
+router.post('/automation/run-now', async (req, res) => {
+	const includeDemo = Boolean(req.body?.include_demo);
+	const result = await automationWorker.runSyncCycle({ includeDemo });
+	return res.json({
+		result,
+		automation: automationWorker.getWorkerStatus(),
+		message: result.skipped
+			? 'Hệ thống đang chạy một vòng đồng bộ khác, vui lòng đợi vài giây.'
+			: `Đã kiểm tra ${result.checked || 0} đơn và cập nhật ${result.updatedCount || 0} đơn hàng!`,
+	});
+});
+
+// 2D. Cross-Provider Best-Price Comparison across ALL active API providers
+router.post('/providers/compare-prices', async (req, res) => {
+	try {
+		const result = await compareAcrossAllProviders({
+			platform: req.body.platform || 'all',
+			keyword: req.body.keyword || '',
+			refillOnly: Boolean(req.body.refill_only),
+			markupPercent: Number(req.body.markup_percent ?? 25),
+			limit: Number(req.body.limit || 200),
+		});
+		return res.json(result);
+	} catch (err) {
+		return res.status(500).json({ error: `Lỗi so sánh giá đa nguồn: ${err.message}` });
+	}
+});
+
+// 1-click Switch an existing S88 service to a cheaper provider
+router.post('/services/:id/switch-provider', (req, res) => {
+	try {
+		const updated = switchServiceProvider({
+			serviceId: Number(req.params.id),
+			providerId: Number(req.body.provider_id),
+			remoteServiceId: req.body.remote_service_id,
+			costVnd: req.body.cost_vnd,
+			recalculateSellRate: Boolean(req.body.recalculate_sell_rate),
+		});
+		return res.json({
+			service: updated,
+			message: `Đã chuyển dịch vụ #${updated.provider_service_id} sang nguồn "${updated.provider_name}" thành công!`,
+		});
+	} catch (err) {
+		return res.status(err.status || 400).json({ error: err.message });
+	}
+});
 
 router.get('/providers', (_req, res) => {
 	const rows = all(
@@ -709,58 +683,12 @@ router.post('/providers/:id/fetch-services', async (req, res) => {
 		const provider = get('SELECT * FROM api_providers WHERE id = ?', [id]);
 		if (!provider) return res.status(404).json({ error: 'Không tìm thấy nguồn API.' });
 
-		const markupPercent = Number(req.body.markup_percent ?? provider.default_markup ?? 25);
-		const isDemoFetch = !provider.api_key;
-		const remoteList = isDemoFetch
-			? buildDemoCatalogForProvider(provider)
-			: await baostarClient.getServices(provider.api_url, provider.api_key);
-
-		const existingRows = all(
-			'SELECT remote_service_id, provider_service_id, sell_rate FROM services WHERE provider_id = ?',
-			[id],
-		);
-		const existingMap = {};
-		existingRows.forEach((r) => {
-			existingMap[String(r.remote_service_id || r.provider_service_id)] = r;
-		});
-
-		const preview = remoteList.map((item) => {
-			const remoteId = String(item.service);
-			const name = String(item.name || `Service #${remoteId}`);
-			const category = String(item.category || 'Dịch vụ khác');
-			const platform = baostarClient.detectPlatform(category, name);
-			const rawRate = Number(item.rate || 0);
-			const costVnd =
-				provider.currency === 'USD'
-					? Math.round(rawRate * Number(provider.exchange_rate || 27000))
-					: Math.round(rawRate);
-			const suggestedSellVnd = Math.max(100, Math.ceil(costVnd * (1 + markupPercent / 100)));
-			const existing = existingMap[remoteId];
-
-			return {
-				remote_service_id: remoteId,
-				platform,
-				category,
-				name,
-				type: String(item.type || 'Default'),
-				description: String(item.desc || item.description || ''),
-				raw_rate: rawRate,
-				cost_vnd: costVnd,
-				suggested_sell_vnd: suggestedSellVnd,
-				min_qty: Number(item.min || 100),
-				max_qty: Number(item.max || 50000),
-				refill: Boolean(item.refill),
-				cancel: Boolean(item.cancel),
-				already_imported: Boolean(existing),
-				current_sell_rate: existing ? Number(existing.sell_rate) : null,
-			};
-		});
-
+		const { mode, services } = await fetchNormalizedCatalog(provider, req.body.markup_percent);
 		return res.json({
-			mode: isDemoFetch ? 'demo' : 'live',
+			mode,
 			provider: sanitizeProvider(provider),
-			total: preview.length,
-			services: preview,
+			total: services.length,
+			services,
 		});
 	} catch (err) {
 		return res.status(502).json({ error: `Không thể lấy danh sách dịch vụ từ nguồn: ${err.message}` });
@@ -795,9 +723,8 @@ router.post('/providers/:id/import-services', (req, res) => {
 				const sellVnd =
 					item.custom_sell_rate && Number(item.custom_sell_rate) > 0
 						? Math.round(Number(item.custom_sell_rate))
-						: Math.max(100, Math.ceil(costVnd * (1 + markupPercent / 100)));
-				const effMarkup =
-					costVnd > 0 ? Math.round(((sellVnd - costVnd) / costVnd) * 100) : markupPercent;
+						: computeSellRate(costVnd, markupPercent);
+				const effMarkup = computeMarkupPercent(costVnd, sellVnd, markupPercent);
 
 				const existing = get(
 					'SELECT id FROM services WHERE provider_id = ? AND remote_service_id = ?',
@@ -908,12 +835,9 @@ router.post('/providers/:id/sync-prices', async (req, res) => {
 				const remote = remoteMap[String(svc.remote_service_id || svc.provider_service_id)];
 				if (!remote) return;
 				const rawRate = Number(remote.rate || 0);
-				const costVnd =
-					provider.currency === 'USD'
-						? Math.round(rawRate * Number(provider.exchange_rate || 27000))
-						: Math.round(rawRate);
+				const costVnd = toVndCost(rawRate, provider.currency, provider.exchange_rate);
 				const markup = Number(svc.markup_percent ?? provider.default_markup ?? 25);
-				const newSell = Math.max(100, Math.ceil(costVnd * (1 + markup / 100)));
+				const newSell = computeSellRate(costVnd, markup);
 				run(
 					`UPDATE services SET provider_rate = ?, sell_rate = ?, min_qty = ?, max_qty = ?, updated_at = datetime('now') WHERE id = ?`,
 					[costVnd, newSell, Number(remote.min || svc.min_qty), Number(remote.max || svc.max_qty), svc.id],
@@ -1101,7 +1025,7 @@ router.post('/services/bulk-markup', (req, res) => {
 		}
 		const rows = all(`SELECT id, provider_rate FROM services WHERE ${clauses.join(' AND ')}`, params);
 		rows.forEach((s) => {
-			const newSell = Math.max(100, Math.ceil(Number(s.provider_rate) * (1 + markupPercent / 100)));
+			const newSell = computeSellRate(s.provider_rate, markupPercent);
 			run(
 				`UPDATE services SET sell_rate = ?, markup_percent = ?, updated_at = datetime('now') WHERE id = ?`,
 				[newSell, markupPercent, s.id],
@@ -1165,7 +1089,7 @@ router.post('/orders/:id/partial-refund', (req, res) => {
 			});
 		}
 
-		const refundAmount = Math.round((Number(order.charge) * remains) / Number(order.quantity));
+		const refundAmount = computePartialRefund(order.charge, remains, order.quantity);
 
 		execTransaction(() => {
 			run(
@@ -1173,27 +1097,17 @@ router.post('/orders/:id/partial-refund', (req, res) => {
 				[remains, id],
 				{ skipSave: true },
 			);
-			const user = get('SELECT * FROM users WHERE id = ?', [order.user_id]);
-			const balanceBefore = Number(user.balance);
-			const balanceAfter = balanceBefore + refundAmount;
-			run(
-				'UPDATE users SET balance = ?, total_spent = MAX(0, total_spent - ?) WHERE id = ?',
-				[balanceAfter, refundAmount, order.user_id],
-				{ skipSave: true },
-			);
-			run(
-				`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id)
-				 VALUES (?, 'refund', ?, ?, ?, ?, ?)`,
-				[
-					order.user_id,
-					refundAmount,
-					balanceBefore,
-					balanceAfter,
-					`Hoàn 1 phần đơn #${order.id} (thiếu ${remains.toLocaleString('vi-VN')}/${order.quantity.toLocaleString('vi-VN')})`,
-					`PARTIAL-${order.id}`,
-				],
-				{ skipSave: true },
-			);
+			if (refundAmount > 0) {
+				applyWalletDelta({
+					userId: order.user_id,
+					type: 'refund',
+					delta: refundAmount,
+					spentDelta: -refundAmount,
+					description: `Hoàn 1 phần đơn #${order.id} (thiếu ${remains.toLocaleString('vi-VN')}/${order.quantity.toLocaleString('vi-VN')})`,
+					refId: `PARTIAL-${order.id}`,
+					inTransaction: true,
+				});
+			}
 		});
 
 		return res.json({
@@ -1236,27 +1150,15 @@ router.patch('/orders/:id', (req, res) => {
 				{ skipSave: true },
 			);
 			if (refundUser) {
-				const user = get('SELECT * FROM users WHERE id = ?', [order.user_id]);
-				const balanceBefore = Number(user.balance);
-				const balanceAfter = balanceBefore + Number(order.charge);
-				run(
-					'UPDATE users SET balance = ?, total_spent = MAX(0, total_spent - ?) WHERE id = ?',
-					[balanceAfter, order.charge, order.user_id],
-					{ skipSave: true },
-				);
-				run(
-					`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id)
-					 VALUES (?, 'refund', ?, ?, ?, ?, ?)`,
-					[
-						order.user_id,
-						order.charge,
-						balanceBefore,
-						balanceAfter,
-						`Hoàn tiền đơn hủy #${order.id} bởi Admin`,
-						`REFUND-${order.id}`,
-					],
-					{ skipSave: true },
-				);
+				applyWalletDelta({
+					userId: order.user_id,
+					type: 'refund',
+					delta: Number(order.charge),
+					spentDelta: -Number(order.charge),
+					description: `Hoàn tiền đơn hủy #${order.id} bởi Admin`,
+					refId: `REFUND-${order.id}`,
+					inTransaction: true,
+				});
 			}
 		});
 
@@ -1313,31 +1215,14 @@ router.post('/users/:id/adjust-balance', (req, res) => {
 		const user = get('SELECT * FROM users WHERE id = ?', [userId]);
 		if (!user) return res.status(404).json({ error: 'Không tìm thấy thành viên.' });
 
-		execTransaction(() => {
-			const balanceBefore = Number(user.balance);
-			const balanceAfter = Math.max(0, balanceBefore + amount);
-			const newDeposited = amount > 0 ? Number(user.total_deposited) + amount : Number(user.total_deposited);
-			const newTier = computeTierFromDeposited(newDeposited, user.tier);
-
-			run(
-				'UPDATE users SET balance = ?, total_deposited = ?, tier = ? WHERE id = ?',
-				[balanceAfter, newDeposited, newTier, userId],
-				{ skipSave: true },
-			);
-			run(
-				`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id)
-				 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-				[
-					userId,
-					amount > 0 ? 'deposit' : 'adjust',
-					amount,
-					balanceBefore,
-					balanceAfter,
-					reason,
-					`ADMIN-${Date.now().toString().slice(-6)}`,
-				],
-				{ skipSave: true },
-			);
+		applyWalletDelta({
+			userId,
+			type: amount > 0 ? 'deposit' : 'adjust',
+			delta: amount,
+			countAsDepositAmount: amount > 0 ? amount : 0,
+			description: reason,
+			refId: `ADMIN-${Date.now().toString().slice(-6)}`,
+			allowNegativeClamp: true,
 		});
 
 		const updated = get('SELECT * FROM users WHERE id = ?', [userId]);
@@ -1398,36 +1283,21 @@ router.post('/deposits/:id/approve', (req, res) => {
 		if (dep.status !== 'pending') return res.status(400).json({ error: 'Phiếu nạp này đã được xử lý trước đó.' });
 
 		execTransaction(() => {
-			const user = get('SELECT * FROM users WHERE id = ?', [dep.user_id]);
 			const totalCredit = Number(dep.amount) + Number(dep.bonus || 0);
-			const balanceBefore = Number(user.balance);
-			const balanceAfter = balanceBefore + totalCredit;
-			const newDeposited = Number(user.total_deposited) + Number(dep.amount);
-			const newTier = computeTierFromDeposited(newDeposited, user.tier);
-
 			run(
 				`UPDATE deposits SET status = 'approved', approved_by = ?, updated_at = datetime('now') WHERE id = ?`,
 				[req.user.id, id],
 				{ skipSave: true },
 			);
-			run(
-				'UPDATE users SET balance = ?, total_deposited = ?, tier = ? WHERE id = ?',
-				[balanceAfter, newDeposited, newTier, dep.user_id],
-				{ skipSave: true },
-			);
-			run(
-				`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id)
-				 VALUES (?, 'deposit', ?, ?, ?, ?, ?)`,
-				[
-					dep.user_id,
-					totalCredit,
-					balanceBefore,
-					balanceAfter,
-					`Duyệt nạp VietQR #${dep.id} (${dep.transfer_code})`,
-					`DEP-${dep.id}`,
-				],
-				{ skipSave: true },
-			);
+			applyWalletDelta({
+				userId: dep.user_id,
+				type: 'deposit',
+				delta: totalCredit,
+				countAsDepositAmount: Number(dep.amount),
+				description: `Duyệt nạp VietQR #${dep.id} (${dep.transfer_code})`,
+				refId: `DEP-${dep.id}`,
+				inTransaction: true,
+			});
 		});
 
 		return res.json({ message: `Đã duyệt phiếu nạp #${id} và cộng tiền cho khách!` });

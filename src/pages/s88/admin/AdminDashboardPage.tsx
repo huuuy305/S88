@@ -290,6 +290,7 @@ const AdminDashboardPage = () => {
 												chart: {
 													toolbar: { show: false },
 													background: 'transparent',
+													fontFamily: "'Be Vietnam Pro', sans-serif",
 												},
 												theme: { mode: darkModeStatus ? 'dark' : 'light' },
 												plotOptions: {

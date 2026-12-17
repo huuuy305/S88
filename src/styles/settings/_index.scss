@@ -152,21 +152,24 @@ $box-shadow-sm: 0 0.8rem 3rem rgba($black, 0.075);
 $box-shadow-lg: 0 1.6rem 3rem rgba($black, 0.175);
 
 //
-// Typography
+// Typography (Vietnamese-native Be Vietnam Pro + JetBrains Mono — zero fallback glyph mismatch)
 //
-// Font, line-height, and color for body text, headings, and more.
-// @import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-//	stylelint-disable-next-line no-invalid-position-at-import-rule, import-notation
-@import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-// $font-family-base: 'Montserrat', sans-serif;
-$font-family-base: 'Poppins', var(--bs-font-sans-serif);
+$font-family-sans-serif: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+	'Helvetica Neue', Arial, sans-serif;
+$font-family-base: $font-family-sans-serif;
+$font-family-monospace: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+	monospace;
 
 // $font-size-root effects the value of `rem`, which is used for as well font sizes, paddings and margins
 // $font-size-base effects the font size of the body text
-$font-size-root: 0.8125rem; // `13px`
-$font-size-base: 1rem; // Assumes the browser default, typically `16px`
+$font-size-root: 0.84375rem; // `13.5px` balanced for Vietnamese diacritics across Desktop & Mobile
+$font-size-base: 1rem;
 $font-size-sm: $font-size-base * 0.875;
-$font-size-lg: $font-size-base * 1.25;
+$font-size-lg: $font-size-base * 1.15;
+
+$headings-font-weight: 700;
+$headings-line-height: 1.32;
+$line-height-base: 1.55;
 
 $font-weight-lighter: lighter;
 $font-weight-light: 300;

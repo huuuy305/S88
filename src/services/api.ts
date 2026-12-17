@@ -66,6 +66,9 @@ export interface IApiProvider {
 }
 
 export interface IFetchedRemoteService {
+	provider_id?: number;
+	provider_name?: string;
+	provider_mode?: string;
 	remote_service_id: string;
 	platform: string;
 	category: string;
@@ -81,6 +84,21 @@ export interface IFetchedRemoteService {
 	cancel: boolean;
 	already_imported: boolean;
 	current_sell_rate: number | null;
+	rank_in_platform?: number;
+	is_best_price?: boolean;
+	saving_vs_avg_percent?: number;
+}
+
+export interface IAutomationStatus {
+	enabled: boolean;
+	interval_sec: number;
+	is_running: boolean;
+	last_run_at: string | null;
+	last_synced_count: number;
+	last_error: string;
+	run_count: number;
+	live_active_orders: number;
+	all_active_orders: number;
 }
 
 export interface ISmmOrder {

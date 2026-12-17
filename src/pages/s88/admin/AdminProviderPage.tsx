@@ -24,10 +24,12 @@ import {
 	apiRequest,
 	BANK_OPTIONS,
 	buildVietQrUrl,
+	formatDateTime,
 	formatNumber,
 	formatVnd,
 	getPlatformMeta,
 	IApiProvider,
+	IAutomationStatus,
 	IFetchedRemoteService,
 	PLATFORM_LIST,
 } from '../../../services/api';
@@ -70,9 +72,11 @@ const EMPTY_PROVIDER: IProviderForm = {
 const AdminProviderPage = () => {
 	const [activeTab, setActiveTab] = useState<'providers' | 'import' | 'vietqr'>('providers');
 
-	// Providers state
+	// Providers & Automation Worker state
 	const [providers, setProviders] = useState<IApiProvider[]>([]);
 	const [bankSettings, setBankSettings] = useState<IBankSettings | null>(null);
+	const [automation, setAutomation] = useState<IAutomationStatus | null>(null);
+	const [busyAutomation, setBusyAutomation] = useState<boolean>(false);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [busyProviderId, setBusyProviderId] = useState<number | null>(null);
 
@@ -81,8 +85,8 @@ const AdminProviderPage = () => {
 	const [provForm, setProvForm] = useState<IProviderForm>(EMPTY_PROVIDER);
 	const [savingProv, setSavingProv] = useState<boolean>(false);
 
-	// Service Browser / Price-Compare Importer state
-	const [selectedImportProviderId, setSelectedImportProviderId] = useState<number>(1);
+	// Service Browser / Cross-Provider Price-Compare Importer state (0 = Compare ALL active providers)
+	const [selectedImportProviderId, setSelectedImportProviderId] = useState<number>(0);
 	const [importMarkup, setImportMarkup] = useState<number>(25);
 	const [fetchingRemote, setFetchingRemote] = useState<boolean>(false);
 	const [remoteServices, setRemoteServices] = useState<IFetchedRemoteService[]>([]);
@@ -101,26 +105,53 @@ const AdminProviderPage = () => {
 	const loadAll = useCallback(async () => {
 		setLoading(true);
 		try {
-			const [pRes, bRes] = await Promise.all([
+			const [pRes, bRes, aRes] = await Promise.all([
 				apiRequest<{ providers: IApiProvider[] }>('/api/admin/providers'),
 				apiRequest<{ settings: IBankSettings }>('/api/admin/provider'),
+				apiRequest<{ automation: IAutomationStatus }>('/api/admin/automation'),
 			]);
 			const pList = pRes.providers || [];
 			setProviders(pList);
 			setBankSettings(bRes.settings);
-			if (pList.length > 0) {
-				setSelectedImportProviderId((prev) => {
-					if (pList.some((p) => p.id === prev)) return prev;
-					setImportMarkup(pList[0].default_markup || 25);
-					return pList[0].id;
-				});
-			}
+			setAutomation(aRes.automation || null);
 		} catch (err: any) {
 			showNotification('Lỗi tải dữ liệu nguồn API', err.message, 'danger');
 		} finally {
 			setLoading(false);
 		}
 	}, []);
+
+	const handleUpdateAutomation = async (patch: { enabled?: boolean; interval_sec?: number }) => {
+		setBusyAutomation(true);
+		try {
+			const res = await apiRequest<{ automation: IAutomationStatus; message: string }>(
+				'/api/admin/automation',
+				{ method: 'PUT', body: patch },
+			);
+			setAutomation(res.automation);
+			showNotification('Tự động đồng bộ đơn', res.message, 'success');
+		} catch (err: any) {
+			showNotification('Lỗi cập nhật tự động hóa', err.message, 'danger');
+		} finally {
+			setBusyAutomation(false);
+		}
+	};
+
+	const handleRunAutomationNow = async () => {
+		setBusyAutomation(true);
+		try {
+			const res = await apiRequest<{ automation: IAutomationStatus; message: string }>(
+				'/api/admin/automation/run-now',
+				{ method: 'POST', body: { include_demo: true } },
+			);
+			setAutomation(res.automation);
+			showNotification('Đồng bộ hoàn tất', res.message, 'info');
+		} catch (err: any) {
+			showNotification('Lỗi chạy đồng bộ', err.message, 'danger');
+		} finally {
+			setBusyAutomation(false);
+		}
+	};
 
 	useEffect(() => {
 		loadAll();
@@ -234,28 +265,55 @@ const AdminProviderPage = () => {
 		}
 	};
 
-	// --- Price-Compare Selective Service Browser / Importer ---
+	const getRemoteKey = useCallback(
+		(s: IFetchedRemoteService) =>
+			`${s.provider_id || selectedImportProviderId}:${s.remote_service_id}`,
+		[selectedImportProviderId],
+	);
+
+	// --- Price-Compare Selective Service Browser / Cross-Provider Importer ---
 	const fetchRemoteServices = async (providerId: number, markupVal: number) => {
 		setFetchingRemote(true);
 		setSelectedIds({});
 		try {
-			const res = await apiRequest<{
-				mode: string;
-				total: number;
-				services: IFetchedRemoteService[];
-			}>(`/api/admin/providers/${providerId}/fetch-services`, {
-				method: 'POST',
-				body: { markup_percent: markupVal },
-			});
-			setRemoteServices(res.services || []);
-			setRemoteMode(res.mode);
-			showNotification(
-				'Đã tải bảng giá nguồn',
-				`Tìm thấy ${res.total} dịch vụ (${
-					res.mode === 'live' ? 'Dữ liệu thật từ API' : 'Bảng giá mẫu Demo'
-				}). Sắp xếp sẵn từ rẻ đến đắt!`,
-				'info',
-			);
+			if (providerId === 0) {
+				const res = await apiRequest<{
+					providers_checked: { id: number; name: string; ok: boolean; count: number }[];
+					total_matched: number;
+					items: IFetchedRemoteService[];
+				}>('/api/admin/providers/compare-prices', {
+					method: 'POST',
+					body: { markup_percent: markupVal, limit: 300 },
+				});
+				setRemoteServices(res.items || []);
+				setRemoteMode('compare');
+				const okCount = (res.providers_checked || []).filter((p) => p.ok).length;
+				showNotification(
+					'Đã so sánh giá tất cả nguồn',
+					`Quét xong ${okCount}/${res.providers_checked?.length || 0} nguồn (${
+						res.total_matched
+					} gói) và gắn nhãn gói Rẻ nhất theo từng nền tảng!`,
+					'success',
+				);
+			} else {
+				const res = await apiRequest<{
+					mode: string;
+					total: number;
+					services: IFetchedRemoteService[];
+				}>(`/api/admin/providers/${providerId}/fetch-services`, {
+					method: 'POST',
+					body: { markup_percent: markupVal },
+				});
+				setRemoteServices(res.services || []);
+				setRemoteMode(res.mode);
+				showNotification(
+					'Đã tải bảng giá nguồn',
+					`Tìm thấy ${res.total} dịch vụ (${
+						res.mode === 'live' ? 'Dữ liệu thật từ API' : 'Bảng giá mẫu Demo'
+					}). Sắp xếp sẵn từ rẻ đến đắt!`,
+					'info',
+				);
+			}
 		} catch (err: any) {
 			showNotification('Không tải được dịch vụ từ nguồn', err.message, 'danger');
 		} finally {
@@ -302,17 +360,16 @@ const AdminProviderPage = () => {
 
 	const toggleSelectAllVisible = () => {
 		const allSelected =
-			filteredRemote.length > 0 &&
-			filteredRemote.every((s) => selectedIds[s.remote_service_id]);
+			filteredRemote.length > 0 && filteredRemote.every((s) => selectedIds[getRemoteKey(s)]);
 		const next = { ...selectedIds };
 		filteredRemote.forEach((s) => {
-			next[s.remote_service_id] = !allSelected;
+			next[getRemoteKey(s)] = !allSelected;
 		});
 		setSelectedIds(next);
 	};
 
 	const handleImportSelected = async () => {
-		const chosen = remoteServices.filter((s) => selectedIds[s.remote_service_id]);
+		const chosen = remoteServices.filter((s) => selectedIds[getRemoteKey(s)]);
 		if (chosen.length === 0) {
 			showNotification(
 				'Chưa chọn dịch vụ',
@@ -323,17 +380,39 @@ const AdminProviderPage = () => {
 		}
 		setImporting(true);
 		try {
-			const res = await apiRequest<{ message: string }>(
-				`/api/admin/providers/${selectedImportProviderId}/import-services`,
-				{
-					method: 'POST',
-					body: {
-						markup_percent: importMarkup,
-						services: chosen,
-					},
-				},
+			// Group selected services by provider_id so cross-provider picks import cleanly in 1 click
+			const byProvider: Record<number, IFetchedRemoteService[]> = {};
+			chosen.forEach((s) => {
+				const pid = Number(s.provider_id || selectedImportProviderId || 1);
+				if (!byProvider[pid]) byProvider[pid] = [];
+				byProvider[pid].push(s);
+			});
+
+			let totalCreated = 0;
+			let totalUpdated = 0;
+			const pids = Object.keys(byProvider).map(Number);
+			await Promise.all(
+				pids.map(async (pid) => {
+					const res = await apiRequest<{ created: number; updated: number }>(
+						`/api/admin/providers/${pid}/import-services`,
+						{
+							method: 'POST',
+							body: {
+								markup_percent: importMarkup,
+								services: byProvider[pid],
+							},
+						},
+					);
+					totalCreated += Number(res.created || 0);
+					totalUpdated += Number(res.updated || 0);
+				}),
 			);
-			showNotification('Nhập dịch vụ thành công', res.message, 'success');
+
+			showNotification(
+				'Nhập dịch vụ thành công',
+				`Đã nhập từ ${pids.length} nguồn (Thêm mới: ${totalCreated}, Cập nhật: ${totalUpdated})!`,
+				'success',
+			);
 			setSelectedIds({});
 			await loadAll();
 			await fetchRemoteServices(selectedImportProviderId, importMarkup);
@@ -416,163 +495,286 @@ const AdminProviderPage = () => {
 					</div>
 				) : (
 					<>
-						{/* TAB 1: MULTI-PROVIDER MANAGER */}
+						{/* TAB 1: MULTI-PROVIDER MANAGER + BACKGROUND AUTOMATION WORKER */}
 						{activeTab === 'providers' && (
-							<div className='row g-4'>
-								{providers.map((p) => (
-									<div className='col-lg-6' key={p.id}>
-										<Card stretch className='border-0 shadow-sm mb-0'>
-											<CardHeader borderSize={1}>
-												<CardLabel
-													icon='SyncAlt'
-													iconColor={
-														p.mode === 'live' && p.has_key
-															? 'success'
-															: 'warning'
-													}>
-													<CardTitle className='fs-5'>
-														#{p.id} — {p.name}
-													</CardTitle>
-													<CardSubTitle>
-														<code>{p.api_url}</code>
-													</CardSubTitle>
-												</CardLabel>
-												<div className='d-flex gap-1'>
-													<span
-														className={`badge ${
-															p.mode === 'live' && p.has_key
-																? 'bg-l10-success text-success'
-																: 'bg-l10-warning text-warning'
+							<>
+								{automation && (
+									<Card className='border-0 shadow-sm mb-4'>
+										<CardBody className='py-3'>
+											<div className='d-flex flex-wrap justify-content-between align-items-center gap-3'>
+												<div className='d-flex align-items-center gap-3'>
+													<div
+														className={`p-3 rounded-3 ${
+															automation.enabled
+																? 'bg-l10-success'
+																: 'bg-l10-light'
 														}`}>
-														{p.mode === 'live' && p.has_key
-															? 'LIVE API'
-															: 'DEMO'}
-													</span>
-													<span
-														className={`badge ${
-															p.is_active
-																? 'bg-l10-primary text-primary'
-																: 'bg-l10-danger text-danger'
-														}`}>
-														{p.is_active ? 'Hoạt động' : 'Đang tắt'}
-													</span>
-												</div>
-											</CardHeader>
-											<CardBody className='d-flex flex-column justify-content-between'>
-												<div>
-													<div className='row g-2 mb-3'>
-														<div className='col-4'>
-															<div className='p-2 rounded-3 bg-l10-success'>
-																<div className='small text-muted'>
-																	Số dư nguồn
-																</div>
-																<div className='fw-bold text-success'>
-																	{formatNumber(p.last_balance)}{' '}
-																	{p.last_balance_currency}
-																</div>
-															</div>
+														<Icon
+															icon='Autorenew'
+															size='2x'
+															color={
+																automation.enabled
+																	? 'success'
+																	: 'dark'
+															}
+														/>
+													</div>
+													<div>
+														<div className='fw-bold d-flex align-items-center gap-2 flex-wrap'>
+															<span>
+																Worker Tự động đồng bộ tiến độ &
+																Hoàn tiền ngầm
+															</span>
+															<span
+																className={`badge ${
+																	automation.enabled
+																		? 'bg-l10-success text-success'
+																		: 'bg-l10-warning text-warning'
+																}`}>
+																{automation.enabled
+																	? `Đang chạy mỗi ${automation.interval_sec}s`
+																	: 'Đang tạm dừng'}
+															</span>
 														</div>
-														<div className='col-4'>
-															<div className='p-2 rounded-3 bg-l10-primary'>
-																<div className='small text-muted'>
-																	Dịch vụ đã nhập
-																</div>
-																<div className='fw-bold text-primary'>
-																	{formatNumber(p.service_count)}{' '}
-																	gói
-																</div>
-															</div>
-														</div>
-														<div className='col-4'>
-															<div className='p-2 rounded-3 bg-l10-info'>
-																<div className='small text-muted'>
-																	Lãi mặc định
-																</div>
-																<div className='fw-bold text-info'>
-																	+{p.default_markup}% (
-																	{p.currency})
-																</div>
-															</div>
+														<div className='small text-muted'>
+															Đơn đang chạy:{' '}
+															<strong>
+																{automation.all_active_orders}
+															</strong>{' '}
+															(Live:{' '}
+															<strong>
+																{automation.live_active_orders}
+															</strong>
+															) • Lần quét gần nhất:{' '}
+															<strong>
+																{automation.last_run_at
+																	? formatDateTime(
+																			automation.last_run_at,
+																	  )
+																	: 'Chưa chạy'}
+															</strong>{' '}
+															({automation.last_synced_count} đơn cập
+															nhật)
 														</div>
 													</div>
-
-													<div className='small text-muted mb-3'>
-														API Key:{' '}
-														<strong>
-															{p.has_key
-																? p.api_key_masked
-																: 'Chưa nhập (đang chạy Demo)'}
-														</strong>
-														{p.currency === 'USD' && (
-															<>
-																{' '}
-																• Tỉ giá: 1 USD ={' '}
-																{formatVnd(p.exchange_rate)}
-															</>
-														)}
-														{p.note && (
-															<div className='mt-1 fst-italic'>
-																{p.note}
-															</div>
-														)}
-													</div>
 												</div>
-
-												<div className='d-flex flex-wrap gap-2 pt-3 border-top'>
+												<div className='d-flex align-items-center gap-2 flex-wrap'>
+													<select
+														aria-label='Chu kỳ tự động đồng bộ'
+														className='form-select form-select-sm'
+														style={{ width: 135 }}
+														disabled={busyAutomation}
+														value={automation.interval_sec}
+														onChange={(e) =>
+															handleUpdateAutomation({
+																interval_sec: Number(
+																	e.target.value,
+																),
+															})
+														}>
+														<option value={30}>Mỗi 30 giây</option>
+														<option value={60}>Mỗi 1 phút</option>
+														<option value={120}>Mỗi 2 phút</option>
+														<option value={300}>Mỗi 5 phút</option>
+													</select>
 													<Button
 														size='sm'
-														color='success'
-														icon='Search'
-														onClick={() => openImporterForProvider(p)}>
-														Duyệt & Nhập gói rẻ
-													</Button>
-													<Button
-														size='sm'
-														color='info'
-														isLight
-														icon='Bolt'
-														isDisable={busyProviderId === p.id}
-														onClick={() => handleTestBalance(p)}>
-														{busyProviderId === p.id && (
-															<Spinner isSmall inButton isGrow />
-														)}
-														Check số dư
-													</Button>
-													<Button
-														size='sm'
-														color='warning'
-														isLight
-														icon='Sync'
-														isDisable={
-															busyProviderId === p.id ||
-															p.service_count === 0
+														color={
+															automation.enabled
+																? 'warning'
+																: 'success'
 														}
-														onClick={() => handleSyncPrices(p)}>
-														Cập nhật giá
+														isLight
+														isDisable={busyAutomation}
+														onClick={() =>
+															handleUpdateAutomation({
+																enabled: !automation.enabled,
+															})
+														}>
+														{automation.enabled
+															? 'Tạm dừng'
+															: 'Bật tự động'}
 													</Button>
 													<Button
 														size='sm'
 														color='primary'
-														isLight
-														icon='Edit'
-														onClick={() => openEditProvider(p)}>
-														Sửa
+														icon='Sync'
+														isDisable={busyAutomation}
+														onClick={handleRunAutomationNow}>
+														{busyAutomation && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														Quét ngay
 													</Button>
-													{p.id !== 1 && (
+												</div>
+											</div>
+										</CardBody>
+									</Card>
+								)}
+								<div className='row g-4'>
+									{providers.map((p) => (
+										<div className='col-lg-6' key={p.id}>
+											<Card stretch className='border-0 shadow-sm mb-0'>
+												<CardHeader borderSize={1}>
+													<CardLabel
+														icon='SyncAlt'
+														iconColor={
+															p.mode === 'live' && p.has_key
+																? 'success'
+																: 'warning'
+														}>
+														<CardTitle className='fs-5'>
+															#{p.id} — {p.name}
+														</CardTitle>
+														<CardSubTitle>
+															<code>{p.api_url}</code>
+														</CardSubTitle>
+													</CardLabel>
+													<div className='d-flex gap-1'>
+														<span
+															className={`badge ${
+																p.mode === 'live' && p.has_key
+																	? 'bg-l10-success text-success'
+																	: 'bg-l10-warning text-warning'
+															}`}>
+															{p.mode === 'live' && p.has_key
+																? 'LIVE API'
+																: 'DEMO'}
+														</span>
+														<span
+															className={`badge ${
+																p.is_active
+																	? 'bg-l10-primary text-primary'
+																	: 'bg-l10-danger text-danger'
+															}`}>
+															{p.is_active ? 'Hoạt động' : 'Đang tắt'}
+														</span>
+													</div>
+												</CardHeader>
+												<CardBody className='d-flex flex-column justify-content-between'>
+													<div>
+														<div className='row g-2 mb-3'>
+															<div className='col-4'>
+																<div className='p-2 rounded-3 bg-l10-success'>
+																	<div className='small text-muted'>
+																		Số dư nguồn
+																	</div>
+																	<div className='fw-bold text-success'>
+																		{formatNumber(
+																			p.last_balance,
+																		)}{' '}
+																		{p.last_balance_currency}
+																	</div>
+																</div>
+															</div>
+															<div className='col-4'>
+																<div className='p-2 rounded-3 bg-l10-primary'>
+																	<div className='small text-muted'>
+																		Dịch vụ đã nhập
+																	</div>
+																	<div className='fw-bold text-primary'>
+																		{formatNumber(
+																			p.service_count,
+																		)}{' '}
+																		gói
+																	</div>
+																</div>
+															</div>
+															<div className='col-4'>
+																<div className='p-2 rounded-3 bg-l10-info'>
+																	<div className='small text-muted'>
+																		Lãi mặc định
+																	</div>
+																	<div className='fw-bold text-info'>
+																		+{p.default_markup}% (
+																		{p.currency})
+																	</div>
+																</div>
+															</div>
+														</div>
+
+														<div className='small text-muted mb-3'>
+															API Key:{' '}
+															<strong>
+																{p.has_key
+																	? p.api_key_masked
+																	: 'Chưa nhập (đang chạy Demo)'}
+															</strong>
+															{p.currency === 'USD' && (
+																<>
+																	{' '}
+																	• Tỉ giá: 1 USD ={' '}
+																	{formatVnd(p.exchange_rate)}
+																</>
+															)}
+															{p.note && (
+																<div className='mt-1 fst-italic'>
+																	{p.note}
+																</div>
+															)}
+														</div>
+													</div>
+
+													<div className='d-flex flex-wrap gap-2 pt-3 border-top'>
 														<Button
 															size='sm'
-															color='danger'
+															color='success'
+															icon='Search'
+															onClick={() =>
+																openImporterForProvider(p)
+															}>
+															Duyệt & Nhập gói rẻ
+														</Button>
+														<Button
+															size='sm'
+															color='info'
 															isLight
-															icon='Delete'
-															onClick={() => handleDeleteProvider(p)}
-														/>
-													)}
-												</div>
-											</CardBody>
-										</Card>
-									</div>
-								))}
-							</div>
+															icon='Bolt'
+															isDisable={busyProviderId === p.id}
+															onClick={() => handleTestBalance(p)}>
+															{busyProviderId === p.id && (
+																<Spinner isSmall inButton isGrow />
+															)}
+															Check số dư
+														</Button>
+														<Button
+															size='sm'
+															color='warning'
+															isLight
+															icon='Sync'
+															isDisable={
+																busyProviderId === p.id ||
+																p.service_count === 0
+															}
+															onClick={() => handleSyncPrices(p)}>
+															Cập nhật giá
+														</Button>
+														<Button
+															size='sm'
+															color='primary'
+															isLight
+															icon='Edit'
+															onClick={() => openEditProvider(p)}>
+															Sửa
+														</Button>
+														{p.id !== 1 && (
+															<Button
+																size='sm'
+																color='danger'
+																isLight
+																icon='Delete'
+																onClick={() =>
+																	handleDeleteProvider(p)
+																}
+															/>
+														)}
+													</div>
+												</CardBody>
+											</Card>
+										</div>
+									))}
+								</div>
+							</>
 						)}
 
 						{/* TAB 2: SERVICE BROWSER & PRICE-COMPARE SELECTIVE IMPORTER */}
@@ -611,6 +813,9 @@ const AdminProviderPage = () => {
 													if (found)
 														setImportMarkup(found.default_markup || 25);
 												}}>
+												<option value={0}>
+													⚡ TẤT CẢ NGUỒN — So sánh chéo tìm gói rẻ nhất
+												</option>
 												{providers.map((p) => (
 													<option key={p.id} value={p.id}>
 														#{p.id} — {p.name} (
@@ -654,7 +859,9 @@ const AdminProviderPage = () => {
 												{fetchingRemote && (
 													<Spinner isSmall inButton isGrow />
 												)}
-												Tải bảng giá từ nguồn
+												{selectedImportProviderId === 0
+													? 'So sánh giá mọi nguồn'
+													: 'Tải bảng giá từ nguồn'}
 											</Button>
 										</div>
 										<div className='col-md-3'>
@@ -724,7 +931,9 @@ const AdminProviderPage = () => {
 														Chỉ gói có Bảo hành
 													</Button>
 													<span className='badge bg-l10-warning text-warning align-self-center px-2 py-2'>
-														{remoteMode === 'live'
+														{remoteMode === 'compare'
+															? 'So sánh chéo ĐA NGUỒN'
+															: remoteMode === 'live'
 															? 'Dữ liệu LIVE'
 															: 'Dữ liệu mẫu DEMO'}
 													</span>
@@ -762,8 +971,7 @@ const AdminProviderPage = () => {
 																		filteredRemote.every(
 																			(s) =>
 																				selectedIds[
-																					s
-																						.remote_service_id
+																					getRemoteKey(s)
 																				],
 																		)
 																	}
@@ -790,12 +998,13 @@ const AdminProviderPage = () => {
 																		(1 + importMarkup / 100),
 																),
 															);
+															const rowKey = getRemoteKey(s);
 															const isChecked = Boolean(
-																selectedIds[s.remote_service_id],
+																selectedIds[rowKey],
 															);
 															return (
 																<tr
-																	key={s.remote_service_id}
+																	key={rowKey}
 																	className={
 																		isChecked
 																			? 'table-active'
@@ -810,7 +1019,7 @@ const AdminProviderPage = () => {
 																				setSelectedIds(
 																					(prev) => ({
 																						...prev,
-																						[s.remote_service_id]:
+																						[rowKey]:
 																							e.target
 																								.checked,
 																					}),
@@ -822,6 +1031,11 @@ const AdminProviderPage = () => {
 																		<code>
 																			#{s.remote_service_id}
 																		</code>
+																		{s.provider_name && (
+																			<div className='small text-info fw-semibold mt-1'>
+																				{s.provider_name}
+																			</div>
+																		)}
 																	</td>
 																	<td>
 																		<div className='d-flex align-items-center gap-2'>
@@ -832,6 +1046,17 @@ const AdminProviderPage = () => {
 																			<div>
 																				<div className='fw-semibold small'>
 																					{s.name}
+																					{s.is_best_price && (
+																						<span className='badge bg-success text-white ms-2'>
+																							🏆 Rẻ
+																							nhất
+																							{s.saving_vs_avg_percent &&
+																							s.saving_vs_avg_percent >
+																								0
+																								? ` (-${s.saving_vs_avg_percent}%)`
+																								: ''}
+																						</span>
+																					)}
 																				</div>
 																				<div className='small text-muted'>
 																					{s.category}

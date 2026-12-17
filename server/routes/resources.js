@@ -1,6 +1,7 @@
 const express = require('express');
 const { all, get, run, execTransaction } = require('../db');
 const { optionalAuth, requireAuth, sanitizeUser, getEffectiveRate, getTierConfigMap } = require('../middleware/auth');
+const { applyWalletDelta } = require('../services/walletService');
 
 const router = express.Router();
 
@@ -80,18 +81,6 @@ router.post('/buy', requireAuth, (req, res) => {
 		const totalPrice = unitPrice * quantity;
 
 		const purchaseResult = execTransaction(() => {
-			const freshUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
-			if (Number(freshUser.balance) < totalPrice) {
-				throw Object.assign(
-					new Error(
-						`Số dư không đủ. Cần ${totalPrice.toLocaleString('vi-VN')} đ, hiện có ${Math.floor(
-							freshUser.balance,
-						).toLocaleString('vi-VN')} đ.`,
-					),
-					{ status: 400 },
-				);
-			}
-
 			const stockRows = all(
 				`SELECT id, content FROM resource_stock_items
 				 WHERE product_id = ? AND status = 'available'
@@ -107,16 +96,17 @@ router.post('/buy', requireAuth, (req, res) => {
 				);
 			}
 
-			const balanceBefore = Number(freshUser.balance);
-			const balanceAfter = balanceBefore - totalPrice;
-
-			run(
-				'UPDATE users SET balance = ?, total_spent = total_spent + ? WHERE id = ?',
-				[balanceAfter, totalPrice, req.user.id],
-				{ skipSave: true },
-			);
-
 			const orderCode = `RES-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 899)}`;
+			applyWalletDelta({
+				userId: req.user.id,
+				type: 'resource',
+				delta: -totalPrice,
+				spentDelta: totalPrice,
+				description: `Mua tài nguyên ${orderCode} - ${product.name} (SL: ${quantity})`,
+				refId: orderCode,
+				inTransaction: true,
+			});
+
 			const orderRes = run(
 				`INSERT INTO resource_orders (order_code, user_id, product_id, product_name, category, quantity, unit_price, total_price, discount_percent, status)
 				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed')`,
@@ -146,20 +136,6 @@ router.post('/buy', requireAuth, (req, res) => {
 			run(
 				`UPDATE resource_products SET sold_count = sold_count + ?, updated_at = datetime('now') WHERE id = ?`,
 				[quantity, product.id],
-				{ skipSave: true },
-			);
-
-			run(
-				`INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, description, ref_id)
-				 VALUES (?, 'resource', ?, ?, ?, ?, ?)`,
-				[
-					req.user.id,
-					-totalPrice,
-					balanceBefore,
-					balanceAfter,
-					`Mua tài nguyên ${orderCode} - ${product.name} (SL: ${quantity})`,
-					orderCode,
-				],
 				{ skipSave: true },
 			);
 
