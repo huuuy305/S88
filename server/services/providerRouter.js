@@ -7,15 +7,22 @@ const { toVndCost, computeSellRate, computeMarkupPercent } = require('./pricingE
  * cross-provider price comparison before plugging in real API keys.
  */
 function buildDemoCatalogForProvider(provider) {
-	const factor = provider.id === 1 ? 1 : Math.max(0.65, 0.9 - (provider.id % 3) * 0.08);
+	const factor = provider.id === 1 ? 1 : Math.max(0.55, 0.92 - ((provider.id * 7) % 4) * 0.1);
 	const tag = provider.name.split(' ')[0] || `P${provider.id}`;
+	const isUsd = String(provider.currency || 'VND').toUpperCase() === 'USD';
+	const fx = Number(provider.exchange_rate) > 100 ? Number(provider.exchange_rate) : 25800;
+	const fmtRate = (vndPrice) => {
+		const targetVnd = vndPrice * factor;
+		return isUsd ? (targetVnd / fx).toFixed(4) : String(Math.round(targetVnd));
+	};
+
 	return [
 		{
 			service: String(1000 + provider.id * 10 + 1),
 			category: `Facebook - Like bài viết (${tag})`,
 			name: `[${tag}] Like bài viết Facebook Siêu rẻ [Lên nhanh]`,
 			type: 'Default',
-			rate: String(Math.round(13500 * factor)),
+			rate: fmtRate(isUsd ? 2800 : 13500),
 			min: '50',
 			max: '100000',
 			refill: true,
@@ -25,9 +32,9 @@ function buildDemoCatalogForProvider(provider) {
 		{
 			service: String(1000 + provider.id * 10 + 2),
 			category: `Facebook - Follow & Fanpage (${tag})`,
-			name: `[${tag}] Follow Trang cá nhân / Fanpage Việt [Bảo hành 30 ngày]`,
+			name: `[${tag}] Follow Trang cá nhân / Fanpage [Bảo hành 30 ngày]`,
 			type: 'Default',
-			rate: String(Math.round(28000 * factor)),
+			rate: fmtRate(isUsd ? 5600 : 28000),
 			min: '100',
 			max: '100000',
 			refill: true,
@@ -37,9 +44,9 @@ function buildDemoCatalogForProvider(provider) {
 		{
 			service: String(1000 + provider.id * 10 + 3),
 			category: `TikTok - View & Tim (${tag})`,
-			name: `[${tag}] View Video TikTok Giá Sỉ [Siêu rẻ - Tức thì]`,
+			name: `[${tag}] View Video TikTok Giá Đáy [Siêu rẻ - Tức thì]`,
 			type: 'Default',
-			rate: String(Math.round(1200 * factor)),
+			rate: fmtRate(isUsd ? 550 : 1200),
 			min: '1000',
 			max: '10000000',
 			refill: false,
@@ -51,7 +58,7 @@ function buildDemoCatalogForProvider(provider) {
 			category: `TikTok - Follow kênh (${tag})`,
 			name: `[${tag}] Follow TikTok Mở Live + Giỏ Hàng [Bảo hành 30 ngày]`,
 			type: 'Default',
-			rate: String(Math.round(38000 * factor)),
+			rate: fmtRate(isUsd ? 22000 : 38000),
 			min: '100',
 			max: '100000',
 			refill: true,
@@ -63,7 +70,7 @@ function buildDemoCatalogForProvider(provider) {
 			category: `Instagram - Follow & Like (${tag})`,
 			name: `[${tag}] Follow Instagram Quốc Tế [Bảo hành 30 ngày]`,
 			type: 'Default',
-			rate: String(Math.round(22000 * factor)),
+			rate: fmtRate(isUsd ? 11500 : 22000),
 			min: '100',
 			max: '200000',
 			refill: true,
@@ -73,9 +80,9 @@ function buildDemoCatalogForProvider(provider) {
 		{
 			service: String(1000 + provider.id * 10 + 6),
 			category: `YouTube - View & Sub (${tag})`,
-			name: `[${tag}] View YouTube Bảo hành trọn đời [Không tụt]`,
+			name: `[${tag}] View YouTube Google Ads [Không tụt - Bảo hành]`,
 			type: 'Default',
-			rate: String(Math.round(41000 * factor)),
+			rate: fmtRate(isUsd ? 7200 : 41000),
 			min: '500',
 			max: '500000',
 			refill: true,
@@ -87,7 +94,7 @@ function buildDemoCatalogForProvider(provider) {
 			category: `Telegram - Member Channel (${tag})`,
 			name: `[${tag}] Member Channel/Group Telegram Không tụt [30D]`,
 			type: 'Default',
-			rate: String(Math.round(31000 * factor)),
+			rate: fmtRate(isUsd ? 3200 : 31000),
 			min: '100',
 			max: '100000',
 			refill: true,
@@ -96,15 +103,15 @@ function buildDemoCatalogForProvider(provider) {
 		},
 		{
 			service: String(1000 + provider.id * 10 + 8),
-			category: `Shopee - Follow Shop (${tag})`,
-			name: `[${tag}] Follow Gian hàng Shopee Việt [Giá sỉ]`,
+			category: `Spotify & Discord (${tag})`,
+			name: `[${tag}] Spotify Plays / Discord Members Quốc Tế [Giá sỉ]`,
 			type: 'Default',
-			rate: String(Math.round(44000 * factor)),
+			rate: fmtRate(isUsd ? 10500 : 28000),
 			min: '100',
-			max: '50000',
+			max: '100000',
 			refill: true,
 			cancel: false,
-			desc: `Tăng uy tín gian hàng Shopee từ nguồn ${provider.name}.`,
+			desc: `Mở rộng lựa chọn dịch vụ quốc tế từ nguồn ${provider.name}.`,
 		},
 	];
 }
