@@ -1650,6 +1650,33 @@ function migrateCombosAndTrial() {
 	}
 }
 
+function migrateProviderWatchdog() {
+	// Service auto-maintenance lock & real-time order circuit-breaker columns
+	ensureColumn('services', 'auto_status_locked', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('services', 'consecutive_order_errors', 'INTEGER NOT NULL DEFAULT 0');
+
+	// Provider live health monitoring columns
+	ensureColumn('api_providers', 'health_status', "TEXT NOT NULL DEFAULT 'unknown'");
+	ensureColumn('api_providers', 'last_latency_ms', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('api_providers', 'consecutive_failures', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('api_providers', 'last_health_check_at', "TEXT DEFAULT ''");
+	ensureColumn('api_providers', 'last_health_error', "TEXT DEFAULT ''");
+
+	const watchdogDefaults = {
+		watchdog_enabled: '1',
+		watchdog_interval_sec: '300',
+		watchdog_fail_threshold: '2',
+		watchdog_slow_ms: '6000',
+		watchdog_auto_recover: '1',
+		watchdog_order_breaker_threshold: '2',
+		watchdog_min_balance_vnd: '50000',
+	};
+	Object.entries(watchdogDefaults).forEach(([k, v]) => {
+		const existing = get('SELECT key FROM settings WHERE key = ?', [k]);
+		if (!existing) setSetting(k, v, { skipSave: true });
+	});
+}
+
 async function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
@@ -1670,6 +1697,7 @@ async function initDb() {
 		migrateGrowthAndAutomation();
 		migratePhase2Competitive();
 		migrateCombosAndTrial();
+		migrateProviderWatchdog();
 		saveDb();
 		return db;
 	})();

@@ -1067,6 +1067,12 @@ const AdminServicesPage = () => {
 																		🔴 Đang bảo trì
 																	</option>
 																</select>
+																{Boolean(s.auto_status_locked) && (
+																	<span className='badge bg-l10-info text-info text-start'>
+																		🤖 Auto-Guard (tự mở khi
+																		nguồn khỏe)
+																	</span>
+																)}
 																<Button
 																	size='sm'
 																	color={

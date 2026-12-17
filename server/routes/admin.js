@@ -21,6 +21,7 @@ const {
 	switchServiceProvider,
 } = require('../services/providerRouter');
 const automationWorker = require('../services/automationWorker');
+const providerWatchdog = require('../services/providerWatchdog');
 const { recordServiceChange, getProfitAnalytics } = require('../services/healthMetricsService');
 const { hydrateCombo } = require('./combos');
 
@@ -474,6 +475,11 @@ function sanitizeProvider(p) {
 		last_synced_at: p.last_synced_at || '',
 		note: p.note || '',
 		is_active: !!p.is_active,
+		health_status: p.health_status || 'unknown',
+		last_latency_ms: Number(p.last_latency_ms || 0),
+		consecutive_failures: Number(p.consecutive_failures || 0),
+		last_health_check_at: p.last_health_check_at || '',
+		last_health_error: p.last_health_error || '',
 		service_count: Number(p.service_count || 0),
 		order_count: Number(p.order_count || 0),
 		created_at: p.created_at,
@@ -508,6 +514,62 @@ router.post('/automation/run-now', async (req, res) => {
 			? 'Hệ thống đang chạy một vòng đồng bộ khác, vui lòng đợi vài giây.'
 			: `Đã kiểm tra ${result.checked || 0} đơn và cập nhật ${result.updatedCount || 0} đơn hàng!`,
 	});
+});
+
+// 2C-bis. Auto-Guard Provider Health Watchdog & Real-Time Circuit Breaker Controls
+router.get('/watchdog', (_req, res) => {
+	return res.json({ watchdog: providerWatchdog.getWatchdogStatus() });
+});
+
+router.put('/watchdog', (req, res) => {
+	const status = providerWatchdog.updateWatchdogConfig({
+		enabled: req.body.enabled,
+		interval_sec: req.body.interval_sec,
+		fail_threshold: req.body.fail_threshold,
+		slow_ms: req.body.slow_ms,
+		auto_recover: req.body.auto_recover,
+		order_breaker_threshold: req.body.order_breaker_threshold,
+		min_balance_vnd: req.body.min_balance_vnd,
+	});
+	return res.json({
+		watchdog: status,
+		message: status.enabled
+			? `Đã bật Auto-Guard giám sát API mỗi ${Math.round(status.interval_sec / 60)} phút (tự chuyển Bảo trì & tự mở lại)!`
+			: 'Đã tạm dừng Auto-Guard giám sát API tự động.',
+	});
+});
+
+router.post('/watchdog/run-now', async (req, res) => {
+	try {
+		const providerId = req.body?.provider_id ? Number(req.body.provider_id) : null;
+		const result = await providerWatchdog.runWatchdogCycle({ providerId });
+		return res.json({
+			result,
+			watchdog: providerWatchdog.getWatchdogStatus(),
+			message: result.skipped
+				? result.reason
+				: result.checked === 0
+				? 'Chưa có nguồn API nào đang bật chế độ LIVE có API Key (bạn có thể dùng nút Mô phỏng để test ngay!).'
+				: `Đã kiểm tra ${result.checked} nguồn LIVE: tự khóa bảo trì ${result.maintained} gói, tự mở lại ${result.recovered} gói!`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
+router.post('/watchdog/simulate', (req, res) => {
+	try {
+		const providerId = Number(req.body?.provider_id);
+		const targetState = String(req.body?.state || '').trim();
+		const result = providerWatchdog.simulateProviderIncident(providerId, targetState);
+		return res.json({
+			result,
+			watchdog: providerWatchdog.getWatchdogStatus(),
+			message: result.message,
+		});
+	} catch (err) {
+		return res.status(err.status || 400).json({ error: err.message });
+	}
 });
 
 // 2D. Cross-Provider Best-Price Comparison across ALL active API providers
@@ -1277,6 +1339,7 @@ router.put('/services/:id', (req, res) => {
 			? String(req.body.status_note).trim()
 			: existing.status_note || '';
 
+	const manualStatusOverride = req.body.service_status !== undefined;
 	run(
 		`UPDATE services
 		 SET provider_id = ?, remote_service_id = ?, backup_provider_id = ?, backup_remote_service_id = ?, backup_provider_rate = ?,
@@ -1284,6 +1347,8 @@ router.put('/services/:id', (req, res) => {
 		     provider_rate = ?, sell_rate = ?, markup_percent = ?,
 		     min_qty = ?, max_qty = ?, refill = ?, cancel = ?, dripfeed = ?, is_active = ?, average_time = ?,
 		     service_status = ?, status_note = ?,
+		     auto_status_locked = CASE WHEN ? = 1 THEN 0 ELSE auto_status_locked END,
+		     consecutive_order_errors = CASE WHEN ? = 1 THEN 0 ELSE consecutive_order_errors END,
 		     updated_at = datetime('now')
 		 WHERE id = ?`,
 		[
@@ -1318,6 +1383,8 @@ router.put('/services/:id', (req, res) => {
 			req.body.average_time ?? existing.average_time,
 			nextOpStatus,
 			nextStatusNote,
+			manualStatusOverride ? 1 : 0,
+			manualStatusOverride ? 1 : 0,
 			id,
 		],
 	);

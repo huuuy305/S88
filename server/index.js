@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const { initDb } = require('./db');
 const { startWorker } = require('./services/automationWorker');
+const { startWatchdog } = require('./services/providerWatchdog');
 
 const authRoutes = require('./routes/auth');
 const publicRoutes = require('./routes/public');
@@ -23,6 +24,7 @@ const PORT = Number(process.env.API_PORT || process.env.PORT || 4000);
 async function startServer() {
 	await initDb();
 	startWorker();
+	startWatchdog();
 
 	const app = express();
 	app.use(cors());

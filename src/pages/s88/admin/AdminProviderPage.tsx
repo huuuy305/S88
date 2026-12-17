@@ -33,6 +33,7 @@ import {
 	IAutomationStatus,
 	IFetchedRemoteService,
 	IIntegrationsConfig,
+	IWatchdogStatus,
 	PLATFORM_LIST,
 } from '../../../services/api';
 
@@ -286,6 +287,8 @@ const AdminProviderPage = () => {
 	const [providers, setProviders] = useState<IApiProvider[]>([]);
 	const [bankSettings, setBankSettings] = useState<IBankSettings | null>(null);
 	const [automation, setAutomation] = useState<IAutomationStatus | null>(null);
+	const [watchdog, setWatchdog] = useState<IWatchdogStatus | null>(null);
+	const [busyWatchdog, setBusyWatchdog] = useState<boolean>(false);
 	const [integrations, setIntegrations] = useState<IIntegrationsConfig | null>(null);
 	const [telegramTokenInput, setTelegramTokenInput] = useState<string>('');
 	const [savingIntegrations, setSavingIntegrations] = useState<boolean>(false);
@@ -322,16 +325,18 @@ const AdminProviderPage = () => {
 	const loadAll = useCallback(async () => {
 		setLoading(true);
 		try {
-			const [pRes, bRes, aRes, iRes] = await Promise.all([
+			const [pRes, bRes, aRes, wRes, iRes] = await Promise.all([
 				apiRequest<{ providers: IApiProvider[] }>('/api/admin/providers'),
 				apiRequest<{ settings: IBankSettings }>('/api/admin/provider'),
 				apiRequest<{ automation: IAutomationStatus }>('/api/admin/automation'),
+				apiRequest<{ watchdog: IWatchdogStatus }>('/api/admin/watchdog'),
 				apiRequest<{ integrations: IIntegrationsConfig }>('/api/admin/integrations'),
 			]);
 			const pList = pRes.providers || [];
 			setProviders(pList);
 			setBankSettings(bRes.settings);
 			setAutomation(aRes.automation || null);
+			setWatchdog(wRes.watchdog || null);
 			setIntegrations(iRes.integrations || null);
 		} catch (err: any) {
 			showNotification('Lỗi tải dữ liệu nguồn API', err.message, 'danger');
@@ -369,6 +374,67 @@ const AdminProviderPage = () => {
 			showNotification('Lỗi chạy đồng bộ', err.message, 'danger');
 		} finally {
 			setBusyAutomation(false);
+		}
+	};
+
+	const handleUpdateWatchdog = async (patch: Partial<IWatchdogStatus>) => {
+		setBusyWatchdog(true);
+		try {
+			const res = await apiRequest<{ watchdog: IWatchdogStatus; message: string }>(
+				'/api/admin/watchdog',
+				{ method: 'PUT', body: patch },
+			);
+			setWatchdog(res.watchdog);
+			showNotification('Cập nhật Auto-Guard thành công', res.message, 'success');
+		} catch (err: any) {
+			showNotification('Lỗi cập nhật Auto-Guard', err.message, 'danger');
+		} finally {
+			setBusyWatchdog(false);
+		}
+	};
+
+	const handleRunWatchdogNow = async (providerId?: number) => {
+		setBusyWatchdog(true);
+		if (providerId) setBusyProviderId(providerId);
+		try {
+			const res = await apiRequest<{ watchdog: IWatchdogStatus; message: string }>(
+				'/api/admin/watchdog/run-now',
+				{ method: 'POST', body: providerId ? { provider_id: providerId } : {} },
+			);
+			setWatchdog(res.watchdog);
+			showNotification('Kiểm tra sức khỏe API hoàn tất', res.message, 'info');
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi quét sức khỏe API', err.message, 'danger');
+		} finally {
+			setBusyWatchdog(false);
+			setBusyProviderId(null);
+		}
+	};
+
+	const handleSimulateIncident = async (
+		p: IApiProvider,
+		targetState: 'down' | 'slow' | 'recover',
+	) => {
+		setBusyProviderId(p.id);
+		try {
+			const res = await apiRequest<{ watchdog: IWatchdogStatus; message: string }>(
+				'/api/admin/watchdog/simulate',
+				{ method: 'POST', body: { provider_id: p.id, state: targetState } },
+			);
+			setWatchdog(res.watchdog);
+			showNotification(
+				targetState === 'recover'
+					? 'Auto-Guard: Đã tự phục hồi'
+					: 'Auto-Guard đã kích hoạt',
+				res.message,
+				targetState === 'recover' ? 'success' : 'warning',
+			);
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi mô phỏng sự cố', err.message, 'danger');
+		} finally {
+			setBusyProviderId(null);
 		}
 	};
 
@@ -931,6 +997,166 @@ const AdminProviderPage = () => {
 										</CardBody>
 									</Card>
 								)}
+								{watchdog && (
+									<Card className='border-0 shadow-sm mb-4'>
+										<CardBody className='py-3'>
+											<div className='d-flex flex-wrap justify-content-between align-items-center gap-3'>
+												<div className='d-flex align-items-center gap-3'>
+													<div
+														className={`p-3 rounded-3 ${
+															watchdog.enabled
+																? 'bg-l10-info'
+																: 'bg-l10-light'
+														}`}>
+														<Icon
+															icon='Security'
+															size='2x'
+															color={
+																watchdog.enabled ? 'info' : 'dark'
+															}
+														/>
+													</div>
+													<div>
+														<div className='fw-bold d-flex align-items-center gap-2 flex-wrap'>
+															<span>
+																Auto-Guard: Tự động giám sát API →
+																Đóng Bảo Trì &amp; Tự Phục Hồi
+															</span>
+															<span
+																className={`badge ${
+																	watchdog.enabled
+																		? 'bg-l10-success text-success'
+																		: 'bg-l10-warning text-warning'
+																}`}>
+																{watchdog.enabled
+																	? `Đang canh mỗi ${Math.round(
+																			watchdog.interval_sec /
+																				60,
+																	  )} phút`
+																	: 'Đang tắt'}
+															</span>
+															{watchdog.auto_maintenance_services >
+																0 && (
+																<span className='badge bg-l10-danger text-danger'>
+																	🔴 Đang tự bảo trì:{' '}
+																	{
+																		watchdog.auto_maintenance_services
+																	}{' '}
+																	gói
+																</span>
+															)}
+														</div>
+														<div className='small text-muted'>
+															Nguồn LIVE:{' '}
+															<strong>
+																{watchdog.live_provider_count}
+															</strong>{' '}
+															(🟢 {watchdog.healthy_providers} khỏe •
+															🟡 {watchdog.slow_providers} chậm • 🔴{' '}
+															{watchdog.down_providers} ngắt) • Ngắt
+															tức thì sau{' '}
+															<strong>
+																{watchdog.order_breaker_threshold}
+															</strong>{' '}
+															đơn lỗi • Lần quét cuối:{' '}
+															<strong>
+																{watchdog.last_run_at
+																	? formatDateTime(
+																			watchdog.last_run_at,
+																	  )
+																	: 'Chưa quét'}
+															</strong>
+														</div>
+													</div>
+												</div>
+												<div className='d-flex align-items-center gap-2 flex-wrap'>
+													<select
+														aria-label='Chu kỳ quét Auto-Guard'
+														className='form-select form-select-sm'
+														style={{ width: 120 }}
+														disabled={busyWatchdog}
+														value={watchdog.interval_sec}
+														onChange={(e) =>
+															handleUpdateWatchdog({
+																interval_sec: Number(
+																	e.target.value,
+																),
+															})
+														}>
+														<option value={120}>Mỗi 2 phút</option>
+														<option value={300}>Mỗi 5 phút</option>
+														<option value={600}>Mỗi 10 phút</option>
+														<option value={900}>Mỗi 15 phút</option>
+														<option value={1800}>Mỗi 30 phút</option>
+													</select>
+													<select
+														aria-label='Ngưỡng lỗi liên tiếp'
+														className='form-select form-select-sm'
+														style={{ width: 145 }}
+														disabled={busyWatchdog}
+														value={watchdog.fail_threshold}
+														onChange={(e) =>
+															handleUpdateWatchdog({
+																fail_threshold: Number(
+																	e.target.value,
+																),
+															})
+														}>
+														<option value={1}>1 lỗi → Bảo trì</option>
+														<option value={2}>2 lỗi → Bảo trì</option>
+														<option value={3}>3 lỗi → Bảo trì</option>
+													</select>
+													<Button
+														size='sm'
+														color={
+															watchdog.auto_recover
+																? 'info'
+																: 'secondary'
+														}
+														isLight
+														isDisable={busyWatchdog}
+														onClick={() =>
+															handleUpdateWatchdog({
+																auto_recover:
+																	!watchdog.auto_recover,
+															})
+														}>
+														{watchdog.auto_recover
+															? '♻️ Tự mở lại: BẬT'
+															: '♻️ Tự mở lại: TẮT'}
+													</Button>
+													<Button
+														size='sm'
+														color={
+															watchdog.enabled ? 'warning' : 'success'
+														}
+														isLight
+														isDisable={busyWatchdog}
+														onClick={() =>
+															handleUpdateWatchdog({
+																enabled: !watchdog.enabled,
+															})
+														}>
+														{watchdog.enabled
+															? 'Tắt Guard'
+															: 'Bật Guard'}
+													</Button>
+													<Button
+														size='sm'
+														color='info'
+														icon='HealthAndSafety'
+														isDisable={busyWatchdog}
+														onClick={() => handleRunWatchdogNow()}>
+														{busyWatchdog && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														Quét sức khỏe ngay
+													</Button>
+												</div>
+											</div>
+										</CardBody>
+									</Card>
+								)}
 								<div className='row g-4'>
 									{providers.map((p) => (
 										<div className='col-lg-6' key={p.id}>
@@ -950,7 +1176,23 @@ const AdminProviderPage = () => {
 															<code>{p.api_url}</code>
 														</CardSubTitle>
 													</CardLabel>
-													<div className='d-flex gap-1'>
+													<div className='d-flex gap-1 flex-wrap justify-content-end'>
+														{p.health_status === 'down' && (
+															<span className='badge bg-l10-danger text-danger'>
+																🔴 Mất kết nối (
+																{p.consecutive_failures || 1} lỗi)
+															</span>
+														)}
+														{p.health_status === 'slow' && (
+															<span className='badge bg-l10-warning text-warning'>
+																🟡 Chậm ({p.last_latency_ms || 0}ms)
+															</span>
+														)}
+														{p.health_status === 'healthy' && (
+															<span className='badge bg-l10-success text-success'>
+																🟢 Khỏe ({p.last_latency_ms || 0}ms)
+															</span>
+														)}
 														<span
 															className={`badge ${
 																p.mode === 'live' && p.has_key
@@ -1032,6 +1274,12 @@ const AdminProviderPage = () => {
 																	{p.note}
 																</div>
 															)}
+															{p.last_health_error && (
+																<div className='mt-1 text-danger fw-semibold'>
+																	⚠️ Lỗi Auto-Guard gần nhất:{' '}
+																	{p.last_health_error}
+																</div>
+															)}
 														</div>
 													</div>
 
@@ -1057,6 +1305,50 @@ const AdminProviderPage = () => {
 															)}
 															Check số dư
 														</Button>
+														{p.mode === 'live' && p.has_key ? (
+															<Button
+																size='sm'
+																color='info'
+																isLight
+																icon='HealthAndSafety'
+																isDisable={busyProviderId === p.id}
+																onClick={() =>
+																	handleRunWatchdogNow(p.id)
+																}>
+																Quét sức khỏe
+															</Button>
+														) : p.health_status === 'down' ||
+														  p.health_status === 'slow' ? (
+															<Button
+																size='sm'
+																color='success'
+																isLight
+																icon='Replay'
+																isDisable={busyProviderId === p.id}
+																onClick={() =>
+																	handleSimulateIncident(
+																		p,
+																		'recover',
+																	)
+																}>
+																Test Tự phục hồi
+															</Button>
+														) : (
+															<Button
+																size='sm'
+																color='danger'
+																isLight
+																icon='WifiOff'
+																isDisable={busyProviderId === p.id}
+																onClick={() =>
+																	handleSimulateIncident(
+																		p,
+																		'down',
+																	)
+																}>
+																Test API die
+															</Button>
+														)}
 														<Button
 															size='sm'
 															color='warning'

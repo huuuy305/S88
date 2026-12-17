@@ -9,6 +9,7 @@ const { applyWalletDelta } = require('./walletService');
 const { validateOrderVoucher, recordOrderVoucherUsage } = require('./voucherService');
 const telegramService = require('./telegramService');
 const baostarClient = require('./baostarClient');
+const providerWatchdog = require('./providerWatchdog');
 
 function resolveProviderForService(providerId) {
 	if (providerId) {
@@ -212,6 +213,7 @@ async function placeOrder({
 				`UPDATE orders SET provider_order_id = ?, status = 'Processing', updated_at = datetime('now') WHERE id = ?`,
 				[providerOrderId, createdOrderId],
 			);
+			providerWatchdog.recordServiceOrderSuccess(service.id);
 		} catch (primaryErr) {
 			// Auto-Failover to Backup Provider if assigned and active
 			const backupProvider = service.backup_provider_id
@@ -292,6 +294,11 @@ async function placeOrder({
 					`Lỗi đẩy đơn #${createdOrderId} (Đã tự hoàn tiền)`,
 					`Nguồn "${providerName}" từ chối: ${primaryErr.message}`,
 				);
+				providerWatchdog.recordServiceOrderFailure({
+					service,
+					provider,
+					errorMessage: primaryErr.message,
+				});
 				throw Object.assign(
 					new Error(`Không thể đặt đơn lên nguồn ${providerName}: ${primaryErr.message}`),
 					{ status: 502 },

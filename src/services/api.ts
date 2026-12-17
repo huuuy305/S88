@@ -53,6 +53,8 @@ export interface ISmmService {
 	is_favorite?: boolean;
 	service_status?: 'active' | 'slow' | 'maintenance' | string;
 	status_note?: string;
+	auto_status_locked?: boolean | number;
+	consecutive_order_errors?: number;
 	health?: IServiceHealth;
 	backup_provider_id?: number | null;
 	backup_provider_name?: string;
@@ -77,6 +79,11 @@ export interface IApiProvider {
 	last_synced_at: string;
 	note: string;
 	is_active: boolean;
+	health_status?: 'healthy' | 'slow' | 'down' | 'unknown' | string;
+	last_latency_ms?: number;
+	consecutive_failures?: number;
+	last_health_check_at?: string;
+	last_health_error?: string;
 	service_count: number;
 	order_count: number;
 	created_at?: string;
@@ -116,6 +123,29 @@ export interface IAutomationStatus {
 	run_count: number;
 	live_active_orders: number;
 	all_active_orders: number;
+}
+
+export interface IWatchdogStatus {
+	enabled: boolean;
+	interval_sec: number;
+	fail_threshold: number;
+	slow_ms: number;
+	auto_recover: boolean;
+	order_breaker_threshold: number;
+	min_balance_vnd: number;
+	is_running: boolean;
+	last_run_at: string | null;
+	last_checked_providers: number;
+	last_auto_maintained: number;
+	last_auto_recovered: number;
+	last_error: string;
+	run_count: number;
+	live_provider_count: number;
+	healthy_providers: number;
+	slow_providers: number;
+	down_providers: number;
+	auto_maintenance_services: number;
+	auto_slow_services: number;
 }
 
 export interface ISmmOrder {
