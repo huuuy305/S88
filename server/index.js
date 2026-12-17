@@ -72,10 +72,29 @@ async function startServer() {
 		res.status(err.status || 500).json({ error: err.message || 'Lỗi máy chủ nội bộ.' });
 	});
 
-	app.listen(PORT, () => {
+	const server = app.listen(PORT, (err) => {
+		if (err) {
+			if (err.code === 'EADDRINUSE') {
+				// eslint-disable-next-line no-console
+				console.error(
+					`[S88 Server] LỖI: Cổng ${PORT} đang bị chiếm bởi một tiến trình Node cũ! Hãy tắt tiến trình cũ (taskkill /F /IM node.exe) rồi chạy lại yarn start.`,
+				);
+			} else {
+				// eslint-disable-next-line no-console
+				console.error('[S88 Server] Lỗi khởi động server:', err);
+			}
+			process.exit(1);
+		}
 		// eslint-disable-next-line no-console
 		console.log(`[S88 Server] Running at http://localhost:${PORT}`);
 	});
+
+	const shutdown = () => {
+		server.close(() => process.exit(0));
+		setTimeout(() => process.exit(0), 2000).unref();
+	};
+	process.on('SIGINT', shutdown);
+	process.on('SIGTERM', shutdown);
 }
 
 startServer().catch((err) => {
