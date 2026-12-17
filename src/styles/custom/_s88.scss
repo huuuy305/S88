@@ -60,22 +60,185 @@ pre,
 .s88-hero-bg {
 	position: relative;
 	overflow: hidden;
-	background: radial-gradient(circle at 12% 18%, rgba(108, 93, 211, 0.16) 0%, transparent 45%),
-		radial-gradient(circle at 88% 12%, rgba(77, 105, 250, 0.15) 0%, transparent 42%),
-		radial-gradient(circle at 72% 85%, rgba(70, 188, 170, 0.14) 0%, transparent 45%);
+	background: radial-gradient(circle at 8% 15%, rgba(244, 180, 0, 0.1) 0%, transparent 40%),
+		radial-gradient(circle at 90% 18%, rgba(30, 124, 140, 0.16) 0%, transparent 45%),
+		radial-gradient(circle at 60% 90%, rgba(229, 57, 53, 0.08) 0%, transparent 45%);
 }
 
 [theme='dark'] .s88-hero-bg {
-	background: radial-gradient(circle at 12% 18%, rgba(108, 93, 211, 0.25) 0%, transparent 45%),
-		radial-gradient(circle at 88% 12%, rgba(77, 105, 250, 0.22) 0%, transparent 42%),
-		radial-gradient(circle at 72% 85%, rgba(70, 188, 170, 0.18) 0%, transparent 45%);
+	background: radial-gradient(circle at 8% 15%, rgba(244, 180, 0, 0.14) 0%, transparent 40%),
+		radial-gradient(circle at 90% 18%, rgba(30, 124, 140, 0.24) 0%, transparent 45%),
+		radial-gradient(circle at 60% 90%, rgba(229, 57, 53, 0.12) 0%, transparent 45%);
 }
 
 .s88-gradient-text {
-	background: linear-gradient(135deg, #6c5dd3 0%, #4d69fa 52%, #46bcaa 100%);
+	background: linear-gradient(135deg, #e53935 0%, #f4b400 48%, #1e7c8c 100%);
 	-webkit-background-clip: text;
 	-webkit-text-fill-color: transparent;
 	background-clip: text;
+}
+
+.s88-hero-stage {
+	position: relative;
+	border-radius: 24px;
+	overflow: hidden;
+	box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+	border: 1px solid rgba(255, 255, 255, 0.14);
+
+	img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
+		transition: transform 0.6s ease;
+	}
+
+	&:hover img {
+		transform: scale(1.03);
+	}
+}
+
+.s88-float-chip {
+	position: absolute;
+	backdrop-filter: blur(14px);
+	-webkit-backdrop-filter: blur(14px);
+	background: rgba(18, 22, 36, 0.78);
+	color: #fff;
+	border: 1px solid rgba(255, 255, 255, 0.18);
+	border-radius: 16px;
+	padding: 0.65rem 0.95rem;
+	box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+	z-index: 2;
+}
+
+.s88-bento-card {
+	position: relative;
+	border-radius: 22px;
+	overflow: hidden;
+	transition: transform 0.25s ease, box-shadow 0.25s ease;
+
+	&:hover {
+		transform: translateY(-5px);
+		box-shadow: 0 20px 44px rgba(15, 23, 42, 0.18) !important;
+	}
+
+	.s88-bento-media {
+		position: relative;
+		aspect-ratio: 16 / 9;
+		overflow: hidden;
+		background: #131726;
+
+		img {
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			transition: transform 0.55s ease;
+		}
+	}
+
+	&:hover .s88-bento-media img {
+		transform: scale(1.05);
+	}
+}
+
+.s88-campaign-banner {
+	position: relative;
+	border-radius: 26px;
+	overflow: hidden;
+	background: #111625;
+	color: #fff;
+	box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+
+	.s88-campaign-bg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		opacity: 0.52;
+	}
+
+	.s88-campaign-overlay {
+		position: relative;
+		z-index: 2;
+		background: linear-gradient(
+			90deg,
+			rgba(15, 19, 34, 0.88) 0%,
+			rgba(15, 19, 34, 0.65) 55%,
+			rgba(15, 19, 34, 0.84) 100%
+		);
+	}
+}
+
+.s88-brand-tribar {
+	height: 3px;
+	width: 68px;
+	border-radius: 999px;
+	background: linear-gradient(90deg, #f4b400 0%, #e53935 50%, #1e7c8c 100%);
+}
+
+// Dark studio interactive visual stage for Bento showcase cards
+.s88-stage-dark {
+	position: relative;
+	min-height: 250px;
+	padding: 1.4rem;
+	background: radial-gradient(circle at 15% 20%, rgba(244, 180, 0, 0.16) 0%, transparent 45%),
+		radial-gradient(circle at 85% 25%, rgba(30, 124, 140, 0.28) 0%, transparent 50%),
+		radial-gradient(circle at 50% 95%, rgba(229, 57, 53, 0.14) 0%, transparent 48%),
+		linear-gradient(155deg, #121726 0%, #1b2236 100%);
+	color: #fff;
+	overflow: hidden;
+}
+
+.s88-stage-row {
+	background: rgba(255, 255, 255, 0.06);
+	border: 1px solid rgba(255, 255, 255, 0.11);
+	border-radius: 14px;
+	padding: 0.6rem 0.85rem;
+	backdrop-filter: blur(10px);
+	-webkit-backdrop-filter: blur(10px);
+	transition: transform 0.2s ease, background-color 0.2s ease;
+
+	&:hover {
+		transform: translateX(4px);
+		background: rgba(255, 255, 255, 0.1);
+	}
+}
+
+.s88-logo-medallion {
+	width: 132px;
+	height: 132px;
+	border-radius: 28px;
+	overflow: hidden;
+	background: #f5f6f8;
+	border: 2px solid rgba(255, 255, 255, 0.25);
+	box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 0 8px rgba(255, 255, 255, 0.06);
+	flex-shrink: 0;
+
+	@media (max-width: 767.98px) {
+		width: 96px;
+		height: 96px;
+		border-radius: 22px;
+	}
+
+	img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
+	}
+}
+
+.s88-hero-btn-primary {
+	background: linear-gradient(135deg, #e53935 0%, #d84315 48%, #f4b400 100%) !important;
+	border: none !important;
+	color: #fff !important;
+	box-shadow: 0 12px 28px rgba(229, 57, 53, 0.3) !important;
+
+	&:hover {
+		filter: brightness(1.06);
+		transform: translateY(-1px);
+	}
 }
 
 .s88-gradient-banner {
