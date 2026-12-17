@@ -229,21 +229,42 @@ const UserDashboardPage = () => {
 												/>
 											</div>
 											<div>
-												<div className='fw-bold'>
-													Điểm danh hằng ngày — Nhận quà miễn phí chuỗi 7
-													ngày!
+												<div className='fw-bold d-flex align-items-center gap-2 flex-wrap'>
+													<span>
+														Điểm danh hằng ngày — Nhận thưởng liên tục
+														mỗi ngày!
+													</span>
+													<span className='badge bg-l10-primary text-primary'>
+														Tuần #{checkin.week_number || 1}
+													</span>
 												</div>
 												<div className='small text-muted'>
-													Chuỗi hiện tại:{' '}
+													Tiến độ tuần này:{' '}
 													<strong className='text-primary'>
 														{checkin.current_streak}/7 ngày
-													</strong>{' '}
+													</strong>
+													{Number(checkin.total_checkins || 0) > 0 && (
+														<>
+															{' '}
+															(Tổng đã điểm danh:{' '}
+															<strong>
+																{checkin.total_checkins} ngày
+															</strong>
+															)
+														</>
+													)}{' '}
 													•{' '}
 													{checkin.checked_today
-														? 'Hôm nay bạn đã nhận thưởng, quay lại ngày mai để giữ chuỗi!'
-														: `Điểm danh ngay hôm nay để nhận +${formatVnd(
+														? checkin.current_streak === 7
+															? `Chúc mừng hoàn thành Tuần #${
+																	checkin.week_number || 1
+															  }! Ngày mai tự động mở Tuần #${
+																	(checkin.week_number || 1) + 1
+															  }.`
+															: 'Hôm nay bạn đã nhận thưởng, quay lại ngày mai để tiếp tục nhận quà!'
+														: `Bấm điểm danh ngay hôm nay để nhận +${formatVnd(
 																checkin.next_reward,
-														  )} vào ví!`}
+														  )} (hết 7 ngày tự động reset tuần mới).`}
 												</div>
 											</div>
 										</div>

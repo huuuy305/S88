@@ -1382,7 +1382,7 @@ function migratePhase2Competitive() {
 		usdt_bonus_percent: '3',
 		usdt_min_amount: '5',
 		checkin_enabled: '1',
-		checkin_rewards: '500,800,1000,1500,2000,3000,5000',
+		checkin_rewards: '200,200,200,200,200,200,200',
 		child_panel_price_monthly: '299000',
 		child_panel_nameservers: 'ns1.s88cloud.vn\nns2.s88cloud.vn',
 	};
@@ -1390,6 +1390,12 @@ function migratePhase2Competitive() {
 		const existing = get('SELECT key FROM settings WHERE key = ?', [k]);
 		if (!existing) setSetting(k, v, { skipSave: true });
 	});
+
+	// Migrate legacy default check-in rewards to sustainable 200đ/day weekly auto-reset cycle
+	const curCheckinRewards = get("SELECT value FROM settings WHERE key = 'checkin_rewards'");
+	if (curCheckinRewards && curCheckinRewards.value === '500,800,1000,1500,2000,3000,5000') {
+		setSetting('checkin_rewards', '200,200,200,200,200,200,200', { skipSave: true });
+	}
 
 	// Seed initial realistic service changelog entries if empty
 	const updCount = get('SELECT COUNT(*) AS count FROM service_updates');

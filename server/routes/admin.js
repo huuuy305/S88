@@ -541,7 +541,7 @@ router.get('/integrations', (_req, res) => {
 			usdt_bonus_percent: Number(s.usdt_bonus_percent || 3),
 			usdt_min_amount: Number(s.usdt_min_amount || 5),
 			checkin_enabled: s.checkin_enabled === '1',
-			checkin_rewards: s.checkin_rewards || '500,800,1000,1500,2000,3000,5000',
+			checkin_rewards: s.checkin_rewards || '200,200,200,200,200,200,200',
 			child_panel_price_monthly: Number(s.child_panel_price_monthly || 299000),
 			child_panel_nameservers: s.child_panel_nameservers || 'ns1.s88cloud.vn\nns2.s88cloud.vn',
 		},

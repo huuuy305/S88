@@ -13,17 +13,12 @@ function getTodayIsoDate() {
 	return vn.toISOString().slice(0, 10);
 }
 
-function getYesterdayIsoDate() {
-	const vn = new Date(Date.now() + 7 * 3600 * 1000 - 86400 * 1000);
-	return vn.toISOString().slice(0, 10);
-}
-
 function parseCheckinRewards(raw) {
-	const list = String(raw || '500,800,1000,1500,2000,3000,5000')
+	const list = String(raw || '200,200,200,200,200,200,200')
 		.split(',')
 		.map((x) => Math.max(0, Math.round(Number(x.trim()))))
 		.filter((n) => Number.isFinite(n));
-	while (list.length < 7) list.push(list[list.length - 1] || 1000);
+	while (list.length < 7) list.push(list[list.length - 1] || 200);
 	return list.slice(0, 7);
 }
 
@@ -236,36 +231,42 @@ router.delete('/saved-targets/:id', requireAuth, (req, res) => {
 	return res.json({ message: 'Đã xóa link khỏi danh bạ.' });
 });
 
-// ==================== 3. DAILY CHECK-IN 7-DAY STREAK REWARDS ====================
+// ==================== 3. DAILY CHECK-IN 7-DAY AUTO-RESET WEEKLY CYCLE ====================
 router.get('/checkin/status', requireAuth, (req, res) => {
 	const settings = getAllSettings();
 	const enabled = settings.checkin_enabled === '1';
 	const rewards = parseCheckinRewards(settings.checkin_rewards);
 	const today = getTodayIsoDate();
-	const yesterday = getYesterdayIsoDate();
 
+	const totalRow = get('SELECT COUNT(*) AS count FROM daily_checkins WHERE user_id = ?', [
+		req.user.id,
+	]);
+	const totalCheckins = Number(totalRow?.count || 0);
 	const recent = all(
 		'SELECT * FROM daily_checkins WHERE user_id = ? ORDER BY checkin_date DESC LIMIT 14',
 		[req.user.id],
 	);
 	const todayRow = recent.find((r) => r.checkin_date === today);
-	const yestRow = recent.find((r) => r.checkin_date === yesterday);
+	const checkedToday = Boolean(todayRow);
 
-	let currentStreak = 0;
-	if (todayRow) {
-		currentStreak = Number(todayRow.streak_day);
-	} else if (yestRow) {
-		currentStreak = Number(yestRow.streak_day) >= 7 ? 0 : Number(yestRow.streak_day);
-	}
-	const nextDay = todayRow ? currentStreak : (currentStreak % 7) + 1;
-	const nextReward = rewards[nextDay - 1] || rewards[0];
+	// Continuous weekly cycle: every 7 check-ins completes a week and auto-resets to Day 1 of the next week
+	const weekNumber = checkedToday
+		? Math.floor(Math.max(0, totalCheckins - 1) / 7) + 1
+		: Math.floor(totalCheckins / 7) + 1;
+	const currentStreak = checkedToday
+		? ((Math.max(0, totalCheckins - 1) % 7) + 1)
+		: (totalCheckins % 7);
+	const nextDay = checkedToday ? currentStreak : (totalCheckins % 7) + 1;
+	const nextReward = rewards[nextDay - 1] || 200;
 
 	return res.json({
 		checkin: {
 			enabled,
 			today,
-			checked_today: Boolean(todayRow),
+			checked_today: checkedToday,
 			current_streak: currentStreak,
+			week_number: weekNumber,
+			total_checkins: totalCheckins,
 			next_day: nextDay,
 			next_reward: nextReward,
 			rewards,
@@ -282,7 +283,6 @@ router.post('/checkin', requireAuth, (req, res) => {
 		}
 		const rewards = parseCheckinRewards(settings.checkin_rewards);
 		const today = getTodayIsoDate();
-		const yesterday = getYesterdayIsoDate();
 
 		const already = get(
 			'SELECT id FROM daily_checkins WHERE user_id = ? AND checkin_date = ?',
@@ -292,13 +292,13 @@ router.post('/checkin', requireAuth, (req, res) => {
 			return res.status(400).json({ error: 'Hôm nay bạn đã điểm danh nhận thưởng rồi! Hẹn gặp lại ngày mai.' });
 		}
 
-		const yestRow = get(
-			'SELECT streak_day FROM daily_checkins WHERE user_id = ? AND checkin_date = ?',
-			[req.user.id, yesterday],
+		const totalBefore = Number(
+			get('SELECT COUNT(*) AS count FROM daily_checkins WHERE user_id = ?', [req.user.id])
+				?.count || 0,
 		);
-		const prevStreak = yestRow ? Number(yestRow.streak_day) : 0;
-		const streakDay = prevStreak >= 7 ? 1 : prevStreak + 1;
-		const rewardAmount = rewards[streakDay - 1] || 500;
+		const weekNumber = Math.floor(totalBefore / 7) + 1;
+		const streakDay = (totalBefore % 7) + 1;
+		const rewardAmount = rewards[streakDay - 1] || 200;
 
 		execTransaction(() => {
 			run(
@@ -310,7 +310,7 @@ router.post('/checkin', requireAuth, (req, res) => {
 				userId: req.user.id,
 				type: 'checkin',
 				delta: rewardAmount,
-				description: `Điểm danh hằng ngày — Chuỗi ngày ${streakDay}/7 (${today})`,
+				description: `Điểm danh Tuần #${weekNumber} — Ngày ${streakDay}/7 (${today})`,
 				refId: `CHK-${today}`,
 				inTransaction: true,
 			});
@@ -319,9 +319,18 @@ router.post('/checkin', requireAuth, (req, res) => {
 		const updatedUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
 		return res.status(201).json({
 			streak_day: streakDay,
+			week_number: weekNumber,
+			total_checkins: totalBefore + 1,
 			reward_amount: rewardAmount,
 			user: sanitizeUser(updatedUser),
-			message: `Điểm danh ngày ${streakDay}/7 thành công! Đã cộng +${rewardAmount.toLocaleString('vi-VN')} đ vào ví S88.`,
+			message:
+				streakDay === 7
+					? `Hoàn thành Tuần #${weekNumber} (Ngày 7/7)! Đã cộng +${rewardAmount.toLocaleString(
+							'vi-VN',
+					  )} đ — Ngày mai tự động mở Tuần #${weekNumber + 1}!`
+					: `Điểm danh Tuần #${weekNumber} (Ngày ${streakDay}/7) thành công! Đã cộng +${rewardAmount.toLocaleString(
+							'vi-VN',
+					  )} đ vào ví S88.`,
 		});
 	} catch (err) {
 		return res.status(err.status || 400).json({ error: err.message });

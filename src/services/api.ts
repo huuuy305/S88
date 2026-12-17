@@ -312,6 +312,8 @@ export interface ICheckinStatus {
 	today: string;
 	checked_today: boolean;
 	current_streak: number;
+	week_number?: number;
+	total_checkins?: number;
 	next_day: number;
 	next_reward: number;
 	rewards: number[];
