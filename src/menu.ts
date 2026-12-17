@@ -13,6 +13,13 @@ export const dashboardPagesMenu = {
 		icon: 'AddShoppingCart',
 		subMenu: null,
 	},
+	combos: {
+		id: 'combos',
+		text: 'Combo 1 chạm & 0đ',
+		path: 'combos',
+		icon: 'AutoAwesome',
+		subMenu: null,
+	},
 	orders: {
 		id: 'orders',
 		text: 'Lịch sử đơn MXH',

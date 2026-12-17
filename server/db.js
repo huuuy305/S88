@@ -1482,6 +1482,168 @@ function migratePhase2Competitive() {
 	}
 }
 
+function migrateCombosAndTrial() {
+	db.run(`
+		CREATE TABLE IF NOT EXISTS service_combos (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			platform TEXT NOT NULL DEFAULT 'tiktok',
+			name TEXT NOT NULL,
+			badge TEXT DEFAULT '',
+			description TEXT DEFAULT '',
+			items_json TEXT NOT NULL DEFAULT '[]',
+			original_price REAL NOT NULL DEFAULT 0,
+			combo_price REAL NOT NULL DEFAULT 0,
+			is_active INTEGER NOT NULL DEFAULT 1,
+			sold_count INTEGER NOT NULL DEFAULT 0,
+			sort_order INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+
+		CREATE TABLE IF NOT EXISTS combo_orders (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			combo_id INTEGER NOT NULL,
+			combo_name TEXT NOT NULL,
+			user_id INTEGER NOT NULL,
+			link TEXT NOT NULL,
+			total_charge REAL NOT NULL DEFAULT 0,
+			discount_percent REAL NOT NULL DEFAULT 0,
+			child_order_ids TEXT NOT NULL DEFAULT '[]',
+			status TEXT NOT NULL DEFAULT 'processing',
+			note TEXT DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (combo_id) REFERENCES service_combos(id),
+			FOREIGN KEY (user_id) REFERENCES users(id)
+		);
+
+		CREATE TABLE IF NOT EXISTS free_trial_claims (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER UNIQUE NOT NULL,
+			order_id INTEGER,
+			service_id INTEGER NOT NULL,
+			service_name TEXT NOT NULL,
+			link TEXT NOT NULL,
+			quantity INTEGER NOT NULL,
+			client_ip TEXT DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (user_id) REFERENCES users(id)
+		);
+
+		CREATE INDEX IF NOT EXISTS idx_combo_orders_user ON combo_orders(user_id, id DESC);
+		CREATE INDEX IF NOT EXISTS idx_free_trial_ip ON free_trial_claims(client_ip);
+		CREATE INDEX IF NOT EXISTS idx_free_trial_link ON free_trial_claims(link);
+	`);
+
+	// Default Free Trial 0đ settings (100% Admin-editable)
+	const defaultTrialSvc =
+		get("SELECT id FROM services WHERE is_active = 1 AND platform = 'tiktok' ORDER BY sell_rate ASC LIMIT 1") ||
+		get('SELECT id FROM services WHERE is_active = 1 ORDER BY sell_rate ASC LIMIT 1');
+
+	const trialDefaults = {
+		free_trial_enabled: '1',
+		free_trial_service_id: defaultTrialSvc ? String(defaultTrialSvc.id) : '1',
+		free_trial_quantity: '100',
+		free_trial_max_per_ip: '2',
+		free_trial_title: 'Quà Tặng Dùng Thử Miễn Phí 0đ — Kiểm Chứng Tốc Độ Thật',
+		free_trial_note:
+			'Mỗi tài khoản mới nhận ngay 1 lượt chạy miễn phí 0đ để kiểm chứng tốc độ lên thật trước khi nạp tiền!',
+	};
+	Object.entries(trialDefaults).forEach(([k, v]) => {
+		const existing = get('SELECT key FROM settings WHERE key = ?', [k]);
+		if (!existing) setSetting(k, v, { skipSave: true });
+	});
+
+	// Seed 4 high-converting Smart Growth Combos if table is empty
+	const comboCount = get('SELECT COUNT(*) AS count FROM service_combos');
+	if (!comboCount || comboCount.count === 0) {
+		const allSvcs = all('SELECT id, platform, sell_rate, name FROM services WHERE is_active = 1 ORDER BY id ASC');
+		const pickByPlatform = (plat) => allSvcs.filter((s) => s.platform === plat);
+
+		const tk = pickByPlatform('tiktok');
+		const fb = pickByPlatform('facebook');
+		const ig = pickByPlatform('instagram');
+		const yt = pickByPlatform('youtube');
+
+		const buildComboRow = (platform, name, badge, description, pairs, discountPct, sortOrder) => {
+			const validItems = pairs.filter(([svc]) => Boolean(svc)).map(([svc, qty]) => ({
+				service_id: svc.id,
+				quantity: qty,
+			}));
+			if (validItems.length === 0) return;
+			const orig = validItems.reduce((sum, it) => {
+				const svc = allSvcs.find((s) => s.id === it.service_id);
+				return sum + Math.round(((svc?.sell_rate || 0) * it.quantity) / 1000);
+			}, 0);
+			const comboPrice = Math.max(5000, Math.round((orig * (100 - discountPct)) / 100 / 1000) * 1000);
+			run(
+				`INSERT INTO service_combos (platform, name, badge, description, items_json, original_price, combo_price, is_active, sort_order)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+				[platform, name, badge, description, JSON.stringify(validItems), orig, comboPrice, sortOrder],
+				{ skipSave: true },
+			);
+		};
+
+		if (tk.length >= 2) {
+			buildComboRow(
+				'tiktok',
+				'🔥 Combo Đẩy Xu Hướng TikTok (FYP Booster)',
+				'Bán chạy nhất',
+				'Tăng đồng thời View + Tim + Follow tự nhiên chỉ bằng 1 link video/kênh — giúp video dễ cắn đề xuất FYP hơn 3 lần.',
+				[
+					[tk[0], 1000],
+					[tk[1], 5000],
+					...(tk[2] ? [[tk[2], 500]] : []),
+				],
+				15,
+				1,
+			);
+		}
+		if (fb.length >= 2) {
+			buildComboRow(
+				'facebook',
+				'🚀 Combo Bùng Nổ Tương Tác Bài Viết Facebook',
+				'Tiết kiệm 15%',
+				'Dành cho chủ shop bán hàng & Fanpage: dán 1 link bài viết chạy ngay Like Việt + Follow/Tương tác tăng uy tín chốt đơn.',
+				[
+					[fb[0], 500],
+					[fb[1], 500],
+					...(fb[2] ? [[fb[2], 300]] : []),
+				],
+				15,
+				2,
+			);
+		}
+		if (ig.length >= 2) {
+			buildComboRow(
+				'instagram',
+				'✨ Combo Tăng Uy Tín Tài Khoản Instagram',
+				'Khuyên dùng',
+				'Kết hợp Follow chất lượng cao & Tim bài viết cho thương hiệu cá nhân, KOL và shop thời trang/mỹ phẩm.',
+				[
+					[ig[0], 500],
+					[ig[1], 500],
+				],
+				15,
+				3,
+			);
+		}
+		if (yt.length >= 1) {
+			buildComboRow(
+				'youtube',
+				'🎬 Combo Đề Xuất Video YouTube Chuẩn SEO',
+				'Ổn định',
+				'Tăng lượt xem ổn định kèm tương tác để đẩy video lên top tìm kiếm & đề xuất YouTube.',
+				[
+					[yt[0], 2000],
+					...(yt[1] ? [[yt[1], 200]] : []),
+				],
+				12,
+				4,
+			);
+		}
+	}
+}
+
 async function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
@@ -1501,6 +1663,7 @@ async function initDb() {
 		migrateMultiProvider();
 		migrateGrowthAndAutomation();
 		migratePhase2Competitive();
+		migrateCombosAndTrial();
 		saveDb();
 		return db;
 	})();

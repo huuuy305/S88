@@ -378,6 +378,98 @@ export interface IProfitAnalytics {
 	}[];
 }
 
+export interface IComboItemDetail {
+	service_id: number;
+	provider_service_id: string;
+	platform: string;
+	service_name: string;
+	quantity: number;
+	retail_price: number;
+	cost_price: number;
+	service_status: string;
+	status_note?: string;
+	is_active: boolean;
+}
+
+export interface IServiceCombo {
+	id: number;
+	platform: string;
+	name: string;
+	badge: string;
+	description: string;
+	items: IComboItemDetail[];
+	original_price: number;
+	combo_price: number;
+	effective_price: number;
+	estimated_cost: number;
+	estimated_profit: number;
+	saving_amount: number;
+	saving_percent: number;
+	has_maintenance_item: boolean;
+	is_active: boolean;
+	sold_count: number;
+	sort_order: number;
+	created_at: string;
+}
+
+export interface IComboOrder {
+	id: number;
+	combo_id: number;
+	combo_name: string;
+	user_id: number;
+	username?: string;
+	link: string;
+	total_charge: number;
+	discount_percent: number;
+	child_order_ids: number[];
+	status: string;
+	note: string;
+	created_at: string;
+}
+
+export interface IFreeTrialClaim {
+	id: number;
+	user_id: number;
+	username?: string;
+	full_name?: string;
+	order_id: number;
+	service_id: number;
+	service_name: string;
+	link: string;
+	quantity: number;
+	client_ip: string;
+	created_at: string;
+}
+
+export interface IFreeTrialStatus {
+	enabled: boolean;
+	title: string;
+	note: string;
+	quantity: number;
+	service: {
+		id: number;
+		provider_service_id: string;
+		platform: string;
+		name: string;
+		min_qty: number;
+		max_qty: number;
+		average_time: string;
+		service_status: string;
+		status_note?: string;
+	} | null;
+	already_claimed: boolean;
+	claim: IFreeTrialClaim | null;
+}
+
+export interface IFreeTrialAdminConfig {
+	enabled: boolean;
+	service_id: number;
+	quantity: number;
+	max_per_ip: number;
+	title: string;
+	note: string;
+}
+
 export const SEEDING_PRESETS: Record<string, { label: string; comments: string[] }> = {
 	livestream: {
 		label: 'Livestream chốt đơn',

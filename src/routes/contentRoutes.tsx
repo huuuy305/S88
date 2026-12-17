@@ -14,6 +14,7 @@ import AuthContext from '../contexts/authContext';
 const LANDING_PAGE = lazy(() => import('../pages/s88/LandingPage'));
 const USER_DASHBOARD = lazy(() => import('../pages/s88/UserDashboardPage'));
 const NEW_ORDER = lazy(() => import('../pages/s88/NewOrderPage'));
+const COMBOS = lazy(() => import('../pages/s88/CombosPage'));
 const ORDERS = lazy(() => import('../pages/s88/OrdersPage'));
 const VIP_SUBSCRIPTIONS = lazy(() => import('../pages/s88/VipSubscriptionsPage'));
 const RESOURCES_STORE = lazy(() => import('../pages/s88/ResourcesStorePage'));
@@ -83,6 +84,7 @@ const contents = [
 	// User Portal (Gọn gàng các chức năng cốt lõi)
 	{ path: dashboardPagesMenu.dashboard.path, element: <USER_DASHBOARD /> },
 	{ path: dashboardPagesMenu.newOrder.path, element: <NEW_ORDER /> },
+	{ path: dashboardPagesMenu.combos.path, element: <COMBOS /> },
 	{ path: dashboardPagesMenu.orders.path, element: <ORDERS /> },
 	{ path: dashboardPagesMenu.vip.path, element: <VIP_SUBSCRIPTIONS /> },
 	{ path: resourcesStoreMenu.resources.path, element: <RESOURCES_STORE /> },

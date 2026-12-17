@@ -22,6 +22,7 @@ const {
 } = require('../services/providerRouter');
 const automationWorker = require('../services/automationWorker');
 const { recordServiceChange, getProfitAnalytics } = require('../services/healthMetricsService');
+const { hydrateCombo } = require('./combos');
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -2186,6 +2187,170 @@ router.patch('/child-panels/:id', (req, res) => {
 	} catch (err) {
 		return res.status(500).json({ error: err.message });
 	}
+});
+
+// ==================== SMART GROWTH COMBOS & FREE TRIAL 0đ ADMIN ====================
+router.get('/combos', (_req, res) => {
+	const rows = all('SELECT * FROM service_combos ORDER BY sort_order ASC, id DESC');
+	const combos = rows.map((r) => hydrateCombo(r, 'member'));
+	const recentOrders = all(
+		`SELECT co.*, u.username
+		 FROM combo_orders co
+		 JOIN users u ON u.id = co.user_id
+		 ORDER BY co.id DESC LIMIT 50`,
+	);
+	return res.json({ combos, recent_orders: recentOrders });
+});
+
+router.post('/combos', (req, res) => {
+	try {
+		const name = String(req.body.name || '').trim();
+		const platform = String(req.body.platform || 'tiktok').trim().toLowerCase();
+		const badge = String(req.body.badge || '').trim();
+		const description = String(req.body.description || '').trim();
+		const comboPrice = Math.max(1000, Math.round(Number(req.body.combo_price || 0)));
+		const rawItems = Array.isArray(req.body.items) ? req.body.items : [];
+
+		if (!name) return res.status(400).json({ error: 'Vui lòng nhập tên gói Combo.' });
+		const cleanItems = rawItems
+			.map((it) => ({
+				service_id: Number(it.service_id),
+				quantity: Math.max(1, Math.round(Number(it.quantity || 100))),
+			}))
+			.filter((it) => Number.isInteger(it.service_id) && it.service_id > 0);
+
+		if (cleanItems.length === 0) {
+			return res.status(400).json({ error: 'Combo phải chứa ít nhất 1 dịch vụ thành phần.' });
+		}
+
+		const originalPrice = cleanItems.reduce((sum, it) => {
+			const s = get('SELECT sell_rate FROM services WHERE id = ?', [it.service_id]);
+			return sum + Math.round(((s?.sell_rate || 0) * it.quantity) / 1000);
+		}, 0);
+
+		const r = run(
+			`INSERT INTO service_combos (platform, name, badge, description, items_json, original_price, combo_price, is_active, sort_order)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			[
+				platform,
+				name,
+				badge,
+				description,
+				JSON.stringify(cleanItems),
+				originalPrice,
+				comboPrice,
+				req.body.is_active === false ? 0 : 1,
+				Number(req.body.sort_order || 0),
+			],
+		);
+		const created = get('SELECT * FROM service_combos WHERE id = ?', [r.lastInsertRowid]);
+		return res.status(201).json({
+			combo: hydrateCombo(created, 'member'),
+			message: `Đã tạo gói Combo "${name}" thành công!`,
+		});
+	} catch (err) {
+		return res.status(400).json({ error: err.message });
+	}
+});
+
+router.put('/combos/:id', (req, res) => {
+	try {
+		const id = Number(req.params.id);
+		const existing = get('SELECT * FROM service_combos WHERE id = ?', [id]);
+		if (!existing) return res.status(404).json({ error: 'Không tìm thấy gói Combo.' });
+
+		let itemsJson = existing.items_json;
+		let originalPrice = Number(existing.original_price || 0);
+		if (Array.isArray(req.body.items)) {
+			const cleanItems = req.body.items
+				.map((it) => ({
+					service_id: Number(it.service_id),
+					quantity: Math.max(1, Math.round(Number(it.quantity || 100))),
+				}))
+				.filter((it) => Number.isInteger(it.service_id) && it.service_id > 0);
+			if (cleanItems.length === 0) {
+				return res.status(400).json({ error: 'Combo phải có ít nhất 1 dịch vụ.' });
+			}
+			itemsJson = JSON.stringify(cleanItems);
+			originalPrice = cleanItems.reduce((sum, it) => {
+				const s = get('SELECT sell_rate FROM services WHERE id = ?', [it.service_id]);
+				return sum + Math.round(((s?.sell_rate || 0) * it.quantity) / 1000);
+			}, 0);
+		}
+
+		run(
+			`UPDATE service_combos
+			 SET platform = ?, name = ?, badge = ?, description = ?, items_json = ?,
+			     original_price = ?, combo_price = ?, is_active = ?, updated_at = datetime('now')
+			 WHERE id = ?`,
+			[
+				req.body.platform !== undefined ? String(req.body.platform).toLowerCase() : existing.platform,
+				req.body.name !== undefined ? String(req.body.name).trim() : existing.name,
+				req.body.badge !== undefined ? String(req.body.badge).trim() : existing.badge,
+				req.body.description !== undefined ? String(req.body.description).trim() : existing.description,
+				itemsJson,
+				originalPrice,
+				req.body.combo_price !== undefined
+					? Math.max(1000, Math.round(Number(req.body.combo_price)))
+					: existing.combo_price,
+				req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,
+				id,
+			],
+		);
+		const updated = get('SELECT * FROM service_combos WHERE id = ?', [id]);
+		return res.json({
+			combo: hydrateCombo(updated, 'member'),
+			message: `Đã cập nhật gói Combo "${updated.name}"!`,
+		});
+	} catch (err) {
+		return res.status(400).json({ error: err.message });
+	}
+});
+
+router.delete('/combos/:id', (req, res) => {
+	const id = Number(req.params.id);
+	run('DELETE FROM service_combos WHERE id = ?', [id]);
+	return res.json({ message: 'Đã xóa gói Combo.' });
+});
+
+router.get('/free-trial', (_req, res) => {
+	const s = getAllSettings();
+	const claims = all(
+		`SELECT c.*, u.username, u.full_name
+		 FROM free_trial_claims c
+		 JOIN users u ON u.id = c.user_id
+		 ORDER BY c.id DESC LIMIT 100`,
+	);
+	return res.json({
+		config: {
+			enabled: s.free_trial_enabled === '1',
+			service_id: Number(s.free_trial_service_id || 1),
+			quantity: Number(s.free_trial_quantity || 100),
+			max_per_ip: Number(s.free_trial_max_per_ip || 2),
+			title: s.free_trial_title || 'Quà Tặng Dùng Thử Miễn Phí 0đ',
+			note: s.free_trial_note || '',
+		},
+		claims,
+	});
+});
+
+router.put('/free-trial', (req, res) => {
+	const b = req.body || {};
+	execTransaction(() => {
+		if (b.enabled !== undefined) setSetting('free_trial_enabled', b.enabled ? '1' : '0', { skipSave: true });
+		if (b.service_id !== undefined && Number(b.service_id) > 0) {
+			setSetting('free_trial_service_id', String(Number(b.service_id)), { skipSave: true });
+		}
+		if (b.quantity !== undefined && Number(b.quantity) > 0) {
+			setSetting('free_trial_quantity', String(Math.round(Number(b.quantity))), { skipSave: true });
+		}
+		if (b.max_per_ip !== undefined && Number(b.max_per_ip) > 0) {
+			setSetting('free_trial_max_per_ip', String(Math.round(Number(b.max_per_ip))), { skipSave: true });
+		}
+		if (b.title !== undefined) setSetting('free_trial_title', String(b.title).trim(), { skipSave: true });
+		if (b.note !== undefined) setSetting('free_trial_note', String(b.note).trim(), { skipSave: true });
+	});
+	return res.json({ message: 'Đã lưu cấu hình Gói Dùng thử Miễn phí 0đ!' });
 });
 
 module.exports = router;

@@ -140,6 +140,13 @@ const UserDashboardPage = () => {
 							: 'Chế độ Demo (Thử nghiệm)'}
 					</span>
 					<Button
+						color='warning'
+						isLight
+						icon='AutoAwesome'
+						onClick={() => navigate('/combos')}>
+						Combo 1 chạm &amp; 0đ
+					</Button>
+					<Button
 						color='primary'
 						icon='AddShoppingCart'
 						onClick={() => navigate('/new-order')}>
