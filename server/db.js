@@ -720,6 +720,17 @@ function seedInitialData() {
 			support_facebook: 'https://facebook.com',
 			support_hotline: '0988 888 888',
 			support_hours: '08:00 - 24:00 hằng ngày (kể cả T7, CN)',
+			webhook_provider: 'sepay',
+			webhook_secret: `s88_wh_${crypto.randomBytes(12).toString('hex')}`,
+			webhook_enabled: '1',
+			telegram_bot_token: '',
+			telegram_chat_id: '',
+			telegram_notify_deposit: '1',
+			telegram_notify_order: '1',
+			telegram_notify_ticket: '1',
+			telegram_notify_error: '1',
+			affiliate_enabled: '1',
+			affiliate_percent: '5',
 		};
 		Object.entries(defaultSettings).forEach(([k, v]) => {
 			setSetting(k, v, { skipSave: true });
@@ -1114,6 +1125,128 @@ function migrateMultiProvider() {
 	);
 }
 
+function migrateGrowthAndAutomation() {
+	// User affiliate columns
+	ensureColumn('users', 'referred_by', 'INTEGER DEFAULT NULL');
+	ensureColumn('users', 'affiliate_earned', 'REAL NOT NULL DEFAULT 0');
+
+	// Service Auto-Failover & Drip-Feed columns
+	ensureColumn('services', 'backup_provider_id', 'INTEGER DEFAULT NULL');
+	ensureColumn('services', 'backup_remote_service_id', "TEXT DEFAULT ''");
+	ensureColumn('services', 'backup_provider_rate', 'REAL NOT NULL DEFAULT 0');
+	ensureColumn('services', 'dripfeed', 'INTEGER NOT NULL DEFAULT 0');
+
+	// Order Voucher, Drip-Feed & Failover audit columns
+	ensureColumn('orders', 'voucher_code', "TEXT DEFAULT ''");
+	ensureColumn('orders', 'discount_amount', 'REAL NOT NULL DEFAULT 0');
+	ensureColumn('orders', 'drip_runs', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('orders', 'drip_interval', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('orders', 'failover_used', 'INTEGER NOT NULL DEFAULT 0');
+
+	// Deposit external transaction id for Bank Webhook idempotency
+	ensureColumn('deposits', 'external_tx_id', "TEXT DEFAULT ''");
+
+	db.run(`
+		CREATE TABLE IF NOT EXISTS vouchers (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			code TEXT UNIQUE NOT NULL,
+			type TEXT NOT NULL DEFAULT 'order_percent',
+			value REAL NOT NULL DEFAULT 10,
+			min_order REAL NOT NULL DEFAULT 0,
+			max_discount REAL NOT NULL DEFAULT 0,
+			max_uses INTEGER NOT NULL DEFAULT 100,
+			used_count INTEGER NOT NULL DEFAULT 0,
+			expires_at TEXT DEFAULT '',
+			is_active INTEGER NOT NULL DEFAULT 1,
+			note TEXT DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+
+		CREATE TABLE IF NOT EXISTS voucher_redemptions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			voucher_id INTEGER NOT NULL,
+			user_id INTEGER NOT NULL,
+			order_id INTEGER,
+			amount_saved REAL NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (voucher_id) REFERENCES vouchers(id),
+			FOREIGN KEY (user_id) REFERENCES users(id)
+		);
+
+		CREATE TABLE IF NOT EXISTS affiliate_commissions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			referrer_id INTEGER NOT NULL,
+			referred_user_id INTEGER NOT NULL,
+			deposit_id INTEGER,
+			deposit_amount REAL NOT NULL DEFAULT 0,
+			commission_percent REAL NOT NULL DEFAULT 5,
+			commission_amount REAL NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (referrer_id) REFERENCES users(id),
+			FOREIGN KEY (referred_user_id) REFERENCES users(id)
+		);
+
+		CREATE TABLE IF NOT EXISTS user_favorite_services (
+			user_id INTEGER NOT NULL,
+			service_id INTEGER NOT NULL,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			PRIMARY KEY (user_id, service_id),
+			FOREIGN KEY (user_id) REFERENCES users(id),
+			FOREIGN KEY (service_id) REFERENCES services(id)
+		);
+
+		CREATE INDEX IF NOT EXISTS idx_deposits_ext_tx ON deposits(external_tx_id);
+		CREATE INDEX IF NOT EXISTS idx_aff_referrer ON affiliate_commissions(referrer_id);
+		CREATE INDEX IF NOT EXISTS idx_voucher_red_user ON voucher_redemptions(voucher_id, user_id);
+	`);
+
+	// Ensure default integration settings exist on upgraded DBs
+	const ensureDefaults = {
+		webhook_provider: 'sepay',
+		webhook_secret: `s88_wh_${crypto.randomBytes(12).toString('hex')}`,
+		webhook_enabled: '1',
+		telegram_bot_token: '',
+		telegram_chat_id: '',
+		telegram_notify_deposit: '1',
+		telegram_notify_order: '1',
+		telegram_notify_ticket: '1',
+		telegram_notify_error: '1',
+		affiliate_enabled: '1',
+		affiliate_percent: '5',
+	};
+	Object.entries(ensureDefaults).forEach(([k, v]) => {
+		const existing = get('SELECT key FROM settings WHERE key = ?', [k]);
+		if (!existing) setSetting(k, v, { skipSave: true });
+	});
+
+	// Enable Drip-Feed by default on major View/Like/Follow packages if none enabled yet
+	const dripCount = get('SELECT COUNT(*) AS count FROM services WHERE dripfeed = 1');
+	if (!dripCount || dripCount.count === 0) {
+		run(
+			`UPDATE services SET dripfeed = 1 WHERE platform IN ('facebook', 'tiktok', 'instagram', 'youtube') AND type = 'Default'`,
+			[],
+			{ skipSave: true },
+		);
+	}
+
+	// Seed 2 starter Vouchers / Giftcodes if empty
+	const vCount = get('SELECT COUNT(*) AS count FROM vouchers');
+	if (!vCount || vCount.count === 0) {
+		run(
+			`INSERT INTO vouchers (code, type, value, min_order, max_discount, max_uses, note, is_active)
+			 VALUES (?, 'order_percent', 10, 10000, 50000, 500, 'Giảm 10% đơn MXH cho thành viên mới (tối đa 50.000đ)', 1)`,
+			['S88WELCOME'],
+			{ skipSave: true },
+		);
+		run(
+			`INSERT INTO vouchers (code, type, value, min_order, max_discount, max_uses, note, is_active)
+			 VALUES (?, 'wallet_gift', 20000, 0, 20000, 200, 'Giftcode trải nghiệm cộng thẳng 20.000đ vào ví S88', 1)`,
+			['S88GIFT20K'],
+			{ skipSave: true },
+		);
+	}
+}
+
 async function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
@@ -1131,6 +1264,7 @@ async function initDb() {
 		seedInitialData();
 		seedResourcesIfEmpty();
 		migrateMultiProvider();
+		migrateGrowthAndAutomation();
 		saveDb();
 		return db;
 	})();

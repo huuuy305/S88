@@ -18,6 +18,7 @@ const ORDERS = lazy(() => import('../pages/s88/OrdersPage'));
 const RESOURCES_STORE = lazy(() => import('../pages/s88/ResourcesStorePage'));
 const MY_RESOURCES = lazy(() => import('../pages/s88/ResourceOrdersPage'));
 const DEPOSIT = lazy(() => import('../pages/s88/DepositPage'));
+const TOOLS_AFFILIATE = lazy(() => import('../pages/s88/ToolsAndAffiliatePage'));
 const TICKETS = lazy(() => import('../pages/s88/TicketsPage'));
 const PROFILE = lazy(() => import('../pages/s88/ProfilePage'));
 
@@ -84,6 +85,7 @@ const contents = [
 	{ path: resourcesStoreMenu.resources.path, element: <RESOURCES_STORE /> },
 	{ path: resourcesStoreMenu.myResources.path, element: <MY_RESOURCES /> },
 	{ path: financeAndSupportMenu.deposit.path, element: <DEPOSIT /> },
+	{ path: financeAndSupportMenu.tools.path, element: <TOOLS_AFFILIATE /> },
 	{ path: financeAndSupportMenu.tickets.path, element: <TICKETS /> },
 	{ path: 'profile', element: <PROFILE /> },
 

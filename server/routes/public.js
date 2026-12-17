@@ -88,11 +88,19 @@ router.get('/services', optionalAuth, (req, res) => {
 
 	const rows = all(
 		`SELECT id, provider_service_id, platform, category, name, description, type,
-		        sell_rate, min_qty, max_qty, refill, cancel, average_time
+		        sell_rate, min_qty, max_qty, refill, cancel, dripfeed, average_time
 		 FROM services
 		 WHERE ${clauses.join(' AND ')}
 		 ORDER BY sort_order ASC, id ASC`,
 		params,
+	);
+
+	const favSet = new Set(
+		req.user
+			? all('SELECT service_id FROM user_favorite_services WHERE user_id = ?', [req.user.id]).map(
+					(r) => Number(r.service_id),
+			  )
+			: [],
 	);
 
 	const userTier = req.user ? req.user.tier : 'member';
@@ -103,6 +111,8 @@ router.get('/services', optionalAuth, (req, res) => {
 		...s,
 		refill: !!s.refill,
 		cancel: !!s.cancel,
+		dripfeed: !!s.dripfeed,
+		is_favorite: favSet.has(Number(s.id)),
 		base_rate: Number(s.sell_rate),
 		effective_rate: getEffectiveRate(s.sell_rate, userTier),
 		discount_percent: discountPercent,

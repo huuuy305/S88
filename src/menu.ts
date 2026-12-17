@@ -67,6 +67,13 @@ export const financeAndSupportMenu = {
 		icon: 'AccountBalanceWallet',
 		subMenu: null,
 	},
+	tools: {
+		id: 'tools',
+		text: 'Tiện ích & Hoa hồng',
+		path: 'tools',
+		icon: 'CardGiftcard',
+		subMenu: null,
+	},
 	tickets: {
 		id: 'tickets',
 		text: 'Hỗ trợ & Bảo hành',

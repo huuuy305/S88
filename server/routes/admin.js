@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const { all, get, run, execTransaction, getAllSettings, setSetting } = require('../db');
 const { requireAdmin, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
 const baostarClient = require('../services/baostarClient');
@@ -10,6 +11,9 @@ const {
 	computePartialRefund,
 } = require('../services/pricingEngine');
 const { applyWalletDelta } = require('../services/walletService');
+const { creditReferralCommission } = require('../services/affiliateService');
+const telegramService = require('../services/telegramService');
+const { processBankTransaction } = require('./webhooks');
 const {
 	buildDemoCatalogForProvider,
 	fetchNormalizedCatalog,
@@ -511,6 +515,201 @@ router.post('/services/:id/switch-provider', (req, res) => {
 	}
 });
 
+// 2E. Integrations: Bank Webhook (SePay / Casso), Telegram Bot Alerts & Affiliate Commission
+router.get('/integrations', (_req, res) => {
+	const s = getAllSettings();
+	return res.json({
+		integrations: {
+			webhook_provider: s.webhook_provider || 'sepay',
+			webhook_secret: s.webhook_secret || '',
+			webhook_enabled: s.webhook_enabled === '1',
+			deposit_prefix: s.deposit_prefix || 'S88',
+			telegram_bot_token_masked: maskSecret(s.telegram_bot_token || ''),
+			has_telegram_token: Boolean(s.telegram_bot_token),
+			telegram_chat_id: s.telegram_chat_id || '',
+			telegram_notify_deposit: s.telegram_notify_deposit === '1',
+			telegram_notify_order: s.telegram_notify_order === '1',
+			telegram_notify_ticket: s.telegram_notify_ticket === '1',
+			telegram_notify_error: s.telegram_notify_error === '1',
+			affiliate_enabled: s.affiliate_enabled === '1',
+			affiliate_percent: Number(s.affiliate_percent || 5),
+		},
+	});
+});
+
+router.put('/integrations', (req, res) => {
+	const b = req.body || {};
+	execTransaction(() => {
+		if (b.webhook_provider !== undefined) {
+			setSetting('webhook_provider', String(b.webhook_provider), { skipSave: true });
+		}
+		if (b.webhook_enabled !== undefined) {
+			setSetting('webhook_enabled', b.webhook_enabled ? '1' : '0', { skipSave: true });
+		}
+		if (b.regenerate_webhook_secret === true) {
+			setSetting('webhook_secret', `s88_wh_${crypto.randomBytes(12).toString('hex')}`, {
+				skipSave: true,
+			});
+		} else if (typeof b.webhook_secret === 'string' && b.webhook_secret.trim()) {
+			setSetting('webhook_secret', b.webhook_secret.trim(), { skipSave: true });
+		}
+		if (typeof b.telegram_bot_token === 'string' && b.telegram_bot_token.trim()) {
+			setSetting('telegram_bot_token', b.telegram_bot_token.trim(), { skipSave: true });
+		}
+		if (b.clear_telegram_token === true) {
+			setSetting('telegram_bot_token', '', { skipSave: true });
+		}
+		if (b.telegram_chat_id !== undefined) {
+			setSetting('telegram_chat_id', String(b.telegram_chat_id).trim(), { skipSave: true });
+		}
+		['telegram_notify_deposit', 'telegram_notify_order', 'telegram_notify_ticket', 'telegram_notify_error'].forEach(
+			(k) => {
+				if (b[k] !== undefined) setSetting(k, b[k] ? '1' : '0', { skipSave: true });
+			},
+		);
+		if (b.affiliate_enabled !== undefined) {
+			setSetting('affiliate_enabled', b.affiliate_enabled ? '1' : '0', { skipSave: true });
+		}
+		if (b.affiliate_percent !== undefined && Number.isFinite(Number(b.affiliate_percent))) {
+			const pct = Math.max(0, Math.min(50, Number(b.affiliate_percent)));
+			setSetting('affiliate_percent', String(pct), { skipSave: true });
+		}
+	});
+	const s = getAllSettings();
+	return res.json({
+		webhook_secret: s.webhook_secret,
+		message: 'Đã lưu cấu hình Webhook SePay/Casso, Bot Telegram & Hoa hồng giới thiệu!',
+	});
+});
+
+router.post('/integrations/test-telegram', async (req, res) => {
+	try {
+		const out = await telegramService.sendTelegramMessage(
+			`✅ <b>Kết nối Bot Telegram S88 Social Media thành công!</b>\nThời gian: ${new Date().toLocaleString(
+				'vi-VN',
+			)}\nHệ thống đã sẵn sàng gửi cảnh báo nạp tiền, đơn hàng và lỗi nguồn 24/7.`,
+			{
+				botToken: req.body?.telegram_bot_token || undefined,
+				chatId: req.body?.telegram_chat_id || undefined,
+			},
+		);
+		if (!out.sent) {
+			return res.status(400).json({ error: out.reason });
+		}
+		return res.json({ message: 'Đã gửi tin nhắn thử nghiệm về Telegram thành công!' });
+	} catch (err) {
+		return res.status(502).json({ error: `Lỗi gửi Telegram: ${err.message}` });
+	}
+});
+
+router.post('/integrations/test-webhook', (req, res) => {
+	try {
+		const username = String(req.body.username || 'demo').trim();
+		const amount = Math.round(Number(req.body.amount || 50000));
+		const settings = getAllSettings();
+		const prefix = (settings.deposit_prefix || 'S88').trim().toUpperCase();
+		const txId = `SIM-${Date.now().toString().slice(-7)}`;
+		const result = processBankTransaction({
+			txId,
+			amount,
+			content: `MBVCB.9988.${prefix} ${username.toUpperCase()}.CT TU APP`,
+			bankName: settings.bank_name || 'MB Bank (Mô phỏng)',
+			source: 'SePay Test Simulator',
+		});
+		if (!result.ok) {
+			return res.status(400).json({ error: result.reason || 'Mô phỏng thất bại', result });
+		}
+		return res.json({
+			result,
+			message: `Mô phỏng Webhook thành công! Đã tự cộng +${result.amount.toLocaleString(
+				'vi-VN',
+			)} đ cho @${result.username}${
+				result.affiliate
+					? ` & thưởng hoa hồng +${result.affiliate.commissionAmount.toLocaleString(
+							'vi-VN',
+					  )} đ cho @${result.affiliate.referrerUsername}`
+					: ''
+			}.`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
+// 2F. Vouchers & Giftcodes Management (CRUD)
+router.get('/vouchers', (_req, res) => {
+	const vouchers = all('SELECT * FROM vouchers ORDER BY id DESC');
+	return res.json({ vouchers });
+});
+
+router.post('/vouchers', (req, res) => {
+	try {
+		const code = String(req.body.code || '')
+			.trim()
+			.toUpperCase()
+			.replace(/\s+/g, '');
+		const type = String(req.body.type || 'order_percent');
+		const allowedTypes = ['order_percent', 'order_fixed', 'wallet_gift'];
+		if (!code || code.length < 3) {
+			return res.status(400).json({ error: 'Mã voucher phải có ít nhất 3 ký tự.' });
+		}
+		if (!allowedTypes.includes(type)) {
+			return res.status(400).json({ error: 'Loại mã khuyến mãi không hợp lệ.' });
+		}
+		const val = Number(req.body.value || 0);
+		if (!Number.isFinite(val) || val <= 0) {
+			return res.status(400).json({ error: 'Giá trị khuyến mãi phải lớn hơn 0.' });
+		}
+		const minOrder = Number.isFinite(Number(req.body.min_order))
+			? Math.max(0, Math.round(Number(req.body.min_order)))
+			: 0;
+		const maxDiscount = Number.isFinite(Number(req.body.max_discount))
+			? Math.max(0, Math.round(Number(req.body.max_discount)))
+			: 0;
+		const maxUses = Number.isFinite(Number(req.body.max_uses))
+			? Math.max(1, Math.round(Number(req.body.max_uses)))
+			: 100;
+
+		const r = run(
+			`INSERT INTO vouchers (code, type, value, min_order, max_discount, max_uses, expires_at, is_active, note)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			[
+				code,
+				type,
+				val,
+				minOrder,
+				maxDiscount,
+				maxUses,
+				String(req.body.expires_at || '').trim(),
+				req.body.is_active === false ? 0 : 1,
+				String(req.body.note || '').trim(),
+			],
+		);
+		return res.status(201).json({
+			voucher: get('SELECT * FROM vouchers WHERE id = ?', [r.lastInsertRowid]),
+			message: `Đã tạo mã ${code} thành công!`,
+		});
+	} catch (err) {
+		return res.status(400).json({ error: err.message });
+	}
+});
+
+router.patch('/vouchers/:id', (req, res) => {
+	const id = Number(req.params.id);
+	const v = get('SELECT * FROM vouchers WHERE id = ?', [id]);
+	if (!v) return res.status(404).json({ error: 'Không tìm thấy mã khuyến mãi.' });
+	const isActive = req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : v.is_active;
+	run('UPDATE vouchers SET is_active = ? WHERE id = ?', [isActive, id]);
+	return res.json({ voucher: get('SELECT * FROM vouchers WHERE id = ?', [id]) });
+});
+
+router.delete('/vouchers/:id', (req, res) => {
+	const id = Number(req.params.id);
+	run('DELETE FROM voucher_redemptions WHERE voucher_id = ?', [id]);
+	run('DELETE FROM vouchers WHERE id = ?', [id]);
+	return res.json({ message: 'Đã xóa mã khuyến mãi.' });
+});
+
 router.get('/providers', (_req, res) => {
 	const rows = all(
 		`SELECT p.*,
@@ -882,9 +1081,12 @@ router.get('/services', (req, res) => {
 		params.push(like, like, like, like);
 	}
 	const services = all(
-		`SELECT s.*, COALESCE(p.name, 'Thủ công / Nội bộ') AS provider_name
+		`SELECT s.*,
+		        COALESCE(p.name, 'Thủ công / Nội bộ') AS provider_name,
+		        COALESCE(bp.name, '') AS backup_provider_name
 		 FROM services s
 		 LEFT JOIN api_providers p ON p.id = s.provider_id
+		 LEFT JOIN api_providers bp ON bp.id = s.backup_provider_id
 		 WHERE ${clauses.join(' AND ')}
 		 ORDER BY s.sort_order ASC, s.id ASC`,
 		params,
@@ -908,6 +1110,10 @@ router.post('/services', (req, res) => {
 			max_qty,
 			refill,
 			cancel,
+			dripfeed,
+			backup_provider_id,
+			backup_remote_service_id,
+			backup_provider_rate,
 			average_time,
 		} = req.body;
 		const remoteId = String(remote_service_id || provider_service_id || '').trim();
@@ -917,14 +1123,18 @@ router.post('/services', (req, res) => {
 		}
 		const pRate = Number(provider_rate || 0);
 		const sRate = Number(sell_rate || pRate);
-		const markup = pRate > 0 ? Math.round(((sRate - pRate) / pRate) * 100) : 25;
+		const markup = computeMarkupPercent(pRate, sRate, 25);
+		const backupPid = backup_provider_id ? Number(backup_provider_id) : null;
 		const r = run(
-			`INSERT INTO services (provider_id, remote_service_id, provider_service_id, platform, category, name, description, provider_rate, sell_rate, markup_percent, min_qty, max_qty, refill, cancel, average_time, is_active)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+			`INSERT INTO services (provider_id, remote_service_id, provider_service_id, backup_provider_id, backup_remote_service_id, backup_provider_rate, platform, category, name, description, provider_rate, sell_rate, markup_percent, min_qty, max_qty, refill, cancel, dripfeed, average_time, is_active)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
 			[
 				Number(provider_id || 1),
 				remoteId,
 				displayCode,
+				backupPid,
+				String(backup_remote_service_id || '').trim(),
+				Number(backup_provider_rate || 0),
 				platform || baostarClient.detectPlatform(category, name),
 				String(category).trim(),
 				String(name).trim(),
@@ -936,6 +1146,7 @@ router.post('/services', (req, res) => {
 				Number(max_qty || 50000),
 				refill ? 1 : 0,
 				cancel ? 1 : 0,
+				dripfeed ? 1 : 0,
 				String(average_time || '15 - 60 phút'),
 			],
 		);
@@ -956,9 +1167,10 @@ router.put('/services/:id', (req, res) => {
 
 	run(
 		`UPDATE services
-		 SET provider_id = ?, remote_service_id = ?, name = ?, category = ?, platform = ?, description = ?,
+		 SET provider_id = ?, remote_service_id = ?, backup_provider_id = ?, backup_remote_service_id = ?, backup_provider_rate = ?,
+		     name = ?, category = ?, platform = ?, description = ?,
 		     provider_rate = ?, sell_rate = ?, markup_percent = ?,
-		     min_qty = ?, max_qty = ?, refill = ?, cancel = ?, is_active = ?, average_time = ?,
+		     min_qty = ?, max_qty = ?, refill = ?, cancel = ?, dripfeed = ?, is_active = ?, average_time = ?,
 		     updated_at = datetime('now')
 		 WHERE id = ?`,
 		[
@@ -966,6 +1178,17 @@ router.put('/services/:id', (req, res) => {
 			req.body.remote_service_id !== undefined
 				? String(req.body.remote_service_id).trim()
 				: existing.remote_service_id,
+			req.body.backup_provider_id !== undefined
+				? req.body.backup_provider_id
+					? Number(req.body.backup_provider_id)
+					: null
+				: existing.backup_provider_id,
+			req.body.backup_remote_service_id !== undefined
+				? String(req.body.backup_remote_service_id).trim()
+				: existing.backup_remote_service_id,
+			req.body.backup_provider_rate !== undefined
+				? Number(req.body.backup_provider_rate || 0)
+				: existing.backup_provider_rate,
 			req.body.name ?? existing.name,
 			req.body.category ?? existing.category,
 			req.body.platform ?? existing.platform,
@@ -977,6 +1200,7 @@ router.put('/services/:id', (req, res) => {
 			req.body.max_qty !== undefined ? Number(req.body.max_qty) : existing.max_qty,
 			req.body.refill !== undefined ? (req.body.refill ? 1 : 0) : existing.refill,
 			req.body.cancel !== undefined ? (req.body.cancel ? 1 : 0) : existing.cancel,
+			req.body.dripfeed !== undefined ? (req.body.dripfeed ? 1 : 0) : existing.dripfeed,
 			req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,
 			req.body.average_time ?? existing.average_time,
 			id,
@@ -1282,6 +1506,7 @@ router.post('/deposits/:id/approve', (req, res) => {
 		if (!dep) return res.status(404).json({ error: 'Không tìm thấy phiếu nạp.' });
 		if (dep.status !== 'pending') return res.status(400).json({ error: 'Phiếu nạp này đã được xử lý trước đó.' });
 
+		let depUser = null;
 		execTransaction(() => {
 			const totalCredit = Number(dep.amount) + Number(dep.bonus || 0);
 			run(
@@ -1298,7 +1523,24 @@ router.post('/deposits/:id/approve', (req, res) => {
 				refId: `DEP-${dep.id}`,
 				inTransaction: true,
 			});
+			creditReferralCommission({
+				depositorUserId: dep.user_id,
+				depositId: dep.id,
+				depositAmount: Number(dep.amount),
+				inTransaction: true,
+			});
+			depUser = get('SELECT username FROM users WHERE id = ?', [dep.user_id]);
 		});
+
+		if (depUser) {
+			telegramService.notifyDeposit({
+				username: depUser.username,
+				amount: Number(dep.amount),
+				bonus: Number(dep.bonus || 0),
+				source: 'Admin duyệt VietQR',
+				transferCode: dep.transfer_code,
+			});
+		}
 
 		return res.json({ message: `Đã duyệt phiếu nạp #${id} và cộng tiền cho khách!` });
 	} catch (err) {

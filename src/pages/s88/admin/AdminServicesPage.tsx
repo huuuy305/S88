@@ -35,6 +35,9 @@ interface IServiceForm {
 	provider_id: number;
 	remote_service_id: string;
 	provider_service_id: string;
+	backup_provider_id: number | null;
+	backup_remote_service_id: string;
+	backup_provider_rate: number;
 	platform: string;
 	category: string;
 	name: string;
@@ -46,6 +49,7 @@ interface IServiceForm {
 	average_time: string;
 	refill: boolean;
 	cancel: boolean;
+	dripfeed: boolean;
 	is_active: boolean;
 }
 
@@ -53,6 +57,9 @@ const EMPTY_FORM: IServiceForm = {
 	provider_id: 1,
 	remote_service_id: '',
 	provider_service_id: '',
+	backup_provider_id: null,
+	backup_remote_service_id: '',
+	backup_provider_rate: 0,
 	platform: 'facebook',
 	category: 'Facebook - Like bài viết',
 	name: '',
@@ -64,6 +71,7 @@ const EMPTY_FORM: IServiceForm = {
 	average_time: '15 - 60 phút',
 	refill: true,
 	cancel: false,
+	dripfeed: true,
 	is_active: true,
 };
 
@@ -139,6 +147,9 @@ const AdminServicesPage = () => {
 			provider_id: Number(svc.provider_id || 1),
 			remote_service_id: svc.remote_service_id || svc.provider_service_id,
 			provider_service_id: svc.provider_service_id,
+			backup_provider_id: svc.backup_provider_id ? Number(svc.backup_provider_id) : null,
+			backup_remote_service_id: svc.backup_remote_service_id || '',
+			backup_provider_rate: Number(svc.backup_provider_rate || 0),
 			platform: svc.platform,
 			category: svc.category,
 			name: svc.name,
@@ -150,6 +161,7 @@ const AdminServicesPage = () => {
 			average_time: svc.average_time || '15 - 60 phút',
 			refill: Boolean(svc.refill),
 			cancel: Boolean(svc.cancel),
+			dripfeed: Boolean(svc.dripfeed),
 			is_active: Boolean(svc.is_active),
 		});
 		setModalOpen(true);
@@ -369,13 +381,27 @@ const AdminServicesPage = () => {
 															{s.provider_name ||
 																`Nguồn #${s.provider_id || 1}`}
 														</div>
+														{Boolean(s.backup_provider_id) && (
+															<div className='mt-1'>
+																<span className='badge bg-l10-warning text-warning'>
+																	⚡ Dự phòng:{' '}
+																	{s.backup_provider_name ||
+																		`#${s.backup_provider_id}`}
+																</span>
+															</div>
+														)}
 													</td>
 													<td>
 														<div className='d-flex align-items-center gap-2'>
 															<Icon icon={pm.icon} color={pm.color} />
 															<div>
-																<div className='fw-semibold small'>
-																	{s.name}
+																<div className='fw-semibold small d-flex align-items-center gap-1 flex-wrap'>
+																	<span>{s.name}</span>
+																	{Boolean(s.dripfeed) && (
+																		<span className='badge bg-l10-info text-info'>
+																			Drip-Feed
+																		</span>
+																	)}
 																</div>
 																<div className='small text-muted'>
 																	{s.category}
@@ -637,6 +663,84 @@ const AdminServicesPage = () => {
 								}
 							/>
 						</div>
+						<div className='col-12'>
+							<div className='p-3 rounded-3 border bg-l10-warning'>
+								<div className='small fw-bold text-warning mb-2 d-flex align-items-center gap-1'>
+									<Icon icon='Bolt' size='sm' />
+									Nguồn dự phòng (Auto-Failover — tự chuyển nguồn khi nguồn chính
+									bảo trì/hết tiền)
+								</div>
+								<div className='row g-2'>
+									<div className='col-sm-5'>
+										<label
+											htmlFor='sf-bk-prov'
+											className='form-label small fw-semibold mb-1'>
+											Nguồn API dự phòng
+										</label>
+										<select
+											id='sf-bk-prov'
+											className='form-select form-select-sm'
+											value={form.backup_provider_id || ''}
+											onChange={(e) =>
+												setForm((f) => ({
+													...f,
+													backup_provider_id: e.target.value
+														? Number(e.target.value)
+														: null,
+												}))
+											}>
+											<option value=''>— Không dùng nguồn dự phòng —</option>
+											{providers.map((p) => (
+												<option key={p.id} value={p.id}>
+													#{p.id} — {p.name} ({p.mode.toUpperCase()})
+												</option>
+											))}
+										</select>
+									</div>
+									<div className='col-sm-4'>
+										<label
+											htmlFor='sf-bk-rem'
+											className='form-label small fw-semibold mb-1'>
+											ID gói tại nguồn dự phòng
+										</label>
+										<Input
+											id='sf-bk-rem'
+											size='sm'
+											placeholder='VD: 204'
+											disabled={!form.backup_provider_id}
+											value={form.backup_remote_service_id}
+											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+												setForm((f) => ({
+													...f,
+													backup_remote_service_id: e.target.value,
+												}))
+											}
+										/>
+									</div>
+									<div className='col-sm-3'>
+										<label
+											htmlFor='sf-bk-rate'
+											className='form-label small fw-semibold mb-1'>
+											Giá vốn dự phòng (/1k)
+										</label>
+										<Input
+											id='sf-bk-rate'
+											size='sm'
+											type='number'
+											disabled={!form.backup_provider_id}
+											value={form.backup_provider_rate}
+											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+												setForm((f) => ({
+													...f,
+													backup_provider_rate: Number(e.target.value),
+												}))
+											}
+										/>
+									</div>
+								</div>
+							</div>
+						</div>
+
 						<div className='col-12 d-flex gap-4 flex-wrap pt-1'>
 							<div className='form-check'>
 								<input
@@ -668,6 +772,22 @@ const AdminServicesPage = () => {
 									htmlFor='sf-cancel'
 									className='form-check-label small fw-semibold'>
 									Hỗ trợ yêu cầu hủy đơn
+								</label>
+							</div>
+							<div className='form-check'>
+								<input
+									id='sf-dripfeed'
+									type='checkbox'
+									className='form-check-input'
+									checked={form.dripfeed}
+									onChange={(e) =>
+										setForm((f) => ({ ...f, dripfeed: e.target.checked }))
+									}
+								/>
+								<label
+									htmlFor='sf-dripfeed'
+									className='form-check-label small fw-semibold'>
+									Hỗ trợ chạy nhỏ giọt (Drip-Feed)
 								</label>
 							</div>
 							<div className='form-check'>

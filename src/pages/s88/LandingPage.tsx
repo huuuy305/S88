@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import Card, { CardBody } from '../../components/bootstrap/Card';
@@ -94,6 +94,14 @@ const LandingPage = () => {
 	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
 	const { isAuthenticated, isAdmin } = useContext(AuthContext);
 	const navigate = useNavigate();
+	const [searchParams] = useSearchParams();
+
+	useEffect(() => {
+		const refCode = (searchParams.get('ref') || '').trim();
+		if (refCode) {
+			localStorage.setItem('s88_ref_code', refCode);
+		}
+	}, [searchParams]);
 
 	const [overview, setOverview] = useState<IPublicOverview | null>(null);
 	const [services, setServices] = useState<ISmmService[]>([]);

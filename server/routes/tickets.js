@@ -1,6 +1,7 @@
 const express = require('express');
 const { all, get, run, execTransaction } = require('../db');
 const { requireAuth } = require('../middleware/auth');
+const telegramService = require('../services/telegramService');
 
 const router = express.Router();
 
@@ -57,6 +58,12 @@ router.post('/', requireAuth, (req, res) => {
 		});
 
 		const ticket = get('SELECT * FROM tickets WHERE id = ?', [ticketId]);
+		telegramService.notifyTicket({
+			ticketId,
+			username: req.user.username,
+			subject,
+			orderId,
+		});
 		return res.status(201).json({ ticket, message: `Đã gửi phiếu hỗ trợ #${ticketId}!` });
 	} catch (err) {
 		return res.status(500).json({ error: err.message });

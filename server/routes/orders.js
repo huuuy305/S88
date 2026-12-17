@@ -41,7 +41,17 @@ router.get('/', requireAuth, (req, res) => {
 
 router.post('/', requireAuth, async (req, res) => {
 	try {
-		const { service_id, provider_service_id, link, quantity, comments, note } = req.body;
+		const {
+			service_id,
+			provider_service_id,
+			link,
+			quantity,
+			comments,
+			note,
+			voucher_code,
+			drip_runs,
+			drip_interval,
+		} = req.body;
 		const order = await placeOrder({
 			userId: req.user.id,
 			serviceId: service_id,
@@ -50,6 +60,9 @@ router.post('/', requireAuth, async (req, res) => {
 			quantity,
 			comments,
 			note,
+			voucherCode: voucher_code,
+			dripRuns: drip_runs,
+			dripInterval: drip_interval,
 		});
 		const updatedUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
 		return res.status(201).json({

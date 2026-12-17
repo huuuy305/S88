@@ -16,6 +16,9 @@ router.post('/register', (req, res) => {
 		const fullName = String(req.body.full_name || '').trim();
 		const password = String(req.body.password || '');
 		const phone = String(req.body.phone || '').trim();
+		const refUsername = String(req.body.ref || '')
+			.trim()
+			.toLowerCase();
 
 		if (!/^[a-z0-9_]{3,24}$/.test(username)) {
 			return res.status(400).json({
@@ -34,12 +37,20 @@ router.post('/register', (req, res) => {
 			return res.status(409).json({ error: 'Tên đăng nhập hoặc email đã được sử dụng.' });
 		}
 
+		let referredById = null;
+		if (refUsername && refUsername !== username) {
+			const refRow = get('SELECT id FROM users WHERE LOWER(username) = ? AND is_active = 1', [
+				refUsername,
+			]);
+			if (refRow) referredById = refRow.id;
+		}
+
 		const passwordHash = bcrypt.hashSync(password, 10);
 		const apiKey = generateApiKey();
 		const result = run(
-			`INSERT INTO users (username, email, full_name, password_hash, role, tier, balance, api_key, phone)
-			 VALUES (?, ?, ?, ?, 'user', 'member', 0, ?, ?)`,
-			[username, email, fullName || username, passwordHash, apiKey, phone],
+			`INSERT INTO users (username, email, full_name, password_hash, role, tier, balance, api_key, phone, referred_by)
+			 VALUES (?, ?, ?, ?, 'user', 'member', 0, ?, ?, ?)`,
+			[username, email, fullName || username, passwordHash, apiKey, phone, referredById],
 		);
 
 		const newUser = get('SELECT * FROM users WHERE id = ?', [result.lastInsertRowid]);

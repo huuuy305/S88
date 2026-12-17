@@ -6,6 +6,8 @@ const {
 	computePartialRefund,
 } = require('./pricingEngine');
 const { applyWalletDelta } = require('./walletService');
+const { validateOrderVoucher, recordOrderVoucherUsage } = require('./voucherService');
+const telegramService = require('./telegramService');
 const baostarClient = require('./baostarClient');
 
 function resolveProviderForService(providerId) {
@@ -29,6 +31,9 @@ async function placeOrder({
 	quantity,
 	comments = '',
 	note = '',
+	voucherCode = '',
+	dripRuns = 0,
+	dripInterval = 0,
 }) {
 	const qty = Number(quantity);
 	if (!Number.isInteger(qty) || qty <= 0) {
@@ -60,6 +65,28 @@ async function placeOrder({
 		);
 	}
 
+	// Drip-Feed validation (runs x quantity per run, spaced by interval minutes)
+	const parsedRuns = Number(dripRuns || 0);
+	const parsedInterval = Number(dripInterval || 0);
+	const useDrip = parsedRuns > 1;
+	if (useDrip) {
+		if (!service.dripfeed) {
+			throw Object.assign(new Error('Gói dịch vụ này không hỗ trợ chế độ chạy nhỏ giọt (Drip-Feed).'), {
+				status: 400,
+			});
+		}
+		if (!Number.isInteger(parsedRuns) || parsedRuns < 2 || parsedRuns > 100) {
+			throw Object.assign(new Error('Số lần chạy nhỏ giọt (Runs) phải từ 2 đến 100 lần.'), {
+				status: 400,
+			});
+		}
+		if (!Number.isInteger(parsedInterval) || parsedInterval < 5 || parsedInterval > 10080) {
+			throw Object.assign(new Error('Khoảng cách giữa các lần chạy phải từ 5 đến 10.080 phút.'), {
+				status: 400,
+			});
+		}
+	}
+
 	const user = get('SELECT * FROM users WHERE id = ? AND is_active = 1', [userId]);
 	if (!user) {
 		throw Object.assign(new Error('Tài khoản không hợp lệ.'), { status: 401 });
@@ -68,22 +95,41 @@ async function placeOrder({
 	const provider = resolveProviderForService(service.provider_id);
 	const mode =
 		provider && provider.is_active && provider.mode === 'live' && provider.api_key ? 'live' : 'demo';
-	const providerId = provider ? provider.id : 1;
-	const providerName = provider ? provider.name : 'Nội bộ / Demo';
+	let providerId = provider ? provider.id : 1;
+	let providerName = provider ? provider.name : 'Nội bộ / Demo';
 	const remoteServiceId = service.remote_service_id || service.provider_service_id;
 
+	const totalQty = useDrip ? qty * parsedRuns : qty;
 	const unitRate = getEffectiveRate(service.sell_rate, user.tier);
-	const charge = computeOrderCharge(unitRate, qty);
-	const providerCost = computeProviderCost(service.provider_rate, qty);
+	const subtotalCharge = computeOrderCharge(unitRate, totalQty);
+	const providerCost = computeProviderCost(service.provider_rate, totalQty);
 
-	// Step 1: Atomically create order & deduct wallet via unified ledger
-	const createdOrderId = execTransaction(() => {
+	// Step 1: Atomically validate voucher, create order & deduct wallet via unified ledger
+	const { createdOrderId, charge, discountAmount, appliedVoucherCode } = execTransaction(() => {
+		let finalCharge = subtotalCharge;
+		let discount = 0;
+		let voucherObj = null;
+
+		if (voucherCode && String(voucherCode).trim()) {
+			const vResult = validateOrderVoucher({
+				code: voucherCode,
+				userId,
+				subtotal: subtotalCharge,
+			});
+			if (vResult) {
+				voucherObj = vResult.voucher;
+				discount = vResult.discountAmount;
+				finalCharge = vResult.finalCharge;
+			}
+		}
+
 		const orderRes = run(
 			`INSERT INTO orders (
 				user_id, service_id, provider_id, provider_name, provider_service_id, provider_order_id,
 				platform, service_name, link, quantity, comments, note, unit_rate, provider_cost, charge,
+				voucher_code, discount_amount, drip_runs, drip_interval, failover_used,
 				start_count, remains, status, refill_available, mode
-			) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'Pending', ?, ?)`,
+			) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 'Pending', ?, ?)`,
 			[
 				userId,
 				service.id,
@@ -93,33 +139,54 @@ async function placeOrder({
 				service.platform,
 				service.name,
 				cleanLink,
-				qty,
+				totalQty,
 				String(comments || '').trim(),
 				String(note || '').trim(),
 				unitRate,
 				providerCost,
-				charge,
-				qty,
+				finalCharge,
+				voucherObj ? voucherObj.code : '',
+				discount,
+				useDrip ? parsedRuns : 0,
+				useDrip ? parsedInterval : 0,
+				totalQty,
 				service.refill ? 1 : 0,
 				mode,
 			],
 			{ skipSave: true },
 		);
 
+		if (voucherObj) {
+			recordOrderVoucherUsage({
+				voucherId: voucherObj.id,
+				userId,
+				orderId: orderRes.lastInsertRowid,
+				amountSaved: discount,
+			});
+		}
+
 		applyWalletDelta({
 			userId,
 			type: 'order',
-			delta: -charge,
-			spentDelta: charge,
-			description: `Đặt đơn #${orderRes.lastInsertRowid} - ${service.name} (SL: ${qty.toLocaleString('vi-VN')})`,
+			delta: -finalCharge,
+			spentDelta: finalCharge,
+			description: `Đặt đơn #${orderRes.lastInsertRowid} - ${service.name} (SL: ${totalQty.toLocaleString(
+				'vi-VN',
+			)}${voucherObj ? ` • Mã ${voucherObj.code}` : ''})`,
 			refId: `ORD-${orderRes.lastInsertRowid}`,
 			inTransaction: true,
 		});
 
-		return orderRes.lastInsertRowid;
+		return {
+			createdOrderId: orderRes.lastInsertRowid,
+			charge: finalCharge,
+			discountAmount: discount,
+			appliedVoucherCode: voucherObj ? voucherObj.code : '',
+		};
 	});
 
-	// Step 2: Dispatch to exact assigned external SMM V2 provider (Live) or simulate Demo dispatch
+	// Step 2: Dispatch to Primary Provider (with automatic Backup Provider Failover if configured)
+	let failoverUsed = false;
 	if (mode === 'live' && provider) {
 		try {
 			const providerRes = await baostarClient.createOrder(provider.api_url, provider.api_key, {
@@ -127,34 +194,99 @@ async function placeOrder({
 				link: cleanLink,
 				quantity: qty,
 				comments,
+				runs: useDrip ? parsedRuns : undefined,
+				interval: useDrip ? parsedInterval : undefined,
 			});
 			const providerOrderId = String(providerRes.order || '');
 			run(
 				`UPDATE orders SET provider_order_id = ?, status = 'Processing', updated_at = datetime('now') WHERE id = ?`,
 				[providerOrderId, createdOrderId],
 			);
-		} catch (providerErr) {
-			// Automatically refund user via unified ledger on provider rejection
-			execTransaction(() => {
-				run(
-					`UPDATE orders SET status = 'Canceled', note = ?, updated_at = datetime('now') WHERE id = ?`,
-					[`Lỗi nguồn ${providerName}: ${providerErr.message}`, createdOrderId],
-					{ skipSave: true },
-				);
-				applyWalletDelta({
-					userId,
-					type: 'refund',
-					delta: charge,
-					spentDelta: -charge,
-					description: `Hoàn tiền tự động đơn #${createdOrderId} do lỗi kết nối nguồn ${providerName}`,
-					refId: `REFUND-${createdOrderId}`,
-					inTransaction: true,
+		} catch (primaryErr) {
+			// Auto-Failover to Backup Provider if assigned and active
+			const backupProvider = service.backup_provider_id
+				? resolveProviderForService(service.backup_provider_id)
+				: null;
+			const canFailover =
+				backupProvider &&
+				backupProvider.id !== provider.id &&
+				backupProvider.is_active &&
+				backupProvider.mode === 'live' &&
+				backupProvider.api_key &&
+				String(service.backup_remote_service_id || '').trim() !== '';
+
+			let failoverSucceeded = false;
+			if (canFailover) {
+				try {
+					const backupRes = await baostarClient.createOrder(
+						backupProvider.api_url,
+						backupProvider.api_key,
+						{
+							service: String(service.backup_remote_service_id).trim(),
+							link: cleanLink,
+							quantity: qty,
+							comments,
+							runs: useDrip ? parsedRuns : undefined,
+							interval: useDrip ? parsedInterval : undefined,
+						},
+					);
+					const backupOrderId = String(backupRes.order || '');
+					const backupCost =
+						Number(service.backup_provider_rate) > 0
+							? computeProviderCost(service.backup_provider_rate, totalQty)
+							: providerCost;
+					providerId = backupProvider.id;
+					providerName = backupProvider.name;
+					failoverUsed = true;
+					failoverSucceeded = true;
+					run(
+						`UPDATE orders
+						 SET provider_id = ?, provider_name = ?, provider_order_id = ?, provider_cost = ?,
+						     failover_used = 1, status = 'Processing',
+						     note = CASE WHEN note != '' THEN note || ' | Auto-Failover' ELSE 'Auto-Failover từ nguồn chính' END,
+						     updated_at = datetime('now')
+						 WHERE id = ?`,
+						[backupProvider.id, backupProvider.name, backupOrderId, backupCost, createdOrderId],
+					);
+					telegramService.notifySystemAlert(
+						`Auto-Failover thành công (Đơn #${createdOrderId})`,
+						`Nguồn chính "${provider.name}" lỗi (${primaryErr.message}) → Đã tự chuyển sang nguồn dự phòng "${backupProvider.name}"!`,
+					);
+				} catch (backupErr) {
+					telegramService.notifySystemAlert(
+						`Cả 2 nguồn API đều lỗi (Đơn #${createdOrderId})`,
+						`Nguồn chính: ${primaryErr.message} | Dự phòng: ${backupErr.message}`,
+					);
+				}
+			}
+
+			if (!failoverSucceeded) {
+				// Automatically refund user via unified ledger when no provider accepted the order
+				execTransaction(() => {
+					run(
+						`UPDATE orders SET status = 'Canceled', note = ?, updated_at = datetime('now') WHERE id = ?`,
+						[`Lỗi nguồn ${providerName}: ${primaryErr.message}`, createdOrderId],
+						{ skipSave: true },
+					);
+					applyWalletDelta({
+						userId,
+						type: 'refund',
+						delta: charge,
+						spentDelta: -charge,
+						description: `Hoàn tiền tự động đơn #${createdOrderId} do lỗi kết nối nguồn ${providerName}`,
+						refId: `REFUND-${createdOrderId}`,
+						inTransaction: true,
+					});
 				});
-			});
-			throw Object.assign(
-				new Error(`Không thể đặt đơn lên nguồn ${providerName}: ${providerErr.message}`),
-				{ status: 502 },
-			);
+				telegramService.notifySystemAlert(
+					`Lỗi đẩy đơn #${createdOrderId} (Đã tự hoàn tiền)`,
+					`Nguồn "${providerName}" từ chối: ${primaryErr.message}`,
+				);
+				throw Object.assign(
+					new Error(`Không thể đặt đơn lên nguồn ${providerName}: ${primaryErr.message}`),
+					{ status: 502 },
+				);
+			}
 		}
 	} else {
 		const fakeProviderId = `P${providerId}-DEMO-${100000 + createdOrderId}`;
@@ -164,6 +296,17 @@ async function placeOrder({
 			[fakeProviderId, fakeStartCount, createdOrderId],
 		);
 	}
+
+	telegramService.notifyNewOrder({
+		orderId: createdOrderId,
+		username: user.username,
+		serviceName: service.name,
+		quantity: totalQty,
+		charge,
+		providerName,
+		failoverUsed,
+		dripRuns: useDrip ? parsedRuns : 0,
+	});
 
 	return get('SELECT * FROM orders WHERE id = ?', [createdOrderId]);
 }

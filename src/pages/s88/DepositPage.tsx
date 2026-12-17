@@ -38,6 +38,8 @@ interface IBankInfo {
 	min_amount: number;
 	deposit_notice?: string;
 	provider_mode: 'demo' | 'live';
+	webhook_enabled?: boolean;
+	webhook_provider?: string;
 }
 
 const PRESET_AMOUNTS = [50000, 100000, 200000, 500000, 1000000, 2000000];
@@ -54,6 +56,8 @@ const DepositPage = () => {
 
 	const [amount, setAmount] = useState<number>(100000);
 	const [note, setNote] = useState<string>('');
+	const [giftcode, setGiftcode] = useState<string>('');
+	const [redeemingGift, setRedeemingGift] = useState<boolean>(false);
 	const [activeTab, setActiveTab] = useState<'deposits' | 'transactions'>('deposits');
 
 	const loadData = useCallback(async () => {
@@ -91,6 +95,33 @@ const DepositPage = () => {
 	const handleCopy = async (label: string, text: string) => {
 		await copyTextToClipboard(text);
 		showNotification('Đã sao chép', `${label}: ${text}`, 'info');
+	};
+
+	const handleRedeemGiftcode = async (e: React.FormEvent) => {
+		e.preventDefault();
+		const code = giftcode.trim().toUpperCase();
+		if (!code) {
+			showNotification('Thiếu Giftcode', 'Vui lòng nhập mã Giftcode quà tặng.', 'warning');
+			return;
+		}
+		setRedeemingGift(true);
+		try {
+			const res = await apiRequest<{ user: ISmmUser; message: string }>(
+				'/api/marketing/vouchers/redeem-gift',
+				{
+					method: 'POST',
+					body: { code },
+				},
+			);
+			if (res.user) setCurrentUser(res.user);
+			showNotification('Đổi Giftcode thành công', res.message, 'success');
+			setGiftcode('');
+			await loadData();
+		} catch (err: any) {
+			showNotification('Không thể đổi Giftcode', err.message, 'danger');
+		} finally {
+			setRedeemingGift(false);
+		}
 	};
 
 	const handleSubmitDeposit = async (demoInstant: boolean) => {
@@ -165,6 +196,13 @@ const DepositPage = () => {
 													: ''}
 											</CardSubTitle>
 										</CardLabel>
+										{bank?.webhook_enabled && (
+											<span className='badge bg-l10-success text-success px-3 py-2'>
+												<Icon icon='Bolt' size='sm' className='me-1' />
+												Auto-Bank 24/7 (
+												{(bank.webhook_provider || 'SePay').toUpperCase()})
+											</span>
+										)}
 									</CardHeader>
 									<CardBody>
 										<div className='mb-4'>
@@ -366,6 +404,54 @@ const DepositPage = () => {
 								</Card>
 							</div>
 						</div>
+
+						{/* Giftcode Redemption Card */}
+						<Card className='border-0 shadow-sm mb-4'>
+							<CardBody className='p-4'>
+								<form
+									onSubmit={handleRedeemGiftcode}
+									className='row g-3 align-items-end'>
+									<div className='col-lg-5'>
+										<div className='d-flex align-items-center gap-2 mb-1'>
+											<Icon icon='CardGiftcard' color='primary' size='lg' />
+											<span className='fw-bold fs-6'>
+												Nhập Giftcode / Mã quà tặng cộng tiền ví
+											</span>
+										</div>
+										<div className='small text-muted'>
+											Nhận Giftcode sự kiện từ Fanpage / Telegram S88 để cộng
+											tiền miễn phí ngay lập tức (Mỗi tài khoản 1 lần/mã).
+										</div>
+									</div>
+									<div className='col-lg-4 col-md-7'>
+										<label
+											htmlFor='deposit-giftcode'
+											className='form-label small fw-semibold mb-1'>
+											Mã Giftcode (Thử ngay: <code>S88GIFT20K</code>)
+										</label>
+										<Input
+											id='deposit-giftcode'
+											placeholder='VD: S88GIFT20K'
+											value={giftcode}
+											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+												setGiftcode(e.target.value.toUpperCase())
+											}
+										/>
+									</div>
+									<div className='col-lg-3 col-md-5'>
+										<Button
+											type='submit'
+											color='primary'
+											icon='Redeem'
+											className='w-100 fw-bold'
+											isDisable={redeemingGift}>
+											{redeemingGift && <Spinner isSmall inButton isGrow />}
+											Nhận tiền Giftcode
+										</Button>
+									</div>
+								</form>
+							</CardBody>
+						</Card>
 
 						{/* Deposits & Balance Ledger Tabs */}
 						<Card className='border-0 shadow-sm'>

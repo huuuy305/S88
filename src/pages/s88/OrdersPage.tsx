@@ -250,7 +250,7 @@ const OrdersPage = () => {
 															)}
 														</td>
 														<td>
-															<div className='d-flex align-items-center gap-2 mb-1'>
+															<div className='d-flex align-items-center gap-2 mb-1 flex-wrap'>
 																<Icon
 																	icon={pm.icon}
 																	color={pm.color}
@@ -258,6 +258,17 @@ const OrdersPage = () => {
 																<span className='fw-semibold small'>
 																	{o.service_name}
 																</span>
+																{Number(o.drip_runs || 1) > 1 && (
+																	<span className='badge bg-l10-info text-info'>
+																		Drip {o.drip_runs}x /{' '}
+																		{o.drip_interval}p
+																	</span>
+																)}
+																{o.voucher_code && (
+																	<span className='badge bg-l10-success text-success'>
+																		Mã {o.voucher_code}
+																	</span>
+																)}
 															</div>
 															<div className='d-flex align-items-center gap-2'>
 																<span
@@ -311,6 +322,11 @@ const OrdersPage = () => {
 														</td>
 														<td className='fw-bold text-primary'>
 															{formatVnd(o.charge)}
+															{Number(o.discount_amount || 0) > 0 && (
+																<div className='small text-success fw-normal'>
+																	-{formatVnd(o.discount_amount)}
+																</div>
+															)}
 														</td>
 														<td>
 															<span
@@ -363,6 +379,18 @@ const OrdersPage = () => {
 																		Bảo hành
 																	</Button>
 																)}
+																<Button
+																	size='sm'
+																	color='primary'
+																	isLight
+																	icon='Replay'
+																	onClick={() =>
+																		navigate(
+																			`/new-order?reorder=${o.id}`,
+																		)
+																	}>
+																	Đặt lại
+																</Button>
 																<Button
 																	size='sm'
 																	color='light'
@@ -418,8 +446,18 @@ const OrdersPage = () => {
 														{sm.label}
 													</span>
 												</div>
-												<div className='fw-semibold small mb-1'>
-													{o.service_name}
+												<div className='fw-semibold small mb-1 d-flex align-items-center gap-1 flex-wrap'>
+													<span>{o.service_name}</span>
+													{Number(o.drip_runs || 1) > 1 && (
+														<span className='badge bg-l10-info text-info'>
+															Drip {o.drip_runs}x
+														</span>
+													)}
+													{o.voucher_code && (
+														<span className='badge bg-l10-success text-success'>
+															Mã {o.voucher_code}
+														</span>
+													)}
 												</div>
 												<div className='small text-muted text-truncate mb-2'>
 													{o.link}
@@ -471,6 +509,18 @@ const OrdersPage = () => {
 																Refill
 															</Button>
 														)}
+														<Button
+															size='sm'
+															color='primary'
+															isLight
+															icon='Replay'
+															onClick={() =>
+																navigate(
+																	`/new-order?reorder=${o.id}`,
+																)
+															}>
+															Đặt lại
+														</Button>
 														<Button
 															size='sm'
 															color='light'

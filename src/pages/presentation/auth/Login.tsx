@@ -1,5 +1,5 @@
 import React, { FC, useContext, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import PageWrapper from '../../../layout/PageWrapper/PageWrapper';
@@ -23,10 +23,21 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	const { login, register, isAuthenticated, isAdmin } = useContext(AuthContext);
 	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
 	const navigate = useNavigate();
+	const [searchParams] = useSearchParams();
 
-	const [signUpMode, setSignUpMode] = useState<boolean>(Boolean(isSignUp));
+	const [signUpMode, setSignUpMode] = useState<boolean>(
+		Boolean(isSignUp) || Boolean(searchParams.get('ref')),
+	);
 	const [isLoading, setIsLoading] = useState<boolean>(false);
 	const [errorMsg, setErrorMsg] = useState<string>('');
+	const [refCode, setRefCode] = useState<string>(() => {
+		const fromUrl = (searchParams.get('ref') || '').trim();
+		if (fromUrl) {
+			localStorage.setItem('s88_ref_code', fromUrl);
+			return fromUrl;
+		}
+		return localStorage.getItem('s88_ref_code') || '';
+	});
 
 	// Login state
 	const [loginUsername, setLoginUsername] = useState<string>('demo');
@@ -40,8 +51,15 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	const [regPassword, setRegPassword] = useState<string>('');
 
 	useEffect(() => {
-		setSignUpMode(Boolean(isSignUp));
-	}, [isSignUp]);
+		const urlRef = (searchParams.get('ref') || '').trim();
+		if (urlRef) {
+			localStorage.setItem('s88_ref_code', urlRef);
+			setRefCode(urlRef);
+			setSignUpMode(true);
+		} else {
+			setSignUpMode(Boolean(isSignUp));
+		}
+	}, [isSignUp, searchParams]);
 
 	useEffect(() => {
 		if (isAuthenticated) {
@@ -83,7 +101,9 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 				full_name: regFullName.trim(),
 				phone: regPhone.trim(),
 				password: regPassword,
+				ref: refCode.trim() || undefined,
 			});
+			localStorage.removeItem('s88_ref_code');
 			showNotification(
 				'Tạo tài khoản thành công',
 				`Xin chào ${user.full_name}! Bạn đã sẵn sàng đặt đơn trên S88.`,
@@ -204,6 +224,26 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 											: 'Đăng nhập S88 Social Media để đặt đơn, mua tài nguyên & nạp VietQR.'}
 									</div>
 								</div>
+
+								{signUpMode && refCode && (
+									<div className='alert alert-success d-flex align-items-center justify-content-between py-2 px-3 rounded-3 mb-3'>
+										<div className='d-flex align-items-center gap-2 small'>
+											<Icon icon='CardGiftcard' className='flex-shrink-0' />
+											<span>
+												Đăng ký qua lời mời của <strong>@{refCode}</strong>
+											</span>
+										</div>
+										<Button
+											size='sm'
+											color='light'
+											onClick={() => {
+												localStorage.removeItem('s88_ref_code');
+												setRefCode('');
+											}}>
+											Bỏ
+										</Button>
+									</div>
+								)}
 
 								{errorMsg && (
 									<div className='alert alert-danger d-flex align-items-center py-2 px-3 rounded-3 mb-4'>

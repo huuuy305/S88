@@ -24,6 +24,7 @@ import {
 	apiRequest,
 	BANK_OPTIONS,
 	buildVietQrUrl,
+	copyTextToClipboard,
 	formatDateTime,
 	formatNumber,
 	formatVnd,
@@ -31,6 +32,7 @@ import {
 	IApiProvider,
 	IAutomationStatus,
 	IFetchedRemoteService,
+	IIntegrationsConfig,
 	PLATFORM_LIST,
 } from '../../../services/api';
 
@@ -70,12 +72,21 @@ const EMPTY_PROVIDER: IProviderForm = {
 };
 
 const AdminProviderPage = () => {
-	const [activeTab, setActiveTab] = useState<'providers' | 'import' | 'vietqr'>('providers');
+	const [activeTab, setActiveTab] = useState<'providers' | 'import' | 'vietqr' | 'integrations'>(
+		'providers',
+	);
 
 	// Providers & Automation Worker state
 	const [providers, setProviders] = useState<IApiProvider[]>([]);
 	const [bankSettings, setBankSettings] = useState<IBankSettings | null>(null);
 	const [automation, setAutomation] = useState<IAutomationStatus | null>(null);
+	const [integrations, setIntegrations] = useState<IIntegrationsConfig | null>(null);
+	const [telegramTokenInput, setTelegramTokenInput] = useState<string>('');
+	const [savingIntegrations, setSavingIntegrations] = useState<boolean>(false);
+	const [testingTelegram, setTestingTelegram] = useState<boolean>(false);
+	const [simUsername, setSimUsername] = useState<string>('demo');
+	const [simAmount, setSimAmount] = useState<number>(50000);
+	const [simulatingWebhook, setSimulatingWebhook] = useState<boolean>(false);
 	const [busyAutomation, setBusyAutomation] = useState<boolean>(false);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [busyProviderId, setBusyProviderId] = useState<number | null>(null);
@@ -105,15 +116,17 @@ const AdminProviderPage = () => {
 	const loadAll = useCallback(async () => {
 		setLoading(true);
 		try {
-			const [pRes, bRes, aRes] = await Promise.all([
+			const [pRes, bRes, aRes, iRes] = await Promise.all([
 				apiRequest<{ providers: IApiProvider[] }>('/api/admin/providers'),
 				apiRequest<{ settings: IBankSettings }>('/api/admin/provider'),
 				apiRequest<{ automation: IAutomationStatus }>('/api/admin/automation'),
+				apiRequest<{ integrations: IIntegrationsConfig }>('/api/admin/integrations'),
 			]);
 			const pList = pRes.providers || [];
 			setProviders(pList);
 			setBankSettings(bRes.settings);
 			setAutomation(aRes.automation || null);
+			setIntegrations(iRes.integrations || null);
 		} catch (err: any) {
 			showNotification('Lỗi tải dữ liệu nguồn API', err.message, 'danger');
 		} finally {
@@ -441,6 +454,100 @@ const AdminProviderPage = () => {
 		}
 	};
 
+	// --- Integrations (Webhook SePay/Casso, Telegram Bot & Affiliate) ---
+	const handleSaveIntegrations = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!integrations) return;
+		setSavingIntegrations(true);
+		try {
+			const res = await apiRequest<{ webhook_secret: string; message: string }>(
+				'/api/admin/integrations',
+				{
+					method: 'PUT',
+					body: {
+						...integrations,
+						telegram_bot_token: telegramTokenInput.trim() || undefined,
+					},
+				},
+			);
+			setTelegramTokenInput('');
+			showNotification('Đã lưu cấu hình Tích hợp', res.message, 'success');
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi lưu tích hợp', err.message, 'danger');
+		} finally {
+			setSavingIntegrations(false);
+		}
+	};
+
+	const handleRegenerateSecret = async () => {
+		setSavingIntegrations(true);
+		try {
+			const res = await apiRequest<{ webhook_secret: string; message: string }>(
+				'/api/admin/integrations',
+				{
+					method: 'PUT',
+					body: { regenerate_webhook_secret: true },
+				},
+			);
+			setIntegrations((prev) =>
+				prev ? { ...prev, webhook_secret: res.webhook_secret } : prev,
+			);
+			showNotification(
+				'Đã tạo mã Webhook Secret mới',
+				'Hãy cập nhật mã mới vào SePay / Casso để tiếp tục nhận giao dịch.',
+				'info',
+			);
+		} catch (err: any) {
+			showNotification('Lỗi đổi mã bí mật', err.message, 'danger');
+		} finally {
+			setSavingIntegrations(false);
+		}
+	};
+
+	const handleTestTelegram = async () => {
+		if (!integrations) return;
+		setTestingTelegram(true);
+		try {
+			const res = await apiRequest<{ message: string }>(
+				'/api/admin/integrations/test-telegram',
+				{
+					method: 'POST',
+					body: {
+						telegram_bot_token: telegramTokenInput.trim() || undefined,
+						telegram_chat_id: integrations.telegram_chat_id,
+					},
+				},
+			);
+			showNotification('Gửi thử Telegram thành công', res.message, 'success');
+		} catch (err: any) {
+			showNotification('Lỗi gửi Telegram', err.message, 'danger');
+		} finally {
+			setTestingTelegram(false);
+		}
+	};
+
+	const handleTestWebhook = async () => {
+		setSimulatingWebhook(true);
+		try {
+			const res = await apiRequest<{ message: string }>(
+				'/api/admin/integrations/test-webhook',
+				{
+					method: 'POST',
+					body: {
+						username: simUsername.trim() || 'demo',
+						amount: Math.max(20000, Number(simAmount) || 50000),
+					},
+				},
+			);
+			showNotification('Mô phỏng Auto-Bank thành công', res.message, 'success');
+		} catch (err: any) {
+			showNotification('Mô phỏng Webhook thất bại', err.message, 'danger');
+		} finally {
+			setSimulatingWebhook(false);
+		}
+	};
+
 	return (
 		<PageWrapper requireAdmin title='Quản lý Đa Nguồn API ngoài & VietQR'>
 			<SubHeader>
@@ -486,6 +593,13 @@ const AdminProviderPage = () => {
 						icon='QrCode2'
 						onClick={() => setActiveTab('vietqr')}>
 						3. Cấu hình Ngân hàng VietQR
+					</Button>
+					<Button
+						color={activeTab === 'integrations' ? 'warning' : 'light'}
+						isLight={activeTab !== 'integrations'}
+						icon='NotificationsActive'
+						onClick={() => setActiveTab('integrations')}>
+						4. Webhook Auto-Bank, Telegram & Affiliate
 					</Button>
 				</div>
 
@@ -1338,6 +1452,543 @@ const AdminProviderPage = () => {
 												</div>
 											</CardBody>
 										</Card>
+									</div>
+								</div>
+							</form>
+						)}
+
+						{/* TAB 4: AUTO-BANK WEBHOOK (SEPAY / CASSO), TELEGRAM BOT & AFFILIATE */}
+						{activeTab === 'integrations' && integrations && (
+							<form onSubmit={handleSaveIntegrations}>
+								<div className='row g-4'>
+									{/* Bank Webhook Card */}
+									<div className='col-lg-7'>
+										<Card stretch className='border-0 shadow-sm mb-0'>
+											<CardHeader borderSize={1}>
+												<CardLabel icon='Bolt' iconColor='success'>
+													<CardTitle>
+														Auto-Bank Webhook (SePay / Casso 24/7)
+													</CardTitle>
+													<CardSubTitle>
+														Tự động nhận thông báo biến động số dư và
+														cộng tiền vào ví khách trong 10 giây
+													</CardSubTitle>
+												</CardLabel>
+												<div className='form-check form-switch mb-0'>
+													<input
+														id='wh-enabled'
+														type='checkbox'
+														className='form-check-input'
+														checked={integrations.webhook_enabled}
+														onChange={(e) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			webhook_enabled:
+																				e.target.checked,
+																	  }
+																	: prev,
+															)
+														}
+													/>
+													<label
+														htmlFor='wh-enabled'
+														className='form-check-label small fw-bold'>
+														{integrations.webhook_enabled
+															? 'Đang bật'
+															: 'Đang tắt'}
+													</label>
+												</div>
+											</CardHeader>
+											<CardBody className='row g-3'>
+												<div className='col-sm-5'>
+													<label
+														htmlFor='wh-provider'
+														className='form-label small fw-bold'>
+														Cổng trung gian Webhook
+													</label>
+													<select
+														id='wh-provider'
+														className='form-select'
+														value={integrations.webhook_provider}
+														onChange={(e) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			webhook_provider:
+																				e.target.value,
+																	  }
+																	: prev,
+															)
+														}>
+														<option value='sepay'>
+															SePay (Khuyên dùng — Miễn phí)
+														</option>
+														<option value='casso'>Casso.vn</option>
+														<option value='generic'>
+															Custom / Generic JSON
+														</option>
+													</select>
+												</div>
+												<div className='col-sm-7'>
+													<label
+														htmlFor='wh-url'
+														className='form-label small fw-bold'>
+														Webhook Endpoint URL (Dán vào SePay / Casso)
+													</label>
+													<div className='d-flex gap-2'>
+														<Input
+															id='wh-url'
+															className='font-monospace small'
+															value={`${window.location.origin}/api/webhooks/bank`}
+															readOnly
+														/>
+														<Button
+															color='primary'
+															isLight
+															icon='ContentCopy'
+															onClick={async () => {
+																await copyTextToClipboard(
+																	`${window.location.origin}/api/webhooks/bank`,
+																);
+																showNotification(
+																	'Đã sao chép',
+																	'Webhook URL đã được copy.',
+																	'info',
+																);
+															}}>
+															Copy
+														</Button>
+													</div>
+												</div>
+												<div className='col-12'>
+													<label
+														htmlFor='wh-secret'
+														className='form-label small fw-bold'>
+														Webhook Secret / API Key (Header{' '}
+														<code>
+															Authorization: Apikey &lt;key&gt;
+														</code>{' '}
+														hoặc <code>secure-token</code>)
+													</label>
+													<div className='d-flex gap-2 flex-wrap'>
+														<Input
+															id='wh-secret'
+															className='flex-grow-1 font-monospace'
+															value={integrations.webhook_secret}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) =>
+																setIntegrations((prev) =>
+																	prev
+																		? {
+																				...prev,
+																				webhook_secret:
+																					e.target.value,
+																		  }
+																		: prev,
+																)
+															}
+														/>
+														<Button
+															color='info'
+															isLight
+															icon='ContentCopy'
+															onClick={async () => {
+																await copyTextToClipboard(
+																	integrations.webhook_secret,
+																);
+																showNotification(
+																	'Đã sao chép',
+																	'Webhook Secret đã được copy.',
+																	'info',
+																);
+															}}>
+															Copy
+														</Button>
+														<Button
+															color='warning'
+															isLight
+															icon='Refresh'
+															isDisable={savingIntegrations}
+															onClick={handleRegenerateSecret}>
+															Đổi khóa
+														</Button>
+													</div>
+												</div>
+
+												{/* Built-in Webhook Simulator */}
+												<div className='col-12'>
+													<div className='p-3 rounded-3 border bg-l10-success'>
+														<div className='fw-bold small text-success mb-2 d-flex align-items-center gap-1'>
+															<Icon icon='PlayArrow' size='sm' />
+															Trình mô phỏng giao dịch ngân hàng (Test
+															ngay không cần chuyển tiền thật)
+														</div>
+														<div className='row g-2 align-items-end'>
+															<div className='col-sm-4'>
+																<label
+																	htmlFor='sim-user'
+																	className='form-label small fw-semibold mb-1'>
+																	Username khách nhận
+																</label>
+																<Input
+																	id='sim-user'
+																	size='sm'
+																	value={simUsername}
+																	onChange={(
+																		e: React.ChangeEvent<HTMLInputElement>,
+																	) =>
+																		setSimUsername(
+																			e.target.value,
+																		)
+																	}
+																/>
+															</div>
+															<div className='col-sm-4'>
+																<label
+																	htmlFor='sim-amt'
+																	className='form-label small fw-semibold mb-1'>
+																	Số tiền (VNĐ)
+																</label>
+																<Input
+																	id='sim-amt'
+																	size='sm'
+																	type='number'
+																	step={10000}
+																	value={simAmount}
+																	onChange={(
+																		e: React.ChangeEvent<HTMLInputElement>,
+																	) =>
+																		setSimAmount(
+																			Number(e.target.value),
+																		)
+																	}
+																/>
+															</div>
+															<div className='col-sm-4'>
+																<Button
+																	size='sm'
+																	color='success'
+																	icon='Bolt'
+																	className='w-100 fw-bold'
+																	isDisable={simulatingWebhook}
+																	onClick={handleTestWebhook}>
+																	{simulatingWebhook && (
+																		<Spinner
+																			isSmall
+																			inButton
+																			isGrow
+																		/>
+																	)}
+																	Giả lập cộng tiền
+																</Button>
+															</div>
+														</div>
+														<div className='small text-muted mt-2'>
+															Hệ thống sẽ giả lập nội dung{' '}
+															<code>
+																{integrations.deposit_prefix}{' '}
+																{(
+																	simUsername || 'DEMO'
+																).toUpperCase()}
+															</code>
+															, tự động cộng ví, trả hoa hồng
+															Affiliate (nếu có người mời) và bắn cảnh
+															báo Telegram.
+														</div>
+													</div>
+												</div>
+											</CardBody>
+										</Card>
+									</div>
+
+									{/* Telegram Bot + Affiliate Column */}
+									<div className='col-lg-5 d-flex flex-column gap-4'>
+										<Card className='border-0 shadow-sm mb-0'>
+											<CardHeader borderSize={1}>
+												<CardLabel icon='Send' iconColor='info'>
+													<CardTitle>
+														Bot Telegram Cảnh báo 24/7
+													</CardTitle>
+													<CardSubTitle>
+														Nhận tin nhắn ngay khi có nạp tiền, đơn mới,
+														ticket hoặc lỗi nguồn
+													</CardSubTitle>
+												</CardLabel>
+											</CardHeader>
+											<CardBody className='row g-3'>
+												<div className='col-12'>
+													<label
+														htmlFor='tg-token'
+														className='form-label small fw-bold'>
+														Telegram Bot Token (từ @BotFather){' '}
+														{integrations.has_telegram_token && (
+															<span className='badge bg-l10-success text-success ms-1'>
+																Đã lưu:{' '}
+																{
+																	integrations.telegram_bot_token_masked
+																}
+															</span>
+														)}
+													</label>
+													<Input
+														id='tg-token'
+														type='password'
+														placeholder='Để trống nếu giữ nguyên Token cũ...'
+														value={telegramTokenInput}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setTelegramTokenInput(e.target.value)}
+													/>
+												</div>
+												<div className='col-12'>
+													<label
+														htmlFor='tg-chat'
+														className='form-label small fw-bold'>
+														Admin Chat ID / Group ID (VD: -100123456789)
+													</label>
+													<Input
+														id='tg-chat'
+														placeholder='Lấy từ @userinfobot hoặc @RawDataBot'
+														value={integrations.telegram_chat_id}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			telegram_chat_id:
+																				e.target.value,
+																	  }
+																	: prev,
+															)
+														}
+													/>
+												</div>
+												<div className='col-12'>
+													<div className='small fw-bold mb-2'>
+														Sự kiện gửi thông báo:
+													</div>
+													<div className='row g-2'>
+														<div className='col-6'>
+															<div className='form-check'>
+																<input
+																	id='tg-n-dep'
+																	type='checkbox'
+																	className='form-check-input'
+																	checked={
+																		integrations.telegram_notify_deposit
+																	}
+																	onChange={(e) =>
+																		setIntegrations((prev) =>
+																			prev
+																				? {
+																						...prev,
+																						telegram_notify_deposit:
+																							e.target
+																								.checked,
+																				  }
+																				: prev,
+																		)
+																	}
+																/>
+																<label
+																	htmlFor='tg-n-dep'
+																	className='form-check-label small'>
+																	Khách nạp tiền
+																</label>
+															</div>
+														</div>
+														<div className='col-6'>
+															<div className='form-check'>
+																<input
+																	id='tg-n-ord'
+																	type='checkbox'
+																	className='form-check-input'
+																	checked={
+																		integrations.telegram_notify_order
+																	}
+																	onChange={(e) =>
+																		setIntegrations((prev) =>
+																			prev
+																				? {
+																						...prev,
+																						telegram_notify_order:
+																							e.target
+																								.checked,
+																				  }
+																				: prev,
+																		)
+																	}
+																/>
+																<label
+																	htmlFor='tg-n-ord'
+																	className='form-check-label small'>
+																	Có đơn hàng mới
+																</label>
+															</div>
+														</div>
+														<div className='col-6'>
+															<div className='form-check'>
+																<input
+																	id='tg-n-tkt'
+																	type='checkbox'
+																	className='form-check-input'
+																	checked={
+																		integrations.telegram_notify_ticket
+																	}
+																	onChange={(e) =>
+																		setIntegrations((prev) =>
+																			prev
+																				? {
+																						...prev,
+																						telegram_notify_ticket:
+																							e.target
+																								.checked,
+																				  }
+																				: prev,
+																		)
+																	}
+																/>
+																<label
+																	htmlFor='tg-n-tkt'
+																	className='form-check-label small'>
+																	Phiếu hỗ trợ mới
+																</label>
+															</div>
+														</div>
+														<div className='col-6'>
+															<div className='form-check'>
+																<input
+																	id='tg-n-err'
+																	type='checkbox'
+																	className='form-check-input'
+																	checked={
+																		integrations.telegram_notify_error
+																	}
+																	onChange={(e) =>
+																		setIntegrations((prev) =>
+																			prev
+																				? {
+																						...prev,
+																						telegram_notify_error:
+																							e.target
+																								.checked,
+																				  }
+																				: prev,
+																		)
+																	}
+																/>
+																<label
+																	htmlFor='tg-n-err'
+																	className='form-check-label small'>
+																	Lỗi nguồn / Failover
+																</label>
+															</div>
+														</div>
+													</div>
+												</div>
+												<div className='col-12'>
+													<Button
+														color='info'
+														isLight
+														icon='Send'
+														className='w-100'
+														isDisable={testingTelegram}
+														onClick={handleTestTelegram}>
+														{testingTelegram && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														Gửi tin nhắn thử Telegram
+													</Button>
+												</div>
+											</CardBody>
+										</Card>
+
+										{/* Affiliate Settings Card */}
+										<Card className='border-0 shadow-sm mb-0'>
+											<CardHeader borderSize={1}>
+												<CardLabel icon='CardGiftcard' iconColor='primary'>
+													<CardTitle>
+														Hoa hồng giới thiệu (Affiliate)
+													</CardTitle>
+												</CardLabel>
+												<div className='form-check form-switch mb-0'>
+													<input
+														id='aff-enabled'
+														type='checkbox'
+														className='form-check-input'
+														checked={integrations.affiliate_enabled}
+														onChange={(e) =>
+															setIntegrations((prev) =>
+																prev
+																	? {
+																			...prev,
+																			affiliate_enabled:
+																				e.target.checked,
+																	  }
+																	: prev,
+															)
+														}
+													/>
+													<label
+														htmlFor='aff-enabled'
+														className='form-check-label small fw-bold'>
+														{integrations.affiliate_enabled
+															? 'Đang bật'
+															: 'Tắt'}
+													</label>
+												</div>
+											</CardHeader>
+											<CardBody>
+												<label
+													htmlFor='aff-pct'
+													className='form-label small fw-bold'>
+													% Hoa hồng tự cộng khi bạn bè nạp tiền (0 – 50%)
+												</label>
+												<Input
+													id='aff-pct'
+													type='number'
+													min={0}
+													max={50}
+													step={0.5}
+													value={integrations.affiliate_percent}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) =>
+														setIntegrations((prev) =>
+															prev
+																? {
+																		...prev,
+																		affiliate_percent: Number(
+																			e.target.value,
+																		),
+																  }
+																: prev,
+														)
+													}
+												/>
+											</CardBody>
+										</Card>
+									</div>
+
+									<div className='col-12'>
+										<Button
+											type='submit'
+											color='primary'
+											size='lg'
+											icon='CheckCircle'
+											className='fw-bold'
+											isDisable={savingIntegrations}>
+											{savingIntegrations && (
+												<Spinner isSmall inButton isGrow />
+											)}
+											Lưu toàn bộ cấu hình Webhook, Telegram & Affiliate
+										</Button>
 									</div>
 								</div>
 							</form>

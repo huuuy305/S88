@@ -2,6 +2,8 @@ const express = require('express');
 const { all, get, run, execTransaction, getAllSettings, hasActiveLiveProvider } = require('../db');
 const { requireAuth, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
 const { applyWalletDelta } = require('../services/walletService');
+const { creditReferralCommission } = require('../services/affiliateService');
+const telegramService = require('../services/telegramService');
 
 const router = express.Router();
 
@@ -72,6 +74,8 @@ router.get('/summary', requireAuth, (req, res) => {
 		bonus_percent: Number(settings.deposit_bonus_percent || 0),
 		min_amount: Number(settings.deposit_min_amount || 20000),
 		provider_mode: hasActiveLiveProvider() ? 'live' : 'demo',
+		webhook_enabled: settings.webhook_enabled === '1',
+		webhook_provider: settings.webhook_provider || 'sepay',
 	};
 
 	const tierMap = getTierConfigMap();
@@ -172,6 +176,12 @@ router.post('/deposits', requireAuth, (req, res) => {
 					refId: `DEP-${depRes.lastInsertRowid}`,
 					inTransaction: true,
 				});
+				creditReferralCommission({
+					depositorUserId: req.user.id,
+					depositId: depRes.lastInsertRowid,
+					depositAmount: amount,
+					inTransaction: true,
+				});
 			}
 
 			return depRes.lastInsertRowid;
@@ -179,6 +189,16 @@ router.post('/deposits', requireAuth, (req, res) => {
 
 		const deposit = get('SELECT * FROM deposits WHERE id = ?', [depositId]);
 		const updatedUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+
+		if (isDemoInstant) {
+			telegramService.notifyDeposit({
+				username: req.user.username,
+				amount,
+				bonus,
+				source: 'VietQR (Demo tức thì)',
+				transferCode,
+			});
+		}
 
 		return res.status(201).json({
 			deposit,

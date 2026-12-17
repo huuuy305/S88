@@ -41,6 +41,12 @@ export interface ISmmService {
 	max_qty: number;
 	refill: boolean;
 	cancel: boolean;
+	dripfeed?: boolean;
+	is_favorite?: boolean;
+	backup_provider_id?: number | null;
+	backup_provider_name?: string;
+	backup_remote_service_id?: string;
+	backup_provider_rate?: number;
 	average_time: string;
 	is_active?: boolean | number;
 }
@@ -126,6 +132,11 @@ export interface ISmmOrder {
 	refill_available: number;
 	refill_id: string;
 	refill_status: string;
+	voucher_code?: string;
+	discount_amount?: number;
+	drip_runs?: number;
+	drip_interval?: number;
+	failover_used?: number;
 	mode: 'demo' | 'live';
 	created_at: string;
 	updated_at: string;
@@ -150,13 +161,70 @@ export interface IDeposit {
 export interface ITransaction {
 	id: number;
 	user_id: number;
-	type: 'deposit' | 'order' | 'resource' | 'refund' | 'adjust';
+	type: 'deposit' | 'order' | 'resource' | 'refund' | 'adjust' | 'affiliate' | 'giftcode';
 	amount: number;
 	balance_before: number;
 	balance_after: number;
 	description: string;
 	ref_id: string;
 	created_at: string;
+}
+
+export interface IVoucher {
+	id: number;
+	code: string;
+	type: 'order_percent' | 'order_fixed' | 'wallet_gift';
+	value: number;
+	min_order: number;
+	max_discount: number;
+	max_uses: number;
+	used_count: number;
+	expires_at: string;
+	is_active: number | boolean;
+	note: string;
+	created_at: string;
+}
+
+export interface IIntegrationsConfig {
+	webhook_provider: 'sepay' | 'casso' | 'generic' | string;
+	webhook_secret: string;
+	webhook_enabled: boolean;
+	deposit_prefix: string;
+	telegram_bot_token_masked: string;
+	has_telegram_token: boolean;
+	telegram_chat_id: string;
+	telegram_notify_deposit: boolean;
+	telegram_notify_order: boolean;
+	telegram_notify_ticket: boolean;
+	telegram_notify_error: boolean;
+	affiliate_enabled: boolean;
+	affiliate_percent: number;
+}
+
+export interface IAffiliateSummary {
+	enabled: boolean;
+	commission_percent: number;
+	referral_code: string;
+	referred_count: number;
+	total_earned: number;
+	referred_users: {
+		id: number;
+		username: string;
+		full_name: string;
+		total_deposited: number;
+		created_at: string;
+	}[];
+	commissions: {
+		id: number;
+		referrer_id: number;
+		referred_user_id: number;
+		referred_username: string;
+		deposit_id: number;
+		deposit_amount: number;
+		commission_percent: number;
+		commission_amount: number;
+		created_at: string;
+	}[];
 }
 
 export interface ITicket {

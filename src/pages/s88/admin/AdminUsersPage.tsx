@@ -22,18 +22,23 @@ import showNotification from '../../../components/extras/showNotification';
 import {
 	apiRequest,
 	formatDateTime,
+	formatNumber,
 	formatVnd,
 	IAnnouncement,
 	IDeposit,
 	ISmmUser,
 	ITransaction,
+	IVoucher,
 } from '../../../services/api';
 
 const AdminUsersPage = () => {
-	const [activeTab, setActiveTab] = useState<'users' | 'deposits' | 'announcements'>('users');
+	const [activeTab, setActiveTab] = useState<'users' | 'deposits' | 'announcements' | 'vouchers'>(
+		'users',
+	);
 	const [users, setUsers] = useState<ISmmUser[]>([]);
 	const [deposits, setDeposits] = useState<IDeposit[]>([]);
 	const [announcements, setAnnouncements] = useState<IAnnouncement[]>([]);
+	const [vouchers, setVouchers] = useState<IVoucher[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 
 	// Balance adjust form
@@ -52,17 +57,32 @@ const AdminUsersPage = () => {
 	const [annContent, setAnnContent] = useState<string>('');
 	const [annLevel, setAnnLevel] = useState<string>('info');
 
+	// New voucher / giftcode form
+	const [vCode, setVCode] = useState<string>('');
+	const [vType, setVType] = useState<'order_percent' | 'order_fixed' | 'wallet_gift'>(
+		'order_percent',
+	);
+	const [vValue, setVValue] = useState<number>(10);
+	const [vMinOrder, setVMinOrder] = useState<number>(10000);
+	const [vMaxDiscount, setVMaxDiscount] = useState<number>(50000);
+	const [vMaxUses, setVMaxUses] = useState<number>(100);
+	const [vExpiresAt, setVExpiresAt] = useState<string>('');
+	const [vNote, setVNote] = useState<string>('');
+	const [savingVoucher, setSavingVoucher] = useState<boolean>(false);
+
 	const loadAll = useCallback(async () => {
 		setLoading(true);
 		try {
-			const [uRes, dRes, aRes] = await Promise.all([
+			const [uRes, dRes, aRes, vRes] = await Promise.all([
 				apiRequest<{ users: ISmmUser[] }>('/api/admin/users'),
 				apiRequest<{ deposits: IDeposit[] }>('/api/admin/deposits'),
 				apiRequest<{ announcements: IAnnouncement[] }>('/api/admin/announcements'),
+				apiRequest<{ vouchers: IVoucher[] }>('/api/admin/vouchers'),
 			]);
 			setUsers(uRes.users || []);
 			setDeposits(dRes.deposits || []);
 			setAnnouncements(aRes.announcements || []);
+			setVouchers(vRes.vouchers || []);
 			if (uRes.users?.length > 0) {
 				setAdjustUserId((prev) => prev || uRes.users[0].id);
 			}
@@ -186,6 +206,56 @@ const AdminUsersPage = () => {
 		}
 	};
 
+	const handleCreateVoucher = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setSavingVoucher(true);
+		try {
+			const res = await apiRequest<{ message: string }>('/api/admin/vouchers', {
+				method: 'POST',
+				body: {
+					code: vCode.trim().toUpperCase(),
+					type: vType,
+					value: vValue,
+					min_order: vType === 'wallet_gift' ? 0 : vMinOrder,
+					max_discount: vType === 'order_percent' ? vMaxDiscount : 0,
+					max_uses: vMaxUses,
+					expires_at: vExpiresAt.trim(),
+					note: vNote.trim(),
+				},
+			});
+			showNotification('Tạo mã khuyến mãi thành công', res.message, 'success');
+			setVCode('');
+			setVNote('');
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi tạo mã', err.message, 'danger');
+		} finally {
+			setSavingVoucher(false);
+		}
+	};
+
+	const handleToggleVoucher = async (v: IVoucher) => {
+		try {
+			await apiRequest(`/api/admin/vouchers/${v.id}`, {
+				method: 'PATCH',
+				body: { is_active: !v.is_active },
+			});
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi cập nhật mã', err.message, 'danger');
+		}
+	};
+
+	const handleDeleteVoucher = async (id: number) => {
+		try {
+			await apiRequest(`/api/admin/vouchers/${id}`, { method: 'DELETE' });
+			showNotification('Đã xóa mã khuyến mãi', 'Mã đã được gỡ khỏi hệ thống.', 'info');
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi xóa mã', err.message, 'danger');
+		}
+	};
+
 	const pendingCount = deposits.filter((d) => d.status === 'pending').length;
 
 	return (
@@ -225,6 +295,13 @@ const AdminUsersPage = () => {
 						icon='Campaign'
 						onClick={() => setActiveTab('announcements')}>
 						Thông báo hệ thống ({announcements.length})
+					</Button>
+					<Button
+						color={activeTab === 'vouchers' ? 'warning' : 'light'}
+						isLight={activeTab !== 'vouchers'}
+						icon='LocalOffer'
+						onClick={() => setActiveTab('vouchers')}>
+						Voucher & Giftcode ({vouchers.length})
 					</Button>
 				</div>
 
@@ -713,6 +790,346 @@ const AdminUsersPage = () => {
 													/>
 												</div>
 											))}
+										</CardBody>
+									</Card>
+								</div>
+							</div>
+						)}
+
+						{activeTab === 'vouchers' && (
+							<div className='row g-4'>
+								<div className='col-lg-4'>
+									<Card className='border-0 shadow-sm'>
+										<CardHeader borderSize={1}>
+											<CardLabel icon='LocalOffer' iconColor='warning'>
+												<CardTitle>Tạo Voucher / Giftcode mới</CardTitle>
+											</CardLabel>
+										</CardHeader>
+										<CardBody>
+											<form
+												onSubmit={handleCreateVoucher}
+												className='row g-3'>
+												<div className='col-12'>
+													<label
+														htmlFor='v-code'
+														className='form-label small fw-bold'>
+														Mã khuyến mãi (viết liền không dấu)
+													</label>
+													<Input
+														id='v-code'
+														placeholder='VD: S88SALE15 hoặc GIFT50K'
+														value={vCode}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setVCode(e.target.value.toUpperCase())}
+														required
+													/>
+												</div>
+												<div className='col-12'>
+													<label
+														htmlFor='v-type'
+														className='form-label small fw-bold'>
+														Loại ưu đãi
+													</label>
+													<select
+														id='v-type'
+														className='form-select'
+														value={vType}
+														onChange={(e) => {
+															const next = e.target.value as
+																| 'order_percent'
+																| 'order_fixed'
+																| 'wallet_gift';
+															setVType(next);
+															setVValue(
+																next === 'order_percent'
+																	? 10
+																	: 20000,
+															);
+														}}>
+														<option value='order_percent'>
+															Giảm % giá trị đơn hàng
+														</option>
+														<option value='order_fixed'>
+															Giảm thẳng tiền VNĐ trên đơn hàng
+														</option>
+														<option value='wallet_gift'>
+															Giftcode cộng thẳng tiền vào ví khách
+														</option>
+													</select>
+												</div>
+												<div className='col-6'>
+													<label
+														htmlFor='v-val'
+														className='form-label small fw-bold'>
+														{vType === 'order_percent'
+															? 'Phần trăm giảm (%)'
+															: 'Số tiền (VNĐ)'}
+													</label>
+													<Input
+														id='v-val'
+														type='number'
+														min={1}
+														value={vValue}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setVValue(Number(e.target.value))}
+														required
+													/>
+												</div>
+												<div className='col-6'>
+													<label
+														htmlFor='v-maxuses'
+														className='form-label small fw-bold'>
+														Tổng lượt dùng tối đa
+													</label>
+													<Input
+														id='v-maxuses'
+														type='number'
+														min={1}
+														value={vMaxUses}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setVMaxUses(Number(e.target.value))}
+														required
+													/>
+												</div>
+												{vType !== 'wallet_gift' && (
+													<div className='col-6'>
+														<label
+															htmlFor='v-min'
+															className='form-label small fw-bold'>
+															Đơn tối thiểu (đ)
+														</label>
+														<Input
+															id='v-min'
+															type='number'
+															min={0}
+															step={5000}
+															value={vMinOrder}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) =>
+																setVMinOrder(Number(e.target.value))
+															}
+														/>
+													</div>
+												)}
+												{vType === 'order_percent' && (
+													<div className='col-6'>
+														<label
+															htmlFor='v-maxdisc'
+															className='form-label small fw-bold'>
+															Giảm tối đa (đ)
+														</label>
+														<Input
+															id='v-maxdisc'
+															type='number'
+															min={0}
+															step={10000}
+															value={vMaxDiscount}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) =>
+																setVMaxDiscount(
+																	Number(e.target.value),
+																)
+															}
+														/>
+													</div>
+												)}
+												<div className='col-12'>
+													<label
+														htmlFor='v-exp'
+														className='form-label small fw-bold'>
+														Hạn sử dụng (tùy chọn)
+													</label>
+													<Input
+														id='v-exp'
+														type='date'
+														value={vExpiresAt}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setVExpiresAt(e.target.value)}
+													/>
+												</div>
+												<div className='col-12'>
+													<label
+														htmlFor='v-note'
+														className='form-label small fw-bold'>
+														Mô tả ngắn
+													</label>
+													<Input
+														id='v-note'
+														placeholder='VD: Chào mừng khách mới tháng 12'
+														value={vNote}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setVNote(e.target.value)}
+													/>
+												</div>
+												<div className='col-12'>
+													<Button
+														type='submit'
+														color='warning'
+														icon='Add'
+														className='w-100 fw-bold'
+														isDisable={savingVoucher}>
+														{savingVoucher && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														Tạo mã khuyến mãi
+													</Button>
+												</div>
+											</form>
+										</CardBody>
+									</Card>
+								</div>
+
+								<div className='col-lg-8'>
+									<Card className='border-0 shadow-sm'>
+										<CardHeader borderSize={1}>
+											<CardLabel icon='CardGiftcard' iconColor='primary'>
+												<CardTitle>
+													Danh sách Voucher & Giftcode ({vouchers.length})
+												</CardTitle>
+											</CardLabel>
+										</CardHeader>
+										<CardBody>
+											<div className='table-responsive'>
+												<table className='table table-modern table-hover align-middle mb-0'>
+													<thead>
+														<tr>
+															<th>Mã</th>
+															<th>Loại & Giá trị</th>
+															<th>Điều kiện</th>
+															<th>Đã dùng</th>
+															<th>Trạng thái</th>
+															<th className='text-end'>Thao tác</th>
+														</tr>
+													</thead>
+													<tbody>
+														{vouchers.length === 0 ? (
+															<tr>
+																<td
+																	colSpan={6}
+																	className='text-center py-4 text-muted small'>
+																	Chưa có mã khuyến mãi nào.
+																</td>
+															</tr>
+														) : (
+															vouchers.map((v) => (
+																<tr key={v.id}>
+																	<td>
+																		<code className='fw-bold fs-6 text-primary'>
+																			{v.code}
+																		</code>
+																		{v.note && (
+																			<div className='small text-muted'>
+																				{v.note}
+																			</div>
+																		)}
+																	</td>
+																	<td>
+																		{v.type ===
+																			'wallet_gift' && (
+																			<span className='badge bg-l10-success text-success me-1'>
+																				Giftcode Ví
+																			</span>
+																		)}
+																		{v.type ===
+																			'order_percent' && (
+																			<span className='badge bg-l10-primary text-primary me-1'>
+																				Giảm % Đơn
+																			</span>
+																		)}
+																		{v.type ===
+																			'order_fixed' && (
+																			<span className='badge bg-l10-info text-info me-1'>
+																				Giảm tiền Đơn
+																			</span>
+																		)}
+																		<div className='fw-bold mt-1'>
+																			{v.type ===
+																			'order_percent'
+																				? `-${v.value}%`
+																				: v.type ===
+																				  'wallet_gift'
+																				? `+${formatVnd(
+																						v.value,
+																				  )}`
+																				: `-${formatVnd(
+																						v.value,
+																				  )}`}
+																		</div>
+																	</td>
+																	<td className='small text-muted'>
+																		{v.min_order > 0 && (
+																			<div>
+																				Đơn ≥{' '}
+																				{formatVnd(
+																					v.min_order,
+																				)}
+																			</div>
+																		)}
+																		{v.max_discount > 0 && (
+																			<div>
+																				Tối đa{' '}
+																				{formatVnd(
+																					v.max_discount,
+																				)}
+																			</div>
+																		)}
+																		{v.expires_at ? (
+																			<div>
+																				HSD: {v.expires_at}
+																			</div>
+																		) : (
+																			<div>Không hết hạn</div>
+																		)}
+																	</td>
+																	<td className='fw-semibold small'>
+																		{formatNumber(v.used_count)}{' '}
+																		/ {formatNumber(v.max_uses)}
+																	</td>
+																	<td>
+																		<Button
+																			size='sm'
+																			color={
+																				v.is_active
+																					? 'success'
+																					: 'danger'
+																			}
+																			isLight
+																			onClick={() =>
+																				handleToggleVoucher(
+																					v,
+																				)
+																			}>
+																			{v.is_active
+																				? 'Đang bật'
+																				: 'Đã tắt'}
+																		</Button>
+																	</td>
+																	<td className='text-end'>
+																		<Button
+																			size='sm'
+																			color='danger'
+																			isLight
+																			icon='Delete'
+																			onClick={() =>
+																				handleDeleteVoucher(
+																					v.id,
+																				)
+																			}
+																		/>
+																	</td>
+																</tr>
+															))
+														)}
+													</tbody>
+												</table>
+											</div>
 										</CardBody>
 									</Card>
 								</div>

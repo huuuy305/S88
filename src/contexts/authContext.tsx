@@ -26,6 +26,7 @@ export interface IAuthContextProps {
 		full_name: string;
 		password: string;
 		phone?: string;
+		ref?: string;
 	}) => Promise<ISmmUser>;
 	logout: () => void;
 	refreshUser: () => Promise<ISmmUser | null>;
@@ -103,6 +104,7 @@ export const AuthContextProvider: FC<IAuthContextProviderProps> = ({ children })
 			full_name: string;
 			password: string;
 			phone?: string;
+			ref?: string;
 		}): Promise<ISmmUser> => {
 			const res = await apiRequest<{ token: string; user: ISmmUser }>('/api/auth/register', {
 				method: 'POST',

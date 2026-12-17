@@ -75,7 +75,7 @@ async function getBalance(apiUrl, apiKey) {
 	});
 }
 
-async function createOrder(apiUrl, apiKey, { service, link, quantity, comments }) {
+async function createOrder(apiUrl, apiKey, { service, link, quantity, comments, runs, interval }) {
 	const payload = {
 		key: apiKey,
 		action: 'add',
@@ -85,6 +85,10 @@ async function createOrder(apiUrl, apiKey, { service, link, quantity, comments }
 	};
 	if (comments && String(comments).trim()) {
 		payload.comments = String(comments).trim();
+	}
+	if (Number(runs) > 1 && Number(interval) > 0) {
+		payload.runs = Math.round(Number(runs));
+		payload.interval = Math.round(Number(interval));
 	}
 	return callBaostarApi(apiUrl, payload);
 }

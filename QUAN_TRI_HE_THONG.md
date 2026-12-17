@@ -14,6 +14,8 @@ Thay vì viết lẫn logic tính tiền, hoàn tiền, gọi API ngoài vào t�
 | **2. Sổ cái Ví nguyên tử** | `server/services/walletService.js` | **1 hàm duy nhất** `applyWalletDelta()` xử lý toàn bộ cộng/trừ tiền (đặt đơn SMM, mua Kho tài nguyên, nạp VietQR, hoàn tiền tự động, hoàn 1 phần, Admin điều chỉnh) trong SQLite transaction → **không bao giờ lệch số dư hay mất lịch sử biến động**. |
 | **3. Bộ định tuyến & So sánh giá Đa nguồn** | `server/services/providerRouter.js` | Quét song song tất cả nguồn API bằng `Promise.allSettled`, chuẩn hóa toàn bộ bảng giá về `VNĐ/1.000`, xếp hạng `O(N log N)` tìm gói **Rẻ nhất theo từng nền tảng**, và hỗ trợ chuyển nguồn 1 chạm mà không đổi mã dịch vụ khách đang dùng. |
 | **4. Worker Tự động hóa ngầm** | `server/services/automationWorker.js` | Bộ lập lịch không cần thư viện ngoài (single-flight lock chống chạy chồng), định kỳ đồng bộ tiến độ các đơn Live theo lô 100 đơn/nguồn và tự động hoàn tiền nếu nguồn ngoài báo `Canceled` hoặc `Partial`. |
+| **5. Cảnh báo Telegram & Webhook Ngân hàng** | `server/services/telegramService.js` + `server/routes/webhooks.js` | Nhận Webhook nạp tự động 24/7 từ **SePay / Casso** (chống cộng trùng theo mã giao dịch ngân hàng) và bắn cảnh báo Telegram tức thì khi có nạp tiền, đơn mới, ticket hoặc lỗi nguồn/Failover. |
+| **6. Khuyến mãi, Giftcode & Affiliate** | `server/services/voucherService.js` + `server/services/affiliateService.js` | Hỗ trợ Voucher giảm `%` / giảm thẳng tiền đơn hàng, Giftcode cộng ví 1 lần/tài khoản, và tự động trích `%` hoa hồng trọn đời cho người giới thiệu (`?ref=username`) mỗi khi bạn bè nạp tiền. |
 
 ---
 
@@ -28,15 +30,20 @@ Thay vì viết lẫn logic tính tiền, hoàn tiền, gọi API ngoài vào t�
    - Khi nguồn ngoài đổi trạng thái đơn sang `Completed`, `Partial` hoặc `Canceled`, hệ thống tự cập nhật và tự hoàn tiền vào ví khách.
 3. **Chỉnh giá bán hàng loạt khi biến động giá vốn (`/admin/services`):**
    - Lọc theo Nguồn API hoặc Nền tảng → nhập `% Lãi` → bấm **Áp +% theo lọc** (giá bán tự làm tròn đẹp).
-4. **Cập nhật nội dung web & khuyến mãi (`/admin/cms`):**
-   - Đổi tiêu đề Landing Page, Footer, link Zalo/Telegram/Hotline, lưu ý đặt đơn/nạp tiền và bảng Cấp bậc chiết khấu — hiệu lực ngay không cần build lại code.
+4. **Cập nhật nội dung web & khuyến mãi (`/admin/cms` & `/admin/users`):**
+   - Đổi tiêu đề Landing Page, Footer, link Zalo/Telegram/Hotline, lưu ý đặt đơn/nạp tiền và **Cấp bậc thành viên + % chiết khấu**.
+   - Tạo **Voucher giảm giá đơn hàng** (mẫu có sẵn: `S88WELCOME`) và **Giftcode cộng tiền ví** (mẫu có sẵn: `S88GIFT20K`) tại Tab 4 của `/admin/users`.
+5. **Bật nạp tiền tự động 24/7 (SePay / Casso), Bot Telegram & Nguồn dự phòng (Auto-Failover):**
+   - Vào **Tab 4 tại `/admin/provider`** → Copy `Webhook URL` (`/api/webhooks/bank`) & `Webhook Secret` dán vào SePay/Casso, cấu hình **Bot Token + Chat ID Telegram** và `% Hoa hồng Affiliate`, sau đó bấm **Giả lập cộng tiền** để kiểm tra toàn luồng ngay không cần chuyển khoản thật.
+   - Tại `/admin/services` → bấm **Sửa** dịch vụ để gắn **Nguồn dự phòng (Auto-Failover)** và bật **Chạy nhỏ giọt (Drip-Feed)** cho các gói chủ lực.
 
 ---
 
-## 3. Hệ thống Font chữ chuẩn tiếng Việt (Không lỗi chữ to chữ bé)
+## 3. Hệ thống Font chữ chuẩn tiếng Việt & Hướng dẫn tương tác (Spotlight Tour)
 
-- Toàn bộ giao diện, nút bấm, biểu mẫu, bảng số liệu, Logo SVG và Biểu đồ ApexCharts dùng đồng nhất bộ font **`Be Vietnam Pro`** (hỗ trợ 100% dấu tiếng Việt sắc nét) kết hợp **`JetBrains Mono`** cho mã đơn/tài nguyên và `font-variant-numeric: tabular-nums` để cột giá tiền thẳng hàng tuyệt đối.
-- Cấu hình nằm tập trung tại 2 file: `public/index.html` và `src/styles/settings/_index.scss`.
+- Toàn bộ giao diện dùng bộ font **`Plus Jakarta Sans`** (tiêu đề), **`Inter`** (14px nội dung sắc nét) kết hợp **`JetBrains Mono`** (mã đơn/tài nguyên) và `font-variant-numeric: tabular-nums` để cột giá tiền thẳng hàng tuyệt đối.
+- Tích hợp **Hướng dẫn thao tác 7 bước bằng tiếng Việt (`@reactour/tour`)** ngay trên thanh Header để khách mới dễ làm quen trong 30 giây.
+- Cấu hình tập trung tại `public/index.html`, `src/styles/settings/_index.scss` và `src/steps.tsx`.
 
 ---
 

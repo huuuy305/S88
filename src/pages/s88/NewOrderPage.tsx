@@ -51,13 +51,35 @@ const NewOrderPage = () => {
 	const [comments, setComments] = useState<string>('');
 	const [note, setNote] = useState<string>('');
 
+	// Drip-Feed state
+	const [useDrip, setUseDrip] = useState<boolean>(false);
+	const [dripRuns, setDripRuns] = useState<number>(2);
+	const [dripInterval, setDripInterval] = useState<number>(30);
+
+	// Voucher / Discount state
+	const [voucherCode, setVoucherCode] = useState<string>('');
+	const [checkingVoucher, setCheckingVoucher] = useState<boolean>(false);
+	const [appliedVoucher, setAppliedVoucher] = useState<{
+		code: string;
+		discount_amount: number;
+		final_charge: number;
+		note?: string;
+	} | null>(null);
+
+	// Favorite toggle state
+	const [togglingFavId, setTogglingFavId] = useState<number | null>(null);
+
 	useEffect(() => {
 		let mounted = true;
+		const reorderId = Number(searchParams.get('reorder') || 0);
 		Promise.all([
 			apiRequest<{ services: ISmmService[] }>('/api/services'),
 			apiRequest<{ site: { order_notice?: string } }>('/api/public/overview'),
+			reorderId > 0
+				? apiRequest<{ orders: ISmmOrder[] }>('/api/orders')
+				: Promise.resolve({ orders: [] as ISmmOrder[] }),
 		])
-			.then(([res, ov]) => {
+			.then(([res, ov, ordRes]) => {
 				if (!mounted) return;
 				const list = res.services || [];
 				setServices(list);
@@ -68,6 +90,44 @@ const NewOrderPage = () => {
 							.map((l) => l.trim())
 							.filter(Boolean),
 					);
+				}
+
+				const reorderMatch =
+					reorderId > 0 ? (ordRes.orders || []).find((o) => o.id === reorderId) : null;
+
+				if (reorderMatch) {
+					const svc = list.find((s) => s.id === reorderMatch.service_id) || list[0];
+					if (svc) {
+						setPlatform(svc.platform);
+						setSelectedCategory(svc.category);
+						setSelectedServiceId(svc.id);
+						const runs = Number(reorderMatch.drip_runs || 1);
+						if (runs > 1 && svc.dripfeed) {
+							setUseDrip(true);
+							setDripRuns(runs);
+							setDripInterval(Number(reorderMatch.drip_interval || 30));
+							setQuantity(
+								Math.max(
+									svc.min_qty,
+									Math.min(Math.round(reorderMatch.quantity / runs), svc.max_qty),
+								),
+							);
+						} else {
+							setUseDrip(false);
+							setQuantity(
+								Math.max(svc.min_qty, Math.min(reorderMatch.quantity, svc.max_qty)),
+							);
+						}
+					}
+					setLink(reorderMatch.link || '');
+					setComments(reorderMatch.comments || '');
+					setNote(reorderMatch.note || '');
+					showNotification(
+						'Đã điền sẵn đơn đặt lại',
+						`Tự động điền dịch vụ, link và số lượng từ đơn #${reorderMatch.id}.`,
+						'info',
+					);
+					return;
 				}
 
 				const preselectId = Number(searchParams.get('service') || 0);
@@ -90,15 +150,21 @@ const NewOrderPage = () => {
 		};
 	}, [searchParams]);
 
+	const favoriteCount = useMemo(
+		() => services.filter((s) => Boolean(s.is_favorite)).length,
+		[services],
+	);
+
 	const platformCounts = useMemo(() => {
-		const map: Record<string, number> = { all: services.length };
+		const map: Record<string, number> = { all: services.length, favorites: favoriteCount };
 		services.forEach((s) => {
 			map[s.platform] = (map[s.platform] || 0) + 1;
 		});
 		return map;
-	}, [services]);
+	}, [services, favoriteCount]);
 
 	const platformServices = useMemo(() => {
+		if (platform === 'favorites') return services.filter((s) => Boolean(s.is_favorite));
 		if (platform === 'all') return services;
 		return services.filter((s) => s.platform === platform);
 	}, [services, platform]);
@@ -133,7 +199,11 @@ const NewOrderPage = () => {
 		setServiceSearch('');
 		setPlatform(newPlatform);
 		const list =
-			newPlatform === 'all' ? services : services.filter((s) => s.platform === newPlatform);
+			newPlatform === 'favorites'
+				? services.filter((s) => Boolean(s.is_favorite))
+				: newPlatform === 'all'
+				? services
+				: services.filter((s) => s.platform === newPlatform);
 		if (list.length > 0) {
 			setSelectedCategory(list[0].category);
 			setSelectedServiceId(list[0].id);
@@ -141,6 +211,31 @@ const NewOrderPage = () => {
 		} else {
 			setSelectedCategory('');
 			setSelectedServiceId(0);
+		}
+	};
+
+	const handleToggleFavorite = async (e: React.MouseEvent, serviceId: number) => {
+		e.stopPropagation();
+		setTogglingFavId(serviceId);
+		try {
+			const res = await apiRequest<{ service_id: number; is_favorite: boolean }>(
+				`/api/marketing/favorites/${serviceId}/toggle`,
+				{ method: 'POST' },
+			);
+			setServices((prev) =>
+				prev.map((s) => (s.id === serviceId ? { ...s, is_favorite: res.is_favorite } : s)),
+			);
+			showNotification(
+				res.is_favorite ? 'Đã ghim server yêu thích' : 'Đã bỏ ghim server',
+				res.is_favorite
+					? 'Bạn có thể truy cập nhanh trong tab ★ Yêu thích.'
+					: 'Server đã được gỡ khỏi danh sách yêu thích.',
+				'info',
+			);
+		} catch (err: any) {
+			showNotification('Lỗi cập nhật yêu thích', err.message, 'danger');
+		} finally {
+			setTogglingFavId(null);
 		}
 	};
 
@@ -164,11 +259,64 @@ const NewOrderPage = () => {
 	);
 
 	const effectiveQty = isCustomComment && commentLineCount > 0 ? commentLineCount : quantity;
+	const canDripFeed = Boolean(activeService?.dripfeed) && !isCustomComment;
+	const effectiveDripRuns =
+		canDripFeed && useDrip ? Math.max(2, Math.min(100, Math.round(dripRuns || 2))) : 1;
+	const effectiveDripInterval =
+		canDripFeed && useDrip ? Math.max(5, Math.min(10080, Math.round(dripInterval || 30))) : 0;
+	const totalQty = effectiveQty * effectiveDripRuns;
 
-	const totalCharge = activeService
-		? Math.max(1, Math.round((activeService.effective_rate * Math.max(0, effectiveQty)) / 1000))
+	const subtotalCharge = activeService
+		? Math.max(1, Math.round((activeService.effective_rate * Math.max(0, totalQty)) / 1000))
 		: 0;
+
+	useEffect(() => {
+		setAppliedVoucher(null);
+	}, [activeService?.id, totalQty]);
+
+	const discountAmount = appliedVoucher
+		? Math.min(subtotalCharge, appliedVoucher.discount_amount)
+		: 0;
+	const totalCharge = Math.max(0, subtotalCharge - discountAmount);
 	const remainingBalance = (currentUser?.balance || 0) - totalCharge;
+
+	const handleApplyVoucher = async () => {
+		const code = voucherCode.trim().toUpperCase();
+		if (!code) {
+			showNotification(
+				'Thiếu mã giảm giá',
+				'Vui lòng nhập mã Voucher trước khi áp dụng.',
+				'warning',
+			);
+			return;
+		}
+		if (subtotalCharge <= 0) return;
+		setCheckingVoucher(true);
+		try {
+			const res = await apiRequest<{
+				code: string;
+				discount_amount: number;
+				final_charge: number;
+				note?: string;
+				message: string;
+			}>('/api/marketing/vouchers/preview', {
+				method: 'POST',
+				body: { code, subtotal: subtotalCharge },
+			});
+			setAppliedVoucher({
+				code: res.code,
+				discount_amount: res.discount_amount,
+				final_charge: res.final_charge,
+				note: res.note,
+			});
+			showNotification('Áp dụng mã thành công', res.message, 'success');
+		} catch (err: any) {
+			setAppliedVoucher(null);
+			showNotification('Mã giảm giá không hợp lệ', err.message, 'danger');
+		} finally {
+			setCheckingVoucher(false);
+		}
+	};
 
 	const handleSubmitOrder = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -212,6 +360,9 @@ const NewOrderPage = () => {
 						quantity: effectiveQty,
 						comments: isCustomComment ? comments : '',
 						note: note.trim(),
+						voucher_code: appliedVoucher ? appliedVoucher.code : undefined,
+						drip_runs: effectiveDripRuns > 1 ? effectiveDripRuns : undefined,
+						drip_interval: effectiveDripRuns > 1 ? effectiveDripInterval : undefined,
 					},
 				},
 			);
@@ -220,6 +371,9 @@ const NewOrderPage = () => {
 			setLink('');
 			setComments('');
 			setNote('');
+			setAppliedVoucher(null);
+			setVoucherCode('');
+			setUseDrip(false);
 		} catch (err: any) {
 			showNotification('Đặt đơn thất bại', err.message, 'danger');
 		} finally {
@@ -270,6 +424,21 @@ const NewOrderPage = () => {
 						<Card className='border-0 shadow-sm mb-4'>
 							<CardBody className='py-3'>
 								<div className='s88-scroll-x'>
+									<Button
+										color={platform === 'favorites' ? 'warning' : 'light'}
+										isLight={platform !== 'favorites'}
+										icon='Star'
+										onClick={() => handleSelectPlatform('favorites')}>
+										Yêu thích{' '}
+										<span
+											className={classNames('badge ms-1 rounded-pill', {
+												'bg-white text-warning': platform === 'favorites',
+												'bg-l10-warning text-warning':
+													platform !== 'favorites',
+											})}>
+											{favoriteCount}
+										</span>
+									</Button>
 									{PLATFORM_LIST.map((p) => {
 										const count = platformCounts[p.key] || 0;
 										if (p.key !== 'all' && count === 0) return null;
@@ -376,16 +545,37 @@ const NewOrderPage = () => {
 												<div className='d-flex flex-column gap-2'>
 													{categoryServices.length === 0 ? (
 														<div className='p-4 rounded-3 border text-center text-muted small'>
-															Không tìm thấy gói dịch vụ nào khớp từ
-															khóa “<strong>{serviceSearch}</strong>”.
+															{platform === 'favorites' &&
+															!serviceSearch.trim() ? (
+																<>
+																	Bạn chưa ghim server yêu thích
+																	nào. Bấm biểu tượng ngôi sao ★ ở
+																	bất kỳ gói dịch vụ nào để lưu
+																	nhanh!
+																</>
+															) : (
+																<>
+																	Không tìm thấy gói dịch vụ nào
+																	khớp từ khóa “
+																	<strong>{serviceSearch}</strong>
+																	”.
+																</>
+															)}
 															<div className='mt-2'>
 																<Button
 																	size='sm'
 																	color='primary'
 																	isLight
-																	onClick={() =>
-																		setServiceSearch('')
-																	}>
+																	onClick={() => {
+																		setServiceSearch('');
+																		if (
+																			platform === 'favorites'
+																		) {
+																			handleSelectPlatform(
+																				'all',
+																			);
+																		}
+																	}}>
 																	Hiện lại danh sách dịch vụ
 																</Button>
 															</div>
@@ -469,11 +659,42 @@ const NewOrderPage = () => {
 																			</div>
 																		</div>
 																		<div className='text-end'>
-																			<div className='fw-bold text-primary fs-6'>
-																				{formatVnd(
-																					svc.effective_rate,
-																				)}{' '}
-																				/ 1.000
+																			<div className='d-flex align-items-center justify-content-end gap-1'>
+																				<div className='fw-bold text-primary fs-6'>
+																					{formatVnd(
+																						svc.effective_rate,
+																					)}{' '}
+																					/ 1.000
+																				</div>
+																				<Button
+																					size='sm'
+																					color={
+																						svc.is_favorite
+																							? 'warning'
+																							: 'light'
+																					}
+																					isLight={
+																						!svc.is_favorite
+																					}
+																					icon={
+																						svc.is_favorite
+																							? 'Star'
+																							: 'StarBorder'
+																					}
+																					isDisable={
+																						togglingFavId ===
+																						svc.id
+																					}
+																					aria-label='Ghim server yêu thích'
+																					onClick={(
+																						e: React.MouseEvent,
+																					) =>
+																						handleToggleFavorite(
+																							e,
+																							svc.id,
+																						)
+																					}
+																				/>
 																			</div>
 																			<div className='small text-muted'>
 																				≈{' '}
@@ -482,7 +703,7 @@ const NewOrderPage = () => {
 																				)}{' '}
 																				/ lượt
 																			</div>
-																			<div className='mt-1'>
+																			<div className='mt-1 d-flex justify-content-end gap-1 flex-wrap'>
 																				{svc.refill ? (
 																					<span className='badge bg-l10-success text-success'>
 																						Có bảo hành
@@ -490,6 +711,11 @@ const NewOrderPage = () => {
 																				) : (
 																					<span className='badge bg-l10-light text-muted'>
 																						Không BH
+																					</span>
+																				)}
+																				{svc.dripfeed && (
+																					<span className='badge bg-l10-info text-info'>
+																						Drip-Feed
 																					</span>
 																				)}
 																			</div>
@@ -592,6 +818,161 @@ const NewOrderPage = () => {
 												)}
 											</div>
 
+											{/* Drip-Feed Natural Delivery Option */}
+											{canDripFeed && (
+												<div
+													className={classNames(
+														'p-3 rounded-3 border mb-3',
+														{
+															'bg-l10-info border-info':
+																useDrip && !darkModeStatus,
+															'bg-lo10-info border-info':
+																useDrip && darkModeStatus,
+														},
+													)}>
+													<div className='form-check form-switch mb-0'>
+														<input
+															id='order-dripfeed'
+															type='checkbox'
+															className='form-check-input'
+															checked={useDrip}
+															onChange={(e) =>
+																setUseDrip(e.target.checked)
+															}
+														/>
+														<label
+															htmlFor='order-dripfeed'
+															className='form-check-label fw-bold'>
+															Chạy nhỏ giọt tự nhiên (Drip-Feed)
+														</label>
+													</div>
+													<div className='small text-muted mt-1'>
+														Chia nhỏ đơn thành nhiều đợt giãn cách nhau
+														để tương tác lên đều tự nhiên & hạn chế tụt.
+													</div>
+													{useDrip && (
+														<div className='row g-2 mt-2'>
+															<div className='col-sm-6'>
+																<label
+																	htmlFor='order-drip-runs'
+																	className='form-label small fw-semibold mb-1'>
+																	Số đợt chạy (2 – 100 lần)
+																</label>
+																<Input
+																	id='order-drip-runs'
+																	type='number'
+																	min={2}
+																	max={100}
+																	value={dripRuns}
+																	onChange={(
+																		e: React.ChangeEvent<HTMLInputElement>,
+																	) =>
+																		setDripRuns(
+																			Number(e.target.value),
+																		)
+																	}
+																/>
+															</div>
+															<div className='col-sm-6'>
+																<label
+																	htmlFor='order-drip-interval'
+																	className='form-label small fw-semibold mb-1'>
+																	Giãn cách mỗi đợt (Phút)
+																</label>
+																<Input
+																	id='order-drip-interval'
+																	type='number'
+																	min={5}
+																	max={10080}
+																	value={dripInterval}
+																	onChange={(
+																		e: React.ChangeEvent<HTMLInputElement>,
+																	) =>
+																		setDripInterval(
+																			Number(e.target.value),
+																		)
+																	}
+																/>
+															</div>
+															<div className='col-12 small text-info fw-semibold'>
+																Tổng thực chạy:{' '}
+																{formatNumber(effectiveQty)} ×{' '}
+																{effectiveDripRuns} đợt ={' '}
+																<strong>
+																	{formatNumber(totalQty)} lượt
+																</strong>{' '}
+																(cách nhau {effectiveDripInterval}{' '}
+																phút/đợt).
+															</div>
+														</div>
+													)}
+												</div>
+											)}
+
+											{/* Voucher / Discount Code */}
+											<div className='mb-3'>
+												<label
+													htmlFor='order-voucher'
+													className='form-label fw-semibold'>
+													Mã giảm giá / Voucher (Thử ngay:{' '}
+													<code>S88WELCOME</code>)
+												</label>
+												<div className='d-flex gap-2'>
+													<Input
+														id='order-voucher'
+														placeholder='Nhập mã Voucher giảm giá đơn hàng...'
+														value={voucherCode}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															setVoucherCode(
+																e.target.value.toUpperCase(),
+															)
+														}
+													/>
+													<Button
+														color='info'
+														isLight
+														icon='LocalOffer'
+														isDisable={checkingVoucher}
+														onClick={handleApplyVoucher}>
+														{checkingVoucher && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														Áp dụng
+													</Button>
+												</div>
+												{appliedVoucher && (
+													<div className='mt-2 d-flex align-items-center justify-content-between p-2 px-3 rounded-3 bg-l10-success text-success small'>
+														<span>
+															<Icon
+																icon='CheckCircle'
+																size='sm'
+																className='me-1'
+															/>
+															Đã áp dụng{' '}
+															<strong>{appliedVoucher.code}</strong>:
+															giảm{' '}
+															<strong>
+																-{formatVnd(discountAmount)}
+															</strong>
+															{appliedVoucher.note
+																? ` (${appliedVoucher.note})`
+																: ''}
+														</span>
+														<Button
+															size='sm'
+															color='light'
+															onClick={() => {
+																setAppliedVoucher(null);
+																setVoucherCode('');
+															}}>
+															Bỏ
+														</Button>
+													</div>
+												)}
+											</div>
+
 											{/* Optional Note */}
 											<div className='mb-4'>
 												<label
@@ -627,11 +1008,40 @@ const NewOrderPage = () => {
 													</span>
 												</div>
 												<div className='d-flex justify-content-between mb-2 small'>
-													<span className='text-muted'>Số lượng:</span>
+													<span className='text-muted'>
+														Tổng số lượng:
+													</span>
 													<span className='fw-semibold'>
-														{formatNumber(effectiveQty)}
+														{effectiveDripRuns > 1
+															? `${formatNumber(
+																	effectiveQty,
+															  )} × ${effectiveDripRuns} đợt = ${formatNumber(
+																	totalQty,
+															  )}`
+															: formatNumber(totalQty)}
 													</span>
 												</div>
+												{discountAmount > 0 && (
+													<>
+														<div className='d-flex justify-content-between mb-1 small'>
+															<span className='text-muted'>
+																Tạm tính:
+															</span>
+															<span className='text-decoration-line-through text-muted'>
+																{formatVnd(subtotalCharge)}
+															</span>
+														</div>
+														<div className='d-flex justify-content-between mb-2 small text-success fw-semibold'>
+															<span>
+																Giảm giá Voucher (
+																{appliedVoucher?.code}):
+															</span>
+															<span>
+																-{formatVnd(discountAmount)}
+															</span>
+														</div>
+													</>
+												)}
 												<hr className='my-2' />
 												<div className='d-flex justify-content-between align-items-center mb-1'>
 													<span className='fw-bold fs-5'>
@@ -753,6 +1163,11 @@ const NewOrderPage = () => {
 														? '✓ Hỗ trợ yêu cầu hủy'
 														: '✕ Không hỗ trợ hủy'}
 												</span>
+												{activeService.dripfeed && (
+													<span className='badge px-3 py-2 bg-l10-primary text-primary'>
+														✓ Hỗ trợ Drip-Feed nhỏ giọt
+													</span>
+												)}
 											</div>
 											<div className='p-3 rounded-3 border small'>
 												<div className='fw-bold mb-1'>
