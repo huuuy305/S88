@@ -1,7 +1,7 @@
 const express = require('express');
 const { all, get, run, execTransaction, getAllSettings, hasActiveLiveProvider } = require('../db');
 const { requireAuth, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
-const { applyWalletDelta } = require('../services/walletService');
+const { applyWalletDelta, getEffectiveDepositBonus } = require('../services/walletService');
 const { creditReferralCommission } = require('../services/affiliateService');
 const { sanitizeOrderForCustomer } = require('../services/orderService');
 const telegramService = require('../services/telegramService');
@@ -20,8 +20,11 @@ function buildVietQrUrl({ bankId, accountNo, accountName, amount, transferCode }
 
 router.get('/summary', requireAuth, (req, res) => {
 	const settings = getAllSettings();
-	const prefix = (settings.deposit_prefix || 'S88').trim().toUpperCase();
-	const transferCode = `${prefix} ${req.user.username.toUpperCase()}`;
+	const prefix = String(settings.deposit_prefix ?? 'S88').trim().toUpperCase();
+	const transferCode = prefix
+		? `${prefix} ${req.user.username.toUpperCase()}`
+		: req.user.username.toUpperCase();
+	const bonusPromo = getEffectiveDepositBonus(settings);
 
 	const orderStats = get(
 		`SELECT
@@ -67,13 +70,14 @@ router.get('/summary', requireAuth, (req, res) => {
 	);
 
 	const bankInfo = {
-		bank_id: settings.bank_id || 'MB',
-		bank_name: settings.bank_name || 'MB Bank (Quân Đội)',
-		bank_account_no: settings.bank_account_no || '0988888888',
-		bank_account_name: settings.bank_account_name || 'NGUYEN QUANG HUY',
+		bank_id: settings.bank_id || 'VCB',
+		bank_name: settings.bank_name || 'Vietcombank',
+		bank_account_no: settings.bank_account_no || '',
+		bank_account_name: settings.bank_account_name || '',
 		transfer_code: transferCode,
-		bonus_percent: Number(settings.deposit_bonus_percent || 0),
-		min_amount: Number(settings.deposit_min_amount || 20000),
+		bonus_percent: bonusPromo.effective_percent,
+		bonus_promo: bonusPromo,
+		min_amount: Number(settings.deposit_min_amount || 10000),
 		provider_mode: hasActiveLiveProvider() ? 'live' : 'demo',
 		webhook_enabled: settings.webhook_enabled === '1',
 		webhook_provider: settings.webhook_provider || 'sepay',
@@ -136,10 +140,13 @@ router.post('/deposits', requireAuth, (req, res) => {
 	try {
 		const settings = getAllSettings();
 		const method = String(req.body.method || 'vietqr').toLowerCase() === 'usdt' ? 'usdt' : 'vietqr';
-		const prefix = (settings.deposit_prefix || 'S88').trim().toUpperCase();
-		const transferCode = `${prefix} ${req.user.username.toUpperCase()}`;
+		const prefix = String(settings.deposit_prefix ?? 'S88').trim().toUpperCase();
+		const transferCode = prefix
+			? `${prefix} ${req.user.username.toUpperCase()}`
+			: req.user.username.toUpperCase();
 		const note = String(req.body.note || '').trim();
 		const isDemoInstant = !!req.body.demo_instant && !hasActiveLiveProvider();
+		const bonusPromo = getEffectiveDepositBonus(settings);
 
 		let amount = 0;
 		let bonus = 0;
@@ -173,7 +180,7 @@ router.post('/deposits', requireAuth, (req, res) => {
 			bankName = `USDT (${network})`;
 		} else {
 			amount = Math.round(Number(req.body.amount || 0));
-			const minAmount = Number(settings.deposit_min_amount || 20000);
+			const minAmount = Number(settings.deposit_min_amount || 10000);
 			if (!Number.isFinite(amount) || amount < minAmount) {
 				return res.status(400).json({
 					error: `Số tiền nạp tối thiểu là ${minAmount.toLocaleString('vi-VN')} đ.`,
@@ -184,8 +191,7 @@ router.post('/deposits', requireAuth, (req, res) => {
 					error: 'Số tiền nạp mỗi giao dịch không vượt quá 1.000.000.000 đ.',
 				});
 			}
-			const bonusPercent = Number(settings.deposit_bonus_percent || 0);
-			bonus = Math.round((amount * bonusPercent) / 100);
+			bonus = Math.round((amount * bonusPromo.effective_percent) / 100);
 		}
 
 		const depositId = execTransaction(() => {
@@ -253,6 +259,19 @@ router.post('/deposits', requireAuth, (req, res) => {
 				bonus,
 				source: method === 'usdt' ? `USDT ${network} (Demo tức thì)` : 'VietQR (Demo tức thì)',
 				transferCode: method === 'usdt' ? `${usdtAmount} USDT` : transferCode,
+			});
+		} else {
+			telegramService.notifyPendingDeposit({
+				depositId,
+				username: req.user.username,
+				amount,
+				bonus,
+				bankName:
+					method === 'usdt'
+						? `USDT (${network})`
+						: `${bankName}${settings.bank_account_no ? ` (${settings.bank_account_no})` : ''}`,
+				transferCode: method === 'usdt' ? `${usdtAmount} USDT · ${txHash}` : transferCode,
+				note,
 			});
 		}
 

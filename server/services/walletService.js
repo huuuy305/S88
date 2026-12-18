@@ -90,6 +90,76 @@ function applyWalletDelta({
 	return inTransaction ? execute() : execTransaction(execute);
 }
 
+/**
+ * Parse Admin datetime-local string (e.g. "2026-12-20T23:59") in Vietnam time (+07:00) if no TZ specified.
+ */
+function parsePromoDate(raw) {
+	const s = String(raw || '').trim();
+	if (!s) return null;
+	const hasTz = /[zZ]|[+-]\d{2}:?\d{2}$/.test(s);
+	const normalized = hasTz ? s : `${s.replace(' ', 'T')}+07:00`;
+	const d = new Date(normalized);
+	return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/**
+ * Evaluate scheduled deposit bonus promotion window (deposit_bonus_percent + optional start/end window).
+ * Automatically drops to 0% before start or after expiry so Admin never forgets to turn off a promo!
+ */
+function getEffectiveDepositBonus(settings = {}, now = new Date()) {
+	const configuredPercent = Math.max(0, Math.min(100, Number(settings.deposit_bonus_percent || 0)));
+	const startRaw = String(settings.deposit_bonus_start || '').trim();
+	const endRaw = String(settings.deposit_bonus_end || '').trim();
+	const label = String(settings.deposit_bonus_label || '').trim();
+
+	if (!Number.isFinite(configuredPercent) || configuredPercent <= 0) {
+		return {
+			configured_percent: 0,
+			effective_percent: 0,
+			status: 'off',
+			start_at: startRaw,
+			end_at: endRaw,
+			label,
+		};
+	}
+
+	const startDate = parsePromoDate(startRaw);
+	const endDate = parsePromoDate(endRaw);
+	const nowMs = now.getTime();
+
+	if (startDate && nowMs < startDate.getTime()) {
+		return {
+			configured_percent: configuredPercent,
+			effective_percent: 0,
+			status: 'scheduled',
+			start_at: startRaw,
+			end_at: endRaw,
+			label,
+		};
+	}
+
+	if (endDate && nowMs > endDate.getTime()) {
+		return {
+			configured_percent: configuredPercent,
+			effective_percent: 0,
+			status: 'expired',
+			start_at: startRaw,
+			end_at: endRaw,
+			label,
+		};
+	}
+
+	return {
+		configured_percent: configuredPercent,
+		effective_percent: configuredPercent,
+		status: 'active',
+		start_at: startRaw,
+		end_at: endRaw,
+		label,
+	};
+}
+
 module.exports = {
 	applyWalletDelta,
+	getEffectiveDepositBonus,
 };

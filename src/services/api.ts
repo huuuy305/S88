@@ -291,6 +291,15 @@ export interface IIntegrationsConfig {
 	child_panel_nameservers?: string;
 }
 
+export interface IDepositBonusPromo {
+	configured_percent: number;
+	effective_percent: number;
+	status: 'off' | 'scheduled' | 'active' | 'expired';
+	start_at: string;
+	end_at: string;
+	label: string;
+}
+
 export interface ICryptoConfig {
 	enabled: boolean;
 	wallet_trc20: string;
@@ -911,8 +920,10 @@ export const TICKET_CATEGORIES: { value: string; label: string }[] = [
 ];
 
 export const BANK_OPTIONS = [
-	{ id: 'MB', name: 'MB Bank (Quân Đội)' },
 	{ id: 'VCB', name: 'Vietcombank' },
+	{ id: 'OCB', name: 'OCB (Miễn phí Auto Casso)' },
+	{ id: 'KLB', name: 'KienlongBank (Miễn phí Auto Casso)' },
+	{ id: 'MB', name: 'MB Bank (Quân Đội)' },
 	{ id: 'TCB', name: 'Techcombank' },
 	{ id: 'ACB', name: 'ACB (Á Châu)' },
 	{ id: 'BIDV', name: 'BIDV' },
@@ -920,7 +931,6 @@ export const BANK_OPTIONS = [
 	{ id: 'TPB', name: 'TPBank' },
 	{ id: 'ICB', name: 'VietinBank' },
 	{ id: 'STB', name: 'Sacombank' },
-	{ id: 'OCB', name: 'OCB' },
 ];
 
 export function formatVnd(value: number | string | undefined | null): string {

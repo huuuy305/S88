@@ -1,6 +1,6 @@
 const express = require('express');
-const { get, run, execTransaction, getAllSettings } = require('../db');
-const { applyWalletDelta } = require('../services/walletService');
+const { all, get, run, execTransaction, getAllSettings } = require('../db');
+const { applyWalletDelta, getEffectiveDepositBonus } = require('../services/walletService');
 const { creditReferralCommission } = require('../services/affiliateService');
 const telegramService = require('../services/telegramService');
 
@@ -73,19 +73,83 @@ function parseIncomingBankTransactions(body) {
 	return [];
 }
 
+const BANK_NOISE_TOKENS = new Set([
+	'mbvcb',
+	'vietcombank',
+	'vcb',
+	'mbbank',
+	'techcombank',
+	'acb',
+	'bidv',
+	'vpbank',
+	'tpbank',
+	'ocb',
+	'klb',
+	'kienlongbank',
+	'napas',
+	'ibft',
+	'vietqr',
+	'chuyen',
+	'khoan',
+	'tien',
+	'bank',
+	'thanh',
+	'toan',
+	'gd',
+	'ft',
+	'vnd',
+	'app',
+	'qr',
+	'ct',
+	'tu',
+	'den',
+	'remittance',
+	'transfer',
+	'customer',
+]);
+
 /**
- * Match transfer content against `${deposit_prefix} <USERNAME>` (resilient to bank noise/punctuation).
+ * Match transfer content against `${deposit_prefix} <USERNAME>` first (resilient to bank noise/punctuation).
+ * If customer forgot prefix (or prefix is empty), safely fall back to unambiguous exact active username match!
  */
 function findUserByTransferContent(content, prefix) {
-	const cleanPrefix = String(prefix || 'S88')
-		.trim()
-		.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const rawPrefix = String(prefix ?? 'S88').trim();
 	const text = String(content || '');
-	const regex = new RegExp(`(?:^|[^a-z0-9])${cleanPrefix}[\\s._-]*([a-z0-9_]{3,24})(?:$|[^a-z0-9_])`, 'i');
-	const match = text.match(regex);
-	if (!match || !match[1]) return null;
-	const candidateUsername = match[1].toLowerCase();
-	return get('SELECT * FROM users WHERE LOWER(username) = ? AND is_active = 1', [candidateUsername]);
+
+	// 1. Exact prefix + username match (e.g. "S88 HUY123", "S88HUY123", "S88-HUY123")
+	if (rawPrefix) {
+		const cleanPrefix = rawPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		const regex = new RegExp(
+			`(?:^|[^a-z0-9])${cleanPrefix}[\\s._-]*([a-z0-9_]{3,24})(?:$|[^a-z0-9_])`,
+			'i',
+		);
+		const match = text.match(regex);
+		if (match && match[1]) {
+			const candidateUsername = match[1].toLowerCase();
+			const found = get('SELECT * FROM users WHERE LOWER(username) = ? AND is_active = 1', [
+				candidateUsername,
+			]);
+			if (found) return found;
+		}
+	}
+
+	// 2. Fallback: exact active username token inside bank remark (length >= 4, excluding bank noise)
+	const tokens = Array.from(
+		new Set(
+			text
+				.toLowerCase()
+				.split(/[^a-z0-9_]+/)
+				.filter((tok) => tok.length >= 4 && tok.length <= 24 && !/^\d+$/.test(tok) && !BANK_NOISE_TOKENS.has(tok)),
+		),
+	);
+	if (tokens.length === 0) return null;
+
+	const placeholders = tokens.map(() => '?').join(',');
+	const matches = all(
+		`SELECT * FROM users WHERE is_active = 1 AND LOWER(username) IN (${placeholders})`,
+		tokens,
+	);
+	return matches.length === 1 ? matches[0] : null;
 }
 
 /**
@@ -93,9 +157,10 @@ function findUserByTransferContent(content, prefix) {
  */
 function processBankTransaction(tx) {
 	const settings = getAllSettings();
-	const prefix = (settings.deposit_prefix || 'S88').trim().toUpperCase();
-	const minAmount = Number(settings.deposit_min_amount || 20000);
-	const bonusPercent = Number(settings.deposit_bonus_percent || 0);
+	const prefix = String(settings.deposit_prefix ?? 'S88').trim().toUpperCase();
+	const minAmount = Number(settings.deposit_min_amount || 10000);
+	const bonusPromo = getEffectiveDepositBonus(settings);
+	const bonusPercent = bonusPromo.effective_percent;
 
 	// 1. Idempotency check (never credit same bank transaction twice)
 	if (tx.txId) {
@@ -122,7 +187,9 @@ function processBankTransaction(tx) {
 
 	const bonus = Math.round((tx.amount * bonusPercent) / 100);
 	const totalCredit = tx.amount + bonus;
-	const transferCode = `${prefix} ${user.username.toUpperCase()}`;
+	const transferCode = prefix
+		? `${prefix} ${user.username.toUpperCase()}`
+		: user.username.toUpperCase();
 
 	// 3. Atomic credit + affiliate referral payout
 	const result = execTransaction(() => {

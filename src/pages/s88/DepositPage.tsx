@@ -25,6 +25,7 @@ import {
 	formatVnd,
 	ICryptoConfig,
 	IDeposit,
+	IDepositBonusPromo,
 	ISmmUser,
 	ITransaction,
 } from '../../services/api';
@@ -36,6 +37,7 @@ interface IBankInfo {
 	bank_account_name: string;
 	transfer_code: string;
 	bonus_percent: number;
+	bonus_promo?: IDepositBonusPromo;
 	min_amount: number;
 	deposit_notice?: string;
 	provider_mode: 'demo' | 'live';
@@ -43,7 +45,7 @@ interface IBankInfo {
 	webhook_provider?: string;
 }
 
-const PRESET_AMOUNTS = [50000, 100000, 200000, 500000, 1000000, 2000000];
+const PRESET_AMOUNTS = [10000, 20000, 50000, 100000, 200000, 500000, 1000000];
 
 const DepositPage = () => {
 	const { currentUser, setCurrentUser } = useContext(AuthContext);
@@ -174,10 +176,10 @@ const DepositPage = () => {
 	};
 
 	const handleSubmitDeposit = async (demoInstant: boolean) => {
-		if (!amount || amount < (bank?.min_amount || 20000)) {
+		if (!amount || amount < (bank?.min_amount || 10000)) {
 			showNotification(
 				'Số tiền không hợp lệ',
-				`Số tiền nạp tối thiểu là ${formatVnd(bank?.min_amount || 20000)}.`,
+				`Số tiền nạp tối thiểu là ${formatVnd(bank?.min_amount || 10000)}.`,
 				'warning',
 			);
 			return;
@@ -502,7 +504,7 @@ const DepositPage = () => {
 												</CardTitle>
 												<CardSubTitle>
 													Nạp tối thiểu{' '}
-													{formatVnd(bank?.min_amount || 20000)}
+													{formatVnd(bank?.min_amount || 10000)}
 													{bank && bank.bonus_percent > 0
 														? ` • Đang khuyến mãi +${bank.bonus_percent}% giá trị nạp!`
 														: ''}
@@ -520,6 +522,39 @@ const DepositPage = () => {
 											)}
 										</CardHeader>
 										<CardBody>
+											{bank && bank.bonus_percent > 0 && (
+												<div className='p-3 rounded-3 bg-l10-success border border-success border-opacity-25 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2'>
+													<div className='small'>
+														<div className='fw-bold text-success d-flex align-items-center gap-1'>
+															<Icon icon='LocalOffer' size='sm' />
+															{bank.bonus_promo?.label ||
+																`Khuyến mãi nạp tiền +${bank.bonus_percent}%`}
+														</div>
+														<div className='text-muted'>
+															Nạp <strong>{formatVnd(amount)}</strong>{' '}
+															→ Thực nhận{' '}
+															<strong className='text-success'>
+																{formatVnd(
+																	amount +
+																		Math.round(
+																			(amount *
+																				bank.bonus_percent) /
+																				100,
+																		),
+																)}
+															</strong>
+															{bank.bonus_promo?.end_at
+																? ` • Hết hạn lúc ${formatDateTime(
+																		bank.bonus_promo.end_at,
+																  )}`
+																: ''}
+														</div>
+													</div>
+													<span className='badge bg-success fs-6 px-3 py-2'>
+														+{bank.bonus_percent}%
+													</span>
+												</div>
+											)}
 											<div className='mb-4'>
 												<label
 													htmlFor='deposit-amount'
@@ -530,7 +565,7 @@ const DepositPage = () => {
 													id='deposit-amount'
 													type='number'
 													size='lg'
-													min={bank?.min_amount || 20000}
+													min={bank?.min_amount || 10000}
 													step={10000}
 													value={amount}
 													onChange={(

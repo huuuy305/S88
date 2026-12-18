@@ -17,8 +17,8 @@ const {
 	computeMarkupPercent,
 	computePartialRefund,
 } = require('../services/pricingEngine');
-const { applyWalletDelta } = require('../services/walletService');
-const { creditReferralCommission } = require('../services/affiliateService');
+const { applyWalletDelta, getEffectiveDepositBonus } = require('../services/walletService');
+const { approvePendingDeposit, rejectPendingDeposit } = require('../services/depositService');
 const telegramService = require('../services/telegramService');
 const { processBankTransaction } = require('./webhooks');
 const {
@@ -293,13 +293,17 @@ router.get('/provider', (_req, res) => {
 			provider_currency: s.provider_currency || 'VND',
 			usd_to_vnd: Number(s.usd_to_vnd || 27000),
 			default_markup_percent: Number(s.default_markup_percent || 25),
-			bank_id: s.bank_id || 'MB',
-			bank_name: s.bank_name || 'MB Bank (Quân Đội)',
+			bank_id: s.bank_id || 'VCB',
+			bank_name: s.bank_name || 'Vietcombank',
 			bank_account_no: s.bank_account_no || '',
 			bank_account_name: s.bank_account_name || '',
-			deposit_prefix: s.deposit_prefix || 'S88',
+			deposit_prefix: s.deposit_prefix ?? 'S88',
 			deposit_bonus_percent: Number(s.deposit_bonus_percent || 0),
-			deposit_min_amount: Number(s.deposit_min_amount || 20000),
+			deposit_bonus_start: s.deposit_bonus_start || '',
+			deposit_bonus_end: s.deposit_bonus_end || '',
+			deposit_bonus_label: s.deposit_bonus_label || '',
+			deposit_bonus_promo: getEffectiveDepositBonus(s),
+			deposit_min_amount: Number(s.deposit_min_amount || 10000),
 			support_zalo: s.support_zalo || '',
 			support_telegram: s.support_telegram || '',
 			support_facebook: s.support_facebook || '',
@@ -323,6 +327,9 @@ router.put('/provider', (req, res) => {
 		'bank_account_name',
 		'deposit_prefix',
 		'deposit_bonus_percent',
+		'deposit_bonus_start',
+		'deposit_bonus_end',
+		'deposit_bonus_label',
 		'deposit_min_amount',
 		'support_zalo',
 		'support_telegram',
@@ -1872,63 +1879,34 @@ router.get('/deposits', (_req, res) => {
 router.post('/deposits/:id/approve', (req, res) => {
 	try {
 		const id = Number(req.params.id);
-		const dep = get('SELECT * FROM deposits WHERE id = ?', [id]);
-		if (!dep) return res.status(404).json({ error: 'Không tìm thấy phiếu nạp.' });
-		if (dep.status !== 'pending') return res.status(400).json({ error: 'Phiếu nạp này đã được xử lý trước đó.' });
-
-		let depUser = null;
-		execTransaction(() => {
-			const totalCredit = Number(dep.amount) + Number(dep.bonus || 0);
-			run(
-				`UPDATE deposits SET status = 'approved', approved_by = ?, updated_at = datetime('now') WHERE id = ?`,
-				[req.user.id, id],
-				{ skipSave: true },
-			);
-			applyWalletDelta({
-				userId: dep.user_id,
-				type: 'deposit',
-				delta: totalCredit,
-				countAsDepositAmount: Number(dep.amount),
-				description: `Duyệt nạp VietQR #${dep.id} (${dep.transfer_code})`,
-				refId: `DEP-${dep.id}`,
-				inTransaction: true,
-			});
-			creditReferralCommission({
-				depositorUserId: dep.user_id,
-				depositId: dep.id,
-				depositAmount: Number(dep.amount),
-				inTransaction: true,
-			});
-			depUser = get('SELECT username FROM users WHERE id = ?', [dep.user_id]);
+		const result = approvePendingDeposit({
+			depositId: id,
+			adminUserId: req.user.id,
+			sourceLabel: 'Admin duyệt VietQR',
 		});
-
-		if (depUser) {
-			telegramService.notifyDeposit({
-				username: depUser.username,
-				amount: Number(dep.amount),
-				bonus: Number(dep.bonus || 0),
-				source: 'Admin duyệt VietQR',
-				transferCode: dep.transfer_code,
-			});
-		}
-
-		return res.json({ message: `Đã duyệt phiếu nạp #${id} và cộng tiền cho khách!` });
+		return res.json({
+			deposit: result.deposit,
+			message: `Đã duyệt phiếu nạp #${id} (+${result.totalCredit.toLocaleString('vi-VN')} đ) cho @${
+				result.user?.username || 'khách'
+			}!`,
+		});
 	} catch (err) {
-		return res.status(500).json({ error: err.message });
+		return res.status(err.status || 500).json({ error: err.message });
 	}
 });
 
 router.post('/deposits/:id/reject', (req, res) => {
-	const id = Number(req.params.id);
-	const dep = get('SELECT * FROM deposits WHERE id = ?', [id]);
-	if (!dep) return res.status(404).json({ error: 'Không tìm thấy phiếu nạp.' });
-	if (dep.status !== 'pending') return res.status(400).json({ error: 'Phiếu nạp này đã được xử lý.' });
-
-	run(
-		`UPDATE deposits SET status = 'rejected', note = ?, approved_by = ?, updated_at = datetime('now') WHERE id = ?`,
-		[String(req.body.note || 'Chưa nhận được giao dịch chuyển khoản'), req.user.id, id],
-	);
-	return res.json({ message: `Đã từ chối phiếu nạp #${id}.` });
+	try {
+		const id = Number(req.params.id);
+		rejectPendingDeposit({
+			depositId: id,
+			adminUserId: req.user.id,
+			note: String(req.body.note || 'Chưa nhận được giao dịch chuyển khoản'),
+		});
+		return res.json({ message: `Đã từ chối phiếu nạp #${id}.` });
+	} catch (err) {
+		return res.status(err.status || 500).json({ error: err.message });
+	}
 });
 
 // 6. Announcements Management

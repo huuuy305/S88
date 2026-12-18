@@ -117,6 +117,29 @@ function notifyDeposit({ username, amount, bonus = 0, source = 'VietQR', transfe
 	fireSafe('telegram_notify_deposit', text);
 }
 
+function notifyPendingDeposit({
+	depositId,
+	username,
+	amount,
+	bonus = 0,
+	bankName = 'Vietcombank',
+	transferCode = '',
+	note = '',
+}) {
+	const text = [
+		`⏳ <b>PHIẾU NẠP CHỜ DUYỆT #${depositId} — S88 Social Media</b>`,
+		`• Khách hàng: <b>@${escapeHtml(username)}</b>`,
+		`• Số tiền: <b>${fmtVnd(amount)}</b>${bonus > 0 ? ` (+${fmtVnd(bonus)} KM)` : ''}`,
+		`• Ngân hàng: ${escapeHtml(bankName)}`,
+		transferCode ? `• Nội dung CK: <code>${escapeHtml(transferCode)}</code>` : '',
+		note ? `• Ghi chú khách: <i>${escapeHtml(note)}</i>` : '',
+		`👉 Kiểm tra tiền vào tài khoản rồi gõ <code>/duyet ${depositId}</code> (hoặc <code>/tuchoi ${depositId}</code>) ngay tại đây!`,
+	]
+		.filter(Boolean)
+		.join('\n');
+	fireSafe('telegram_notify_deposit', text);
+}
+
 function notifyNewOrder({
 	orderId,
 	username,
@@ -280,6 +303,7 @@ module.exports = {
 	sendTelegramDocument,
 	sendPromoBroadcast,
 	notifyDeposit,
+	notifyPendingDeposit,
 	notifyNewOrder,
 	notifyTicket,
 	notifySystemAlert,

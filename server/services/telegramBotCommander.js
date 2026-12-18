@@ -4,6 +4,7 @@ const { toVndCost } = require('./pricingEngine');
 const telegramService = require('./telegramService');
 const backupService = require('./backupService');
 const { getAwaitingFundingSummary } = require('./orderService');
+const { approvePendingDeposit, rejectPendingDeposit } = require('./depositService');
 
 /**
  * Interactive On-Demand Admin Telegram Commander for @S88_Notify_Bot.
@@ -41,6 +42,7 @@ async function registerBotCommands(token) {
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({
 				commands: [
+					{ command: 'duyet', description: 'Xem hoặc duyệt nhanh phiếu nạp (/duyet <id>)' },
 					{ command: 'sodu', description: 'Xem số dư tất cả nguồn API ngay lúc này' },
 					{ command: 'baocao', description: 'Báo cáo doanh thu, lãi & đơn hàng' },
 					{ command: 'thieuvon', description: 'Kiểm tra đơn đang chờ nạp vốn nguồn' },
@@ -137,24 +139,91 @@ function handleFundingQueueCommand() {
 	return lines.join('\n');
 }
 
+function handlePendingDepositsList() {
+	const rows = all(
+		`SELECT d.id, d.amount, d.bonus, d.bank_name, d.transfer_code, d.created_at, u.username
+		 FROM deposits d
+		 JOIN users u ON u.id = d.user_id
+		 WHERE d.status = 'pending'
+		 ORDER BY d.id ASC
+		 LIMIT 15`,
+	);
+	if (rows.length === 0) {
+		return '✅ <b>Hiện không có phiếu nạp nào đang chờ duyệt.</b>';
+	}
+	const lines = [`⏳ <b>PHIẾU NẠP ĐANG CHỜ DUYỆT (${rows.length})</b>`];
+	rows.forEach((d) => {
+		const bonusTxt = Number(d.bonus || 0) > 0 ? ` (+${fmtVnd(d.bonus)} KM)` : '';
+		lines.push(
+			`• <b>#${d.id}</b> — <b>@${escapeHtml(d.username)}</b>: <b>${fmtVnd(
+				d.amount,
+			)}</b>${bonusTxt} | ND: <code>${escapeHtml(d.transfer_code)}</code>`,
+		);
+	});
+	lines.push('\n👉 Gõ <code>/duyet &lt;mã_phiếu&gt;</code> để cộng tiền ngay, hoặc <code>/tuchoi &lt;mã_phiếu&gt;</code>.');
+	return lines.join('\n');
+}
+
 function handleHelpCommand() {
 	return [
 		'🤖 <b>TRỢ LÝ QUẢN TRỊ S88 SOCIAL MEDIA</b>',
 		'Gõ hoặc bấm các lệnh bên dưới khi bạn cần kiểm tra:',
+		'• /duyet — Xem phiếu nạp chờ duyệt (hoặc <code>/duyet 12</code> để duyệt nhanh)',
+		'• /tuchoi 12 — Từ chối phiếu nạp #12 nếu chưa nhận được tiền',
 		'• /sodu — Kiểm tra số dư trực tiếp các nguồn API',
 		'• /baocao — Xem doanh thu, lợi nhuận & đơn hôm nay',
 		'• /thieuvon — Xem đơn khách đang chờ nạp vốn nguồn',
 		'• /backup — Tạo & gửi ngay file sao lưu <code>s88.sqlite</code>',
 		'• /help — Hiện lại hướng dẫn này',
-		'\n<i>Mọi cảnh báo số dư định kỳ đã tắt — bot chỉ chủ động báo khi có đơn mới, nguồn thiếu vốn lúc khách mua, chống bán lỗ hoặc backup hằng ngày.</i>',
+		'\n<i>Mọi cảnh báo số dư định kỳ đã tắt — bot chỉ chủ động báo khi có phiếu nạp, đơn mới, nguồn thiếu vốn lúc khách mua, chống bán lỗ hoặc backup hằng ngày.</i>',
 	].join('\n');
 }
 
 async function processIncomingCommand(text) {
-	const clean = String(text || '')
-		.trim()
-		.toLowerCase();
+	const raw = String(text || '').trim();
+	const clean = raw.toLowerCase();
 	if (!clean) return;
+
+	if (clean === '/duyet' || clean === 'duyệt' || clean === 'duyet') {
+		await telegramService.sendTelegramMessage(handlePendingDepositsList());
+		return;
+	}
+	const approveMatch = raw.match(/^\/duyet(?:@\w+)?\s+#?(\d+)\b/i);
+	if (approveMatch) {
+		const depId = Number(approveMatch[1]);
+		try {
+			const res = approvePendingDeposit({
+				depositId: depId,
+				adminUserId: null,
+				sourceLabel: 'Admin duyệt nhanh qua Telegram',
+				notifyTelegram: false,
+			});
+			await telegramService.sendTelegramMessage(
+				`✅ <b>Đã duyệt phiếu nạp #${depId} thành công!</b>\n• Khách: <b>@${escapeHtml(
+					res.user?.username || '',
+				)}</b>\n• Đã cộng: <b>+${fmtVnd(res.totalCredit)}</b>\n• Số dư mới của khách: <b>${fmtVnd(
+					res.balanceAfter,
+				)}</b>`,
+			);
+		} catch (err) {
+			await telegramService.sendTelegramMessage(`⚠️ ${escapeHtml(err.message)}`);
+		}
+		return;
+	}
+	const rejectMatch = raw.match(/^\/tuchoi(?:@\w+)?\s+#?(\d+)(?:\s+(.+))?$/i);
+	if (rejectMatch) {
+		const depId = Number(rejectMatch[1]);
+		const reason = (rejectMatch[2] || '').trim() || 'Chưa nhận được giao dịch chuyển khoản';
+		try {
+			rejectPendingDeposit({ depositId: depId, adminUserId: null, note: reason });
+			await telegramService.sendTelegramMessage(
+				`❌ <b>Đã từ chối phiếu nạp #${depId}</b>\n• Lý do: <i>${escapeHtml(reason)}</i>`,
+			);
+		} catch (err) {
+			await telegramService.sendTelegramMessage(`⚠️ ${escapeHtml(err.message)}`);
+		}
+		return;
+	}
 
 	if (clean.startsWith('/sodu') || clean.startsWith('/balance') || clean === 'số dư' || clean === 'so du') {
 		const reply = await handleBalanceCommand();

@@ -32,6 +32,7 @@ import {
 	getPlatformMeta,
 	IApiProvider,
 	IAutomationStatus,
+	IDepositBonusPromo,
 	IFetchedRemoteService,
 	IIntegrationsConfig,
 	IWatchdogStatus,
@@ -45,7 +46,18 @@ interface IBankSettings {
 	bank_account_name: string;
 	deposit_prefix: string;
 	deposit_bonus_percent: number;
+	deposit_bonus_start?: string;
+	deposit_bonus_end?: string;
+	deposit_bonus_label?: string;
+	deposit_bonus_promo?: IDepositBonusPromo;
 	deposit_min_amount: number;
+}
+
+function toLocalDatetimeInput(date: Date): string {
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+		date.getHours(),
+	)}:${pad(date.getMinutes())}`;
 }
 
 interface IProviderForm {
@@ -720,11 +732,42 @@ const AdminProviderPage = () => {
 				body: bankSettings,
 			});
 			showNotification('Đã lưu ngân hàng VietQR', res.message, 'success');
+			await loadAll();
 		} catch (err: any) {
 			showNotification('Lỗi lưu ngân hàng', err.message, 'danger');
 		} finally {
 			setSavingBank(false);
 		}
+	};
+
+	const applyQuickDepositPromo = (percent: number, durationHours: number, label: string) => {
+		if (percent <= 0) {
+			setBankSettings((prev) =>
+				prev
+					? {
+							...prev,
+							deposit_bonus_percent: 0,
+							deposit_bonus_start: '',
+							deposit_bonus_end: '',
+							deposit_bonus_label: '',
+					  }
+					: prev,
+			);
+			return;
+		}
+		const now = new Date();
+		const end = new Date(now.getTime() + durationHours * 3600 * 1000);
+		setBankSettings((prev) =>
+			prev
+				? {
+						...prev,
+						deposit_bonus_percent: percent,
+						deposit_bonus_start: toLocalDatetimeInput(now),
+						deposit_bonus_end: toLocalDatetimeInput(end),
+						deposit_bonus_label: label,
+				  }
+				: prev,
+		);
 	};
 
 	// --- Integrations (Webhook SePay/Casso, Telegram Bot & Affiliate) ---
@@ -1946,14 +1989,16 @@ const AdminProviderPage = () => {
 														}
 													/>
 												</div>
-												<div className='col-sm-4'>
+												<div className='col-sm-6'>
 													<label
 														htmlFor='dep-prefix'
 														className='form-label small fw-bold'>
-														Cú pháp nội dung nạp
+														Tiền tố nội dung CK (gắn trước Username
+														khách)
 													</label>
 													<Input
 														id='dep-prefix'
+														placeholder='VD: S88 (để trống = chỉ ghi Username)'
 														value={bankSettings.deposit_prefix}
 														onChange={(
 															e: React.ChangeEvent<HTMLInputElement>,
@@ -1969,37 +2014,18 @@ const AdminProviderPage = () => {
 															)
 														}
 													/>
+													<div className='form-text'>
+														Nội dung CK hiển thị cho khách:{' '}
+														<code>
+															{bankSettings.deposit_prefix.trim()
+																? `${bankSettings.deposit_prefix
+																		.trim()
+																		.toUpperCase()} USERNAME`
+																: 'USERNAME'}
+														</code>
+													</div>
 												</div>
-												<div className='col-sm-4'>
-													<label
-														htmlFor='dep-bonus'
-														className='form-label small fw-bold'>
-														Khuyến mãi nạp (%)
-													</label>
-													<Input
-														id='dep-bonus'
-														type='number'
-														min={0}
-														max={100}
-														value={bankSettings.deposit_bonus_percent}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) =>
-															setBankSettings((prev) =>
-																prev
-																	? {
-																			...prev,
-																			deposit_bonus_percent:
-																				Number(
-																					e.target.value,
-																				),
-																	  }
-																	: prev,
-															)
-														}
-													/>
-												</div>
-												<div className='col-sm-4'>
+												<div className='col-sm-6'>
 													<label
 														htmlFor='dep-min'
 														className='form-label small fw-bold'>
@@ -2008,7 +2034,8 @@ const AdminProviderPage = () => {
 													<Input
 														id='dep-min'
 														type='number'
-														step={10000}
+														step={5000}
+														min={1000}
 														value={bankSettings.deposit_min_amount}
 														onChange={(
 															e: React.ChangeEvent<HTMLInputElement>,
@@ -2027,6 +2054,234 @@ const AdminProviderPage = () => {
 														}
 													/>
 												</div>
+
+												{/* Scheduled Deposit Bonus Promo Box */}
+												<div className='col-12'>
+													<div className='p-3 rounded-3 border bg-l10-warning'>
+														<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2'>
+															<div className='fw-bold small d-flex align-items-center gap-1'>
+																<Icon
+																	icon='LocalOffer'
+																	size='sm'
+																	color='warning'
+																/>
+																Khuyến mãi % thưởng nạp theo thời
+																gian (tự tắt khi hết hạn)
+															</div>
+															{bankSettings.deposit_bonus_promo && (
+																<span
+																	className={`badge ${
+																		bankSettings
+																			.deposit_bonus_promo
+																			.status === 'active'
+																			? 'bg-success'
+																			: bankSettings
+																					.deposit_bonus_promo
+																					.status ===
+																			  'scheduled'
+																			? 'bg-info'
+																			: bankSettings
+																					.deposit_bonus_promo
+																					.status ===
+																			  'expired'
+																			? 'bg-secondary'
+																			: 'bg-light text-dark border'
+																	}`}>
+																	{bankSettings
+																		.deposit_bonus_promo
+																		.status === 'active'
+																		? `Đang chạy +${bankSettings.deposit_bonus_promo.effective_percent}%`
+																		: bankSettings
+																				.deposit_bonus_promo
+																				.status ===
+																		  'scheduled'
+																		? `Hẹn giờ +${bankSettings.deposit_bonus_promo.configured_percent}%`
+																		: bankSettings
+																				.deposit_bonus_promo
+																				.status ===
+																		  'expired'
+																		? 'Đã hết hạn → tự về 0%'
+																		: 'Đang tắt (0%)'}
+																</span>
+															)}
+														</div>
+
+														<div className='d-flex flex-wrap gap-2 mb-3'>
+															<Button
+																size='sm'
+																color='warning'
+																isLight
+																onClick={() =>
+																	applyQuickDepositPromo(
+																		10,
+																		24,
+																		'Flash Sale nạp tiền +10% (24h)',
+																	)
+																}>
+																+10% (24 giờ)
+															</Button>
+															<Button
+																size='sm'
+																color='success'
+																isLight
+																onClick={() =>
+																	applyQuickDepositPromo(
+																		10,
+																		72,
+																		'Khuyến mãi cuối tuần +10%',
+																	)
+																}>
+																+10% (3 ngày)
+															</Button>
+															<Button
+																size='sm'
+																color='primary'
+																isLight
+																onClick={() =>
+																	applyQuickDepositPromo(
+																		15,
+																		168,
+																		'Tuần lễ vàng nạp tiền +15%',
+																	)
+																}>
+																+15% (7 ngày)
+															</Button>
+															<Button
+																size='sm'
+																color='danger'
+																isLight
+																onClick={() =>
+																	applyQuickDepositPromo(0, 0, '')
+																}>
+																Tắt KM (0%)
+															</Button>
+														</div>
+
+														<div className='row g-2'>
+															<div className='col-sm-4'>
+																<label
+																	htmlFor='dep-bonus'
+																	className='form-label small fw-bold mb-1'>
+																	% Thưởng nạp (0–100)
+																</label>
+																<Input
+																	id='dep-bonus'
+																	type='number'
+																	min={0}
+																	max={100}
+																	value={
+																		bankSettings.deposit_bonus_percent
+																	}
+																	onChange={(
+																		e: React.ChangeEvent<HTMLInputElement>,
+																	) =>
+																		setBankSettings((prev) =>
+																			prev
+																				? {
+																						...prev,
+																						deposit_bonus_percent:
+																							Number(
+																								e
+																									.target
+																									.value,
+																							),
+																				  }
+																				: prev,
+																		)
+																	}
+																/>
+															</div>
+															<div className='col-sm-8'>
+																<label
+																	htmlFor='dep-bonus-label'
+																	className='form-label small fw-bold mb-1'>
+																	Tên chương trình KM (hiện trên
+																	trang Nạp)
+																</label>
+																<Input
+																	id='dep-bonus-label'
+																	placeholder='VD: Khuyến mãi nạp cuối tuần +10%'
+																	value={
+																		bankSettings.deposit_bonus_label ||
+																		''
+																	}
+																	onChange={(
+																		e: React.ChangeEvent<HTMLInputElement>,
+																	) =>
+																		setBankSettings((prev) =>
+																			prev
+																				? {
+																						...prev,
+																						deposit_bonus_label:
+																							e.target
+																								.value,
+																				  }
+																				: prev,
+																		)
+																	}
+																/>
+															</div>
+															<div className='col-sm-6'>
+																<label
+																	htmlFor='dep-bonus-start'
+																	className='form-label small fw-bold mb-1'>
+																	Bắt đầu áp dụng (bỏ trống = ngay
+																	lập tức)
+																</label>
+																<input
+																	id='dep-bonus-start'
+																	type='datetime-local'
+																	className='form-control form-control-sm'
+																	value={
+																		bankSettings.deposit_bonus_start ||
+																		''
+																	}
+																	onChange={(e) =>
+																		setBankSettings((prev) =>
+																			prev
+																				? {
+																						...prev,
+																						deposit_bonus_start:
+																							e.target
+																								.value,
+																				  }
+																				: prev,
+																		)
+																	}
+																/>
+															</div>
+															<div className='col-sm-6'>
+																<label
+																	htmlFor='dep-bonus-end'
+																	className='form-label small fw-bold mb-1'>
+																	Kết thúc KM (hết giờ tự động về
+																	0%)
+																</label>
+																<input
+																	id='dep-bonus-end'
+																	type='datetime-local'
+																	className='form-control form-control-sm'
+																	value={
+																		bankSettings.deposit_bonus_end ||
+																		''
+																	}
+																	onChange={(e) =>
+																		setBankSettings((prev) =>
+																			prev
+																				? {
+																						...prev,
+																						deposit_bonus_end:
+																							e.target
+																								.value,
+																				  }
+																				: prev,
+																		)
+																	}
+																/>
+															</div>
+														</div>
+													</div>
+												</div>
 												<div className='col-12 pt-2'>
 													<Button
 														type='submit'
@@ -2037,7 +2292,7 @@ const AdminProviderPage = () => {
 														{savingBank && (
 															<Spinner isSmall inButton isGrow />
 														)}
-														Lưu cấu hình Ngân hàng VietQR
+														Lưu cấu hình Ngân hàng VietQR &amp; KM nạp
 													</Button>
 												</div>
 											</CardBody>
@@ -2059,7 +2314,11 @@ const AdminProviderPage = () => {
 														bankSettings.bank_account_no,
 														bankSettings.bank_account_name,
 														100000,
-														`${bankSettings.deposit_prefix} DEMO`,
+														bankSettings.deposit_prefix.trim()
+															? `${bankSettings.deposit_prefix
+																	.trim()
+																	.toUpperCase()} DEMO`
+															: 'DEMO',
 													)}
 													alt='VietQR Preview'
 													className='rounded-3 border bg-white p-2 shadow-sm'
@@ -2068,7 +2327,13 @@ const AdminProviderPage = () => {
 												<div className='small text-muted mt-3'>
 													Mẫu hiển thị cho giao dịch{' '}
 													<strong>100.000 đ</strong> với nội dung{' '}
-													<code>{bankSettings.deposit_prefix} DEMO</code>
+													<code>
+														{bankSettings.deposit_prefix.trim()
+															? `${bankSettings.deposit_prefix
+																	.trim()
+																	.toUpperCase()} DEMO`
+															: 'DEMO'}
+													</code>
 												</div>
 											</CardBody>
 										</Card>
