@@ -6,6 +6,7 @@ const { initDb } = require('./db');
 const { startWorker } = require('./services/automationWorker');
 const { startWatchdog } = require('./services/providerWatchdog');
 const { startBackupScheduler } = require('./services/backupService');
+const { startTelegramCommander } = require('./services/telegramBotCommander');
 
 const authRoutes = require('./routes/auth');
 const publicRoutes = require('./routes/public');
@@ -27,6 +28,7 @@ async function startServer() {
 	startWorker();
 	startWatchdog();
 	startBackupScheduler();
+	startTelegramCommander();
 
 	const app = express();
 	app.use(cors());

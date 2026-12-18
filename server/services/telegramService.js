@@ -25,16 +25,21 @@ async function sendTelegramMessage(htmlText, overrides = {}) {
 		return { sent: false, reason: 'Chưa cấu hình Telegram Bot Token hoặc Chat ID.' };
 	}
 
+	const payload = {
+		chat_id: chatId,
+		text: htmlText,
+		parse_mode: 'HTML',
+		disable_web_page_preview: true,
+	};
+	if (overrides.replyMarkup) {
+		payload.reply_markup = overrides.replyMarkup;
+	}
+
 	const url = `https://api.telegram.org/bot${token}/sendMessage`;
 	const res = await fetch(url, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({
-			chat_id: chatId,
-			text: htmlText,
-			parse_mode: 'HTML',
-			disable_web_page_preview: true,
-		}),
+		body: JSON.stringify(payload),
 		signal:
 			typeof AbortSignal !== 'undefined' && AbortSignal.timeout
 				? AbortSignal.timeout(10000)
@@ -228,9 +233,52 @@ function notifyPasswordResetFallback({ username, email, otp, ip }) {
 	sendTelegramMessage(text).catch(() => {});
 }
 
+/**
+ * Broadcast 100% White-Label customer promotions, vouchers, or system announcements
+ * to the public Customer Telegram Channel/Group using the SAME single Bot Token.
+ */
+async function sendPromoBroadcast({
+	title = '',
+	content = '',
+	badge = 'ƯU ĐÃI S88',
+	promoCode = '',
+	ctaUrl = '',
+	buttonText = '🚀 Truy cập S88 Social Media ngay',
+	chatIdOverride = '',
+} = {}) {
+	const s = getAllSettings();
+	const targetChat = String(chatIdOverride || s.telegram_promo_chat_id || '').trim();
+	if (!targetChat) {
+		throw new Error(
+			'Chưa nhập ID / Username Kênh Telegram Khuyến mãi khách hàng (vd: @s88_khuyenmai hoặc -100xxxxxxxxxx).',
+		);
+	}
+	const brand = s.site_name || 'S88 Social Media';
+	const lines = [
+		`🔥 <b>[${escapeHtml(badge)}] ${escapeHtml(title)}</b>`,
+		'',
+		escapeHtml(content),
+	];
+	if (promoCode) {
+		lines.push('', `🎁 <b>Mã giảm giá (chạm để copy):</b> <code>${escapeHtml(promoCode)}</code>`);
+	}
+	lines.push('', `✨ <i>${escapeHtml(brand)} — Hệ thống tăng tương tác MXH &amp; Tài nguyên số 24/7</i>`);
+
+	const cleanUrl = String(ctaUrl || s.telegram_promo_cta_url || '').trim();
+	const replyMarkup = /^https?:\/\//i.test(cleanUrl)
+		? { inline_keyboard: [[{ text: buttonText, url: cleanUrl }]] }
+		: undefined;
+
+	return sendTelegramMessage(lines.join('\n'), {
+		chatId: targetChat,
+		replyMarkup,
+	});
+}
+
 module.exports = {
 	sendTelegramMessage,
 	sendTelegramDocument,
+	sendPromoBroadcast,
 	notifyDeposit,
 	notifyNewOrder,
 	notifyTicket,

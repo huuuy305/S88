@@ -411,16 +411,9 @@ async function checkSingleProvider(provider, cfgOverride) {
 		});
 		const marginDiff = applyMarginGuardForProvider(provider, remoteServices, cfg);
 
-		// Low balance alert
-		const balVnd = toVndCost(updatedBalance, updatedBalCur, provider.exchange_rate);
-		if (cfg.minBalanceVnd > 0 && balVnd >= 0 && balVnd < cfg.minBalanceVnd) {
-			telegramService.notifySystemAlert(
-				`Số dư nguồn API "${provider.name}" sắp cạn!`,
-				`Số dư hiện tại: ${Number(updatedBalance).toLocaleString('vi-VN')} ${updatedBalCur} (~${balVnd.toLocaleString(
-					'vi-VN',
-				)} đ). Hãy nạp thêm để đơn không bị từ chối!`,
-			);
-		}
+		// Low balance is NO LONGER spammed periodically every 5 minutes.
+		// Admin is only alerted automatically when a real customer places an order and a provider lacks funds
+		// (Zero-Loss Funding Queue), OR on-demand when Admin sends /sodu to @S88_Notify_Bot.
 
 		if (diff.maintainedMissing > 0) {
 			telegramService.notifySystemAlert(

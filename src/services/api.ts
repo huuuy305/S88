@@ -270,6 +270,8 @@ export interface IIntegrationsConfig {
 	telegram_bot_token_masked: string;
 	has_telegram_token: boolean;
 	telegram_chat_id: string;
+	telegram_promo_chat_id?: string;
+	telegram_promo_cta_url?: string;
 	telegram_notify_deposit: boolean;
 	telegram_notify_order: boolean;
 	telegram_notify_ticket: boolean;

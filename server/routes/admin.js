@@ -634,6 +634,8 @@ router.get('/integrations', (_req, res) => {
 			telegram_bot_token_masked: maskSecret(s.telegram_bot_token || ''),
 			has_telegram_token: Boolean(s.telegram_bot_token),
 			telegram_chat_id: s.telegram_chat_id || '',
+			telegram_promo_chat_id: s.telegram_promo_chat_id || '',
+			telegram_promo_cta_url: s.telegram_promo_cta_url || '',
 			telegram_notify_deposit: s.telegram_notify_deposit === '1',
 			telegram_notify_order: s.telegram_notify_order === '1',
 			telegram_notify_ticket: s.telegram_notify_ticket === '1',
@@ -679,6 +681,12 @@ router.put('/integrations', (req, res) => {
 		}
 		if (b.telegram_chat_id !== undefined) {
 			setSetting('telegram_chat_id', String(b.telegram_chat_id).trim(), { skipSave: true });
+		}
+		if (b.telegram_promo_chat_id !== undefined) {
+			setSetting('telegram_promo_chat_id', String(b.telegram_promo_chat_id).trim(), { skipSave: true });
+		}
+		if (b.telegram_promo_cta_url !== undefined) {
+			setSetting('telegram_promo_cta_url', String(b.telegram_promo_cta_url).trim(), { skipSave: true });
 		}
 		['telegram_notify_deposit', 'telegram_notify_order', 'telegram_notify_ticket', 'telegram_notify_error'].forEach(
 			(k) => {
@@ -749,7 +757,7 @@ router.post('/integrations/test-telegram', async (req, res) => {
 		const out = await telegramService.sendTelegramMessage(
 			`✅ <b>Kết nối Bot Telegram S88 Social Media thành công!</b>\nThời gian: ${new Date().toLocaleString(
 				'vi-VN',
-			)}\nHệ thống đã sẵn sàng gửi cảnh báo nạp tiền, đơn hàng và lỗi nguồn 24/7.`,
+			)}\nHệ thống đã sẵn sàng nhận lệnh /sodu, /baocao, /thieuvon, /backup và cảnh báo 24/7.`,
 			{
 				botToken: req.body?.telegram_bot_token || undefined,
 				chatId: req.body?.telegram_chat_id || undefined,
@@ -761,6 +769,41 @@ router.post('/integrations/test-telegram', async (req, res) => {
 		return res.json({ message: 'Đã gửi tin nhắn thử nghiệm về Telegram thành công!' });
 	} catch (err) {
 		return res.status(502).json({ error: `Lỗi gửi Telegram: ${err.message}` });
+	}
+});
+
+router.post('/integrations/broadcast-promo', async (req, res) => {
+	try {
+		const title = String(req.body?.title || '').trim();
+		const content = String(req.body?.content || '').trim();
+		const badge = String(req.body?.badge || 'ƯU ĐÃI S88').trim();
+		const promoCode = String(req.body?.promo_code || '').trim().toUpperCase();
+		const ctaUrl = String(req.body?.cta_url || '').trim();
+		const chatIdOverride = String(req.body?.telegram_promo_chat_id || '').trim();
+
+		if (!title || !content) {
+			return res.status(400).json({ error: 'Vui lòng nhập đầy đủ Tiêu đề và Nội dung tin khuyến mãi.' });
+		}
+		const out = await telegramService.sendPromoBroadcast({
+			title,
+			content,
+			badge,
+			promoCode,
+			ctaUrl,
+			chatIdOverride,
+		});
+		if (!out.sent) {
+			return res.status(400).json({ error: out.reason || 'Không gửi được tin vào Kênh khách hàng.' });
+		}
+		return res.json({
+			ok: true,
+			message_id: out.message_id,
+			message: 'Đã đăng tin khuyến mãi lên Kênh Telegram Khách hàng thành công!',
+		});
+	} catch (err) {
+		return res.status(400).json({
+			error: `Chưa đăng được vào Kênh/Nhóm khách: ${err.message} (Hãy kiểm tra đã thêm Bot làm Quản trị viên của Kênh/Nhóm và nhập đúng @username hoặc ID -100...)`,
+		});
 	}
 });
 

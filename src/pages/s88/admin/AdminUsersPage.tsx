@@ -228,6 +228,23 @@ const AdminUsersPage = () => {
 		}
 	};
 
+	const handleBroadcastToChannel = async (payload: {
+		title: string;
+		content: string;
+		badge?: string;
+		promo_code?: string;
+	}) => {
+		try {
+			const res = await apiRequest<{ message: string }>(
+				'/api/admin/integrations/broadcast-promo',
+				{ method: 'POST', body: payload },
+			);
+			showNotification('Đã đăng lên Kênh Telegram khách', res.message, 'success');
+		} catch (err: any) {
+			showNotification('Chưa bắn được lên Kênh Telegram', err.message, 'warning');
+		}
+	};
+
 	const handleDeleteAnnouncement = async (id: number) => {
 		try {
 			await apiRequest(`/api/admin/announcements/${id}`, { method: 'DELETE' });
@@ -857,15 +874,32 @@ const AdminUsersPage = () => {
 															{formatDateTime(a.created_at)}
 														</div>
 													</div>
-													<Button
-														size='sm'
-														color='danger'
-														isLight
-														icon='Delete'
-														onClick={() =>
-															handleDeleteAnnouncement(a.id)
-														}
-													/>
+													<div className='d-flex gap-1 flex-shrink-0'>
+														<Button
+															size='sm'
+															color='info'
+															isLight
+															icon='Send'
+															title='Đăng thông báo này lên Kênh Telegram Khách hàng'
+															onClick={() =>
+																handleBroadcastToChannel({
+																	badge: 'THÔNG BÁO S88',
+																	title: a.title,
+																	content: a.content,
+																})
+															}>
+															Kênh Tele
+														</Button>
+														<Button
+															size='sm'
+															color='danger'
+															isLight
+															icon='Delete'
+															onClick={() =>
+																handleDeleteAnnouncement(a.id)
+															}
+														/>
+													</div>
 												</div>
 											))}
 										</CardBody>
@@ -1190,17 +1224,67 @@ const AdminUsersPage = () => {
 																		</Button>
 																	</td>
 																	<td className='text-end'>
-																		<Button
-																			size='sm'
-																			color='danger'
-																			isLight
-																			icon='Delete'
-																			onClick={() =>
-																				handleDeleteVoucher(
-																					v.id,
-																				)
-																			}
-																		/>
+																		<div className='d-flex justify-content-end gap-1'>
+																			<Button
+																				size='sm'
+																				color='info'
+																				isLight
+																				icon='Send'
+																				title='Bắn mã ưu đãi này lên Kênh Telegram Khách hàng'
+																				onClick={() => {
+																					const desc =
+																						v.type ===
+																						'wallet_gift'
+																							? `Tặng ngay +${formatVnd(
+																									v.value,
+																							  )} vào ví khi nhập mã Giftcode!`
+																							: v.type ===
+																							  'order_percent'
+																							? `Giảm ngay ${
+																									v.value
+																							  }% giá trị đơn hàng${
+																									v.max_discount >
+																									0
+																										? ` (tối đa ${formatVnd(
+																												v.max_discount,
+																										  )})`
+																										: ''
+																							  }!`
+																							: `Giảm thẳng ${formatVnd(
+																									v.value,
+																							  )} khi đặt đơn dịch vụ!`;
+																					handleBroadcastToChannel(
+																						{
+																							badge: 'MÃ GIẢM GIÁ S88',
+																							title:
+																								v.note ||
+																								`Ưu đãi nóng: Tặng mã ${v.code}`,
+																							content: `${desc}\nSố lượng giới hạn: ${formatNumber(
+																								v.max_uses,
+																							)} lượt${
+																								v.expires_at
+																									? ` • HSD: ${v.expires_at}`
+																									: ''
+																							}. Nhanh tay áp dụng ngay trên S88!`,
+																							promo_code:
+																								v.code,
+																						},
+																					);
+																				}}>
+																				Kênh Tele
+																			</Button>
+																			<Button
+																				size='sm'
+																				color='danger'
+																				isLight
+																				icon='Delete'
+																				onClick={() =>
+																					handleDeleteVoucher(
+																						v.id,
+																					)
+																				}
+																			/>
+																		</div>
 																	</td>
 																</tr>
 															))

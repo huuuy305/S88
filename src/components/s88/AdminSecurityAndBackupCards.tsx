@@ -76,14 +76,32 @@ export const AdminSecurityAndBackupCards = () => {
 	const [disablePassword, setDisablePassword] = useState<string>('');
 	const [busy2fa, setBusy2fa] = useState<boolean>(false);
 
+	// 4. Customer Telegram Promo Channel (uses the SAME single Bot, isolated from Admin DM)
+	const [promoChatId, setPromoChatId] = useState<string>('');
+	const [promoCtaUrl, setPromoCtaUrl] = useState<string>('');
+	const [promoTitle, setPromoTitle] = useState<string>('');
+	const [promoBadge, setPromoBadge] = useState<string>('ƯU ĐÃI S88');
+	const [promoCode, setPromoCode] = useState<string>('');
+	const [promoContent, setPromoContent] = useState<string>('');
+	const [savingPromoCfg, setSavingPromoCfg] = useState<boolean>(false);
+	const [sendingPromo, setSendingPromo] = useState<boolean>(false);
+
 	const loadData = useCallback(async () => {
 		try {
-			const [bRes, mRes] = await Promise.all([
+			const [bRes, mRes, iRes] = await Promise.all([
 				apiRequest<{ backup: IBackupStatus }>('/api/admin/backups'),
 				apiRequest<{ mail: IMailConfig }>('/api/admin/mail-config'),
+				apiRequest<{
+					integrations: {
+						telegram_promo_chat_id?: string;
+						telegram_promo_cta_url?: string;
+					};
+				}>('/api/admin/integrations'),
 			]);
 			setBackup(bRes.backup);
 			setMail(mRes.mail);
+			setPromoChatId(iRes.integrations?.telegram_promo_chat_id || '');
+			setPromoCtaUrl(iRes.integrations?.telegram_promo_cta_url || '');
 		} catch (_err) {
 			// non-fatal
 		}
@@ -245,6 +263,61 @@ export const AdminSecurityAndBackupCards = () => {
 			showNotification('Không thể tắt 2FA', err.message, 'danger');
 		} finally {
 			setBusy2fa(false);
+		}
+	};
+
+	const handleSavePromoChannel = async () => {
+		setSavingPromoCfg(true);
+		try {
+			await apiRequest('/api/admin/integrations', {
+				method: 'PUT',
+				body: {
+					telegram_promo_chat_id: promoChatId.trim(),
+					telegram_promo_cta_url: promoCtaUrl.trim(),
+				},
+			});
+			showNotification(
+				'Đã lưu Kênh Khuyến mãi',
+				'Đã cập nhật Kênh / Nhóm Telegram nhận tin ưu đãi cho khách hàng!',
+				'success',
+			);
+		} catch (err: any) {
+			showNotification('Lỗi lưu cấu hình Kênh', err.message, 'danger');
+		} finally {
+			setSavingPromoCfg(false);
+		}
+	};
+
+	const handleBroadcastPromo = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!promoTitle.trim() || !promoContent.trim()) {
+			showNotification('Thiếu nội dung', 'Vui lòng nhập Tiêu đề và Nội dung tin.', 'warning');
+			return;
+		}
+		setSendingPromo(true);
+		try {
+			const res = await apiRequest<{ message: string }>(
+				'/api/admin/integrations/broadcast-promo',
+				{
+					method: 'POST',
+					body: {
+						telegram_promo_chat_id: promoChatId.trim() || undefined,
+						cta_url: promoCtaUrl.trim() || undefined,
+						badge: promoBadge.trim() || 'ƯU ĐÃI S88',
+						title: promoTitle.trim(),
+						promo_code: promoCode.trim().toUpperCase(),
+						content: promoContent.trim(),
+					},
+				},
+			);
+			showNotification('Đã đăng lên Kênh khách hàng', res.message, 'success');
+			setPromoTitle('');
+			setPromoCode('');
+			setPromoContent('');
+		} catch (err: any) {
+			showNotification('Chưa gửi được vào Kênh', err.message, 'danger');
+		} finally {
+			setSendingPromo(false);
 		}
 	};
 
@@ -828,6 +901,149 @@ export const AdminSecurityAndBackupCards = () => {
 					</Card>
 				</div>
 			)}
+
+			{/* 4. CUSTOMER TELEGRAM PROMO CHANNEL (USES THE SAME SINGLE BOT) */}
+			<div className='col-12'>
+				<Card className='mb-0'>
+					<CardHeader borderSize={1}>
+						<CardLabel icon='Campaign' iconColor='primary'>
+							<CardTitle>
+								Kênh / Nhóm Telegram Khuyến mãi Khách hàng (Dùng chung 1 Bot)
+							</CardTitle>
+							<CardSubTitle>
+								Tách biệt 100% với tin nội bộ Admin — chỉ đăng Khuyến mãi, Giftcode
+								&amp; Ưu đãi cho khách bằng chính Bot hiện tại!
+							</CardSubTitle>
+						</CardLabel>
+						<CardActions>
+							<span
+								className={`badge ${
+									promoChatId.trim()
+										? 'bg-l10-success text-success'
+										: 'bg-l10-light text-muted'
+								}`}>
+								{promoChatId.trim()
+									? `✓ Kênh: ${promoChatId.trim()}`
+									: 'Chưa gắn Kênh khách'}
+							</span>
+						</CardActions>
+					</CardHeader>
+					<CardBody>
+						<div className='row g-3 align-items-end mb-4 pb-3 border-bottom'>
+							<div className='col-md-5'>
+								<label htmlFor='tg-promo-chat' className='form-label small fw-bold'>
+									Username Kênh hoặc ID Nhóm Khách hàng (VD: @s88_khuyenmai hoặc
+									-100...)
+								</label>
+								<Input
+									id='tg-promo-chat'
+									placeholder='@s88_khuyenmai hoặc -1001234567890'
+									value={promoChatId}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setPromoChatId(e.target.value)
+									}
+								/>
+							</div>
+							<div className='col-md-5'>
+								<label htmlFor='tg-promo-url' className='form-label small fw-bold'>
+									Link nút bấm trong bài đăng (tùy chọn, VD: https://sub88.vn)
+								</label>
+								<Input
+									id='tg-promo-url'
+									placeholder='https://sub88.vn'
+									value={promoCtaUrl}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setPromoCtaUrl(e.target.value)
+									}
+								/>
+							</div>
+							<div className='col-md-2'>
+								<Button
+									color='dark'
+									icon='Save'
+									className='w-100'
+									isDisable={savingPromoCfg}
+									onClick={handleSavePromoChannel}>
+									{savingPromoCfg && <Spinner isSmall inButton isGrow />}
+									Lưu Kênh
+								</Button>
+							</div>
+						</div>
+
+						<form onSubmit={handleBroadcastPromo} className='row g-3'>
+							<div className='col-md-3'>
+								<label htmlFor='pr-badge' className='form-label small fw-bold'>
+									Nhãn đầu bài
+								</label>
+								<Input
+									id='pr-badge'
+									placeholder='ƯU ĐÃI S88 / FLASH SALE'
+									value={promoBadge}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setPromoBadge(e.target.value)
+									}
+								/>
+							</div>
+							<div className='col-md-6'>
+								<label htmlFor='pr-title' className='form-label small fw-bold'>
+									Tiêu đề chương trình khuyến mãi / thông báo
+								</label>
+								<Input
+									id='pr-title'
+									placeholder='VD: Giảm 15% toàn bộ dịch vụ TikTok & Tặng Giftcode cuối tuần!'
+									value={promoTitle}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setPromoTitle(e.target.value)
+									}
+									required
+								/>
+							</div>
+							<div className='col-md-3'>
+								<label htmlFor='pr-code' className='form-label small fw-bold'>
+									Mã Voucher kèm theo (tùy chọn)
+								</label>
+								<Input
+									id='pr-code'
+									placeholder='VD: S88VIP15'
+									value={promoCode}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setPromoCode(e.target.value.toUpperCase())
+									}
+								/>
+							</div>
+							<div className='col-12'>
+								<label htmlFor='pr-content' className='form-label small fw-bold'>
+									Nội dung chi tiết gửi cho khách hàng
+								</label>
+								<textarea
+									id='pr-content'
+									className='form-control'
+									rows={3}
+									placeholder='Nhập thông tin ưu đãi, thời gian áp dụng, hướng dẫn nhận quà...'
+									value={promoContent}
+									onChange={(e) => setPromoContent(e.target.value)}
+									required
+								/>
+							</div>
+							<div className='col-12 d-flex justify-content-between align-items-center flex-wrap gap-2'>
+								<div className='small text-muted'>
+									💡 Nhớ thêm <strong>@S88_Notify_Bot</strong> làm{' '}
+									<strong>Quản trị viên (Admin có quyền đăng bài)</strong> của
+									Kênh/Nhóm khách hàng trên Telegram!
+								</div>
+								<Button
+									type='submit'
+									color='primary'
+									icon='Send'
+									isDisable={sendingPromo || !promoChatId.trim()}>
+									{sendingPromo && <Spinner isSmall inButton isGrow />}
+									Đăng ngay vào Kênh Telegram Khách
+								</Button>
+							</div>
+						</form>
+					</CardBody>
+				</Card>
+			</div>
 		</>
 	);
 };

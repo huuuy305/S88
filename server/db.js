@@ -2484,6 +2484,8 @@ function migrateSecurityAndProtection() {
 		backup_interval_hours: '24',
 		backup_keep_count: '7',
 		backup_send_telegram: '1',
+		telegram_promo_chat_id: '',
+		telegram_promo_cta_url: '',
 		mail_provider: 'none',
 		mail_from_email: '',
 		mail_from_name: 'S88 Social Media',
