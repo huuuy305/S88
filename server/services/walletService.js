@@ -159,7 +159,78 @@ function getEffectiveDepositBonus(settings = {}, now = new Date()) {
 	};
 }
 
+/**
+ * Parse & normalize multi-bank / MoMo payment channels from settings.
+ * Automatically falls back to the legacy single bank_* settings when payment_channels_json is empty.
+ */
+function getPaymentChannels(settings = {}) {
+	const raw = String(settings.payment_channels_json || '').trim();
+	let parsed = null;
+	if (raw) {
+		try {
+			const arr = JSON.parse(raw);
+			if (Array.isArray(arr) && arr.length > 0) {
+				parsed = arr;
+			}
+		} catch (_err) {
+			parsed = null;
+		}
+	}
+
+	if (!parsed) {
+		const fallbackNo = String(settings.bank_account_no || '').trim();
+		return [
+			{
+				id: 'ch_primary',
+				type: 'bank',
+				bank_id: String(settings.bank_id || 'VCB').trim().toUpperCase(),
+				bank_name: String(settings.bank_name || 'Vietcombank').trim(),
+				account_no: fallbackNo,
+				account_name: String(settings.bank_account_name || '').trim(),
+				note: '',
+				qr_image_url: '',
+				is_active: true,
+			},
+		];
+	}
+
+	return parsed
+		.map((ch, idx) => {
+			const type = String(ch.type || '').toLowerCase() === 'momo' ? 'momo' : 'bank';
+			const bankId =
+				type === 'momo'
+					? 'MOMO'
+					: String(ch.bank_id || 'VCB')
+							.trim()
+							.toUpperCase();
+			return {
+				id: String(ch.id || `ch_${idx + 1}`).trim(),
+				type,
+				bank_id: bankId,
+				bank_name: String(
+					ch.bank_name || (type === 'momo' ? 'Ví MoMo' : bankId),
+				).trim(),
+				account_no: String(ch.account_no || '').trim(),
+				account_name: String(ch.account_name || '').trim(),
+				note: String(ch.note || '').trim(),
+				qr_image_url: String(ch.qr_image_url || '').trim(),
+				is_active: ch.is_active !== false && ch.is_active !== 0,
+			};
+		})
+		.filter((ch) => ch.bank_id);
+}
+
+/**
+ * Only channels that are enabled AND have an account/phone number are shown to customers.
+ * Unconfigured or disabled backup banks / MoMo stay completely hidden!
+ */
+function getVisiblePaymentChannels(settings = {}) {
+	return getPaymentChannels(settings).filter((ch) => ch.is_active && ch.account_no !== '');
+}
+
 module.exports = {
 	applyWalletDelta,
 	getEffectiveDepositBonus,
+	getPaymentChannels,
+	getVisiblePaymentChannels,
 };

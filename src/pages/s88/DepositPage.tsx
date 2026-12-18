@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
@@ -19,13 +19,14 @@ import AuthContext from '../../contexts/authContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import {
 	apiRequest,
-	buildVietQrUrl,
+	buildPaymentChannelQrUrl,
 	copyTextToClipboard,
 	formatDateTime,
 	formatVnd,
 	ICryptoConfig,
 	IDeposit,
 	IDepositBonusPromo,
+	IPaymentChannel,
 	ISmmUser,
 	ITransaction,
 } from '../../services/api';
@@ -35,6 +36,7 @@ interface IBankInfo {
 	bank_name: string;
 	bank_account_no: string;
 	bank_account_name: string;
+	channels?: IPaymentChannel[];
 	transfer_code: string;
 	bonus_percent: number;
 	bonus_promo?: IDepositBonusPromo;
@@ -52,6 +54,7 @@ const DepositPage = () => {
 	const { darkModeStatus } = useDarkMode();
 
 	const [bank, setBank] = useState<IBankInfo | null>(null);
+	const [selectedChannelId, setSelectedChannelId] = useState<string>('');
 	const [crypto, setCrypto] = useState<ICryptoConfig | null>(null);
 	const [payMethod, setPayMethod] = useState<'vietqr' | 'usdt'>('vietqr');
 	const [usdtAmount, setUsdtAmount] = useState<number>(20);
@@ -93,15 +96,34 @@ const DepositPage = () => {
 		loadData();
 	}, [loadData]);
 
-	const qrUrl = bank
-		? buildVietQrUrl(
-				bank.bank_id,
-				bank.bank_account_no,
-				bank.bank_account_name,
-				amount,
-				bank.transfer_code,
-		  )
-		: '';
+	const visibleChannels: IPaymentChannel[] = useMemo(() => {
+		if (!bank) return [];
+		if (Array.isArray(bank.channels) && bank.channels.length > 0) {
+			return bank.channels;
+		}
+		if (!bank.bank_account_no) return [];
+		return [
+			{
+				id: 'ch_primary',
+				type: 'bank',
+				bank_id: bank.bank_id,
+				bank_name: bank.bank_name,
+				account_no: bank.bank_account_no,
+				account_name: bank.bank_account_name,
+				is_active: true,
+			},
+		];
+	}, [bank]);
+
+	const activeChannel: IPaymentChannel | null = useMemo(() => {
+		if (visibleChannels.length === 0) return null;
+		return visibleChannels.find((c) => c.id === selectedChannelId) || visibleChannels[0];
+	}, [visibleChannels, selectedChannelId]);
+
+	const qrUrl =
+		bank && activeChannel
+			? buildPaymentChannelQrUrl(activeChannel, amount, bank.transfer_code)
+			: '';
 
 	const handleCopy = async (label: string, text: string) => {
 		await copyTextToClipboard(text);
@@ -190,7 +212,13 @@ const DepositPage = () => {
 				'/api/wallet/deposits',
 				{
 					method: 'POST',
-					body: { amount, note: note.trim(), demo_instant: demoInstant },
+					body: {
+						amount,
+						note: note.trim(),
+						demo_instant: demoInstant,
+						channel_id: activeChannel?.id || undefined,
+						method: activeChannel?.type === 'momo' ? 'momo' : 'vietqr',
+					},
 				},
 			);
 			if (res.user) setCurrentUser(res.user);
@@ -588,6 +616,55 @@ const DepositPage = () => {
 												</div>
 											</div>
 
+											{visibleChannels.length > 1 && (
+												<div className='mb-4'>
+													<div className='form-label fw-bold small mb-2 d-flex align-items-center gap-1'>
+														<Icon
+															icon='SwapHoriz'
+															size='sm'
+															color='primary'
+														/>
+														Chọn kênh chuyển khoản (dự phòng khi 1 ngân
+														hàng bảo trì):
+													</div>
+													<div className='d-flex flex-wrap gap-2'>
+														{visibleChannels.map((ch) => {
+															const isSelected =
+																activeChannel?.id === ch.id;
+															const isMomo = ch.type === 'momo';
+															return (
+																<Button
+																	key={ch.id}
+																	color={
+																		isSelected
+																			? isMomo
+																				? 'danger'
+																				: 'primary'
+																			: 'light'
+																	}
+																	isLight={!isSelected}
+																	icon={
+																		isMomo
+																			? 'PhoneIphone'
+																			: 'AccountBalance'
+																	}
+																	className='fw-semibold'
+																	onClick={() =>
+																		setSelectedChannelId(ch.id)
+																	}>
+																	{ch.bank_name}
+																	{ch.note ? (
+																		<span className='badge bg-white text-dark ms-2 small'>
+																			{ch.note}
+																		</span>
+																	) : null}
+																</Button>
+															);
+														})}
+													</div>
+												</div>
+											)}
+
 											<div
 												className={classNames('p-3 rounded-3 mb-4 border', {
 													'bg-light': !darkModeStatus,
@@ -595,29 +672,48 @@ const DepositPage = () => {
 												})}>
 												<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 border-bottom'>
 													<span className='text-muted small'>
-														Ngân hàng:
+														{activeChannel?.type === 'momo'
+															? 'Ví điện tử:'
+															: 'Ngân hàng:'}
 													</span>
 													<span className='fw-bold'>
-														{bank?.bank_name}
+														{activeChannel?.bank_name ||
+															bank?.bank_name}
 													</span>
 												</div>
 												<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 border-bottom'>
 													<span className='text-muted small'>
-														Số tài khoản:
+														{activeChannel?.type === 'momo'
+															? 'Số điện thoại MoMo:'
+															: 'Số tài khoản:'}
 													</span>
 													<div className='d-flex align-items-center gap-2'>
-														<span className='fw-bold fs-5 text-primary'>
-															{bank?.bank_account_no}
+														<span
+															className={`fw-bold fs-5 ${
+																activeChannel?.type === 'momo'
+																	? 'text-danger'
+																	: 'text-primary'
+															}`}>
+															{activeChannel?.account_no ||
+																bank?.bank_account_no}
 														</span>
 														<Button
 															size='sm'
-															color='primary'
+															color={
+																activeChannel?.type === 'momo'
+																	? 'danger'
+																	: 'primary'
+															}
 															isLight
 															icon='ContentCopy'
 															onClick={() =>
 																handleCopy(
-																	'Số tài khoản',
-																	bank?.bank_account_no || '',
+																	activeChannel?.type === 'momo'
+																		? 'Số điện thoại MoMo'
+																		: 'Số tài khoản',
+																	activeChannel?.account_no ||
+																		bank?.bank_account_no ||
+																		'',
 																)
 															}>
 															Copy
@@ -626,15 +722,20 @@ const DepositPage = () => {
 												</div>
 												<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 border-bottom'>
 													<span className='text-muted small'>
-														Chủ tài khoản:
+														{activeChannel?.type === 'momo'
+															? 'Chủ ví MoMo:'
+															: 'Chủ tài khoản:'}
 													</span>
 													<span className='fw-bold'>
-														{bank?.bank_account_name}
+														{activeChannel?.account_name ||
+															bank?.bank_account_name}
 													</span>
 												</div>
 												<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2'>
 													<span className='text-muted small'>
-														Nội dung chuyển khoản (Bắt buộc):
+														{activeChannel?.type === 'momo'
+															? 'Lời nhắn chuyển tiền (Bắt buộc):'
+															: 'Nội dung chuyển khoản (Bắt buộc):'}
 													</span>
 													<div className='d-flex align-items-center gap-2'>
 														<span className='badge bg-danger fs-6 px-3 py-2'>
@@ -706,8 +807,21 @@ const DepositPage = () => {
 								<div className='col-lg-5'>
 									<Card stretch className='border-0 shadow-sm mb-0'>
 										<CardHeader borderSize={1}>
-											<CardLabel icon='QrCodeScanner' iconColor='primary'>
-												<CardTitle>Quét mã VietQR tự động</CardTitle>
+											<CardLabel
+												icon='QrCodeScanner'
+												iconColor={
+													activeChannel?.type === 'momo'
+														? 'danger'
+														: 'primary'
+												}>
+												<CardTitle>
+													{activeChannel?.type === 'momo'
+														? 'Quét mã QR Ví MoMo'
+														: `Quét mã VietQR (${
+																activeChannel?.bank_name ||
+																'Ngân hàng'
+														  })`}
+												</CardTitle>
 											</CardLabel>
 										</CardHeader>
 										<CardBody className='text-center d-flex flex-column justify-content-between'>
@@ -716,7 +830,7 @@ const DepositPage = () => {
 													{qrUrl ? (
 														<img
 															src={qrUrl}
-															alt='Mã QR chuyển khoản VietQR S88'
+															alt='Mã QR chuyển khoản S88'
 															style={{
 																maxWidth: 260,
 																width: '100%',
@@ -728,8 +842,11 @@ const DepositPage = () => {
 													)}
 												</div>
 												<div className='small text-muted mb-3'>
-													Mở App Ngân hàng → Chọn <strong>Quét QR</strong>{' '}
-													→ Kiểm tra đúng nội dung{' '}
+													{activeChannel?.type === 'momo'
+														? 'Mở ứng dụng MoMo → Chọn '
+														: 'Mở App Ngân hàng → Chọn '}
+													<strong>Quét QR</strong> → Kiểm tra đúng nội
+													dung{' '}
 													<strong className='text-danger'>
 														{bank?.transfer_code}
 													</strong>{' '}

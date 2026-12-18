@@ -40,7 +40,9 @@ function approvePendingDeposit({
 			type: 'deposit',
 			delta: totalCredit,
 			countAsDepositAmount: Number(dep.amount),
-			description: `Duyệt nạp ${dep.method === 'usdt' ? 'USDT' : 'VietQR'} #${dep.id} (${dep.transfer_code})`,
+			description: `Duyệt nạp ${
+				dep.method === 'usdt' ? 'USDT' : dep.method === 'momo' ? 'Ví MoMo' : dep.bank_name || 'VietQR'
+			} #${dep.id} (${dep.transfer_code})`,
 			refId: `DEP-${dep.id}`,
 			inTransaction: true,
 		});

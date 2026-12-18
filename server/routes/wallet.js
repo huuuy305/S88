@@ -1,7 +1,11 @@
 const express = require('express');
 const { all, get, run, execTransaction, getAllSettings, hasActiveLiveProvider } = require('../db');
 const { requireAuth, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
-const { applyWalletDelta, getEffectiveDepositBonus } = require('../services/walletService');
+const {
+	applyWalletDelta,
+	getEffectiveDepositBonus,
+	getVisiblePaymentChannels,
+} = require('../services/walletService');
 const { creditReferralCommission } = require('../services/affiliateService');
 const { sanitizeOrderForCustomer } = require('../services/orderService');
 const telegramService = require('../services/telegramService');
@@ -69,11 +73,25 @@ router.get('/summary', requireAuth, (req, res) => {
 		'SELECT * FROM announcements ORDER BY is_pinned DESC, id DESC LIMIT 6',
 	);
 
-	const bankInfo = {
+	const visibleChannels = getVisiblePaymentChannels(settings);
+	const primaryChannel = visibleChannels[0] || {
+		id: 'ch_primary',
+		type: 'bank',
 		bank_id: settings.bank_id || 'VCB',
 		bank_name: settings.bank_name || 'Vietcombank',
-		bank_account_no: settings.bank_account_no || '',
-		bank_account_name: settings.bank_account_name || '',
+		account_no: settings.bank_account_no || '',
+		account_name: settings.bank_account_name || '',
+		note: '',
+		qr_image_url: '',
+		is_active: true,
+	};
+
+	const bankInfo = {
+		bank_id: primaryChannel.bank_id,
+		bank_name: primaryChannel.bank_name,
+		bank_account_no: primaryChannel.account_no,
+		bank_account_name: primaryChannel.account_name,
+		channels: visibleChannels,
 		transfer_code: transferCode,
 		bonus_percent: bonusPromo.effective_percent,
 		bonus_promo: bonusPromo,
@@ -139,7 +157,19 @@ router.get('/deposits', requireAuth, (req, res) => {
 router.post('/deposits', requireAuth, (req, res) => {
 	try {
 		const settings = getAllSettings();
-		const method = String(req.body.method || 'vietqr').toLowerCase() === 'usdt' ? 'usdt' : 'vietqr';
+		const rawMethod = String(req.body.method || 'vietqr').toLowerCase();
+		const visibleChannels = getVisiblePaymentChannels(settings);
+		const requestedChannelId = String(req.body.channel_id || '').trim();
+		const selectedChannel =
+			(requestedChannelId && visibleChannels.find((c) => c.id === requestedChannelId)) ||
+			visibleChannels[0] ||
+			null;
+		const method =
+			rawMethod === 'usdt'
+				? 'usdt'
+				: rawMethod === 'momo' || selectedChannel?.type === 'momo'
+				? 'momo'
+				: 'vietqr';
 		const prefix = String(settings.deposit_prefix ?? 'S88').trim().toUpperCase();
 		const transferCode = prefix
 			? `${prefix} ${req.user.username.toUpperCase()}`
@@ -150,7 +180,8 @@ router.post('/deposits', requireAuth, (req, res) => {
 
 		let amount = 0;
 		let bonus = 0;
-		let bankName = settings.bank_name || 'MB Bank';
+		let bankName = selectedChannel?.bank_name || settings.bank_name || 'Vietcombank';
+		const channelAccountNo = selectedChannel?.account_no || settings.bank_account_no || '';
 		let usdtAmount = 0;
 		let network = '';
 		let txHash = '';
@@ -201,7 +232,12 @@ router.post('/deposits', requireAuth, (req, res) => {
 					? note || `Nạp ${usdtAmount} USDT (${network})${txHash ? ` · TxHash: ${txHash}` : ''}`
 					: isDemoInstant
 					? note || 'Nạp thử tức thì (Chế độ Demo)'
-					: note || 'Khách xác nhận đã chuyển khoản VietQR';
+					: note ||
+					  (method === 'momo'
+							? `Khách xác nhận đã chuyển Ví MoMo (${channelAccountNo})`
+							: `Khách xác nhận đã chuyển khoản ${bankName}${
+									channelAccountNo ? ` (${channelAccountNo})` : ''
+							  }`);
 			const depRes = run(
 				`INSERT INTO deposits (user_id, amount, bonus, method, bank_name, transfer_code, usdt_amount, network, tx_hash, status, note)
 				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -269,7 +305,7 @@ router.post('/deposits', requireAuth, (req, res) => {
 				bankName:
 					method === 'usdt'
 						? `USDT (${network})`
-						: `${bankName}${settings.bank_account_no ? ` (${settings.bank_account_no})` : ''}`,
+						: `${bankName}${channelAccountNo ? ` (${channelAccountNo})` : ''}`,
 				transferCode: method === 'usdt' ? `${usdtAmount} USDT · ${txHash}` : transferCode,
 				note,
 			});

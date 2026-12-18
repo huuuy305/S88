@@ -24,7 +24,7 @@ import { AdminSecurityAndBackupCards } from '../../../components/s88/AdminSecuri
 import {
 	apiRequest,
 	BANK_OPTIONS,
-	buildVietQrUrl,
+	buildPaymentChannelQrUrl,
 	copyTextToClipboard,
 	formatDateTime,
 	formatNumber,
@@ -35,6 +35,7 @@ import {
 	IDepositBonusPromo,
 	IFetchedRemoteService,
 	IIntegrationsConfig,
+	IPaymentChannel,
 	IWatchdogStatus,
 	PLATFORM_LIST,
 } from '../../../services/api';
@@ -44,6 +45,7 @@ interface IBankSettings {
 	bank_name: string;
 	bank_account_no: string;
 	bank_account_name: string;
+	payment_channels?: IPaymentChannel[];
 	deposit_prefix: string;
 	deposit_bonus_percent: number;
 	deposit_bonus_start?: string;
@@ -334,6 +336,7 @@ const AdminProviderPage = () => {
 
 	// VietQR Save state
 	const [savingBank, setSavingBank] = useState<boolean>(false);
+	const [previewChannelId, setPreviewChannelId] = useState<string>('');
 
 	const loadAll = useCallback(async () => {
 		setLoading(true);
@@ -769,6 +772,107 @@ const AdminProviderPage = () => {
 				: prev,
 		);
 	};
+
+	// --- Multi-Bank & MoMo Channels Editor Helpers ---
+	const paymentChannels: IPaymentChannel[] = useMemo(() => {
+		if (!bankSettings) return [];
+		if (
+			Array.isArray(bankSettings.payment_channels) &&
+			bankSettings.payment_channels.length > 0
+		) {
+			return bankSettings.payment_channels;
+		}
+		return [
+			{
+				id: 'ch_primary',
+				type: 'bank',
+				bank_id: bankSettings.bank_id || 'VCB',
+				bank_name: bankSettings.bank_name || 'Vietcombank',
+				account_no: bankSettings.bank_account_no || '',
+				account_name: bankSettings.bank_account_name || '',
+				note: '',
+				qr_image_url: '',
+				is_active: true,
+			},
+		];
+	}, [bankSettings]);
+
+	const updatePaymentChannels = (updater: (list: IPaymentChannel[]) => IPaymentChannel[]) => {
+		setBankSettings((prev) => {
+			if (!prev) return prev;
+			const currentList: IPaymentChannel[] =
+				Array.isArray(prev.payment_channels) && prev.payment_channels.length > 0
+					? prev.payment_channels
+					: [
+							{
+								id: 'ch_primary',
+								type: 'bank',
+								bank_id: prev.bank_id || 'VCB',
+								bank_name: prev.bank_name || 'Vietcombank',
+								account_no: prev.bank_account_no || '',
+								account_name: prev.bank_account_name || '',
+								note: '',
+								qr_image_url: '',
+								is_active: true,
+							},
+					  ];
+			const nextList = updater(currentList);
+			const primary =
+				nextList.find((c) => c.type === 'bank' && c.is_active && c.account_no) ||
+				nextList[0];
+			return {
+				...prev,
+				payment_channels: nextList,
+				bank_id: primary ? primary.bank_id : prev.bank_id,
+				bank_name: primary ? primary.bank_name : prev.bank_name,
+				bank_account_no: primary ? primary.account_no : prev.bank_account_no,
+				bank_account_name: primary ? primary.account_name : prev.bank_account_name,
+			};
+		});
+	};
+
+	const handleAddPaymentChannel = (type: 'bank' | 'momo') => {
+		const newId = `ch_${type}_${Date.now()}`;
+		const usedIds = new Set(paymentChannels.map((c) => c.bank_id));
+		const nextBank = BANK_OPTIONS.find((b) => !usedIds.has(b.id)) || BANK_OPTIONS[1];
+		const defaultOwner = paymentChannels[0]?.account_name || '';
+		updatePaymentChannels((list) => [
+			...list,
+			type === 'momo'
+				? {
+						id: newId,
+						type: 'momo',
+						bank_id: 'MOMO',
+						bank_name: 'Ví MoMo',
+						account_no: '',
+						account_name: defaultOwner,
+						note: 'Dự phòng 24/7 khi ngân hàng bảo trì',
+						qr_image_url: '',
+						is_active: true,
+				  }
+				: {
+						id: newId,
+						type: 'bank',
+						bank_id: nextBank.id,
+						bank_name: nextBank.name,
+						account_no: '',
+						account_name: defaultOwner,
+						note: 'Ngân hàng dự phòng',
+						qr_image_url: '',
+						is_active: true,
+				  },
+		]);
+		setPreviewChannelId(newId);
+	};
+
+	const activePreviewChannel = useMemo(() => {
+		if (paymentChannels.length === 0) return null;
+		return (
+			paymentChannels.find((c) => c.id === previewChannelId) ||
+			paymentChannels.find((c) => c.is_active && c.account_no) ||
+			paymentChannels[0]
+		);
+	}, [paymentChannels, previewChannelId]);
 
 	// --- Integrations (Webhook SePay/Casso, Telegram Bot & Affiliate) ---
 	const handleSaveIntegrations = async (e: React.FormEvent) => {
@@ -1902,92 +2006,415 @@ const AdminProviderPage = () => {
 													icon='AccountBalance'
 													iconColor='success'>
 													<CardTitle>
-														Cấu hình tài khoản Ngân hàng nhận tiền
-														(VietQR)
+														Kênh nhận tiền (Nhiều Ngân hàng &amp; Ví
+														MoMo)
 													</CardTitle>
+													<CardSubTitle>
+														Kênh chưa điền STK hoặc đang tắt sẽ tự ẩn
+														với khách — thêm nhiều bank dự phòng khi 1
+														bank bảo trì
+													</CardSubTitle>
 												</CardLabel>
+												<div className='d-flex flex-wrap gap-2'>
+													<Button
+														size='sm'
+														color='success'
+														isLight
+														icon='Add'
+														onClick={() =>
+															handleAddPaymentChannel('bank')
+														}>
+														+ Thêm Ngân hàng
+													</Button>
+													<Button
+														size='sm'
+														color='danger'
+														isLight
+														icon='PhoneIphone'
+														onClick={() =>
+															handleAddPaymentChannel('momo')
+														}>
+														+ Thêm Ví MoMo
+													</Button>
+												</div>
 											</CardHeader>
 											<CardBody className='row g-3'>
-												<div className='col-12'>
-													<label
-														htmlFor='bank-select'
-														className='form-label small fw-bold'>
-														Ngân hàng nhận tiền
-													</label>
-													<select
-														id='bank-select'
-														className='form-select'
-														value={bankSettings.bank_id}
-														onChange={(e) => {
-															const b = BANK_OPTIONS.find(
-																(x) => x.id === e.target.value,
-															);
-															setBankSettings((prev) =>
-																prev
-																	? {
-																			...prev,
-																			bank_id: e.target.value,
-																			bank_name: b
-																				? b.name
-																				: prev.bank_name,
-																	  }
-																	: prev,
-															);
-														}}>
-														{BANK_OPTIONS.map((b) => (
-															<option key={b.id} value={b.id}>
-																{b.id} — {b.name}
-															</option>
-														))}
-													</select>
-												</div>
-												<div className='col-sm-6'>
-													<label
-														htmlFor='bank-no'
-														className='form-label small fw-bold'>
-														Số tài khoản
-													</label>
-													<Input
-														id='bank-no'
-														value={bankSettings.bank_account_no}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) =>
-															setBankSettings((prev) =>
-																prev
-																	? {
-																			...prev,
-																			bank_account_no:
-																				e.target.value,
-																	  }
-																	: prev,
-															)
-														}
-													/>
-												</div>
-												<div className='col-sm-6'>
-													<label
-														htmlFor='bank-owner'
-														className='form-label small fw-bold'>
-														Tên chủ tài khoản
-													</label>
-													<Input
-														id='bank-owner'
-														value={bankSettings.bank_account_name}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) =>
-															setBankSettings((prev) =>
-																prev
-																	? {
-																			...prev,
-																			bank_account_name:
-																				e.target.value,
-																	  }
-																	: prev,
-															)
-														}
-													/>
+												<div className='col-12 d-flex flex-column gap-3'>
+													{paymentChannels.map((ch, idx) => {
+														const willShowToCustomer =
+															ch.is_active &&
+															ch.account_no.trim() !== '';
+														return (
+															<div
+																key={ch.id}
+																className={`p-3 rounded-3 border ${
+																	ch.type === 'momo'
+																		? 'border-danger border-opacity-25 bg-l10-danger'
+																		: 'bg-light'
+																}`}>
+																<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2'>
+																	<div className='d-flex align-items-center gap-2 flex-wrap'>
+																		<span
+																			className={`badge ${
+																				ch.type === 'momo'
+																					? 'bg-danger'
+																					: idx === 0
+																					? 'bg-success'
+																					: 'bg-info'
+																			}`}>
+																			{ch.type === 'momo'
+																				? 'Ví MoMo'
+																				: idx === 0
+																				? 'Ngân hàng chính'
+																				: `Ngân hàng dự phòng #${idx}`}
+																		</span>
+																		<span
+																			className={`badge ${
+																				willShowToCustomer
+																					? 'bg-l10-success text-success'
+																					: 'bg-secondary text-white'
+																			}`}>
+																			{willShowToCustomer
+																				? 'Đang hiện với khách'
+																				: 'Đang ẩn với khách'}
+																		</span>
+																	</div>
+																	<div className='d-flex align-items-center gap-2'>
+																		<div className='form-check form-switch mb-0'>
+																			<input
+																				id={`ch-on-${ch.id}`}
+																				type='checkbox'
+																				className='form-check-input'
+																				checked={
+																					ch.is_active
+																				}
+																				onChange={(e) =>
+																					updatePaymentChannels(
+																						(list) =>
+																							list.map(
+																								(
+																									item,
+																								) =>
+																									item.id ===
+																									ch.id
+																										? {
+																												...item,
+																												is_active:
+																													e
+																														.target
+																														.checked,
+																										  }
+																										: item,
+																							),
+																					)
+																				}
+																			/>
+																			<label
+																				htmlFor={`ch-on-${ch.id}`}
+																				className='form-check-label small fw-semibold'>
+																				{ch.is_active
+																					? 'Bật'
+																					: 'Ẩn'}
+																			</label>
+																		</div>
+																		<Button
+																			size='sm'
+																			color='primary'
+																			isLight
+																			icon='QrCode2'
+																			onClick={() =>
+																				setPreviewChannelId(
+																					ch.id,
+																				)
+																			}>
+																			Xem QR
+																		</Button>
+																		{paymentChannels.length >
+																			1 && (
+																			<Button
+																				size='sm'
+																				color='danger'
+																				isLight
+																				icon='Delete'
+																				onClick={() =>
+																					updatePaymentChannels(
+																						(list) =>
+																							list.filter(
+																								(
+																									item,
+																								) =>
+																									item.id !==
+																									ch.id,
+																							),
+																					)
+																				}
+																			/>
+																		)}
+																	</div>
+																</div>
+
+																<div className='row g-2'>
+																	{ch.type === 'bank' ? (
+																		<div className='col-sm-4'>
+																			<label
+																				htmlFor={`ch-bank-${ch.id}`}
+																				className='form-label small fw-bold mb-1'>
+																				Ngân hàng
+																			</label>
+																			<select
+																				id={`ch-bank-${ch.id}`}
+																				className='form-select form-select-sm'
+																				value={ch.bank_id}
+																				onChange={(e) => {
+																					const b =
+																						BANK_OPTIONS.find(
+																							(x) =>
+																								x.id ===
+																								e
+																									.target
+																									.value,
+																						);
+																					updatePaymentChannels(
+																						(list) =>
+																							list.map(
+																								(
+																									item,
+																								) =>
+																									item.id ===
+																									ch.id
+																										? {
+																												...item,
+																												bank_id:
+																													e
+																														.target
+																														.value,
+																												bank_name:
+																													b
+																														? b.name
+																														: e
+																																.target
+																																.value,
+																										  }
+																										: item,
+																							),
+																					);
+																				}}>
+																				{BANK_OPTIONS.map(
+																					(b) => (
+																						<option
+																							key={
+																								b.id
+																							}
+																							value={
+																								b.id
+																							}>
+																							{b.id} —{' '}
+																							{b.name}
+																						</option>
+																					),
+																				)}
+																			</select>
+																		</div>
+																	) : (
+																		<div className='col-sm-4'>
+																			<label
+																				htmlFor={`ch-momo-name-${ch.id}`}
+																				className='form-label small fw-bold mb-1'>
+																				Tên kênh ví
+																			</label>
+																			<Input
+																				id={`ch-momo-name-${ch.id}`}
+																				size='sm'
+																				value={ch.bank_name}
+																				onChange={(
+																					e: React.ChangeEvent<HTMLInputElement>,
+																				) =>
+																					updatePaymentChannels(
+																						(list) =>
+																							list.map(
+																								(
+																									item,
+																								) =>
+																									item.id ===
+																									ch.id
+																										? {
+																												...item,
+																												bank_name:
+																													e
+																														.target
+																														.value,
+																										  }
+																										: item,
+																							),
+																					)
+																				}
+																			/>
+																		</div>
+																	)}
+																	<div className='col-sm-4'>
+																		<label
+																			htmlFor={`ch-no-${ch.id}`}
+																			className='form-label small fw-bold mb-1'>
+																			{ch.type === 'momo'
+																				? 'Số điện thoại MoMo'
+																				: 'Số tài khoản'}
+																		</label>
+																		<Input
+																			id={`ch-no-${ch.id}`}
+																			size='sm'
+																			placeholder={
+																				ch.type === 'momo'
+																					? 'VD: 0988123456'
+																					: 'Nhập số tài khoản...'
+																			}
+																			value={ch.account_no}
+																			onChange={(
+																				e: React.ChangeEvent<HTMLInputElement>,
+																			) =>
+																				updatePaymentChannels(
+																					(list) =>
+																						list.map(
+																							(
+																								item,
+																							) =>
+																								item.id ===
+																								ch.id
+																									? {
+																											...item,
+																											account_no:
+																												e
+																													.target
+																													.value,
+																									  }
+																									: item,
+																						),
+																				)
+																			}
+																		/>
+																	</div>
+																	<div className='col-sm-4'>
+																		<label
+																			htmlFor={`ch-owner-${ch.id}`}
+																			className='form-label small fw-bold mb-1'>
+																			{ch.type === 'momo'
+																				? 'Tên chủ ví MoMo'
+																				: 'Tên chủ tài khoản'}
+																		</label>
+																		<Input
+																			id={`ch-owner-${ch.id}`}
+																			size='sm'
+																			placeholder='VIET HOA KHONG DAU'
+																			value={ch.account_name}
+																			onChange={(
+																				e: React.ChangeEvent<HTMLInputElement>,
+																			) =>
+																				updatePaymentChannels(
+																					(list) =>
+																						list.map(
+																							(
+																								item,
+																							) =>
+																								item.id ===
+																								ch.id
+																									? {
+																											...item,
+																											account_name:
+																												e
+																													.target
+																													.value,
+																									  }
+																									: item,
+																						),
+																				)
+																			}
+																		/>
+																	</div>
+																	<div
+																		className={
+																			ch.type === 'momo'
+																				? 'col-sm-6'
+																				: 'col-12'
+																		}>
+																		<label
+																			htmlFor={`ch-note-${ch.id}`}
+																			className='form-label small fw-bold mb-1'>
+																			Nhãn nhỏ hiện trên nút
+																			chọn (tùy chọn)
+																		</label>
+																		<Input
+																			id={`ch-note-${ch.id}`}
+																			size='sm'
+																			placeholder='VD: Dự phòng 24/7, Auto 5 giây...'
+																			value={ch.note || ''}
+																			onChange={(
+																				e: React.ChangeEvent<HTMLInputElement>,
+																			) =>
+																				updatePaymentChannels(
+																					(list) =>
+																						list.map(
+																							(
+																								item,
+																							) =>
+																								item.id ===
+																								ch.id
+																									? {
+																											...item,
+																											note: e
+																												.target
+																												.value,
+																									  }
+																									: item,
+																						),
+																				)
+																			}
+																		/>
+																	</div>
+																	{ch.type === 'momo' && (
+																		<div className='col-sm-6'>
+																			<label
+																				htmlFor={`ch-qr-${ch.id}`}
+																				className='form-label small fw-bold mb-1'>
+																				Link ảnh QR MoMo
+																				riêng (để trống = tự
+																				tạo QR)
+																			</label>
+																			<Input
+																				id={`ch-qr-${ch.id}`}
+																				size='sm'
+																				placeholder='https://... (tùy chọn)'
+																				value={
+																					ch.qr_image_url ||
+																					''
+																				}
+																				onChange={(
+																					e: React.ChangeEvent<HTMLInputElement>,
+																				) =>
+																					updatePaymentChannels(
+																						(list) =>
+																							list.map(
+																								(
+																									item,
+																								) =>
+																									item.id ===
+																									ch.id
+																										? {
+																												...item,
+																												qr_image_url:
+																													e
+																														.target
+																														.value,
+																										  }
+																										: item,
+																							),
+																					)
+																				}
+																			/>
+																		</div>
+																	)}
+																</div>
+															</div>
+														);
+													})}
 												</div>
 												<div className='col-sm-6'>
 													<label
@@ -2302,31 +2729,78 @@ const AdminProviderPage = () => {
 										<Card stretch className='border-0 shadow-sm mb-0'>
 											<CardHeader borderSize={1}>
 												<CardLabel icon='QrCode2' iconColor='primary'>
-													<CardTitle>
-														Xem trước mã VietQR trực tiếp
-													</CardTitle>
+													<CardTitle>Xem trước mã QR trực tiếp</CardTitle>
+													<CardSubTitle>
+														Đang hiển thị với khách:{' '}
+														<strong>
+															{
+																paymentChannels.filter(
+																	(c) =>
+																		c.is_active &&
+																		c.account_no.trim() !== '',
+																).length
+															}{' '}
+															/ {paymentChannels.length}
+														</strong>{' '}
+														kênh
+													</CardSubTitle>
 												</CardLabel>
 											</CardHeader>
 											<CardBody className='text-center'>
-												<img
-													src={buildVietQrUrl(
-														bankSettings.bank_id,
-														bankSettings.bank_account_no,
-														bankSettings.bank_account_name,
-														100000,
-														bankSettings.deposit_prefix.trim()
-															? `${bankSettings.deposit_prefix
-																	.trim()
-																	.toUpperCase()} DEMO`
-															: 'DEMO',
-													)}
-													alt='VietQR Preview'
-													className='rounded-3 border bg-white p-2 shadow-sm'
-													style={{ maxWidth: 230 }}
-												/>
+												{paymentChannels.length > 1 && (
+													<div className='d-flex flex-wrap justify-content-center gap-2 mb-3'>
+														{paymentChannels.map((ch) => (
+															<Button
+																key={ch.id}
+																size='sm'
+																color={
+																	activePreviewChannel?.id ===
+																	ch.id
+																		? ch.type === 'momo'
+																			? 'danger'
+																			: 'primary'
+																		: 'light'
+																}
+																isLight={
+																	activePreviewChannel?.id !==
+																	ch.id
+																}
+																onClick={() =>
+																	setPreviewChannelId(ch.id)
+																}>
+																{ch.type === 'momo'
+																	? 'Ví MoMo'
+																	: ch.bank_id}
+															</Button>
+														))}
+													</div>
+												)}
+												{activePreviewChannel &&
+												activePreviewChannel.account_no.trim() ? (
+													<img
+														src={buildPaymentChannelQrUrl(
+															activePreviewChannel,
+															100000,
+															bankSettings.deposit_prefix.trim()
+																? `${bankSettings.deposit_prefix
+																		.trim()
+																		.toUpperCase()} DEMO`
+																: 'DEMO',
+														)}
+														alt='QR Preview'
+														className='rounded-3 border bg-white p-2 shadow-sm'
+														style={{ maxWidth: 230 }}
+													/>
+												) : (
+													<div className='p-4 rounded-3 border bg-light text-muted small'>
+														Nhập số tài khoản / SĐT để xem trước mã QR.
+													</div>
+												)}
 												<div className='small text-muted mt-3'>
-													Mẫu hiển thị cho giao dịch{' '}
-													<strong>100.000 đ</strong> với nội dung{' '}
+													<strong>
+														{activePreviewChannel?.bank_name || 'Kênh'}
+													</strong>{' '}
+													— mẫu <strong>100.000 đ</strong> • nội dung{' '}
 													<code>
 														{bankSettings.deposit_prefix.trim()
 															? `${bankSettings.deposit_prefix

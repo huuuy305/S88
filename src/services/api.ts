@@ -300,6 +300,18 @@ export interface IDepositBonusPromo {
 	label: string;
 }
 
+export interface IPaymentChannel {
+	id: string;
+	type: 'bank' | 'momo';
+	bank_id: string;
+	bank_name: string;
+	account_no: string;
+	account_name: string;
+	note?: string;
+	qr_image_url?: string;
+	is_active: boolean;
+}
+
 export interface ICryptoConfig {
 	enabled: boolean;
 	wallet_trc20: string;
@@ -978,6 +990,36 @@ export function buildVietQrUrl(
 	return `https://img.vietqr.io/image/${encodeURIComponent(bankId)}-${encodeURIComponent(
 		accountNo,
 	)}-compact2.png?${params.toString()}`;
+}
+
+export function buildPaymentChannelQrUrl(
+	channel: IPaymentChannel,
+	amount: number,
+	transferCode: string,
+): string {
+	const customUrl = String(channel.qr_image_url || '').trim();
+	if (/^https?:\/\//i.test(customUrl)) {
+		return customUrl;
+	}
+	if (channel.type === 'momo') {
+		const cleanPhone = String(channel.account_no || '').replace(/\s+/g, '');
+		if (!cleanPhone) return '';
+		const momoData = `2|99|${cleanPhone}|${channel.account_name || 'S88'}||0|0|${Math.max(
+			0,
+			Math.round(amount || 0),
+		)}|${transferCode || ''}|transfer_myqr`;
+		return `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=8&data=${encodeURIComponent(
+			momoData,
+		)}`;
+	}
+	if (!channel.account_no) return '';
+	return buildVietQrUrl(
+		channel.bank_id,
+		channel.account_no,
+		channel.account_name,
+		amount,
+		transferCode,
+	);
 }
 
 export const TOKEN_STORAGE_KEY = 's88_auth_token';

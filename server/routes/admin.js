@@ -17,7 +17,11 @@ const {
 	computeMarkupPercent,
 	computePartialRefund,
 } = require('../services/pricingEngine');
-const { applyWalletDelta, getEffectiveDepositBonus } = require('../services/walletService');
+const {
+	applyWalletDelta,
+	getEffectiveDepositBonus,
+	getPaymentChannels,
+} = require('../services/walletService');
 const { approvePendingDeposit, rejectPendingDeposit } = require('../services/depositService');
 const telegramService = require('../services/telegramService');
 const { processBankTransaction } = require('./webhooks');
@@ -297,6 +301,7 @@ router.get('/provider', (_req, res) => {
 			bank_name: s.bank_name || 'Vietcombank',
 			bank_account_no: s.bank_account_no || '',
 			bank_account_name: s.bank_account_name || '',
+			payment_channels: getPaymentChannels(s),
 			deposit_prefix: s.deposit_prefix ?? 'S88',
 			deposit_bonus_percent: Number(s.deposit_bonus_percent || 0),
 			deposit_bonus_start: s.deposit_bonus_start || '',
@@ -343,6 +348,44 @@ router.put('/provider', (req, res) => {
 				setSetting(k, req.body[k], { skipSave: true });
 			}
 		});
+		if (Array.isArray(req.body.payment_channels)) {
+			const cleanChannels = req.body.payment_channels
+				.map((ch, idx) => {
+					const type = String(ch?.type || '').toLowerCase() === 'momo' ? 'momo' : 'bank';
+					const bankId =
+						type === 'momo'
+							? 'MOMO'
+							: String(ch?.bank_id || 'VCB')
+									.trim()
+									.toUpperCase();
+					return {
+						id: String(ch?.id || `ch_${Date.now()}_${idx + 1}`).trim(),
+						type,
+						bank_id: bankId,
+						bank_name: String(
+							ch?.bank_name || (type === 'momo' ? 'Ví MoMo' : bankId),
+						).trim(),
+						account_no: String(ch?.account_no || '').trim(),
+						account_name: String(ch?.account_name || '').trim(),
+						note: String(ch?.note || '').trim(),
+						qr_image_url: String(ch?.qr_image_url || '').trim(),
+						is_active: ch?.is_active !== false && ch?.is_active !== 0,
+					};
+				})
+				.filter((ch) => ch.bank_id);
+			setSetting('payment_channels_json', JSON.stringify(cleanChannels), { skipSave: true });
+			// Keep legacy single bank_* settings synced with the first active bank channel (or first channel)
+			const primaryBank =
+				cleanChannels.find((c) => c.type === 'bank' && c.is_active && c.account_no) ||
+				cleanChannels.find((c) => c.is_active && c.account_no) ||
+				cleanChannels[0];
+			if (primaryBank) {
+				setSetting('bank_id', primaryBank.bank_id, { skipSave: true });
+				setSetting('bank_name', primaryBank.bank_name, { skipSave: true });
+				setSetting('bank_account_no', primaryBank.account_no, { skipSave: true });
+				setSetting('bank_account_name', primaryBank.account_name, { skipSave: true });
+			}
+		}
 		if (typeof req.body.provider_api_key === 'string' && req.body.provider_api_key.trim() !== '') {
 			setSetting('provider_api_key', req.body.provider_api_key.trim(), { skipSave: true });
 		}
