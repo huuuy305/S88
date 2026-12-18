@@ -1,11 +1,23 @@
 const express = require('express');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { get, run, generateApiKey } = require('../db');
 const { signToken, sanitizeUser, requireAuth } = require('../middleware/auth');
+const { loginLimiter, registerLimiter, otpLimiter, getClientIp } = require('../middleware/rateLimit');
+const totpService = require('../services/totpService');
+const mailService = require('../services/mailService');
+const telegramService = require('../services/telegramService');
 
 const router = express.Router();
 
-router.post('/register', (req, res) => {
+function maskEmail(email = '') {
+	const [local, domain] = String(email).split('@');
+	if (!local || !domain) return '***';
+	const visible = local.length <= 2 ? local[0] : local.slice(0, 2);
+	return `${visible}***@${domain}`;
+}
+
+router.post('/register', registerLimiter, (req, res) => {
 	try {
 		const username = String(req.body.username || '')
 			.trim()
@@ -61,12 +73,13 @@ router.post('/register', (req, res) => {
 	}
 });
 
-router.post('/login', (req, res) => {
+router.post('/login', loginLimiter, (req, res) => {
 	try {
 		const identifier = String(req.body.username || req.body.identifier || '')
 			.trim()
 			.toLowerCase();
 		const password = String(req.body.password || '');
+		const totpCode = String(req.body.totp_code || '').trim();
 
 		if (!identifier || !password) {
 			return res.status(400).json({ error: 'Vui lòng nhập đầy đủ tài khoản và mật khẩu.' });
@@ -83,10 +96,227 @@ router.post('/login', (req, res) => {
 			return res.status(403).json({ error: 'Tài khoản đã bị tạm khóa. Vui lòng liên hệ hỗ trợ.' });
 		}
 
+		// Two-Factor Authentication (Google Authenticator TOTP) check when enabled
+		if (Number(user.totp_enabled) === 1 && user.totp_secret) {
+			if (!totpCode) {
+				return res.json({
+					requires_2fa: true,
+					username: user.username,
+					message: 'Tài khoản này đã bật bảo mật 2 lớp (2FA). Vui lòng nhập mã 6 số từ Google Authenticator.',
+				});
+			}
+			if (!totpService.verifyTotpCode(user.totp_secret, totpCode, 1)) {
+				return res.status(401).json({
+					error: 'Mã xác thực 2FA (6 số) không đúng hoặc đã hết hạn. Vui lòng kiểm tra lại đồng hồ điện thoại.',
+					requires_2fa: true,
+				});
+			}
+		}
+
 		const token = signToken(user);
 		return res.json({ token, user: sanitizeUser(user) });
 	} catch (err) {
 		return res.status(500).json({ error: err.message || 'Lỗi đăng nhập.' });
+	}
+});
+
+// ==================== FORGOT / RESET PASSWORD VIA 6-DIGIT OTP ====================
+router.post('/forgot-password', otpLimiter, async (req, res) => {
+	try {
+		const identifier = String(req.body.identifier || req.body.email || req.body.username || '')
+			.trim()
+			.toLowerCase();
+		if (!identifier) {
+			return res.status(400).json({ error: 'Vui lòng nhập Tên đăng nhập hoặc Email đã đăng ký.' });
+		}
+
+		const user = get('SELECT * FROM users WHERE LOWER(username) = ? OR LOWER(email) = ?', [
+			identifier,
+			identifier,
+		]);
+		if (!user || !user.is_active) {
+			return res.status(404).json({
+				error: 'Không tìm thấy tài khoản hoặc email này trên hệ thống S88.',
+			});
+		}
+
+		const otp = String(crypto.randomInt(100000, 999999));
+		const otpHash = bcrypt.hashSync(otp, 8);
+
+		// Invalidate any previous unused OTPs for this account
+		run('UPDATE password_reset_otps SET used = 1 WHERE user_id = ? AND used = 0', [user.id]);
+		run(
+			`INSERT INTO password_reset_otps (user_id, email, otp_hash, attempts, used, expires_at)
+			 VALUES (?, ?, ?, 0, 0, datetime('now', '+10 minutes'))`,
+			[user.id, user.email, otpHash],
+		);
+
+		let sentByEmail = false;
+		if (mailService.isMailConfigured() && user.email) {
+			try {
+				const mailRes = await mailService.sendPasswordResetOtpEmail({
+					to: user.email,
+					username: user.username,
+					otp,
+				});
+				sentByEmail = Boolean(mailRes.sent);
+			} catch (mailErr) {
+				telegramService.notifySystemAlert(
+					'Lỗi gửi Email OTP khôi phục mật khẩu',
+					`Không gửi được mail tới ${user.email}: ${mailErr.message}`,
+				);
+			}
+		}
+
+		if (!sentByEmail) {
+			telegramService.notifyPasswordResetFallback({
+				username: user.username,
+				email: user.email,
+				otp,
+				ip: getClientIp(req),
+			});
+		}
+
+		return res.json({
+			ok: true,
+			delivery: sentByEmail ? 'email' : 'support',
+			masked_email: maskEmail(user.email),
+			message: sentByEmail
+				? `Đã gửi mã OTP 6 số tới email ${maskEmail(user.email)} (hiệu lực 10 phút). Kiểm tra cả hộp thư Spam nếu chưa thấy!`
+				: `Đã khởi tạo mã xác thực cho tài khoản @${user.username}. Vui lòng liên hệ CSKH Zalo/Telegram S88 để nhận mã OTP khôi phục tức thì!`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message || 'Lỗi tạo yêu cầu khôi phục mật khẩu.' });
+	}
+});
+
+router.post('/reset-password', otpLimiter, (req, res) => {
+	try {
+		const identifier = String(req.body.identifier || req.body.email || req.body.username || '')
+			.trim()
+			.toLowerCase();
+		const otp = String(req.body.otp || '').replace(/\s+/g, '');
+		const newPassword = String(req.body.new_password || '');
+
+		if (!identifier || !/^\d{6}$/.test(otp)) {
+			return res.status(400).json({ error: 'Vui lòng nhập đúng tài khoản/email và mã OTP gồm 6 chữ số.' });
+		}
+		if (newPassword.length < 6) {
+			return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+		}
+
+		const user = get('SELECT * FROM users WHERE LOWER(username) = ? OR LOWER(email) = ?', [
+			identifier,
+			identifier,
+		]);
+		if (!user || !user.is_active) {
+			return res.status(404).json({ error: 'Tài khoản không tồn tại hoặc đang bị khóa.' });
+		}
+
+		const otpRow = get(
+			`SELECT * FROM password_reset_otps
+			 WHERE user_id = ? AND used = 0 AND expires_at > datetime('now')
+			 ORDER BY id DESC LIMIT 1`,
+			[user.id],
+		);
+		if (!otpRow) {
+			return res.status(400).json({
+				error: 'Mã OTP không tồn tại hoặc đã hết hạn 10 phút. Vui lòng bấm gửi lại mã mới!',
+			});
+		}
+		if (Number(otpRow.attempts || 0) >= 5) {
+			run('UPDATE password_reset_otps SET used = 1 WHERE id = ?', [otpRow.id]);
+			return res.status(400).json({
+				error: 'Bạn đã nhập sai OTP quá 5 lần. Mã đã bị hủy — vui lòng yêu cầu mã OTP mới.',
+			});
+		}
+
+		if (!bcrypt.compareSync(otp, otpRow.otp_hash)) {
+			run('UPDATE password_reset_otps SET attempts = attempts + 1 WHERE id = ?', [otpRow.id]);
+			const remain = Math.max(0, 4 - Number(otpRow.attempts || 0));
+			return res.status(400).json({
+				error: `Mã OTP chưa chính xác (còn ${remain} lần thử).`,
+			});
+		}
+
+		const hash = bcrypt.hashSync(newPassword, 10);
+		run('UPDATE users SET password_hash = ? WHERE id = ?', [hash, user.id]);
+		run('UPDATE password_reset_otps SET used = 1 WHERE user_id = ? AND used = 0', [user.id]);
+
+		return res.json({
+			ok: true,
+			message: 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới ngay bây giờ.',
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message || 'Lỗi đặt lại mật khẩu.' });
+	}
+});
+
+// ==================== TWO-FACTOR AUTHENTICATION (GOOGLE AUTHENTICATOR TOTP) ====================
+router.post('/2fa/setup', requireAuth, (req, res) => {
+	try {
+		const secret = totpService.generateTotpSecret(20);
+		run('UPDATE users SET totp_secret = ? WHERE id = ?', [secret, req.user.id]);
+		const otpauthUri = totpService.buildOtpAuthUri({
+			secret,
+			accountName: req.user.username,
+			issuer: 'S88 Social Media',
+		});
+		return res.json({
+			secret,
+			otpauth_uri: otpauthUri,
+			qr_url: totpService.buildQrImageUrl(otpauthUri),
+			already_enabled: Boolean(req.user.totp_enabled),
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
+router.post('/2fa/enable', requireAuth, (req, res) => {
+	try {
+		const code = String(req.body.code || '').trim();
+		const freshUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+		if (!freshUser || !freshUser.totp_secret) {
+			return res.status(400).json({ error: 'Vui lòng bấm "Tạo mã QR 2FA" trước khi kích hoạt.' });
+		}
+		if (!totpService.verifyTotpCode(freshUser.totp_secret, code, 1)) {
+			return res.status(400).json({
+				error: 'Mã xác thực 6 số chưa khớp. Hãy kiểm tra mã mới nhất trên Google Authenticator!',
+			});
+		}
+		run('UPDATE users SET totp_enabled = 1 WHERE id = ?', [req.user.id]);
+		const updated = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+		return res.json({
+			user: sanitizeUser(updated),
+			message: 'Đã bật bảo vệ 2 lớp (2FA Google Authenticator) thành công!',
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
+router.post('/2fa/disable', requireAuth, (req, res) => {
+	try {
+		const password = String(req.body.password || '');
+		const code = String(req.body.code || '').trim();
+		const freshUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+		if (!freshUser || !bcrypt.compareSync(password, freshUser.password_hash)) {
+			return res.status(400).json({ error: 'Mật khẩu hiện tại không đúng.' });
+		}
+		if (Number(freshUser.totp_enabled) === 1 && freshUser.totp_secret && code) {
+			if (!totpService.verifyTotpCode(freshUser.totp_secret, code, 1)) {
+				return res.status(400).json({ error: 'Mã xác thực 2FA không chính xác.' });
+			}
+		}
+		run("UPDATE users SET totp_enabled = 0, totp_secret = '' WHERE id = ?", [req.user.id]);
+		const updated = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+		return res.json({
+			user: sanitizeUser(updated),
+			message: 'Đã tắt bảo mật 2 lớp (2FA).',
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
 	}
 });
 

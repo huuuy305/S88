@@ -5,8 +5,10 @@ const {
 	placeOrder,
 	syncOrders,
 	requestOrderRefill,
+	requestOrderCancel,
 	sanitizeOrderForCustomer,
 } = require('../services/orderService');
+const { orderLimiter } = require('../middleware/rateLimit');
 
 const router = express.Router();
 
@@ -44,7 +46,7 @@ router.get('/', requireAuth, (req, res) => {
 	return res.json({ orders, counts });
 });
 
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAuth, orderLimiter, async (req, res) => {
 	try {
 		const {
 			service_id,
@@ -80,7 +82,7 @@ router.post('/', requireAuth, async (req, res) => {
 	}
 });
 
-router.post('/mass', requireAuth, async (req, res) => {
+router.post('/mass', requireAuth, orderLimiter, async (req, res) => {
 	try {
 		const lines = Array.isArray(req.body.items) ? req.body.items : [];
 		if (lines.length === 0) {
@@ -166,12 +168,35 @@ router.post('/:id/refill', requireAuth, async (req, res) => {
 		const refillResult = await requestOrderRefill(order);
 		const refreshed = get('SELECT * FROM orders WHERE id = ?', [order.id]);
 		return res.json({
-			order: refreshed,
+			order: sanitizeOrderForCustomer(refreshed),
 			refill: refillResult,
 			message: 'Đã gửi yêu cầu bảo hành (Refill) thành công!',
 		});
 	} catch (err) {
 		return res.status(err.status || 500).json({ error: err.message });
+	}
+});
+
+router.post('/:id/cancel', requireAuth, async (req, res) => {
+	try {
+		const order = get('SELECT * FROM orders WHERE id = ? AND user_id = ?', [
+			Number(req.params.id),
+			req.user.id,
+		]);
+		if (!order) {
+			return res.status(404).json({ error: 'Không tìm thấy đơn hàng.' });
+		}
+		const cancelResult = await requestOrderCancel(order);
+		const refreshed = get('SELECT * FROM orders WHERE id = ?', [order.id]);
+		const updatedUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+		return res.json({
+			order: sanitizeOrderForCustomer(refreshed),
+			user: sanitizeUser(updatedUser),
+			canceled_immediately: cancelResult.canceled_immediately,
+			message: cancelResult.message,
+		});
+	} catch (err) {
+		return res.status(err.status || 400).json({ error: err.message });
 	}
 });
 

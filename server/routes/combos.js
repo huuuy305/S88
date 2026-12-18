@@ -5,6 +5,7 @@ const { computeProviderCost } = require('../services/pricingEngine');
 const { applyWalletDelta } = require('../services/walletService');
 const telegramService = require('../services/telegramService');
 const baostarClient = require('../services/baostarClient');
+const { promoLimiter } = require('../middleware/rateLimit');
 
 const router = express.Router();
 
@@ -375,7 +376,7 @@ router.get('/trial/status', requireAuth, (req, res) => {
 	});
 });
 
-router.post('/trial/claim', requireAuth, async (req, res) => {
+router.post('/trial/claim', requireAuth, promoLimiter, async (req, res) => {
 	try {
 		const settings = getAllSettings();
 		if (settings.free_trial_enabled !== '1') {

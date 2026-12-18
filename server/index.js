@@ -5,6 +5,7 @@ const cors = require('cors');
 const { initDb } = require('./db');
 const { startWorker } = require('./services/automationWorker');
 const { startWatchdog } = require('./services/providerWatchdog');
+const { startBackupScheduler } = require('./services/backupService');
 
 const authRoutes = require('./routes/auth');
 const publicRoutes = require('./routes/public');
@@ -25,6 +26,7 @@ async function startServer() {
 	await initDb();
 	startWorker();
 	startWatchdog();
+	startBackupScheduler();
 
 	const app = express();
 	app.use(cors());

@@ -164,6 +164,33 @@ const AdminUsersPage = () => {
 		}
 	};
 
+	const handleAdminResetPassword = async (u: ISmmUser) => {
+		const newPass = window.prompt(
+			`Nhập mật khẩu mới cho tài khoản @${u.username} (tối thiểu 6 ký tự):`,
+		);
+		if (!newPass) return;
+		if (newPass.trim().length < 6) {
+			showNotification(
+				'Mật khẩu quá ngắn',
+				'Mật khẩu mới phải có ít nhất 6 ký tự.',
+				'warning',
+			);
+			return;
+		}
+		try {
+			const res = await apiRequest<{ message: string }>(
+				`/api/admin/users/${u.id}/reset-password`,
+				{
+					method: 'POST',
+					body: { new_password: newPass.trim() },
+				},
+			);
+			showNotification('Đặt lại mật khẩu', res.message, 'success');
+		} catch (err: any) {
+			showNotification('Lỗi đặt lại mật khẩu', err.message, 'danger');
+		}
+	};
+
 	const handleDepositAction = async (depId: number, action: 'approve' | 'reject') => {
 		try {
 			const res = await apiRequest<{ message: string }>(
@@ -573,6 +600,18 @@ const AdminUsersPage = () => {
 																					)
 																				}>
 																				Sổ cái
+																			</Button>
+																			<Button
+																				size='sm'
+																				color='light'
+																				className='border'
+																				icon='VpnKey'
+																				onClick={() =>
+																					handleAdminResetPassword(
+																						u,
+																					)
+																				}>
+																				Đổi MK
 																			</Button>
 																			{u.role !== 'admin' && (
 																				<Button

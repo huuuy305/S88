@@ -4,6 +4,7 @@ const { requireAuth, sanitizeUser, getEffectiveRate } = require('../middleware/a
 const { computeOrderCharge, computeProviderCost } = require('../services/pricingEngine');
 const { applyWalletDelta } = require('../services/walletService');
 const telegramService = require('../services/telegramService');
+const { promoLimiter } = require('../middleware/rateLimit');
 
 const router = express.Router();
 
@@ -288,7 +289,7 @@ router.get('/checkin/status', requireAuth, (req, res) => {
 	});
 });
 
-router.post('/checkin', requireAuth, (req, res) => {
+router.post('/checkin', requireAuth, promoLimiter, (req, res) => {
 	try {
 		const settings = getAllSettings();
 		if (settings.checkin_enabled !== '1') {

@@ -19,7 +19,7 @@ export interface IAuthContextProps {
 	isAuthenticated: boolean;
 	isAdmin: boolean;
 	isAuthLoading: boolean;
-	login: (username: string, password: string) => Promise<ISmmUser>;
+	login: (username: string, password: string, totpCode?: string) => Promise<ISmmUser>;
 	register: (payload: {
 		username: string;
 		email: string;
@@ -84,18 +84,40 @@ export const AuthContextProvider: FC<IAuthContextProviderProps> = ({ children })
 		}
 	}, [token, refreshUser]);
 
-	const login = useCallback(async (username: string, password: string): Promise<ISmmUser> => {
-		const res = await apiRequest<{ token: string; user: ISmmUser }>('/api/auth/login', {
-			method: 'POST',
-			body: { username, password },
-			token: null,
-		});
-		localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
-		setToken(res.token);
-		setCurrentUser(res.user);
-		setIsAuthLoading(false);
-		return res.user;
-	}, []);
+	const login = useCallback(
+		async (username: string, password: string, totpCode?: string): Promise<ISmmUser> => {
+			const res = await apiRequest<{
+				token?: string;
+				user?: ISmmUser;
+				requires_2fa?: boolean;
+				message?: string;
+			}>('/api/auth/login', {
+				method: 'POST',
+				body: {
+					username,
+					password,
+					totp_code: totpCode ? totpCode.trim() : undefined,
+				},
+				token: null,
+			});
+			if (res.requires_2fa || !res.token || !res.user) {
+				const err = Object.assign(
+					new Error(
+						res.message ||
+							'Vui lòng nhập mã xác thực 6 số từ ứng dụng Google Authenticator.',
+					),
+					{ requires2fa: true },
+				);
+				throw err;
+			}
+			localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+			setToken(res.token);
+			setCurrentUser(res.user);
+			setIsAuthLoading(false);
+			return res.user;
+		},
+		[],
+	);
 
 	const register = useCallback(
 		async (payload: {

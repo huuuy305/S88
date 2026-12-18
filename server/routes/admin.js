@@ -1,5 +1,6 @@
 const express = require('express');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const { all, get, run, execTransaction, getAllSettings, setSetting } = require('../db');
 const { requireAdmin, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
 const baostarClient = require('../services/baostarClient');
@@ -28,6 +29,8 @@ const {
 } = require('../services/providerRouter');
 const automationWorker = require('../services/automationWorker');
 const providerWatchdog = require('../services/providerWatchdog');
+const backupService = require('../services/backupService');
+const mailService = require('../services/mailService');
 const { recordServiceChange, getProfitAnalytics } = require('../services/healthMetricsService');
 const { hydrateCombo } = require('./combos');
 
@@ -2530,6 +2533,93 @@ router.put('/free-trial', (req, res) => {
 		if (b.note !== undefined) setSetting('free_trial_note', String(b.note).trim(), { skipSave: true });
 	});
 	return res.json({ message: 'Đã lưu cấu hình Gói Dùng thử Miễn phí 0đ!' });
+});
+
+// ==================== DATABASE AUTO-BACKUP & TELEGRAM EXPORT ====================
+router.get('/backups', (_req, res) => {
+	return res.json({ backup: backupService.getBackupStatus() });
+});
+
+router.put('/backups/config', (req, res) => {
+	const backup = backupService.updateBackupConfig(req.body || {});
+	return res.json({ backup, message: 'Đã lưu cấu hình Tự động sao lưu dữ liệu (Auto-Backup)!' });
+});
+
+router.post('/backups/run', async (req, res) => {
+	try {
+		const sendTg = req.body?.send_telegram !== undefined ? Boolean(req.body.send_telegram) : null;
+		const result = await backupService.createBackup({ sendTelegram: sendTg, reason: 'manual' });
+		return res.json({
+			result,
+			backup: backupService.getBackupStatus(),
+			message: result.telegram_sent
+				? `Đã tạo bản sao lưu ${result.file_name} và gửi thẳng về Telegram Admin!`
+				: `Đã tạo bản sao lưu ${result.file_name} thành công!${result.telegram_note ? ` (${result.telegram_note})` : ''}`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message || 'Lỗi tạo bản sao lưu.' });
+	}
+});
+
+router.get('/backups/download/:fileName', (req, res) => {
+	const fullPath = backupService.resolveBackupPath(req.params.fileName);
+	if (!fullPath) {
+		return res.status(404).json({ error: 'Không tìm thấy file sao lưu hợp lệ.' });
+	}
+	return res.download(fullPath);
+});
+
+// ==================== EMAIL SMTP / RESEND / BREVO OTP CONFIG ====================
+router.get('/mail-config', (_req, res) => {
+	return res.json({ mail: mailService.getSafeMailConfigForAdmin() });
+});
+
+router.put('/mail-config', (req, res) => {
+	const mail = mailService.updateMailConfig(req.body || {});
+	return res.json({ mail, message: 'Đã lưu cấu hình gửi Email OTP tự động!' });
+});
+
+router.post('/mail-config/test', async (req, res) => {
+	try {
+		const to = String(req.body?.to || req.user?.email || '').trim();
+		if (!to || !to.includes('@')) {
+			return res.status(400).json({ error: 'Vui lòng nhập địa chỉ Email nhận thư kiểm thử.' });
+		}
+		const result = await mailService.sendPasswordResetOtpEmail({
+			to,
+			username: req.user?.username || 'admin',
+			otp: '888888',
+		});
+		if (!result.sent) {
+			return res.status(400).json({ error: result.reason || 'Chưa bật cấu hình Email.' });
+		}
+		return res.json({
+			ok: true,
+			via: result.via,
+			message: `Đã gửi email thử nghiệm thành công tới ${to} qua ${String(result.via || '').toUpperCase()}!`,
+		});
+	} catch (err) {
+		return res.status(400).json({ error: `Gửi email thất bại: ${err.message}` });
+	}
+});
+
+// ==================== ADMIN 1-CLICK CUSTOMER PASSWORD RESET ====================
+router.post('/users/:id/reset-password', (req, res) => {
+	const userId = Number(req.params.id);
+	const newPassword = String(req.body?.new_password || '').trim();
+	if (newPassword.length < 6) {
+		return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+	}
+	const user = get('SELECT id, username FROM users WHERE id = ?', [userId]);
+	if (!user) {
+		return res.status(404).json({ error: 'Không tìm thấy thành viên.' });
+	}
+	const hash = bcrypt.hashSync(newPassword, 10);
+	run('UPDATE users SET password_hash = ? WHERE id = ?', [hash, user.id]);
+	run('UPDATE password_reset_otps SET used = 1 WHERE user_id = ? AND used = 0', [user.id]);
+	return res.json({
+		message: `Đã đặt lại mật khẩu mới cho tài khoản @${user.username} thành công!`,
+	});
 });
 
 module.exports = router;

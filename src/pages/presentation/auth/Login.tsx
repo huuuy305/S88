@@ -15,6 +15,7 @@ import SiteConfigContext from '../../../contexts/siteConfigContext';
 import Spinner from '../../../components/bootstrap/Spinner';
 import Icon from '../../../components/icon/Icon';
 import showNotification from '../../../components/extras/showNotification';
+import { apiRequest } from '../../../services/api';
 
 interface ILoginProps {
 	isSignUp?: boolean;
@@ -44,6 +45,16 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	// Login state
 	const [loginUsername, setLoginUsername] = useState<string>('demo');
 	const [loginPassword, setLoginPassword] = useState<string>('demo123');
+	const [need2fa, setNeed2fa] = useState<boolean>(false);
+	const [totpCode, setTotpCode] = useState<string>('');
+
+	// Forgot / Reset Password OTP state
+	const [forgotMode, setForgotMode] = useState<boolean>(false);
+	const [forgotStep, setForgotStep] = useState<'request' | 'confirm'>('request');
+	const [forgotIdentifier, setForgotIdentifier] = useState<string>('');
+	const [forgotInfoMsg, setForgotInfoMsg] = useState<string>('');
+	const [resetOtp, setResetOtp] = useState<string>('');
+	const [resetNewPass, setResetNewPass] = useState<string>('');
 
 	// Sign-up state
 	const [regUsername, setRegUsername] = useState<string>('');
@@ -78,7 +89,11 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 		}
 		setIsLoading(true);
 		try {
-			const user = await login(loginUsername.trim(), loginPassword);
+			const user = await login(
+				loginUsername.trim(),
+				loginPassword,
+				need2fa ? totpCode.trim() : undefined,
+			);
 			showNotification(
 				'Đăng nhập thành công',
 				`Chào mừng ${user.full_name || user.username} quay lại hệ thống S88!`,
@@ -86,7 +101,74 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 			);
 			navigate(user.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
 		} catch (err: any) {
-			setErrorMsg(err.message || 'Đăng nhập thất bại.');
+			if (err.requires2fa) {
+				setNeed2fa(true);
+				setErrorMsg(
+					err.message ||
+						'Tài khoản đã bật 2FA. Vui lòng nhập mã 6 số từ Google Authenticator.',
+				);
+			} else {
+				setErrorMsg(err.message || 'Đăng nhập thất bại.');
+			}
+		} finally {
+			setIsLoading(false);
+		}
+	};
+
+	const handleRequestForgotOtp = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setErrorMsg('');
+		setForgotInfoMsg('');
+		if (!forgotIdentifier.trim()) {
+			setErrorMsg('Vui lòng nhập Tên đăng nhập hoặc Email đã đăng ký.');
+			return;
+		}
+		setIsLoading(true);
+		try {
+			const res = await apiRequest<{ ok: boolean; message: string }>(
+				'/api/auth/forgot-password',
+				{
+					method: 'POST',
+					body: { identifier: forgotIdentifier.trim() },
+					token: null,
+				},
+			);
+			setForgotInfoMsg(res.message);
+			setForgotStep('confirm');
+		} catch (err: any) {
+			setErrorMsg(err.message || 'Không thể gửi mã OTP khôi phục.');
+		} finally {
+			setIsLoading(false);
+		}
+	};
+
+	const handleConfirmResetPassword = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setErrorMsg('');
+		setIsLoading(true);
+		try {
+			const res = await apiRequest<{ ok: boolean; message: string }>(
+				'/api/auth/reset-password',
+				{
+					method: 'POST',
+					body: {
+						identifier: forgotIdentifier.trim(),
+						otp: resetOtp.trim(),
+						new_password: resetNewPass,
+					},
+					token: null,
+				},
+			);
+			showNotification('Đặt lại mật khẩu thành công', res.message, 'success');
+			setLoginUsername(forgotIdentifier.trim());
+			setLoginPassword('');
+			setForgotMode(false);
+			setForgotStep('request');
+			setResetOtp('');
+			setResetNewPass('');
+			setForgotInfoMsg('');
+		} catch (err: any) {
+			setErrorMsg(err.message || 'Mã OTP không chính xác hoặc đã hết hạn.');
 		} finally {
 			setIsLoading(false);
 		}
@@ -262,10 +344,11 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 											type='button'
 											className={classNames(
 												's88-hub-tab justify-content-center py-2',
-												{ active: !signUpMode },
+												{ active: !signUpMode && !forgotMode },
 											)}
 											onClick={() => {
 												setErrorMsg('');
+												setForgotMode(false);
 												setSignUpMode(false);
 											}}>
 											Đăng nhập
@@ -274,10 +357,11 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 											type='button'
 											className={classNames(
 												's88-hub-tab justify-content-center py-2',
-												{ active: signUpMode },
+												{ active: signUpMode && !forgotMode },
 											)}
 											onClick={() => {
 												setErrorMsg('');
+												setForgotMode(false);
 												setSignUpMode(true);
 											}}>
 											Tạo tài khoản
@@ -286,12 +370,16 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 
 									<div className='mb-4'>
 										<h2 className='fw-bold mb-1 fs-3'>
-											{signUpMode
+											{forgotMode
+												? 'Khôi phục mật khẩu'
+												: signUpMode
 												? 'Đăng ký S88 Social Media'
 												: 'Chào mừng trở lại'}
 										</h2>
 										<div className='text-muted small'>
-											{signUpMode
+											{forgotMode
+												? 'Nhập tài khoản hoặc email đã đăng ký để nhận mã OTP 6 số đặt lại mật khẩu mới.'
+												: signUpMode
 												? 'Khởi tạo miễn phí trong 15 giây để đặt dịch vụ MXH & mua tài nguyên số.'
 												: 'Đăng nhập để quản lý đơn hàng, số dư ví và nhận ưu đãi cấp bậc.'}
 										</div>
@@ -327,7 +415,132 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 										</div>
 									)}
 
-									{signUpMode ? (
+									{forgotMode ? (
+										forgotStep === 'request' ? (
+											<form
+												className='row g-3'
+												onSubmit={handleRequestForgotOtp}>
+												<div className='col-12'>
+													<FormGroup
+														id='forgot-identifier'
+														isFloating
+														label='Tên đăng nhập hoặc Email đã đăng ký'>
+														<Input
+															value={forgotIdentifier}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) =>
+																setForgotIdentifier(e.target.value)
+															}
+															required
+														/>
+													</FormGroup>
+												</div>
+												<div className='col-12 mt-3'>
+													<Button
+														type='submit'
+														className='w-100 py-3 fw-bold s88-hero-btn-primary'
+														isDisable={isLoading}>
+														{isLoading && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														Gửi mã OTP 6 số
+													</Button>
+												</div>
+												<div className='col-12 text-center'>
+													<Button
+														type='button'
+														size='sm'
+														color='light'
+														onClick={() => {
+															setForgotMode(false);
+															setErrorMsg('');
+														}}>
+														← Quay lại Đăng nhập
+													</Button>
+												</div>
+											</form>
+										) : (
+											<form
+												className='row g-3'
+												onSubmit={handleConfirmResetPassword}>
+												{forgotInfoMsg && (
+													<div className='col-12'>
+														<div className='alert alert-info py-2 px-3 small mb-0'>
+															{forgotInfoMsg}
+														</div>
+													</div>
+												)}
+												<div className='col-12'>
+													<FormGroup
+														id='reset-otp'
+														isFloating
+														label='Mã xác thực OTP (6 chữ số)'>
+														<Input
+															value={resetOtp}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) =>
+																setResetOtp(
+																	e.target.value.slice(0, 6),
+																)
+															}
+															required
+														/>
+													</FormGroup>
+												</div>
+												<div className='col-12'>
+													<FormGroup
+														id='reset-new-pass'
+														isFloating
+														label='Mật khẩu mới (tối thiểu 6 ký tự)'>
+														<Input
+															type='password'
+															value={resetNewPass}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) => setResetNewPass(e.target.value)}
+															autoComplete='new-password'
+															required
+														/>
+													</FormGroup>
+												</div>
+												<div className='col-12 mt-3'>
+													<Button
+														type='submit'
+														className='w-100 py-3 fw-bold s88-hero-btn-primary'
+														isDisable={isLoading}>
+														{isLoading && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														Xác nhận đổi mật khẩu mới
+													</Button>
+												</div>
+												<div className='col-12 d-flex justify-content-between'>
+													<Button
+														type='button'
+														size='sm'
+														color='light'
+														onClick={() => {
+															setForgotStep('request');
+															setErrorMsg('');
+														}}>
+														← Gửi lại mã
+													</Button>
+													<Button
+														type='button'
+														size='sm'
+														color='light'
+														onClick={() => {
+															setForgotMode(false);
+															setErrorMsg('');
+														}}>
+														Quay lại Đăng nhập
+													</Button>
+												</div>
+											</form>
+										)
+									) : signUpMode ? (
 										<form className='row g-3' onSubmit={handleRegisterSubmit}>
 											<div className='col-12'>
 												<FormGroup
@@ -448,7 +661,44 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 													/>
 												</FormGroup>
 											</div>
-											<div className='col-12 mt-4'>
+											{need2fa && (
+												<div className='col-12'>
+													<FormGroup
+														id='login-2fa'
+														isFloating
+														label='Mã xác thực 2FA (6 số Google Authenticator)'>
+														<Input
+															value={totpCode}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) =>
+																setTotpCode(
+																	e.target.value.slice(0, 6),
+																)
+															}
+															required
+														/>
+													</FormGroup>
+												</div>
+											)}
+											<div className='col-12 text-end'>
+												<button
+													type='button'
+													className='btn btn-link btn-sm p-0 text-decoration-none text-muted fw-semibold'
+													onClick={() => {
+														setErrorMsg('');
+														setForgotIdentifier(
+															loginUsername === 'demo'
+																? ''
+																: loginUsername,
+														);
+														setForgotStep('request');
+														setForgotMode(true);
+													}}>
+													Quên mật khẩu?
+												</button>
+											</div>
+											<div className='col-12 mt-2'>
 												<Button
 													type='submit'
 													className='w-100 py-3 fw-bold s88-hero-btn-primary'

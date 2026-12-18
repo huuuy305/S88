@@ -79,6 +79,8 @@ function sanitizeOrderForCustomer(order) {
 		remains: Number(order.remains || 0),
 		status: order.status,
 		refill_available: Boolean(order.refill_available),
+		cancel_available: Boolean(order.cancel_available),
+		cancel_requested: Boolean(order.cancel_requested),
 		refill_id: order.refill_id || '',
 		refill_status: order.refill_status || '',
 		created_at: order.created_at,
@@ -218,8 +220,8 @@ async function placeOrder({
 				user_id, service_id, provider_id, provider_name, provider_service_id, provider_order_id,
 				platform, service_name, link, quantity, comments, note, unit_rate, provider_cost, charge,
 				voucher_code, discount_amount, drip_runs, drip_interval, failover_used,
-				start_count, remains, status, refill_available, mode
-			) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 'Pending', ?, ?)`,
+				start_count, remains, status, refill_available, cancel_available, mode
+			) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 'Pending', ?, ?, ?)`,
 			[
 				userId,
 				service.id,
@@ -241,6 +243,7 @@ async function placeOrder({
 				useDrip ? parsedInterval : 0,
 				totalQty,
 				service.refill ? 1 : 0,
+				service.cancel ? 1 : 0,
 				mode,
 			],
 			{ skipSave: true },
@@ -508,20 +511,27 @@ async function syncOrders(ordersList) {
 					: order.remains;
 
 				const normalizedNext = newStatus.toLowerCase();
-				const alreadyRefunded = ['canceled', 'cancelled', 'partial'].includes(
-					String(order.status || '').toLowerCase(),
-				);
+				const alreadyRefunded =
+					Boolean(order.refunded_on_cancel) ||
+					['canceled', 'cancelled', 'partial'].includes(
+						String(order.status || '').toLowerCase(),
+					);
 				const shouldFullRefund =
 					!alreadyRefunded && (normalizedNext === 'canceled' || normalizedNext === 'cancelled');
 				const shouldPartialRefund = !alreadyRefunded && normalizedNext === 'partial' && remains > 0;
 
 				execTransaction(() => {
 					run(
-						`UPDATE orders SET status = ?, start_count = ?, remains = ?, updated_at = datetime('now') WHERE id = ?`,
+						`UPDATE orders
+						 SET status = ?, start_count = ?, remains = ?,
+						     refunded_on_cancel = CASE WHEN ? = 1 THEN 1 ELSE refunded_on_cancel END,
+						     updated_at = datetime('now')
+						 WHERE id = ?`,
 						[
 							normalizedNext === 'cancelled' ? 'Canceled' : newStatus,
 							startCount,
 							remains,
+							shouldFullRefund || shouldPartialRefund ? 1 : 0,
 							order.id,
 						],
 						{ skipSave: true },
@@ -630,6 +640,104 @@ async function requestOrderRefill(order) {
 		[demoRefillId, order.id],
 	);
 	return { refill: demoRefillId, status: 'Completed' };
+}
+
+/**
+ * Request 1-click Order Cancellation:
+ * - If order is still locally queued (awaiting_funding = 1) or in Demo mode, cancels immediately & refunds 100%.
+ * - If already dispatched to a Live upstream provider, sends `action=cancel` and marks cancel_requested = 1;
+ *   when upstream confirms Canceled during sync, syncOrders refunds 100% automatically (double-refund guarded).
+ */
+async function requestOrderCancel(order) {
+	const service = get('SELECT cancel FROM services WHERE id = ?', [Number(order.service_id)]);
+	const canCancel = Boolean(order.cancel_available || service?.cancel);
+	if (!canCancel) {
+		throw Object.assign(new Error('Gói dịch vụ này không hỗ trợ yêu cầu hủy đơn.'), { status: 400 });
+	}
+	if (['Completed', 'Canceled', 'Partial'].includes(order.status)) {
+		throw Object.assign(new Error('Đơn hàng đã kết thúc, không thể yêu cầu hủy.'), { status: 400 });
+	}
+	if (Number(order.cancel_requested) === 1) {
+		throw Object.assign(
+			new Error('Đơn hàng này đã gửi yêu cầu hủy trước đó — hệ thống đang xử lý.'),
+			{ status: 400 },
+		);
+	}
+
+	const isLocallyHeld =
+		Number(order.awaiting_funding) === 1 || order.mode !== 'live' || !order.provider_order_id;
+
+	if (isLocallyHeld) {
+		execTransaction(() => {
+			run(
+				`UPDATE orders
+				 SET status = 'Canceled', cancel_requested = 1, awaiting_funding = 0,
+				     refunded_on_cancel = 1, remains = quantity,
+				     note = CASE WHEN note != '' THEN note || ' | Khách hủy đơn' ELSE 'Khách hủy đơn — đã hoàn tiền 100%' END,
+				     updated_at = datetime('now')
+				 WHERE id = ?`,
+				[order.id],
+				{ skipSave: true },
+			);
+			if (!order.refunded_on_cancel && Number(order.charge || 0) > 0) {
+				applyWalletDelta({
+					userId: order.user_id,
+					type: 'refund',
+					delta: Number(order.charge),
+					spentDelta: -Number(order.charge),
+					description: `Hoàn tiền 100% do hủy đơn #${order.id}`,
+					refId: `CANCEL-${order.id}`,
+					inTransaction: true,
+				});
+			}
+		});
+		return {
+			canceled_immediately: true,
+			status: 'Canceled',
+			message: `Đã hủy đơn #${order.id} và hoàn lại ${Math.round(Number(order.charge || 0)).toLocaleString(
+				'vi-VN',
+			)} đ về ví của bạn!`,
+		};
+	}
+
+	const provider = resolveProviderForService(order.provider_id);
+	if (!provider || !provider.api_key) {
+		throw Object.assign(new Error('Không thể gửi yêu cầu hủy lúc này. Vui lòng mở Phiếu hỗ trợ!'), {
+			status: 400,
+		});
+	}
+
+	try {
+		await baostarClient.cancelOrder(provider.api_url, provider.api_key, order.provider_order_id);
+		run(
+			`UPDATE orders
+			 SET cancel_requested = 1,
+			     note = CASE WHEN note != '' THEN note || ' | Đang chờ hủy' ELSE 'Đã gửi yêu cầu hủy đơn' END,
+			     updated_at = datetime('now')
+			 WHERE id = ?`,
+			[order.id],
+		);
+		telegramService.notifySystemAlert(
+			`Khách yêu cầu hủy đơn #${order.id}`,
+			`Đã gửi lệnh action=cancel tới nguồn "${provider.name}" (Ext #${order.provider_order_id}). Hệ thống sẽ tự hoàn tiền ngay khi nguồn xác nhận Canceled.`,
+		);
+		return {
+			canceled_immediately: false,
+			status: order.status,
+			message: `Đã gửi yêu cầu hủy đơn #${order.id}! Tiền sẽ tự động hoàn về ví ngay khi máy chủ xác nhận hủy.`,
+		};
+	} catch (cancelErr) {
+		telegramService.notifySystemAlert(
+			`Từ chối hủy đơn #${order.id}`,
+			`Nguồn "${provider.name}" báo: ${cancelErr.message}`,
+		);
+		throw Object.assign(
+			new Error(
+				'Đơn hàng này đã bắt đầu chạy nên máy chủ không thể hủy ngay. Nếu cần hỗ trợ thêm, vui lòng gửi Phiếu hỗ trợ!',
+			),
+			{ status: 400 },
+		);
+	}
 }
 
 /**
@@ -941,6 +1049,7 @@ module.exports = {
 	placeOrder,
 	syncOrders,
 	requestOrderRefill,
+	requestOrderCancel,
 	retryAwaitingOrder,
 	processAwaitingFundingQueue,
 	simulateAwaitingFundingOrder,

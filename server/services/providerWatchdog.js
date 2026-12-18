@@ -23,6 +23,7 @@ const state = {
 	lastCheckedProviders: 0,
 	lastAutoMaintained: 0,
 	lastAutoRecovered: 0,
+	lastMarginAdjusted: 0,
 	lastError: '',
 	runCount: 0,
 };
@@ -40,6 +41,9 @@ function getWatchdogConfig() {
 	const breakerRaw = Number(getSetting('watchdog_order_breaker_threshold', '2'));
 	const minBalRaw = Number(getSetting('watchdog_min_balance_vnd', '50000'));
 	const fundingQueueRaw = getSetting('funding_queue_enabled', '1');
+	const marginGuardRaw = getSetting('margin_guard_enabled', '1');
+	const marginMinPctRaw = Number(getSetting('margin_guard_min_profit_percent', '20'));
+	const marginActionRaw = String(getSetting('margin_guard_action', 'reprice')).toLowerCase();
 
 	return {
 		enabled: enabledRaw === '1' || enabledRaw === 'true',
@@ -50,6 +54,11 @@ function getWatchdogConfig() {
 		orderBreakerThreshold: Number.isFinite(breakerRaw) ? Math.max(1, Math.min(5, Math.round(breakerRaw))) : 2,
 		minBalanceVnd: Number.isFinite(minBalRaw) ? Math.max(0, Math.round(minBalRaw)) : 50000,
 		fundingQueueEnabled: fundingQueueRaw === '1' || fundingQueueRaw === 'true',
+		marginGuardEnabled: marginGuardRaw === '1' || marginGuardRaw === 'true',
+		marginMinProfitPercent: Number.isFinite(marginMinPctRaw)
+			? Math.max(5, Math.min(300, Math.round(marginMinPctRaw)))
+			: 20,
+		marginGuardAction: marginActionRaw === 'pause' ? 'pause' : 'reprice',
 	};
 }
 
@@ -209,6 +218,145 @@ function applyProviderUpTransition(provider, { isSlow = false, latencyMs = 0, re
 }
 
 /**
+ * Auto-Margin Guard (Anti-Loss Protection):
+ * Compares live upstream cost from `action=services` against current `sell_rate`.
+ * Accounts for the highest customer tier discount (NPP, default 10%) so you NEVER sell at a loss
+ * when an external provider silently raises prices.
+ */
+function applyMarginGuardForProvider(provider, remoteServices, cfg) {
+	if (!cfg.marginGuardEnabled || !Array.isArray(remoteServices) || remoteServices.length === 0) {
+		return { adjusted: 0, paused: 0, items: [] };
+	}
+
+	const remoteMap = new Map();
+	remoteServices.forEach((item) => {
+		const rid = String(item.service || '').trim();
+		if (rid) remoteMap.set(rid, item);
+	});
+
+	const nppDiscount = Math.max(0, Math.min(50, Number(getSetting('tier_npp_discount', '10')) || 10));
+	const netMultiplier = Math.max(0.5, 1 - nppDiscount / 100);
+	const minRequiredFactor = 1 + cfg.marginMinProfitPercent / 100;
+
+	const services = all('SELECT * FROM services WHERE provider_id = ? AND is_active = 1', [provider.id]);
+	const affectedItems = [];
+	let adjusted = 0;
+	let paused = 0;
+
+	execTransaction(() => {
+		services.forEach((svc) => {
+			const rid = String(svc.remote_service_id || svc.provider_service_id || '').trim();
+			const remote = remoteMap.get(rid);
+			if (!remote) return;
+
+			const rawRate = Number(remote.rate || 0);
+			if (!Number.isFinite(rawRate) || rawRate <= 0) return;
+
+			const newCostVnd = toVndCost(rawRate, provider.currency, provider.exchange_rate);
+			if (!Number.isFinite(newCostVnd) || newCostVnd <= 0) return;
+
+			const oldCostVnd = Number(svc.provider_rate || 0);
+			const oldSellVnd = Number(svc.sell_rate || 0);
+			const netNppRevenue = oldSellVnd * netMultiplier;
+
+			// Breach condition: net revenue after max tier discount falls below (newCost * (1 + minProfit%))
+			if (netNppRevenue < newCostVnd * minRequiredFactor) {
+				if (cfg.marginGuardAction === 'pause') {
+					if ((svc.service_status || 'active') !== 'maintenance') {
+						const whiteNote = 'Server đang cập nhật bảng giá định kỳ — sẽ mở bán lại ngay khi hoàn tất.';
+						run(
+							`UPDATE services
+							 SET provider_rate = ?, service_status = 'maintenance', status_note = ?,
+							     auto_status_locked = 1, updated_at = datetime('now')
+							 WHERE id = ?`,
+							[newCostVnd, whiteNote, svc.id],
+							{ skipSave: true },
+						);
+						recordServiceChange({
+							serviceId: svc.id,
+							providerServiceId: String(svc.id),
+							serviceName: svc.name,
+							platform: svc.platform,
+							changeType: 'disabled',
+							oldValue: 'Đang hoạt động',
+							newValue: 'Tạm cập nhật giá',
+							note: whiteNote,
+							skipSave: true,
+						});
+						paused += 1;
+						affectedItems.push({
+							id: svc.id,
+							name: svc.name,
+							oldCost: oldCostVnd,
+							newCost: newCostVnd,
+							oldSell: oldSellVnd,
+							newSell: oldSellVnd,
+						});
+					}
+				} else {
+					const rawTargetSell = (newCostVnd * minRequiredFactor) / netMultiplier;
+					const step = rawTargetSell >= 5000 ? 500 : 100;
+					const newSellVnd = Math.max(
+						oldSellVnd,
+						Math.ceil(rawTargetSell / step) * step,
+						Math.round(newCostVnd + step),
+					);
+					const newMarkup =
+						newCostVnd > 0 ? Math.round(((newSellVnd - newCostVnd) / newCostVnd) * 100) : 30;
+					run(
+						`UPDATE services
+						 SET provider_rate = ?, sell_rate = ?, markup_percent = ?, updated_at = datetime('now')
+						 WHERE id = ?`,
+						[newCostVnd, newSellVnd, newMarkup, svc.id],
+						{ skipSave: true },
+					);
+					if (newSellVnd !== oldSellVnd) {
+						recordServiceChange({
+							serviceId: svc.id,
+							providerServiceId: String(svc.id),
+							serviceName: svc.name,
+							platform: svc.platform,
+							changeType: 'price_up',
+							oldValue: `${Math.round(oldSellVnd).toLocaleString('vi-VN')} đ`,
+							newValue: `${Math.round(newSellVnd).toLocaleString('vi-VN')} đ`,
+							note: 'Điều chỉnh bảng giá theo cập nhật hạ tầng máy chủ S88.',
+							skipSave: true,
+						});
+						adjusted += 1;
+						affectedItems.push({
+							id: svc.id,
+							name: svc.name,
+							oldCost: oldCostVnd,
+							newCost: newCostVnd,
+							oldSell: oldSellVnd,
+							newSell: newSellVnd,
+						});
+					}
+				}
+			} else if (oldCostVnd > 0 && Math.abs(newCostVnd - oldCostVnd) / oldCostVnd >= 0.05) {
+				// Keep internal provider_rate accurate for Admin profit analytics without changing retail price
+				const updatedMarkup = Math.round(((oldSellVnd - newCostVnd) / newCostVnd) * 100);
+				run(
+					`UPDATE services SET provider_rate = ?, markup_percent = ?, updated_at = datetime('now') WHERE id = ?`,
+					[newCostVnd, updatedMarkup, svc.id],
+					{ skipSave: true },
+				);
+			}
+		});
+	});
+
+	if (affectedItems.length > 0) {
+		telegramService.notifyMarginAlert({
+			providerName: provider.name,
+			action: cfg.marginGuardAction,
+			items: affectedItems,
+		});
+	}
+
+	return { adjusted, paused, items: affectedItems };
+}
+
+/**
  * Probe a single LIVE provider and update provider health + service statuses automatically.
  */
 async function checkSingleProvider(provider, cfgOverride) {
@@ -261,6 +409,7 @@ async function checkSingleProvider(provider, cfgOverride) {
 			remoteIdSet,
 			autoRecover: cfg.autoRecover,
 		});
+		const marginDiff = applyMarginGuardForProvider(provider, remoteServices, cfg);
 
 		// Low balance alert
 		const balVnd = toVndCost(updatedBalance, updatedBalCur, provider.exchange_rate);
@@ -293,9 +442,11 @@ async function checkSingleProvider(provider, cfgOverride) {
 			health_status: nextHealth,
 			latency_ms: latencyMs,
 			remote_count: remoteServices.length,
-			maintained: diff.maintainedMissing,
+			maintained: diff.maintainedMissing + marginDiff.paused,
 			slowed: diff.slowed,
 			recovered: diff.recovered,
+			margin_adjusted: marginDiff.adjusted,
+			margin_paused: marginDiff.paused,
 		};
 	} catch (err) {
 		const latencyMs = Date.now() - started;
@@ -362,11 +513,13 @@ async function runWatchdogCycle({ providerId = null } = {}) {
 		const checked = results.filter((r) => !r.skipped);
 		const totalMaintained = checked.reduce((sum, r) => sum + Number(r.maintained || 0), 0);
 		const totalRecovered = checked.reduce((sum, r) => sum + Number(r.recovered || 0), 0);
+		const totalMarginAdjusted = checked.reduce((sum, r) => sum + Number(r.margin_adjusted || 0), 0);
 
 		state.lastRunAt = new Date().toISOString();
 		state.lastCheckedProviders = checked.length;
 		state.lastAutoMaintained = totalMaintained;
 		state.lastAutoRecovered = totalRecovered;
+		state.lastMarginAdjusted = totalMarginAdjusted;
 		state.runCount += 1;
 
 		return {
@@ -374,6 +527,7 @@ async function runWatchdogCycle({ providerId = null } = {}) {
 			checked: checked.length,
 			maintained: totalMaintained,
 			recovered: totalRecovered,
+			margin_adjusted: totalMarginAdjusted,
 			results,
 		};
 	} catch (err) {
@@ -594,6 +748,17 @@ function updateWatchdogConfig(patch = {}) {
 		if (patch.funding_queue_enabled !== undefined) {
 			setSetting('funding_queue_enabled', patch.funding_queue_enabled ? '1' : '0', { skipSave: true });
 		}
+		if (patch.margin_guard_enabled !== undefined) {
+			setSetting('margin_guard_enabled', patch.margin_guard_enabled ? '1' : '0', { skipSave: true });
+		}
+		if (patch.margin_guard_min_profit_percent !== undefined) {
+			const v = Math.max(5, Math.min(300, Math.round(Number(patch.margin_guard_min_profit_percent) || 20)));
+			setSetting('margin_guard_min_profit_percent', String(v), { skipSave: true });
+		}
+		if (patch.margin_guard_action !== undefined) {
+			const act = String(patch.margin_guard_action).toLowerCase() === 'pause' ? 'pause' : 'reprice';
+			setSetting('margin_guard_action', act, { skipSave: true });
+		}
 	});
 	startWatchdog();
 	return getWatchdogStatus();
@@ -621,6 +786,9 @@ function getWatchdogStatus() {
 		slow_ms: cfg.slowMs,
 		auto_recover: cfg.autoRecover,
 		funding_queue_enabled: cfg.fundingQueueEnabled,
+		margin_guard_enabled: cfg.marginGuardEnabled,
+		margin_guard_min_profit_percent: cfg.marginMinProfitPercent,
+		margin_guard_action: cfg.marginGuardAction,
 		order_breaker_threshold: cfg.orderBreakerThreshold,
 		min_balance_vnd: cfg.minBalanceVnd,
 		is_running: state.isRunning,
@@ -628,6 +796,7 @@ function getWatchdogStatus() {
 		last_checked_providers: state.lastCheckedProviders,
 		last_auto_maintained: state.lastAutoMaintained,
 		last_auto_recovered: state.lastAutoRecovered,
+		last_margin_adjusted: state.lastMarginAdjusted,
 		last_error: state.lastError,
 		run_count: state.runCount,
 		live_provider_count: liveProviders.length,
@@ -647,6 +816,7 @@ module.exports = {
 	stopWatchdog,
 	checkSingleProvider,
 	runWatchdogCycle,
+	applyMarginGuardForProvider,
 	recordServiceOrderFailure,
 	recordServiceOrderSuccess,
 	simulateProviderIncident,

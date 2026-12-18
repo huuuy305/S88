@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const { getAllSettings } = require('../db');
 
 function escapeHtml(text) {
@@ -43,6 +45,47 @@ async function sendTelegramMessage(htmlText, overrides = {}) {
 		throw new Error(data.description || `Telegram HTTP ${res.status}`);
 	}
 	return { sent: true, message_id: data.result?.message_id };
+}
+
+/**
+ * Send a local file (e.g. SQLite backup) directly to Admin Telegram chat via sendDocument.
+ */
+async function sendTelegramDocument(filePath, caption = '', overrides = {}) {
+	const s = getAllSettings();
+	const token = String(overrides.botToken ?? s.telegram_bot_token ?? '').trim();
+	const chatId = String(overrides.chatId ?? s.telegram_chat_id ?? '').trim();
+
+	if (!token || !chatId) {
+		return { sent: false, reason: 'Chưa cấu hình Telegram Bot Token hoặc Chat ID.' };
+	}
+	if (!fs.existsSync(filePath)) {
+		throw new Error('Không tìm thấy file đính kèm để gửi Telegram.');
+	}
+
+	const fileBuffer = fs.readFileSync(filePath);
+	const fileName = path.basename(filePath);
+	const form = new FormData();
+	form.append('chat_id', chatId);
+	if (caption) {
+		form.append('caption', caption);
+		form.append('parse_mode', 'HTML');
+	}
+	form.append('document', new Blob([fileBuffer], { type: 'application/octet-stream' }), fileName);
+
+	const url = `https://api.telegram.org/bot${token}/sendDocument`;
+	const res = await fetch(url, {
+		method: 'POST',
+		body: form,
+		signal:
+			typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+				? AbortSignal.timeout(30000)
+				: undefined,
+	});
+	const data = await res.json().catch(() => ({}));
+	if (!res.ok || !data.ok) {
+		throw new Error(data.description || `Telegram upload HTTP ${res.status}`);
+	}
+	return { sent: true, message_id: data.result?.message_id, file_name: fileName };
 }
 
 function fireSafe(settingToggleKey, htmlText) {
@@ -149,12 +192,51 @@ function notifyFundingResumed({ providerName, dispatchedCount, remainingCount = 
 	fireSafe('telegram_notify_order', text);
 }
 
+function notifyMarginAlert({ providerName, action, items = [] }) {
+	if (!items || items.length === 0) return;
+	const lines = items.slice(0, 6).map((it) => {
+		if (action === 'pause') {
+			return `• <b>#${it.id} ${escapeHtml(it.name)}</b>: Vốn ${fmtVnd(it.oldCost)} → <b>${fmtVnd(
+				it.newCost,
+			)}</b> (Giá bán ${fmtVnd(it.oldSell)}) → <b>Đã tự khóa 🔴 Bảo trì</b>`;
+		}
+		return `• <b>#${it.id} ${escapeHtml(it.name)}</b>: Vốn ${fmtVnd(it.oldCost)} → <b>${fmtVnd(
+			it.newCost,
+		)}</b> | Giá bán tự nâng ${fmtVnd(it.oldSell)} → <b>${fmtVnd(it.newSell)}</b>`;
+	});
+	const text = [
+		`🛡️💰 <b>AUTO-MARGIN GUARD — CHỐNG BÁN LỖ (${escapeHtml(providerName)})</b>`,
+		`Phát hiện <b>${items.length} dịch vụ</b> bị nguồn tăng giá gốc chạm ngưỡng lỗ:`,
+		...lines,
+		items.length > 6 ? `… và ${items.length - 6} gói khác.` : '',
+	]
+		.filter(Boolean)
+		.join('\n');
+	fireSafe('telegram_notify_error', text);
+}
+
+function notifyPasswordResetFallback({ username, email, otp, ip }) {
+	const text = [
+		`🔑 <b>YÊU CẦU LẤY LẠI MẬT KHẨU (Chưa bật Email SMTP)</b>`,
+		`• Tài khoản: <b>@${escapeHtml(username)}</b> (${escapeHtml(email)})`,
+		`• Mã OTP 6 số (hiệu lực 10 phút): <code>${escapeHtml(otp)}</code>`,
+		ip ? `• IP yêu cầu: <code>${escapeHtml(ip)}</code>` : '',
+		`👉 <i>Cấu hình Gmail App Password / Resend trong Admin Studio để hệ thống tự gửi mail thẳng cho khách!</i>`,
+	]
+		.filter(Boolean)
+		.join('\n');
+	sendTelegramMessage(text).catch(() => {});
+}
+
 module.exports = {
 	sendTelegramMessage,
+	sendTelegramDocument,
 	notifyDeposit,
 	notifyNewOrder,
 	notifyTicket,
 	notifySystemAlert,
 	notifyFundingNeeded,
 	notifyFundingResumed,
+	notifyMarginAlert,
+	notifyPasswordResetFallback,
 };

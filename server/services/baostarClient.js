@@ -168,6 +168,15 @@ async function getRefillStatus(apiUrl, apiKey, refillId) {
 	});
 }
 
+async function cancelOrder(apiUrl, apiKey, orderId) {
+	return callBaostarApi(apiUrl, {
+		key: apiKey,
+		action: 'cancel',
+		orders: String(orderId),
+		order: orderId,
+	});
+}
+
 module.exports = {
 	DEFAULT_API_URL,
 	detectPlatform,
@@ -179,4 +188,5 @@ module.exports = {
 	getMultipleOrderStatus,
 	requestRefill,
 	getRefillStatus,
+	cancelOrder,
 };

@@ -60,6 +60,7 @@ function sanitizeUser(user) {
 		api_key: user.api_key,
 		phone: user.phone || '',
 		is_active: !!user.is_active,
+		totp_enabled: Boolean(user.totp_enabled),
 		created_at: user.created_at,
 	};
 }

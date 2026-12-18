@@ -2441,6 +2441,63 @@ function migrateGlobalProvidersAndCatalog() {
 	setSetting('global_catalog_v2_seeded', '1', { skipSave: true });
 }
 
+function migrateSecurityAndProtection() {
+	// Admin 2FA (TOTP Google Authenticator) columns on users
+	ensureColumn('users', 'totp_secret', "TEXT DEFAULT ''");
+	ensureColumn('users', 'totp_enabled', 'INTEGER NOT NULL DEFAULT 0');
+
+	// Order 1-click Cancel & anti-double-refund columns on orders
+	ensureColumn('orders', 'cancel_available', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('orders', 'cancel_requested', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('orders', 'refunded_on_cancel', 'INTEGER NOT NULL DEFAULT 0');
+
+	// Backfill cancel_available from services table for existing active orders
+	run(
+		`UPDATE orders
+		 SET cancel_available = COALESCE((SELECT cancel FROM services WHERE services.id = orders.service_id), 0)
+		 WHERE cancel_available = 0`,
+		[],
+		{ skipSave: true },
+	);
+
+	// Password Reset OTP table (6-digit hashed OTP, 10-minute expiry, max 5 attempts)
+	db.run(`
+		CREATE TABLE IF NOT EXISTS password_reset_otps (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			email TEXT NOT NULL,
+			otp_hash TEXT NOT NULL,
+			attempts INTEGER NOT NULL DEFAULT 0,
+			used INTEGER NOT NULL DEFAULT 0,
+			expires_at TEXT NOT NULL,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			FOREIGN KEY (user_id) REFERENCES users(id)
+		);
+		CREATE INDEX IF NOT EXISTS idx_reset_otp_user ON password_reset_otps(user_id, used);
+	`);
+
+	const defaults = {
+		margin_guard_enabled: '1',
+		margin_guard_min_profit_percent: '20',
+		margin_guard_action: 'reprice',
+		backup_enabled: '1',
+		backup_interval_hours: '24',
+		backup_keep_count: '7',
+		backup_send_telegram: '1',
+		mail_provider: 'none',
+		mail_from_email: '',
+		mail_from_name: 'S88 Social Media',
+		mail_api_key: '',
+		mail_smtp_host: 'smtp.gmail.com',
+		mail_smtp_port: '465',
+		mail_smtp_user: '',
+		mail_smtp_pass: '',
+	};
+	Object.entries(defaults).forEach(([k, v]) => {
+		run('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', [k, v], { skipSave: true });
+	});
+}
+
 async function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
@@ -2463,6 +2520,7 @@ async function initDb() {
 		migrateCombosAndTrial();
 		migrateProviderWatchdog();
 		migrateGlobalProvidersAndCatalog();
+		migrateSecurityAndProtection();
 		saveDb();
 		return db;
 	})();

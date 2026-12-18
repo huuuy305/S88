@@ -1,7 +1,7 @@
 const express = require('express');
 const { all, get, run, execTransaction } = require('../db');
 const { getEffectiveRate, getTierConfigMap } = require('../middleware/auth');
-const { placeOrder, syncOrders, requestOrderRefill } = require('../services/orderService');
+const { placeOrder, syncOrders, requestOrderRefill, requestOrderCancel } = require('../services/orderService');
 const { applyWalletDelta } = require('../services/walletService');
 
 const router = express.Router();
@@ -144,6 +144,35 @@ async function handleApiV2(req, res) {
 				return res.status(404).json({ error: 'Incorrect refill ID' });
 			}
 			return res.json({ status: order.refill_status || 'Completed' });
+		}
+
+		if (action === 'cancel') {
+			const rawList = String(payload.orders || payload.order || '');
+			const ids = rawList
+				.split(',')
+				.map((x) => Number(x.trim()))
+				.filter((n) => Number.isInteger(n) && n > 0)
+				.slice(0, 50);
+			if (ids.length === 0) {
+				return res.status(400).json({ error: 'Incorrect order ID' });
+			}
+			const results = [];
+			for (let i = 0; i < ids.length; i += 1) {
+				const oid = ids[i];
+				const order = get('SELECT * FROM orders WHERE id = ? AND user_id = ?', [oid, user.id]);
+				if (!order) {
+					results.push({ order: oid, cancel: { error: 'Incorrect order ID' } });
+				} else {
+					try {
+						// eslint-disable-next-line no-await-in-loop
+						await requestOrderCancel(order);
+						results.push({ order: oid, cancel: 1 });
+					} catch (cancelErr) {
+						results.push({ order: oid, cancel: { error: cancelErr.message } });
+					}
+				}
+			}
+			return res.json(results);
 		}
 
 		// ==================== DIGITAL RESOURCE STORE API (TOOL / RESELLER) ====================

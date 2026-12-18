@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
@@ -9,6 +9,7 @@ import Icon from '../../components/icon/Icon';
 import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import showNotification from '../../components/extras/showNotification';
+import AuthContext from '../../contexts/authContext';
 import { OrderHistoryHubTabs } from '../../components/s88/SmmHubTabs';
 import {
 	apiRequest,
@@ -19,6 +20,7 @@ import {
 	getOrderStatusMeta,
 	getPlatformMeta,
 	ISmmOrder,
+	ISmmUser,
 } from '../../services/api';
 
 const STATUS_TABS = [
@@ -32,6 +34,7 @@ const STATUS_TABS = [
 ];
 
 const OrdersPage = () => {
+	const { setCurrentUser } = useContext(AuthContext);
 	const navigate = useNavigate();
 	const [orders, setOrders] = useState<ISmmOrder[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
@@ -111,6 +114,31 @@ const OrdersPage = () => {
 			showNotification('Bảo hành thành công', res.message, 'success');
 		} catch (err: any) {
 			showNotification('Không thể bảo hành', err.message, 'danger');
+		} finally {
+			setBusyOrderId(null);
+		}
+	};
+
+	const handleCancelOrder = async (orderId: number) => {
+		if (
+			!window.confirm(
+				`Bạn chắc chắn muốn gửi yêu cầu hủy đơn #${orderId}? Nếu máy chủ chấp nhận hủy, tiền sẽ tự động hoàn 100% về ví của bạn.`,
+			)
+		) {
+			return;
+		}
+		setBusyOrderId(orderId);
+		try {
+			const res = await apiRequest<{
+				order: ISmmOrder;
+				user?: ISmmUser;
+				message: string;
+			}>(`/api/orders/${orderId}/cancel`, { method: 'POST' });
+			setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
+			if (res.user) setCurrentUser(res.user);
+			showNotification('Yêu cầu hủy đơn', res.message, 'success');
+		} catch (err: any) {
+			showNotification('Không thể hủy đơn', err.message, 'warning');
 		} finally {
 			setBusyOrderId(null);
 		}
@@ -225,6 +253,12 @@ const OrdersPage = () => {
 												const canRefill =
 													Boolean(o.refill_available) &&
 													['Completed', 'Partial'].includes(o.status);
+												const canCancel =
+													Boolean(o.cancel_available) &&
+													!o.cancel_requested &&
+													!['Completed', 'Canceled', 'Partial'].includes(
+														o.status,
+													);
 
 												return (
 													<tr key={o.id}>
@@ -245,11 +279,6 @@ const OrdersPage = () => {
 																}}>
 																#{o.id}
 															</div>
-															{o.provider_order_id && (
-																<div className='small text-muted'>
-																	{o.provider_order_id}
-																</div>
-															)}
 														</td>
 														<td>
 															<div className='d-flex align-items-center gap-2 mb-1 flex-wrap'>
@@ -342,6 +371,12 @@ const OrdersPage = () => {
 																	{o.refill_id})
 																</div>
 															)}
+															{Boolean(o.cancel_requested) &&
+																o.status !== 'Canceled' && (
+																	<div className='small text-warning mt-1 fw-semibold'>
+																		⏳ Đang chờ xác nhận hủy
+																	</div>
+																)}
 														</td>
 														<td className='small text-muted'>
 															{formatDateTime(o.created_at)}
@@ -364,6 +399,21 @@ const OrdersPage = () => {
 																			handleSyncOne(o.id)
 																		}>
 																		Cập nhật
+																	</Button>
+																)}
+																{canCancel && (
+																	<Button
+																		size='sm'
+																		color='danger'
+																		isLight
+																		icon='Cancel'
+																		isDisable={
+																			busyOrderId === o.id
+																		}
+																		onClick={() =>
+																			handleCancelOrder(o.id)
+																		}>
+																		Hủy đơn
 																	</Button>
 																)}
 																{canRefill && (
@@ -431,6 +481,12 @@ const OrdersPage = () => {
 										const canRefill =
 											Boolean(o.refill_available) &&
 											['Completed', 'Partial'].includes(o.status);
+										const canCancel =
+											Boolean(o.cancel_available) &&
+											!o.cancel_requested &&
+											!['Completed', 'Canceled', 'Partial'].includes(
+												o.status,
+											);
 
 										return (
 											<div key={o.id} className='p-3 rounded-3 border'>
@@ -498,6 +554,19 @@ const OrdersPage = () => {
 																isDisable={busyOrderId === o.id}
 																onClick={() => handleSyncOne(o.id)}>
 																Sync
+															</Button>
+														)}
+														{canCancel && (
+															<Button
+																size='sm'
+																color='danger'
+																isLight
+																icon='Cancel'
+																isDisable={busyOrderId === o.id}
+																onClick={() =>
+																	handleCancelOrder(o.id)
+																}>
+																Hủy
 															</Button>
 														)}
 														{canRefill && (

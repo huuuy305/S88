@@ -17,6 +17,7 @@ export interface ISmmUser {
 	api_key: string;
 	phone: string;
 	is_active: boolean;
+	totp_enabled?: boolean;
 	created_at: string;
 }
 
@@ -133,6 +134,9 @@ export interface IWatchdogStatus {
 	slow_ms: number;
 	auto_recover: boolean;
 	funding_queue_enabled?: boolean;
+	margin_guard_enabled?: boolean;
+	margin_guard_min_profit_percent?: number;
+	margin_guard_action?: 'reprice' | 'pause' | string;
 	order_breaker_threshold: number;
 	min_balance_vnd: number;
 	is_running: boolean;
@@ -140,6 +144,7 @@ export interface IWatchdogStatus {
 	last_checked_providers: number;
 	last_auto_maintained: number;
 	last_auto_recovered: number;
+	last_margin_adjusted?: number;
 	last_error: string;
 	run_count: number;
 	live_provider_count: number;
@@ -172,7 +177,9 @@ export interface ISmmOrder {
 	start_count: number;
 	remains: number;
 	status: string;
-	refill_available: number;
+	refill_available: number | boolean;
+	cancel_available?: number | boolean;
+	cancel_requested?: number | boolean;
 	refill_id: string;
 	refill_status: string;
 	voucher_code?: string;

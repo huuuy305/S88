@@ -18,6 +18,8 @@ const AdminLoginPage = () => {
 
 	const [username, setUsername] = useState<string>('admin');
 	const [password, setPassword] = useState<string>('admin123');
+	const [need2fa, setNeed2fa] = useState<boolean>(false);
+	const [totpCode, setTotpCode] = useState<string>('');
 	const [loading, setLoading] = useState<boolean>(false);
 	const [errorMsg, setErrorMsg] = useState<string>('');
 
@@ -32,7 +34,11 @@ const AdminLoginPage = () => {
 		setErrorMsg('');
 		setLoading(true);
 		try {
-			const user = await login(username.trim(), password);
+			const user = await login(
+				username.trim(),
+				password,
+				need2fa ? totpCode.trim() : undefined,
+			);
 			if (user.role !== 'admin') {
 				logout();
 				setErrorMsg('Tài khoản này không có quyền Quản trị viên (Admin).');
@@ -40,12 +46,20 @@ const AdminLoginPage = () => {
 			}
 			showNotification(
 				'Đăng nhập Quản trị thành công',
-				'Chào mừng quay lại S88 Admin Portal!',
+				'Chào mừng quay lại S88 Admin Studio!',
 				'success',
 			);
 			navigate('/admin', { replace: true });
 		} catch (err: any) {
-			setErrorMsg(err.message || 'Đăng nhập quản trị thất bại.');
+			if (err.requires2fa) {
+				setNeed2fa(true);
+				setErrorMsg(
+					err.message ||
+						'Tài khoản Admin đã bật 2FA. Nhập mã 6 số từ Google Authenticator để tiếp tục.',
+				);
+			} else {
+				setErrorMsg(err.message || 'Đăng nhập quản trị thất bại.');
+			}
 		} finally {
 			setLoading(false);
 		}
@@ -126,6 +140,22 @@ const AdminLoginPage = () => {
 											/>
 										</FormGroup>
 									</div>
+									{need2fa && (
+										<div className='col-12'>
+											<FormGroup
+												id='admin-2fa'
+												isFloating
+												label='Mã 2FA (6 số Google Authenticator)'>
+												<Input
+													value={totpCode}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setTotpCode(e.target.value.slice(0, 6))}
+													required
+												/>
+											</FormGroup>
+										</div>
+									)}
 									<div className='col-12 mt-3'>
 										<Button
 											type='submit'
