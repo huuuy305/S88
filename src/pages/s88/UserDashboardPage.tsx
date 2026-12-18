@@ -136,10 +136,10 @@ const UserDashboardPage = () => {
 								? 'bg-l10-success text-success border-success'
 								: 'bg-l10-warning text-warning border-warning'
 						}`}>
-						<Icon icon='SyncAlt' size='sm' className='me-1' />
+						<Icon icon='Verified' size='sm' className='me-1' />
 						{data?.bank?.provider_mode === 'live'
-							? 'Đa Nguồn API: Live'
-							: 'Chế độ Demo (Thử nghiệm)'}
+							? 'Hệ thống S88: Hoạt động 24/7'
+							: 'Chế độ Trải nghiệm'}
 					</span>
 					{modules.combos && (
 						<Button

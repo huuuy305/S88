@@ -276,7 +276,7 @@ const ResourcesStorePage = () => {
 														</strong>{' '}
 														{p.status_note ||
 															(isMaint
-																? 'Đang tạm bảo trì nguồn kho.'
+																? 'Sản phẩm hiện đang tạm bảo trì.'
 																: 'Số lượng có hạn / cập nhật chậm.')}
 													</div>
 												)}

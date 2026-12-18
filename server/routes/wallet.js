@@ -3,6 +3,7 @@ const { all, get, run, execTransaction, getAllSettings, hasActiveLiveProvider } 
 const { requireAuth, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
 const { applyWalletDelta } = require('../services/walletService');
 const { creditReferralCommission } = require('../services/affiliateService');
+const { sanitizeOrderForCustomer } = require('../services/orderService');
 const telegramService = require('../services/telegramService');
 
 const router = express.Router();
@@ -60,7 +61,7 @@ router.get('/summary', requireAuth, (req, res) => {
 	const recentOrders = all(
 		'SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 6',
 		[req.user.id],
-	);
+	).map(sanitizeOrderForCustomer);
 	const announcements = all(
 		'SELECT * FROM announcements ORDER BY is_pinned DESC, id DESC LIMIT 6',
 	);

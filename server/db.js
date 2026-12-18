@@ -685,7 +685,7 @@ function seedInitialData() {
 		const defaultSettings = {
 			site_name: 'S88 Social Media',
 			site_tagline: 'Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7',
-			hero_badge: 'Hệ thống hoạt động 24/7 • Đa Nguồn API Giá Sỉ • Nạp tiền VietQR tức thì',
+			hero_badge: 'Hệ thống S88 tự động 24/7 • Tốc độ cao • Nạp VietQR cộng ví tức thì',
 			hero_title: 'Bùng Nổ Tương Tác cùng',
 			hero_highlight: 'S88 Social Media',
 			hero_description:
@@ -883,7 +883,7 @@ function seedInitialData() {
 			{
 				title: 'Chào mừng đến với hệ thống S88 Social Media!',
 				content:
-					'Hệ thống hỗ trợ tự động tăng tương tác Facebook, TikTok, Instagram, YouTube, Telegram, Shopee & Kho Tài Nguyên Số 24/7. Nạp tiền qua VietQR xử lý nhanh chóng, hỗ trợ kết nối Đa Nguồn API V2.',
+					'Hệ thống hỗ trợ tự động tăng tương tác Facebook, TikTok, Instagram, YouTube, Telegram, Shopee & Kho Tài Nguyên Số 24/7. Nạp tiền qua VietQR xử lý nhanh chóng, hỗ trợ kết nối S88 API V2 dành cho Đại lý.',
 				level: 'primary',
 				is_pinned: 1,
 			},
@@ -1416,7 +1416,7 @@ function migratePhase2Competitive() {
 				'price_down',
 				'26.000 đ',
 				'22.000 đ',
-				'Giảm giá trực tiếp 15% nhờ tối ưu nguồn API đa nhà cung cấp.',
+				'Ưu đãi giảm trực tiếp 15% sau khi tối ưu hạ tầng máy chủ S88.',
 			],
 			[
 				4,
@@ -1446,7 +1446,7 @@ function migratePhase2Competitive() {
 				'price_down',
 				'48.000 đ',
 				'38.000 đ',
-				'Hạ giá sỉ cho đại lý & bật chế độ Auto-Failover dự phòng nguồn.',
+				'Tối ưu giá tốt cho Đại lý & nâng cấp cụm máy chủ S88 hoạt động ổn định 24/7.',
 			],
 		];
 		starterUpdates.forEach((row) => {

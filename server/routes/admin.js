@@ -1441,7 +1441,7 @@ router.put('/services/:id', (req, res) => {
 			newValue: `${Math.round(Number(updatedSvc.sell_rate)).toLocaleString('vi-VN')} đ`,
 			note: isDown
 				? 'Đã giảm giá bán lẻ cho toàn bộ thành viên & đại lý.'
-				: 'Cập nhật giá theo biến động từ nguồn cung cấp.',
+				: 'Điều chỉnh bảng giá theo chính sách tối ưu hệ thống S88.',
 		});
 	} else if (Number(updatedSvc.is_active) !== Number(existing.is_active)) {
 		const nowActive = Boolean(updatedSvc.is_active);

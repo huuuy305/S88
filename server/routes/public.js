@@ -31,7 +31,7 @@ router.get('/public/overview', (_req, res) => {
 				'Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7',
 			hero_badge:
 				settings.hero_badge ||
-				'Hệ thống hoạt động 24/7 • Đa Nguồn API Giá Sỉ • Nạp tiền VietQR tức thì',
+				'Hệ thống S88 tự động 24/7 • Tốc độ cao • Nạp VietQR cộng ví tức thì',
 			hero_title: settings.hero_title || 'Bùng Nổ Tương Tác cùng',
 			hero_highlight: settings.hero_highlight || 'S88 Social Media',
 			hero_description:
@@ -92,13 +92,13 @@ router.get('/services', optionalAuth, (req, res) => {
 		clauses.push('refill = 1');
 	}
 	if (search) {
-		clauses.push('(LOWER(name) LIKE ? OR LOWER(category) LIKE ? OR LOWER(provider_service_id) LIKE ?)');
+		clauses.push('(LOWER(name) LIKE ? OR LOWER(category) LIKE ? OR CAST(id AS TEXT) LIKE ?)');
 		const like = `%${search}%`;
 		params.push(like, like, like);
 	}
 
 	const rows = all(
-		`SELECT id, provider_service_id, platform, category, name, description, type,
+		`SELECT id, platform, category, name, description, type,
 		        sell_rate, min_qty, max_qty, refill, cancel, dripfeed, average_time,
 		        service_status, status_note
 		 FROM services
@@ -122,6 +122,7 @@ router.get('/services', optionalAuth, (req, res) => {
 
 	const services = rows.map((s) => ({
 		...s,
+		provider_service_id: String(s.id),
 		refill: !!s.refill,
 		cancel: !!s.cancel,
 		dripfeed: !!s.dripfeed,
@@ -157,7 +158,10 @@ router.get('/public/service-updates', (req, res) => {
 	const updates = all(
 		`SELECT * FROM service_updates WHERE ${clauses.join(' AND ')} ORDER BY id DESC LIMIT ?`,
 		params,
-	);
+	).map((u) => ({
+		...u,
+		provider_service_id: u.service_id ? String(u.service_id) : '',
+	}));
 	return res.json({ updates });
 });
 

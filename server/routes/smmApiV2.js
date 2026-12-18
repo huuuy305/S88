@@ -29,7 +29,7 @@ async function handleApiV2(req, res) {
 		if (action === 'services') {
 			const rows = all('SELECT * FROM services WHERE is_active = 1 ORDER BY sort_order ASC, id ASC');
 			const list = rows.map((s) => ({
-				service: Number(s.provider_service_id) || s.id,
+				service: s.id,
 				name: s.name,
 				type: s.type || 'Default',
 				category: s.category,
@@ -53,10 +53,10 @@ async function handleApiV2(req, res) {
 			const svcParam = String(payload.service || '').trim();
 			const numericSvcId = Number(svcParam);
 			const svcRow =
-				get('SELECT * FROM services WHERE provider_service_id = ? AND is_active = 1', [svcParam]) ||
 				(Number.isInteger(numericSvcId) && numericSvcId > 0
 					? get('SELECT * FROM services WHERE id = ? AND is_active = 1', [numericSvcId])
-					: null);
+					: null) ||
+				get('SELECT * FROM services WHERE provider_service_id = ? AND is_active = 1', [svcParam]);
 
 			if (!svcRow) {
 				return res.status(400).json({ error: 'Incorrect service ID' });

@@ -56,6 +56,36 @@ function getAwaitingFundingSummary() {
 	}));
 }
 
+function sanitizeOrderForCustomer(order) {
+	if (!order) return order;
+	return {
+		id: order.id,
+		user_id: order.user_id,
+		service_id: order.service_id,
+		provider_service_id: String(order.service_id || order.id),
+		platform: order.platform,
+		service_name: order.service_name,
+		link: order.link,
+		quantity: order.quantity,
+		comments: order.comments || '',
+		note: order.note || '',
+		unit_rate: order.unit_rate,
+		charge: order.charge,
+		voucher_code: order.voucher_code || '',
+		discount_amount: Number(order.discount_amount || 0),
+		drip_runs: Number(order.drip_runs || 0),
+		drip_interval: Number(order.drip_interval || 0),
+		start_count: Number(order.start_count || 0),
+		remains: Number(order.remains || 0),
+		status: order.status,
+		refill_available: Boolean(order.refill_available),
+		refill_id: order.refill_id || '',
+		refill_status: order.refill_status || '',
+		created_at: order.created_at,
+		updated_at: order.updated_at,
+	};
+}
+
 function resolveProviderForService(providerId) {
 	if (providerId) {
 		const p = get('SELECT * FROM api_providers WHERE id = ?', [Number(providerId)]);
@@ -90,9 +120,13 @@ async function placeOrder({
 		throw Object.assign(new Error('Vui lòng nhập đường dẫn (Link) hoặc UID hợp lệ.'), { status: 400 });
 	}
 
+	const numericFallbackId = Number(providerServiceId);
 	const service = serviceId
 		? get('SELECT * FROM services WHERE id = ? AND is_active = 1', [Number(serviceId)])
-		: get('SELECT * FROM services WHERE provider_service_id = ? AND is_active = 1', [
+		: (Number.isInteger(numericFallbackId) && numericFallbackId > 0
+				? get('SELECT * FROM services WHERE id = ? AND is_active = 1', [numericFallbackId])
+				: null) ||
+		  get('SELECT * FROM services WHERE provider_service_id = ? AND is_active = 1', [
 				String(providerServiceId),
 		  ]);
 
@@ -300,7 +334,6 @@ async function placeOrder({
 						`UPDATE orders
 						 SET provider_id = ?, provider_name = ?, provider_order_id = ?, provider_cost = ?,
 						     failover_used = 1, status = 'Processing',
-						     note = CASE WHEN note != '' THEN note || ' | Auto-Failover' ELSE 'Auto-Failover từ nguồn chính' END,
 						     updated_at = datetime('now')
 						 WHERE id = ?`,
 						[backupProvider.id, backupProvider.name, backupOrderId, backupCost, createdOrderId],
@@ -363,7 +396,7 @@ async function placeOrder({
 				execTransaction(() => {
 					run(
 						`UPDATE orders SET status = 'Canceled', note = ?, updated_at = datetime('now') WHERE id = ?`,
-						[`Lỗi nguồn ${providerName}: ${primaryErr.message}`, createdOrderId],
+						['Server tạm bận — hệ thống S88 đã tự động hoàn tiền 100%.', createdOrderId],
 						{ skipSave: true },
 					);
 					applyWalletDelta({
@@ -371,7 +404,7 @@ async function placeOrder({
 						type: 'refund',
 						delta: charge,
 						spentDelta: -charge,
-						description: `Hoàn tiền tự động đơn #${createdOrderId} do lỗi kết nối nguồn ${providerName}`,
+						description: `Hoàn tiền tự động 100% đơn #${createdOrderId} (Server tạm bận)`,
 						refId: `REFUND-${createdOrderId}`,
 						inTransaction: true,
 					});
@@ -386,7 +419,9 @@ async function placeOrder({
 					errorMessage: primaryErr.message,
 				});
 				throw Object.assign(
-					new Error(`Không thể đặt đơn lên nguồn ${providerName}: ${primaryErr.message}`),
+					new Error(
+						'Server này hiện đang tạm bận hoặc liên kết chưa hợp lệ. Hệ thống đã hoàn tiền 100% về ví — vui lòng kiểm tra lại link hoặc chọn Server khác!',
+					),
 					{ status: 502 },
 				);
 			}
@@ -563,17 +598,30 @@ async function requestOrderRefill(order) {
 
 	const provider = resolveProviderForService(order.provider_id);
 	if (order.mode === 'live' && provider && provider.api_key && order.provider_order_id) {
-		const res = await baostarClient.requestRefill(
-			provider.api_url,
-			provider.api_key,
-			order.provider_order_id,
-		);
-		const refillId = String(res.refill || '');
-		run(
-			`UPDATE orders SET refill_id = ?, refill_status = 'Pending', updated_at = datetime('now') WHERE id = ?`,
-			[refillId, order.id],
-		);
-		return { refill: refillId, status: 'Pending' };
+		try {
+			const res = await baostarClient.requestRefill(
+				provider.api_url,
+				provider.api_key,
+				order.provider_order_id,
+			);
+			const refillId = String(res.refill || '');
+			run(
+				`UPDATE orders SET refill_id = ?, refill_status = 'Pending', updated_at = datetime('now') WHERE id = ?`,
+				[refillId, order.id],
+			);
+			return { refill: refillId, status: 'Pending' };
+		} catch (refillErr) {
+			telegramService.notifySystemAlert(
+				`Lỗi yêu cầu Refill đơn #${order.id}`,
+				`Nguồn "${provider.name}": ${refillErr.message}`,
+			);
+			throw Object.assign(
+				new Error(
+					'Không thể gửi yêu cầu bảo hành lúc này (đơn chưa đủ điều kiện hoặc server đang bận). Vui lòng thử lại sau hoặc gửi Phiếu hỗ trợ!',
+				),
+				{ status: 400 },
+			);
+		}
 	}
 
 	const demoRefillId = `RF-${Date.now().toString().slice(-6)}`;
@@ -886,6 +934,7 @@ function simulateAwaitingFundingOrder({ providerId = null } = {}) {
 }
 
 module.exports = {
+	sanitizeOrderForCustomer,
 	resolveProviderForService,
 	isInsufficientFundsError,
 	getAwaitingFundingSummary,

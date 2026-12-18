@@ -81,7 +81,7 @@ function applyProviderDownTransition(provider, reasonText) {
 			const curStatus = svc.service_status || 'active';
 			if (hasHealthyBackup(svc)) {
 				if (curStatus === 'active') {
-					const note = `[Auto-Guard] Nguồn chính "${provider.name}" lỗi — đang chạy tự động qua nguồn dự phòng.`;
+					const note = 'Hệ thống S88 đang tự động cân bằng tải để duy trì tốc độ ổn định.';
 					run(
 						`UPDATE services
 						 SET service_status = 'slow', status_note = ?, auto_status_locked = 1, updated_at = datetime('now')
@@ -95,10 +95,7 @@ function applyProviderDownTransition(provider, reasonText) {
 			}
 
 			if (curStatus !== 'maintenance') {
-				const note = `[Auto-Guard] Nguồn "${provider.name}" tạm ngắt kết nối (${String(reasonText).slice(
-					0,
-					100,
-				)}) — hệ thống sẽ tự mở lại khi ổn định.`;
+				const note = 'Server đang tạm bảo trì nâng cấp — hệ thống S88 sẽ tự mở lại ngay khi ổn định.';
 				run(
 					`UPDATE services
 					 SET service_status = 'maintenance', status_note = ?, auto_status_locked = 1, updated_at = datetime('now')
@@ -108,7 +105,7 @@ function applyProviderDownTransition(provider, reasonText) {
 				);
 				recordServiceChange({
 					serviceId: svc.id,
-					providerServiceId: svc.provider_service_id,
+					providerServiceId: String(svc.id),
 					serviceName: svc.name,
 					platform: svc.platform,
 					changeType: 'disabled',
@@ -142,7 +139,7 @@ function applyProviderUpTransition(provider, { isSlow = false, latencyMs = 0, re
 			// 1. Check if this specific service ID vanished from upstream `action=services`
 			if (remoteIdSet && remoteId && !remoteIdSet.has(remoteId)) {
 				if (!hasHealthyBackup(svc) && curStatus !== 'maintenance') {
-					const note = `[Auto-Guard] Gói #${remoteId} tạm ngưng trên nguồn "${provider.name}" — sẽ tự mở lại khi nguồn mở lại.`;
+					const note = 'Gói này đang tạm bảo trì định kỳ — hệ thống S88 sẽ tự mở bán lại khi hoàn tất.';
 					run(
 						`UPDATE services
 						 SET service_status = 'maintenance', status_note = ?, auto_status_locked = 1, updated_at = datetime('now')
@@ -152,7 +149,7 @@ function applyProviderUpTransition(provider, { isSlow = false, latencyMs = 0, re
 					);
 					recordServiceChange({
 						serviceId: svc.id,
-						providerServiceId: svc.provider_service_id,
+						providerServiceId: String(svc.id),
 						serviceName: svc.name,
 						platform: svc.platform,
 						changeType: 'disabled',
@@ -169,7 +166,7 @@ function applyProviderUpTransition(provider, { isSlow = false, latencyMs = 0, re
 			// 2. Provider is responding slowly -> mark active services as slow
 			if (isSlow) {
 				if (curStatus === 'active') {
-					const note = `[Auto-Guard] Nguồn "${provider.name}" phản hồi chậm (${latencyMs}ms).`;
+					const note = 'Server hiện đang có lượng đơn cao nên tốc độ lên có thể chậm hơn bình thường.';
 					run(
 						`UPDATE services
 						 SET service_status = 'slow', status_note = ?, auto_status_locked = 1, updated_at = datetime('now')
@@ -194,13 +191,13 @@ function applyProviderUpTransition(provider, { isSlow = false, latencyMs = 0, re
 				);
 				recordServiceChange({
 					serviceId: svc.id,
-					providerServiceId: svc.provider_service_id,
+					providerServiceId: String(svc.id),
 					serviceName: svc.name,
 					platform: svc.platform,
 					changeType: 'enabled',
 					oldValue: curStatus === 'maintenance' ? 'Tự động bảo trì' : 'Đang chậm',
 					newValue: 'Hoạt động tốt',
-					note: `[Auto-Guard] Nguồn "${provider.name}" đã ổn định trở lại (${latencyMs}ms) — tự động mở bán.`,
+					note: 'Server S88 đã ổn định trở lại — tự động mở bán bình thường.',
 					skipSave: true,
 				});
 				recovered += 1;
@@ -417,8 +414,8 @@ function recordServiceOrderFailure({ service, provider, errorMessage }) {
 
 		if (shouldTrip && (currentRow.service_status || 'active') !== 'maintenance') {
 			const note = isLowBalance
-				? `[Auto-Guard] Nguồn "${provider?.name || 'API'}" tạm hết số dư — vui lòng chọn Server khác.`
-				: `[Auto-Guard] Tự động bảo trì sau khi nguồn báo lỗi: ${msg.slice(0, 120)}`;
+				? 'Server đang tạm quá tải — vui lòng chọn Server ổn định khác hoặc thử lại sau ít phút.'
+				: 'Server tạm đóng bảo trì tự động để đảm bảo tỷ lệ hoàn thành — vui lòng chọn Server ổn định khác.';
 			run(
 				`UPDATE services
 				 SET service_status = 'maintenance', status_note = ?, auto_status_locked = 1,
@@ -428,7 +425,7 @@ function recordServiceOrderFailure({ service, provider, errorMessage }) {
 			);
 			recordServiceChange({
 				serviceId: currentRow.id,
-				providerServiceId: currentRow.provider_service_id,
+				providerServiceId: String(currentRow.id),
 				serviceName: currentRow.name,
 				platform: currentRow.platform,
 				changeType: 'disabled',

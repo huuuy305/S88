@@ -1,7 +1,12 @@
 const express = require('express');
 const { all, get } = require('../db');
 const { requireAuth, sanitizeUser } = require('../middleware/auth');
-const { placeOrder, syncOrders, requestOrderRefill } = require('../services/orderService');
+const {
+	placeOrder,
+	syncOrders,
+	requestOrderRefill,
+	sanitizeOrderForCustomer,
+} = require('../services/orderService');
 
 const router = express.Router();
 
@@ -22,15 +27,15 @@ router.get('/', requireAuth, (req, res) => {
 		params.push(platform);
 	}
 	if (search) {
-		clauses.push('(CAST(id AS TEXT) LIKE ? OR LOWER(link) LIKE ? OR LOWER(service_name) LIKE ? OR LOWER(provider_order_id) LIKE ?)');
+		clauses.push('(CAST(id AS TEXT) LIKE ? OR LOWER(link) LIKE ? OR LOWER(service_name) LIKE ?)');
 		const like = `%${search}%`;
-		params.push(like, like, like, like);
+		params.push(like, like, like);
 	}
 
 	const orders = all(
 		`SELECT * FROM orders WHERE ${clauses.join(' AND ')} ORDER BY id DESC LIMIT 200`,
 		params,
-	);
+	).map(sanitizeOrderForCustomer);
 	const counts = all(
 		'SELECT status, COUNT(*) AS count FROM orders WHERE user_id = ? GROUP BY status',
 		[req.user.id],
@@ -66,7 +71,7 @@ router.post('/', requireAuth, async (req, res) => {
 		});
 		const updatedUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
 		return res.status(201).json({
-			order,
+			order: sanitizeOrderForCustomer(order),
 			user: sanitizeUser(updatedUser),
 			message: `Tạo đơn hàng #${order.id} thành công!`,
 		});
@@ -128,7 +133,7 @@ router.post('/:id/sync', requireAuth, async (req, res) => {
 			return res.status(404).json({ error: 'Không tìm thấy đơn hàng.' });
 		}
 		const [updated] = await syncOrders([order]);
-		return res.json({ order: updated || order });
+		return res.json({ order: sanitizeOrderForCustomer(updated || order) });
 	} catch (err) {
 		return res.status(500).json({ error: err.message });
 	}

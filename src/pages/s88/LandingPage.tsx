@@ -61,7 +61,7 @@ const DEMO_REVIEWS = [
 		name: 'Thảo Vy',
 		role: 'Agency Truyền Thông • TP.HCM',
 		initials: 'TV',
-		quote: 'Giá sỉ đa nguồn rất cạnh tranh, quản lý đơn khách rõ ràng, bảo hành Refill 1 chạm.',
+		quote: 'Giá sỉ đại lý cực cạnh tranh, quản lý đơn khách rõ ràng, bảo hành Refill 1 chạm.',
 	},
 	{
 		name: 'Hoàng Nam',
@@ -336,7 +336,7 @@ const LandingPage = () => {
 						<div className='col-lg-5'>
 							<div className='d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill border small fw-semibold mb-3'>
 								<span className='s88-pulse-dot' />
-								<span>Tự động 24/7 • Đa nguồn API giá sỉ</span>
+								<span>Hệ thống S88 tự động 24/7 • Tốc độ cao</span>
 							</div>
 
 							<h1 className='display-4 fw-bold lh-sm mb-3 s88-hero-title'>
@@ -506,7 +506,7 @@ const LandingPage = () => {
 											● LIVE SOCIAL ENGINE
 										</span>
 										<span className='small text-white-50'>
-											Đa nguồn API • Giá sỉ
+											Hạ tầng S88 • Giá đại lý
 										</span>
 									</div>
 
@@ -1187,7 +1187,7 @@ const LandingPage = () => {
 											★ Chiết khấu đại lý tới 10%
 										</span>
 										<span className='badge bg-white bg-opacity-10 text-white px-3 py-2 fw-semibold'>
-											⚡ Đa nguồn API giá sỉ
+											⚡ Hạ tầng S88 tốc độ cao
 										</span>
 										<span className='badge bg-white bg-opacity-10 text-white px-3 py-2 fw-semibold'>
 											🛡 CSKH 24/7

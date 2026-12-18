@@ -171,7 +171,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 								Hệ sinh thái tăng trưởng MXH &amp; Tài nguyên số chuẩn 24/7
 							</h1>
 							<p className='text-white-50 mb-4'>
-								Kết nối đa nguồn API giá sỉ, tự động dự phòng Auto-Failover và nạp
+								Hạ tầng máy chủ S88 tốc độ cao, tự động cân bằng tải 24/7 và nạp
 								tiền VietQR / USDT cộng ví tức thì.
 							</p>
 
@@ -184,8 +184,8 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 									},
 									{
 										icon: 'Verified' as const,
-										title: 'Auto-Guard & Bảo hành 1 chạm',
-										desc: 'Tự giám sát nguồn API 24/7, báo trạng thái minh bạch & Refill tự động.',
+										title: 'Giám sát 24/7 & Bảo hành 1 chạm',
+										desc: 'Hệ thống S88 tự giám sát máy chủ 24/7, báo trạng thái minh bạch & Refill tự động.',
 									},
 									{
 										icon: 'QrCode2' as const,

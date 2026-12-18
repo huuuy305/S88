@@ -1279,7 +1279,7 @@ const ToolsAndAffiliatePage = () => {
 												}","action":"buy_resource","product_id":1,"quantity":2}'`,
 											},
 											{
-												title: '3. Đặt đơn SMM tự động chuẩn Baostar / Perfect Panel V2',
+												title: '3. Đặt đơn MXH tự động chuẩn S88 API V2',
 												cmd: `curl -X POST "${
 													window.location.origin
 												}/api/v2" -H "Content-Type: application/json" -d '{"key":"${

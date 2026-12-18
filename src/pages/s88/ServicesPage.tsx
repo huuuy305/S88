@@ -132,7 +132,7 @@ const ServicesPage = () => {
 								<table className='table table-modern table-hover align-middle'>
 									<thead>
 										<tr>
-											<th>ID nguồn</th>
+											<th>Mã Server</th>
 											<th>Dịch vụ & Mô tả</th>
 											<th>Giá của bạn / 1k</th>
 											<th>Min – Max</th>

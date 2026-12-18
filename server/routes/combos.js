@@ -105,7 +105,37 @@ function resolveProvider(providerId) {
 router.get('/', optionalAuth, (req, res) => {
 	const userTier = req.user ? req.user.tier : 'member';
 	const rows = all('SELECT * FROM service_combos WHERE is_active = 1 ORDER BY sort_order ASC, id ASC');
-	const combos = rows.map((r) => hydrateCombo(r, userTier)).filter((c) => c.items.length > 0);
+	const combos = rows
+		.map((r) => hydrateCombo(r, userTier))
+		.filter((c) => c.items.length > 0)
+		.map((c) => ({
+			id: c.id,
+			platform: c.platform,
+			name: c.name,
+			badge: c.badge,
+			description: c.description,
+			items: c.items.map((it) => ({
+				service_id: it.service_id,
+				provider_service_id: String(it.service_id),
+				platform: it.platform,
+				service_name: it.service_name,
+				quantity: it.quantity,
+				retail_price: it.retail_price,
+				service_status: it.service_status,
+				status_note: it.status_note,
+				is_active: it.is_active,
+			})),
+			original_price: c.original_price,
+			combo_price: c.combo_price,
+			effective_price: c.effective_price,
+			saving_amount: c.saving_amount,
+			saving_percent: c.saving_percent,
+			has_maintenance_item: c.has_maintenance_item,
+			is_active: c.is_active,
+			sold_count: c.sold_count,
+			sort_order: c.sort_order,
+			created_at: c.created_at,
+		}));
 	return res.json({ combos, tier: userTier });
 });
 
@@ -338,7 +368,7 @@ router.get('/trial/status', requireAuth, (req, res) => {
 				settings.free_trial_note ||
 				'Mỗi tài khoản mới nhận ngay 1 lượt chạy miễn phí 0đ để kiểm chứng tốc độ thật!',
 			quantity,
-			service: svc || null,
+			service: svc ? { ...svc, provider_service_id: String(svc.id) } : null,
 			already_claimed: Boolean(claim),
 			claim: claim || null,
 		},

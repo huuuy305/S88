@@ -50,6 +50,10 @@ const NewOrderPage = () => {
 	const [selectedCategory, setSelectedCategory] = useState<string>('');
 	const [selectedServiceId, setSelectedServiceId] = useState<number>(0);
 	const [serviceSearch, setServiceSearch] = useState<string>('');
+	const [serverFilter, setServerFilter] = useState<'all' | 'cheapest' | 'refill' | 'active'>(
+		'all',
+	);
+	const [serverViewMode, setServerViewMode] = useState<'list' | 'select'>('list');
 
 	const [link, setLink] = useState<string>('');
 	const [quantity, setQuantity] = useState<number>(1000);
@@ -194,17 +198,32 @@ const NewOrderPage = () => {
 
 	const categoryServices = useMemo(() => {
 		const q = serviceSearch.trim().toLowerCase();
+		let base: ISmmService[];
 		if (q) {
-			return services.filter(
+			base = services.filter(
 				(s) =>
 					s.name.toLowerCase().includes(q) ||
 					s.category.toLowerCase().includes(q) ||
+					String(s.id).includes(q) ||
 					s.provider_service_id.toLowerCase().includes(q),
 			);
+		} else if (!selectedCategory) {
+			base = platformServices;
+		} else {
+			base = platformServices.filter((s) => s.category === selectedCategory);
 		}
-		if (!selectedCategory) return platformServices;
-		return platformServices.filter((s) => s.category === selectedCategory);
-	}, [services, platformServices, selectedCategory, serviceSearch]);
+
+		let filtered = base;
+		if (serverFilter === 'refill') {
+			filtered = base.filter((s) => Boolean(s.refill));
+		} else if (serverFilter === 'active') {
+			filtered = base.filter((s) => (s.service_status || 'active') !== 'maintenance');
+		}
+		if (serverFilter === 'cheapest') {
+			return [...filtered].sort((a, b) => a.effective_rate - b.effective_rate);
+		}
+		return filtered;
+	}, [services, platformServices, selectedCategory, serviceSearch, serverFilter]);
 
 	const activeService = useMemo(
 		() =>
@@ -214,6 +233,7 @@ const NewOrderPage = () => {
 
 	const handleSelectPlatform = (newPlatform: string) => {
 		setServiceSearch('');
+		setServerFilter('all');
 		setPlatform(newPlatform);
 		const list =
 			newPlatform === 'favorites'
@@ -258,6 +278,7 @@ const NewOrderPage = () => {
 
 	const handleSelectCategory = (newCat: string) => {
 		setSelectedCategory(newCat);
+		setServerFilter('all');
 		const list = platformServices.filter((s) => s.category === newCat);
 		if (list.length > 0) {
 			setSelectedServiceId(list[0].id);
@@ -614,97 +635,213 @@ const NewOrderPage = () => {
 												</div>
 											)}
 
-											{/* Server / Service radio cards */}
+											{/* Server / Service Compact Scrollable Picker (Scalable for 2–25+ servers) */}
 											<div className='mb-4'>
-												<div className='form-label fw-bold mb-2'>
-													2. Chọn Server / Gói dịch vụ
+												<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2'>
+													<div className='form-label fw-bold mb-0 d-flex align-items-center gap-2'>
+														<span>2. Chọn Server / Gói dịch vụ</span>
+														<span className='badge bg-dark text-white rounded-pill'>
+															{categoryServices.length} server
+														</span>
+													</div>
+													<div className='d-flex flex-wrap align-items-center gap-1'>
+														{[
+															{ key: 'all', label: 'Mặc định' },
+															{
+																key: 'cheapest',
+																label: 'Giá tốt nhất',
+															},
+															{ key: 'refill', label: 'Có BH' },
+															{ key: 'active', label: 'Ổn định' },
+														].map((f) => (
+															<button
+																key={f.key}
+																type='button'
+																className={classNames(
+																	's88-server-filter-chip',
+																	{
+																		'is-active':
+																			serverFilter === f.key,
+																	},
+																)}
+																onClick={() =>
+																	setServerFilter(
+																		f.key as
+																			| 'all'
+																			| 'cheapest'
+																			| 'refill'
+																			| 'active',
+																	)
+																}>
+																{f.label}
+															</button>
+														))}
+														<button
+															type='button'
+															className='s88-server-filter-chip'
+															title={
+																serverViewMode === 'list'
+																	? 'Chuyển sang hộp chọn Dropdown 1 dòng siêu gọn'
+																	: 'Chuyển sang danh sách xem nhanh nhiều server'
+															}
+															onClick={() =>
+																setServerViewMode((m) =>
+																	m === 'list'
+																		? 'select'
+																		: 'list',
+																)
+															}>
+															<Icon
+																icon={
+																	serverViewMode === 'list'
+																		? 'UnfoldMore'
+																		: 'ViewList'
+																}
+																size='sm'
+															/>
+															<span>
+																{serverViewMode === 'list'
+																	? 'Dropdown'
+																	: 'Danh sách'}
+															</span>
+														</button>
+													</div>
 												</div>
-												<div className='d-flex flex-column gap-2'>
-													{categoryServices.length === 0 ? (
-														<div className='p-4 rounded-3 border text-center text-muted small'>
-															{platform === 'favorites' &&
-															!serviceSearch.trim() ? (
-																<>
-																	Bạn chưa ghim server yêu thích
-																	nào. Bấm biểu tượng ngôi sao ★ ở
-																	bất kỳ gói dịch vụ nào để lưu
-																	nhanh!
-																</>
-															) : (
-																<>
-																	Không tìm thấy gói dịch vụ nào
-																	khớp từ khóa “
-																	<strong>{serviceSearch}</strong>
-																	”.
-																</>
-															)}
-															<div className='mt-2'>
-																<Button
-																	size='sm'
-																	color='primary'
-																	isLight
-																	onClick={() => {
-																		setServiceSearch('');
-																		if (
-																			platform === 'favorites'
-																		) {
-																			handleSelectPlatform(
-																				'all',
-																			);
-																		}
-																	}}>
-																	Hiện lại danh sách dịch vụ
-																</Button>
-															</div>
+
+												{categoryServices.length === 0 ? (
+													<div className='p-4 rounded-3 border text-center text-muted small'>
+														{platform === 'favorites' &&
+														!serviceSearch.trim() ? (
+															<>
+																Bạn chưa ghim server yêu thích nào.
+																Bấm biểu tượng ngôi sao ★ ở bất kỳ
+																gói dịch vụ nào để lưu nhanh!
+															</>
+														) : serverFilter !== 'all' ? (
+															<>
+																Không có server nào khớp bộ lọc đang
+																chọn trong danh mục này.
+															</>
+														) : (
+															<>
+																Không tìm thấy gói dịch vụ nào khớp
+																từ khóa “
+																<strong>{serviceSearch}</strong>”.
+															</>
+														)}
+														<div className='mt-2'>
+															<Button
+																size='sm'
+																color='primary'
+																isLight
+																onClick={() => {
+																	setServiceSearch('');
+																	setServerFilter('all');
+																	if (platform === 'favorites') {
+																		handleSelectPlatform('all');
+																	}
+																}}>
+																Hiện lại danh sách dịch vụ
+															</Button>
 														</div>
-													) : (
-														categoryServices.map((svc) => {
-															const isSelected =
-																activeService?.id === svc.id;
-															return (
-																<div
-																	key={svc.id}
-																	role='presentation'
-																	onClick={() => {
-																		setSelectedServiceId(
-																			svc.id,
-																		);
-																		setQuantity(
-																			Math.max(
-																				svc.min_qty,
-																				Math.min(
-																					quantity ||
-																						1000,
-																					svc.max_qty,
-																				),
+													</div>
+												) : serverViewMode === 'select' ? (
+													<div>
+														<select
+															aria-label='Chọn nhanh Server dịch vụ'
+															className='form-select form-select-lg'
+															value={activeService?.id || 0}
+															onChange={(e) => {
+																const nextId = Number(
+																	e.target.value,
+																);
+																const picked =
+																	categoryServices.find(
+																		(x) => x.id === nextId,
+																	);
+																setSelectedServiceId(nextId);
+																if (picked) {
+																	setQuantity(
+																		Math.max(
+																			picked.min_qty,
+																			Math.min(
+																				quantity || 1000,
+																				picked.max_qty,
 																			),
-																		);
-																	}}
-																	className={classNames(
-																		'p-3 rounded-3 border cursor-pointer transition',
-																		{
-																			'opacity-75':
-																				svc.service_status ===
-																				'maintenance',
-																			'border-primary bg-l10-primary':
-																				isSelected &&
-																				!darkModeStatus,
-																			'border-primary bg-lo10-primary':
-																				isSelected &&
-																				darkModeStatus,
-																			'border-light':
-																				!isSelected &&
-																				!darkModeStatus,
-																			'border-secondary':
-																				!isSelected &&
-																				darkModeStatus,
-																		},
-																	)}>
-																	<div className='d-flex justify-content-between align-items-start gap-2 flex-wrap'>
-																		<div className='d-flex align-items-start gap-2'>
+																		),
+																	);
+																}
+															}}>
+															{categoryServices.map((svc) => {
+																const op = getServiceOpStatusMeta(
+																	svc.service_status,
+																);
+																return (
+																	<option
+																		key={svc.id}
+																		value={svc.id}>
+																		#{svc.id} • {svc.name} —{' '}
+																		{formatVnd(
+																			svc.effective_rate,
+																		)}
+																		/1k [{op.dot}{' '}
+																		{op.shortLabel}]
+																		{svc.refill
+																			? ' [Có BH]'
+																			: ''}
+																	</option>
+																);
+															})}
+														</select>
+														<div className='small text-muted mt-1'>
+															Đang xem ở chế độ Dropdown 1 dòng — xem
+															đầy đủ mô tả, tốc độ &amp; bảo hành ở
+															khung <strong>Chi tiết gói</strong> bên
+															phải.
+														</div>
+													</div>
+												) : (
+													<>
+														<div className='s88-server-viewport'>
+															{categoryServices.map((svc) => {
+																const isSelected =
+																	activeService?.id === svc.id;
+																const op = getServiceOpStatusMeta(
+																	svc.service_status,
+																);
+																return (
+																	<div
+																		key={svc.id}
+																		role='presentation'
+																		onClick={() => {
+																			setSelectedServiceId(
+																				svc.id,
+																			);
+																			setQuantity(
+																				Math.max(
+																					svc.min_qty,
+																					Math.min(
+																						quantity ||
+																							1000,
+																						svc.max_qty,
+																					),
+																				),
+																			);
+																		}}
+																		className={classNames(
+																			's88-server-item',
+																			{
+																				'is-selected':
+																					isSelected,
+																				'is-maintenance':
+																					svc.service_status ===
+																					'maintenance',
+																			},
+																		)}>
+																		<div className='d-flex align-items-start gap-2 min-w-0 flex-grow-1'>
 																			<input
 																				type='radio'
-																				className='form-check-input mt-1'
+																				className='form-check-input mt-1 flex-shrink-0'
 																				checked={isSelected}
 																				onChange={() =>
 																					setSelectedServiceId(
@@ -712,117 +849,116 @@ const NewOrderPage = () => {
 																					)
 																				}
 																			/>
-																			<div>
-																				<div className='fw-bold'>
-																					<span className='badge bg-dark text-white me-2'>
-																						#
-																						{
-																							svc.provider_service_id
-																						}
+																			<div className='min-w-0 flex-grow-1'>
+																				<div className='fw-bold small lh-sm'>
+																					<span className='badge bg-dark text-white me-1'>
+																						#{svc.id}
 																					</span>
 																					{svc.name}
 																				</div>
-																				<div className='small text-muted mt-1'>
-																					Min:{' '}
-																					{formatNumber(
-																						svc.min_qty,
-																					)}{' '}
-																					• Max:{' '}
-																					{formatNumber(
-																						svc.max_qty,
-																					)}{' '}
-																					• TB:{' '}
-																					{
-																						svc.average_time
-																					}
+																				<div
+																					className='d-flex flex-wrap align-items-center gap-1 mt-1 text-muted'
+																					style={{
+																						fontSize:
+																							'0.74rem',
+																					}}>
+																					<span>
+																						Min{' '}
+																						{formatNumber(
+																							svc.min_qty,
+																						)}{' '}
+																						– Max{' '}
+																						{formatNumber(
+																							svc.max_qty,
+																						)}
+																					</span>
+																					<span>•</span>
+																					<span>
+																						TB{' '}
+																						{
+																							svc.average_time
+																						}
+																					</span>
+																					{svc.refill && (
+																						<span className='badge bg-l10-success text-success px-1 py-0'>
+																							BH
+																						</span>
+																					)}
+																					{svc.dripfeed && (
+																						<span className='badge bg-l10-info text-info px-1 py-0'>
+																							Drip
+																						</span>
+																					)}
 																				</div>
 																			</div>
 																		</div>
-																		<div className='text-end'>
-																			<div className='d-flex align-items-center justify-content-end gap-1'>
-																				<div className='fw-bold text-primary fs-6'>
+
+																		<div className='d-flex align-items-center gap-2 flex-shrink-0'>
+																			<div className='text-end'>
+																				<div className='fw-bold text-primary small s88-num text-nowrap'>
 																					{formatVnd(
 																						svc.effective_rate,
-																					)}{' '}
-																					/ 1.000
+																					)}
+																					<span className='text-muted fw-normal'>
+																						/1k
+																					</span>
 																				</div>
-																				<Button
-																					size='sm'
-																					color={
-																						svc.is_favorite
-																							? 'warning'
-																							: 'light'
-																					}
-																					isLight={
-																						!svc.is_favorite
-																					}
-																					icon={
-																						svc.is_favorite
-																							? 'Star'
-																							: 'StarBorder'
-																					}
-																					isDisable={
-																						togglingFavId ===
-																						svc.id
-																					}
-																					aria-label='Ghim server yêu thích'
-																					onClick={(
-																						e: React.MouseEvent,
-																					) =>
-																						handleToggleFavorite(
-																							e,
-																							svc.id,
-																						)
-																					}
-																				/>
+																				<span
+																					className={`badge bg-l10-${op.color} text-${op.color}`}
+																					style={{
+																						fontSize:
+																							'0.68rem',
+																					}}>
+																					{op.dot}{' '}
+																					{op.shortLabel}
+																				</span>
 																			</div>
-																			<div className='small text-muted'>
-																				≈{' '}
-																				{formatPerUnitVnd(
-																					svc.effective_rate,
-																				)}{' '}
-																				/ lượt
-																			</div>
-																			<div className='mt-1 d-flex justify-content-end gap-1 flex-wrap'>
-																				{svc.refill ? (
-																					<span className='badge bg-l10-success text-success'>
-																						Có bảo hành
-																					</span>
-																				) : (
-																					<span className='badge bg-l10-light text-muted'>
-																						Không BH
-																					</span>
-																				)}
-																				{svc.dripfeed && (
-																					<span className='badge bg-l10-info text-info'>
-																						Drip-Feed
-																					</span>
-																				)}
-																				{(() => {
-																					const op =
-																						getServiceOpStatusMeta(
-																							svc.service_status,
-																						);
-																					return (
-																						<span
-																							className={`badge bg-l10-${op.color} text-${op.color}`}>
-																							{op.dot}{' '}
-																							{op.key ===
-																								'active' &&
-																							svc.health
-																								? `${op.shortLabel} · ${svc.health.success_rate}%`
-																								: op.label}
-																						</span>
-																					);
-																				})()}
-																			</div>
+																			<Button
+																				size='sm'
+																				color={
+																					svc.is_favorite
+																						? 'warning'
+																						: 'light'
+																				}
+																				isLight={
+																					!svc.is_favorite
+																				}
+																				icon={
+																					svc.is_favorite
+																						? 'Star'
+																						: 'StarBorder'
+																				}
+																				isDisable={
+																					togglingFavId ===
+																					svc.id
+																				}
+																				aria-label='Ghim server yêu thích'
+																				onClick={(
+																					e: React.MouseEvent,
+																				) =>
+																					handleToggleFavorite(
+																						e,
+																						svc.id,
+																					)
+																				}
+																			/>
 																		</div>
 																	</div>
-																</div>
-															);
-														})
-													)}
-												</div>
+																);
+															})}
+														</div>
+														{categoryServices.length > 4 && (
+															<div className='d-flex justify-content-between align-items-center small text-muted mt-1 px-1'>
+																<span>
+																	↕ Cuộn trong khung để xem toàn
+																	bộ {categoryServices.length}{' '}
+																	server (không phải kéo dài
+																	trang).
+																</span>
+															</div>
+														)}
+													</>
+												)}
 											</div>
 
 											{/* Link / UID + Agency Saved Targets */}
@@ -1317,7 +1453,7 @@ const NewOrderPage = () => {
 														<div>
 															{activeService.status_note ||
 																(isMaintenance
-																	? 'Hệ thống đang nâng cấp nguồn này — vui lòng chọn Server có nhãn 🟢 Hoạt động tốt phía trên để đơn chạy ngay!'
+																	? 'Server này đang bảo trì nâng cấp — vui lòng chọn Server có nhãn 🟢 Ổn định phía trên để đơn chạy ngay!'
 																	: 'Lượng đơn hiện tại đang cao nên tốc độ lên có thể chậm hơn dự kiến. Nếu cần gấp bạn nên chọn Server khác.')}
 														</div>
 													</div>
@@ -1363,157 +1499,175 @@ const NewOrderPage = () => {
 
 							{/* Right Sticky Info & Rules Panel */}
 							<div className='col-lg-5'>
-								{activeService && (
-									<Card className='border-0 shadow-sm mb-4'>
-										<CardHeader borderSize={1}>
-											<CardLabel
-												icon={getPlatformMeta(activeService.platform).icon}
-												iconColor={
-													getPlatformMeta(activeService.platform).color
-												}>
-												<CardTitle>Chi tiết gói đang chọn</CardTitle>
-												<CardSubTitle>
-													ID nguồn: #{activeService.provider_service_id}
-												</CardSubTitle>
-											</CardLabel>
-										</CardHeader>
-										<CardBody>
-											<h5 className='fw-bold mb-3'>{activeService.name}</h5>
-											<div className='row g-2 mb-3'>
-												<div className='col-6'>
-													<div
-														className={classNames(
-															'p-3 rounded-3 border',
-															{
-																'bg-light': !darkModeStatus,
-																'bg-dark border-secondary':
-																	darkModeStatus,
-															},
-														)}>
-														<div className='small text-muted'>
-															Giới hạn Min – Max
+								<div className='s88-order-sticky'>
+									{activeService && (
+										<Card className='mb-4'>
+											<CardHeader borderSize={1}>
+												<CardLabel
+													icon={
+														getPlatformMeta(activeService.platform).icon
+													}
+													iconColor={
+														getPlatformMeta(activeService.platform)
+															.color
+													}>
+													<CardTitle>Chi tiết gói đang chọn</CardTitle>
+													<CardSubTitle>
+														Mã Server: #{activeService.id} • ≈{' '}
+														{formatPerUnitVnd(
+															activeService.effective_rate,
+														)}{' '}
+														/ lượt
+													</CardSubTitle>
+												</CardLabel>
+											</CardHeader>
+											<CardBody>
+												<h5 className='fw-bold mb-3'>
+													{activeService.name}
+												</h5>
+												<div className='row g-2 mb-3'>
+													<div className='col-6'>
+														<div
+															className={classNames(
+																'p-3 rounded-3 border',
+																{
+																	'bg-light': !darkModeStatus,
+																	'bg-dark border-secondary':
+																		darkModeStatus,
+																},
+															)}>
+															<div className='small text-muted'>
+																Giới hạn Min – Max
+															</div>
+															<div className='fw-bold'>
+																{formatNumber(
+																	activeService.min_qty,
+																)}{' '}
+																–{' '}
+																{formatNumber(
+																	activeService.max_qty,
+																)}
+															</div>
 														</div>
-														<div className='fw-bold'>
-															{formatNumber(activeService.min_qty)} –{' '}
-															{formatNumber(activeService.max_qty)}
+													</div>
+													<div className='col-6'>
+														<div
+															className={classNames(
+																'p-3 rounded-3 border',
+																{
+																	'bg-light': !darkModeStatus,
+																	'bg-dark border-secondary':
+																		darkModeStatus,
+																},
+															)}>
+															<div className='small text-muted'>
+																Thời gian TB
+															</div>
+															<div className='fw-bold'>
+																{activeService.average_time}
+															</div>
 														</div>
 													</div>
 												</div>
-												<div className='col-6'>
-													<div
-														className={classNames(
-															'p-3 rounded-3 border',
-															{
-																'bg-light': !darkModeStatus,
-																'bg-dark border-secondary':
-																	darkModeStatus,
-															},
-														)}>
-														<div className='small text-muted'>
-															Thời gian TB
-														</div>
-														<div className='fw-bold'>
-															{activeService.average_time}
-														</div>
-													</div>
-												</div>
-											</div>
-											<div className='d-flex gap-2 flex-wrap mb-3'>
-												<span
-													className={`badge px-3 py-2 ${
-														activeService.refill
-															? 'bg-l10-success text-success'
-															: 'bg-l10-light text-muted'
-													}`}>
-													{activeService.refill
-														? '✓ Có nút Bảo hành (Refill)'
-														: '✕ Không bảo hành'}
-												</span>
-												<span
-													className={`badge px-3 py-2 ${
-														activeService.cancel
-															? 'bg-l10-info text-info'
-															: 'bg-l10-light text-muted'
-													}`}>
-													{activeService.cancel
-														? '✓ Hỗ trợ yêu cầu hủy'
-														: '✕ Không hỗ trợ hủy'}
-												</span>
-												{activeService.dripfeed && (
-													<span className='badge px-3 py-2 bg-l10-primary text-primary'>
-														✓ Hỗ trợ Drip-Feed nhỏ giọt
-													</span>
-												)}
-												{activeService.health && (
+												<div className='d-flex gap-2 flex-wrap mb-3'>
 													<span
 														className={`badge px-3 py-2 ${
-															activeService.health.status === 'issue'
-																? 'bg-l10-danger text-danger'
+															activeService.refill
+																? 'bg-l10-success text-success'
+																: 'bg-l10-light text-muted'
+														}`}>
+														{activeService.refill
+															? '✓ Có nút Bảo hành (Refill)'
+															: '✕ Không bảo hành'}
+													</span>
+													<span
+														className={`badge px-3 py-2 ${
+															activeService.cancel
+																? 'bg-l10-info text-info'
+																: 'bg-l10-light text-muted'
+														}`}>
+														{activeService.cancel
+															? '✓ Hỗ trợ yêu cầu hủy'
+															: '✕ Không hỗ trợ hủy'}
+													</span>
+													{activeService.dripfeed && (
+														<span className='badge px-3 py-2 bg-l10-primary text-primary'>
+															✓ Hỗ trợ Drip-Feed nhỏ giọt
+														</span>
+													)}
+													{activeService.health && (
+														<span
+															className={`badge px-3 py-2 ${
+																activeService.health.status ===
+																'issue'
+																	? 'bg-l10-danger text-danger'
+																	: activeService.health
+																			.status === 'slow'
+																	? 'bg-l10-warning text-warning'
+																	: 'bg-l10-success text-success'
+															}`}>
+															{activeService.health.status === 'issue'
+																? '🔴'
 																: activeService.health.status ===
 																  'slow'
-																? 'bg-l10-warning text-warning'
-																: 'bg-l10-success text-success'
-														}`}>
-														{activeService.health.status === 'issue'
-															? '🔴'
-															: activeService.health.status === 'slow'
-															? '🟡'
-															: '🟢'}{' '}
-														Sức khỏe Server:{' '}
-														{activeService.health.success_rate}%{' '}
-														{activeService.health.label}
-														{activeService.health.avg_minutes
-															? ` · TB ${activeService.health.avg_minutes}p`
-															: ''}
-													</span>
-												)}
-											</div>
-											<div className='p-3 rounded-3 border small'>
-												<div className='fw-bold mb-1'>
-													Mô tả & ghi chú server:
+																? '🟡'
+																: '🟢'}{' '}
+															Sức khỏe Server:{' '}
+															{activeService.health.success_rate}%{' '}
+															{activeService.health.label}
+															{activeService.health.avg_minutes
+																? ` · TB ${activeService.health.avg_minutes}p`
+																: ''}
+														</span>
+													)}
 												</div>
-												<div className='text-muted'>
-													{activeService.description ||
-														'Dịch vụ tự động chất lượng cao, vui lòng kiểm tra kỹ link trước khi đặt.'}
+												<div className='p-3 rounded-3 border small'>
+													<div className='fw-bold mb-1'>
+														Mô tả & ghi chú server:
+													</div>
+													<div className='text-muted'>
+														{activeService.description ||
+															'Dịch vụ tự động chất lượng cao, vui lòng kiểm tra kỹ link trước khi đặt.'}
+													</div>
 												</div>
-											</div>
+											</CardBody>
+										</Card>
+									)}
+
+									<Card className='border-start border-4 border-warning'>
+										<CardHeader borderSize={1}>
+											<CardLabel icon='Info' iconColor='warning'>
+												<CardTitle>Lưu ý quan trọng khi đặt đơn</CardTitle>
+											</CardLabel>
+										</CardHeader>
+										<CardBody className='small'>
+											<ul className='mb-0 ps-3 d-flex flex-column gap-2'>
+												{(orderNoticeLines.length > 0
+													? orderNoticeLines
+													: [
+															'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.',
+															'Không đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.',
+															'Không đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
+													  ]
+												).map((line) => (
+													<li key={line}>{line}</li>
+												))}
+												<li>
+													Cần hỗ trợ nhanh hoặc bảo hành đơn? Mở{' '}
+													<Button
+														size='sm'
+														color='primary'
+														isLink
+														className='p-0 align-baseline'
+														onClick={() => navigate('/tickets')}>
+														Phiếu hỗ trợ
+													</Button>{' '}
+													kèm mã đơn hàng.
+												</li>
+											</ul>
 										</CardBody>
 									</Card>
-								)}
-
-								<Card className='border-start border-4 border-warning'>
-									<CardHeader borderSize={1}>
-										<CardLabel icon='Info' iconColor='warning'>
-											<CardTitle>Lưu ý quan trọng khi đặt đơn</CardTitle>
-										</CardLabel>
-									</CardHeader>
-									<CardBody className='small'>
-										<ul className='mb-0 ps-3 d-flex flex-column gap-2'>
-											{(orderNoticeLines.length > 0
-												? orderNoticeLines
-												: [
-														'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.',
-														'Không đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.',
-														'Không đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
-												  ]
-											).map((line) => (
-												<li key={line}>{line}</li>
-											))}
-											<li>
-												Cần hỗ trợ nhanh hoặc bảo hành đơn? Mở{' '}
-												<Button
-													size='sm'
-													color='primary'
-													isLink
-													className='p-0 align-baseline'
-													onClick={() => navigate('/tickets')}>
-													Phiếu hỗ trợ
-												</Button>{' '}
-												kèm mã đơn hàng.
-											</li>
-										</ul>
-									</CardBody>
-								</Card>
+								</div>
 							</div>
 						</div>
 					</>
