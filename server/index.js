@@ -2,7 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
-const { initDb } = require('./db');
+const { initDb, closeDb } = require('./db');
+const { globalApiLimiter } = require('./middleware/rateLimit');
 const { startWorker } = require('./services/automationWorker');
 const { startWatchdog } = require('./services/providerWatchdog');
 const { startBackupScheduler } = require('./services/backupService');
@@ -31,9 +32,44 @@ async function startServer() {
 	startTelegramCommander();
 
 	const app = express();
-	app.use(cors());
-	app.use(express.json({ limit: '2mb' }));
-	app.use(express.urlencoded({ extended: true }));
+	app.disable('x-powered-by');
+	app.set('trust proxy', 1);
+
+	// Security headers hardening (defense against XSS, clickjacking, MIME sniffing, proxy caching)
+	app.use((req, res, next) => {
+		res.setHeader('X-Content-Type-Options', 'nosniff');
+		res.setHeader('X-Frame-Options', 'DENY');
+		res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+		res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+		res.setHeader('X-XSS-Protection', '1; mode=block');
+		if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+			res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+		}
+		if (req.path.startsWith('/api')) {
+			res.setHeader('Cache-Control', 'no-store');
+		}
+		next();
+	});
+
+	const allowedOrigins = String(process.env.ALLOWED_ORIGINS || '')
+		.split(',')
+		.map((s) => s.trim())
+		.filter(Boolean);
+	app.use(
+		cors(
+			allowedOrigins.length > 0
+				? {
+						origin(origin, cb) {
+							if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+							return cb(new Error('Origin không được phép truy cập API.'));
+						},
+				  }
+				: undefined,
+		),
+	);
+	app.use(express.json({ limit: '1mb' }));
+	app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+	app.use('/api', globalApiLimiter);
 
 	// Health check
 	app.get('/api/health', (_req, res) => {
@@ -94,8 +130,14 @@ async function startServer() {
 	});
 
 	const shutdown = () => {
-		server.close(() => process.exit(0));
-		setTimeout(() => process.exit(0), 2000).unref();
+		server.close(() => {
+			closeDb();
+			process.exit(0);
+		});
+		setTimeout(() => {
+			closeDb();
+			process.exit(0);
+		}, 2000).unref();
 	};
 	process.on('SIGINT', shutdown);
 	process.on('SIGTERM', shutdown);

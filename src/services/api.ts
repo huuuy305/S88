@@ -19,6 +19,66 @@ export interface ISmmUser {
 	is_active: boolean;
 	totp_enabled?: boolean;
 	created_at: string;
+	order_count?: number;
+	deposit_count?: number;
+	last_login_at?: string;
+	last_login_ip?: string;
+	failed_login_attempts?: number;
+	locked_until?: string;
+	referred_by?: number | null;
+	affiliate_earned?: number;
+}
+
+export interface IAdminUsersSummary {
+	total_users: number;
+	active_users: number;
+	locked_users: number;
+	new_today: number;
+	new_7d: number;
+	total_wallet_balance: number;
+	total_deposited: number;
+	total_spent: number;
+}
+
+export interface IPaginationMeta {
+	page: number;
+	limit: number;
+	total: number;
+	total_pages: number;
+}
+
+export interface IAdminAuditLog {
+	id: number;
+	actor_id: number | null;
+	actor_username: string;
+	action: string;
+	target_type: string;
+	target_id: string;
+	summary: string;
+	detail_json: string;
+	ip: string;
+	created_at: string;
+}
+
+export interface ISystemHealth {
+	db: {
+		engine: string;
+		journal_mode: string;
+		file_size_bytes: number;
+		wal_size_bytes: number;
+		custom_indexes: number;
+		encryption_at_rest: string;
+		users_count: number;
+		orders_count: number;
+		transactions_count: number;
+		audit_logs_count: number;
+	};
+	runtime: {
+		node_version: string;
+		uptime_sec: number;
+		rss_mb: number;
+		heap_used_mb: number;
+	};
 }
 
 export interface IServiceHealth {
@@ -259,6 +319,8 @@ export interface IVoucher {
 	expires_at: string;
 	is_active: number | boolean;
 	note: string;
+	assigned_user_id?: number | null;
+	assigned_username?: string | null;
 	created_at: string;
 }
 

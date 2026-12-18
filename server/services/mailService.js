@@ -306,6 +306,56 @@ async function sendPasswordResetOtpEmail({ to, username, otp }) {
 	});
 }
 
+async function sendExclusiveVoucherEmail({ to, username, code, type, value, note, expiresAt }) {
+	const valueLabel =
+		type === 'wallet_gift'
+			? `Cộng thẳng +${Math.round(Number(value || 0)).toLocaleString('vi-VN')} đ vào ví`
+			: type === 'order_percent'
+			? `Giảm ${Number(value || 0)}% cho đơn hàng`
+			: `Giảm trực tiếp ${Math.round(Number(value || 0)).toLocaleString('vi-VN')} đ cho đơn hàng`;
+	const howToUse =
+		type === 'wallet_gift'
+			? 'Vào mục <strong>Nạp tiền &amp; Ví</strong> → kéo xuống ô <strong>Nhập Giftcode</strong> và dán mã này để cộng tiền ngay.'
+			: 'Vào mục <strong>Đặt dịch vụ MXH</strong> → dán mã này vào ô <strong>Mã giảm giá (Voucher)</strong> trước khi thanh toán.';
+	const html = `
+		<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
+			<div style="height:4px;background:linear-gradient(90deg,#f59e0b 0%,#d92d20 50%,#0e7490 100%);"></div>
+			<div style="background:#0f172a;color:#ffffff;padding:22px 28px;">
+				<div style="font-size:18px;font-weight:800;letter-spacing:-0.02em;">S88 SOCIAL MEDIA</div>
+				<div style="font-size:12px;color:#94a3b8;margin-top:4px;">Quà tặng / Mã ưu đãi độc quyền dành riêng cho bạn</div>
+			</div>
+			<div style="padding:28px;color:#1e293b;">
+				<p style="margin:0 0 12px;">Xin chào <strong>@${username}</strong>,</p>
+				<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#475569;">
+					S88 Social Media gửi tặng riêng cho tài khoản của bạn một mã ưu đãi độc quyền: <strong>${valueLabel}</strong>${
+						note ? ` (${note})` : ''
+					}.
+				</p>
+				<div style="text-align:center;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:18px;margin:0 0 16px;">
+					<span style="font-size:26px;font-weight:800;letter-spacing:3px;color:#059669;font-family:monospace;">${code}</span>
+					${
+						expiresAt
+							? `<div style="font-size:12px;color:#64748b;margin-top:6px;">Hạn sử dụng: ${expiresAt}</div>`
+							: ''
+					}
+				</div>
+				<p style="margin:0;font-size:13px;color:#475569;line-height:1.6;">
+					<strong>Cách dùng:</strong> ${howToUse}
+				</p>
+				<p style="margin:12px 0 0;font-size:12px;color:#94a3b8;">
+					Lưu ý: Mã này được khóa bảo mật dành riêng cho tài khoản @${username} (dùng 1 lần).
+				</p>
+			</div>
+		</div>
+	`;
+	return sendMail({
+		to,
+		subject: `[S88 Social Media] Mã ưu đãi độc quyền dành riêng cho @${username}: ${code}`,
+		html,
+		text: `S88 Social Media gui tang rieng @${username} ma uu dai doc quyen: ${code} (${valueLabel}).`,
+	});
+}
+
 module.exports = {
 	getMailConfig,
 	getSafeMailConfigForAdmin,
@@ -313,4 +363,5 @@ module.exports = {
 	updateMailConfig,
 	sendMail,
 	sendPasswordResetOtpEmail,
+	sendExclusiveVoucherEmail,
 };

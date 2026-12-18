@@ -3,11 +3,28 @@ const path = require('path');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const initSqlJs = require('sql.js');
+const {
+	SENSITIVE_SETTING_KEYS,
+	isEncrypted,
+	encryptSecret,
+	decryptSecret,
+} = require('./services/cryptoVault');
+
+let BetterSqlite3 = null;
+try {
+	// Native C++ SQLite engine with WAL mode (50-100x faster, handles multi-GB DB & thousands of req/s)
+	// eslint-disable-next-line global-require
+	BetterSqlite3 = require('better-sqlite3');
+} catch (_err) {
+	BetterSqlite3 = null;
+}
 
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_PATH = path.join(DATA_DIR, 's88.sqlite');
 
 let db = null;
+let dbEngine = 'uninitialized'; // 'better-sqlite3' | 'sql.js'
+let txDepth = 0;
 let initPromise = null;
 
 function ensureDataDir() {
@@ -16,8 +33,27 @@ function ensureDataDir() {
 	}
 }
 
+function normalizeParams(params = []) {
+	if (!Array.isArray(params)) return [];
+	return params.map((v) => {
+		if (v === undefined) return null;
+		if (typeof v === 'boolean') return v ? 1 : 0;
+		return v;
+	});
+}
+
+function execSql(sql) {
+	if (dbEngine === 'better-sqlite3') {
+		db.exec(sql);
+	} else {
+		db.run(sql);
+	}
+}
+
 function saveDb() {
 	if (!db) return;
+	// Native better-sqlite3 WAL writes changed 4KB pages directly to disk (crash-safe & non-blocking)
+	if (dbEngine === 'better-sqlite3') return;
 	ensureDataDir();
 	const data = db.export();
 	const buffer = Buffer.from(data);
@@ -26,14 +62,53 @@ function saveDb() {
 	fs.renameSync(tmpPath, DB_PATH);
 }
 
+async function exportBackupFile(destPath) {
+	ensureDataDir();
+	if (dbEngine === 'better-sqlite3' && db) {
+		await db.backup(destPath);
+		return;
+	}
+	saveDb();
+	if (!fs.existsSync(DB_PATH)) {
+		throw new Error('Không tìm thấy file database s88.sqlite để sao lưu.');
+	}
+	fs.copyFileSync(DB_PATH, destPath);
+}
+
+function closeDb() {
+	if (!db) return;
+	try {
+		if (dbEngine === 'better-sqlite3') {
+			try {
+				db.pragma('wal_checkpoint(TRUNCATE)');
+			} catch (_e) {
+				// ignore checkpoint error during shutdown
+			}
+			db.close();
+		} else {
+			saveDb();
+			db.close();
+		}
+	} catch (_err) {
+		// ignore close errors on exit
+	} finally {
+		db = null;
+		initPromise = null;
+	}
+}
+
 function generateApiKey() {
 	return `s88_${crypto.randomBytes(20).toString('hex')}`;
 }
 
 function all(sql, params = []) {
+	const clean = normalizeParams(params);
+	if (dbEngine === 'better-sqlite3') {
+		return db.prepare(sql).all(...clean);
+	}
 	const stmt = db.prepare(sql);
 	try {
-		stmt.bind(params);
+		stmt.bind(clean);
 		const rows = [];
 		while (stmt.step()) {
 			rows.push(stmt.getAsObject());
@@ -45,14 +120,27 @@ function all(sql, params = []) {
 }
 
 function get(sql, params = []) {
-	const rows = all(sql, params);
+	const clean = normalizeParams(params);
+	if (dbEngine === 'better-sqlite3') {
+		const row = db.prepare(sql).get(...clean);
+		return row === undefined ? null : row;
+	}
+	const rows = all(sql, clean);
 	return rows.length > 0 ? rows[0] : null;
 }
 
 function run(sql, params = [], { skipSave = false } = {}) {
+	const clean = normalizeParams(params);
+	if (dbEngine === 'better-sqlite3') {
+		const info = db.prepare(sql).run(...clean);
+		return {
+			lastInsertRowid: info.lastInsertRowid !== undefined ? Number(info.lastInsertRowid) : null,
+			changes: Number(info.changes || 0),
+		};
+	}
 	const stmt = db.prepare(sql);
 	try {
-		stmt.bind(params);
+		stmt.bind(clean);
 		stmt.step();
 	} finally {
 		stmt.free();
@@ -63,32 +151,53 @@ function run(sql, params = [], { skipSave = false } = {}) {
 }
 
 function execTransaction(fn) {
-	db.run('BEGIN TRANSACTION');
+	const isNested = txDepth > 0;
+	const spName = isNested ? `s88_sp_${txDepth}` : '';
+	txDepth += 1;
 	try {
+		if (isNested) {
+			execSql(`SAVEPOINT ${spName}`);
+		} else {
+			execSql(dbEngine === 'better-sqlite3' ? 'BEGIN IMMEDIATE' : 'BEGIN TRANSACTION');
+		}
 		const result = fn();
-		db.run('COMMIT');
-		saveDb();
+		if (isNested) {
+			execSql(`RELEASE SAVEPOINT ${spName}`);
+		} else {
+			execSql('COMMIT');
+			saveDb();
+		}
 		return result;
 	} catch (err) {
 		try {
-			db.run('ROLLBACK');
-		} catch (rollbackErr) {
+			if (isNested) {
+				execSql(`ROLLBACK TO SAVEPOINT ${spName}`);
+				execSql(`RELEASE SAVEPOINT ${spName}`);
+			} else {
+				execSql('ROLLBACK');
+			}
+		} catch (_rollbackErr) {
 			// ignore rollback errors
 		}
 		throw err;
+	} finally {
+		txDepth = Math.max(0, txDepth - 1);
 	}
 }
 
 function getSetting(key, fallback = '') {
 	const row = get('SELECT value FROM settings WHERE key = ?', [key]);
-	return row ? row.value : fallback;
+	if (!row) return fallback;
+	return SENSITIVE_SETTING_KEYS.has(key) ? decryptSecret(row.value) : row.value;
 }
 
 function setSetting(key, value, opts) {
+	const raw = String(value ?? '');
+	const stored = SENSITIVE_SETTING_KEYS.has(key) && raw ? encryptSecret(raw) : raw;
 	run(
 		`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
 		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
-		[key, String(value ?? '')],
+		[key, stored],
 		opts,
 	);
 }
@@ -97,13 +206,47 @@ function getAllSettings() {
 	const rows = all('SELECT key, value FROM settings');
 	const map = {};
 	rows.forEach((r) => {
-		map[r.key] = r.value;
+		map[r.key] = SENSITIVE_SETTING_KEYS.has(r.key) ? decryptSecret(r.value) : r.value;
 	});
 	return map;
 }
 
+function getDbHealthStats() {
+	let fileSizeBytes = 0;
+	let walSizeBytes = 0;
+	try {
+		if (fs.existsSync(DB_PATH)) fileSizeBytes = fs.statSync(DB_PATH).size;
+		if (fs.existsSync(`${DB_PATH}-wal`)) walSizeBytes = fs.statSync(`${DB_PATH}-wal`).size;
+	} catch (_err) {
+		// ignore stat error
+	}
+	let journalMode = 'memory';
+	if (dbEngine === 'better-sqlite3' && db) {
+		try {
+			journalMode = String(db.pragma('journal_mode', { simple: true }) || 'wal');
+		} catch (_e) {
+			journalMode = 'wal';
+		}
+	}
+	const indexesRow = get(
+		"SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%'",
+	);
+	return {
+		engine: dbEngine,
+		journal_mode: journalMode,
+		file_size_bytes: fileSizeBytes,
+		wal_size_bytes: walSizeBytes,
+		custom_indexes: Number(indexesRow?.cnt || 0),
+		encryption_at_rest: 'AES-256-GCM',
+		users_count: Number(get('SELECT COUNT(*) AS cnt FROM users')?.cnt || 0),
+		orders_count: Number(get('SELECT COUNT(*) AS cnt FROM orders')?.cnt || 0),
+		transactions_count: Number(get('SELECT COUNT(*) AS cnt FROM transactions')?.cnt || 0),
+		audit_logs_count: Number(get('SELECT COUNT(*) AS cnt FROM admin_audit_logs')?.cnt || 0),
+	};
+}
+
 function createSchema() {
-	db.run(`
+	execSql(`
 		CREATE TABLE IF NOT EXISTS users (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			username TEXT UNIQUE NOT NULL,
@@ -1089,7 +1232,7 @@ function seedResourcesIfEmpty() {
 function ensureColumn(table, column, definition) {
 	const cols = all(`PRAGMA table_info(${table})`);
 	if (!cols.some((c) => c.name === column)) {
-		db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+		execSql(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
 	}
 }
 
@@ -1146,7 +1289,7 @@ function migrateGrowthAndAutomation() {
 	// Deposit external transaction id for Bank Webhook idempotency
 	ensureColumn('deposits', 'external_tx_id', "TEXT DEFAULT ''");
 
-	db.run(`
+	execSql(`
 		CREATE TABLE IF NOT EXISTS vouchers (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			code TEXT UNIQUE NOT NULL,
@@ -1248,13 +1391,6 @@ function migrateGrowthAndAutomation() {
 }
 
 function migratePhase2Competitive() {
-	const ensureColumn = (table, column, definition) => {
-		const cols = all(`PRAGMA table_info(${table})`);
-		if (!cols.some((c) => c.name === column)) {
-			db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
-		}
-	};
-
 	// Crypto deposit metadata on deposits table
 	ensureColumn('deposits', 'usdt_amount', 'REAL DEFAULT 0');
 	ensureColumn('deposits', 'network', "TEXT DEFAULT ''");
@@ -1266,7 +1402,7 @@ function migratePhase2Competitive() {
 	ensureColumn('resource_products', 'service_status', "TEXT NOT NULL DEFAULT 'active'");
 	ensureColumn('resource_products', 'status_note', "TEXT DEFAULT ''");
 
-	db.run(`
+	execSql(`
 		-- Gói A: Service Changelog / Updates Feed
 		CREATE TABLE IF NOT EXISTS service_updates (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1483,7 +1619,7 @@ function migratePhase2Competitive() {
 }
 
 function migrateCombosAndTrial() {
-	db.run(`
+	execSql(`
 		CREATE TABLE IF NOT EXISTS service_combos (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			platform TEXT NOT NULL DEFAULT 'tiktok',
@@ -2461,7 +2597,7 @@ function migrateSecurityAndProtection() {
 	);
 
 	// Password Reset OTP table (6-digit hashed OTP, 10-minute expiry, max 5 attempts)
-	db.run(`
+	execSql(`
 		CREATE TABLE IF NOT EXISTS password_reset_otps (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			user_id INTEGER NOT NULL,
@@ -2500,18 +2636,106 @@ function migrateSecurityAndProtection() {
 	});
 }
 
+function migrateEnterpriseBackbone() {
+	// 1. Security columns on users: instant session revocation + brute-force lockout + login telemetry
+	ensureColumn('users', 'token_version', 'INTEGER NOT NULL DEFAULT 1');
+	ensureColumn('users', 'failed_login_attempts', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('users', 'locked_until', "TEXT DEFAULT ''");
+	ensureColumn('users', 'last_login_at', "TEXT DEFAULT ''");
+	ensureColumn('users', 'last_login_ip', "TEXT DEFAULT ''");
+
+	// 2. Exclusive user-locked vouchers/giftcodes (Admin 1-click compensation or private gift)
+	ensureColumn('vouchers', 'assigned_user_id', 'INTEGER DEFAULT NULL');
+
+	// 3. Immutable Admin & Security Audit Trail + High-Scale Composite Indexes
+	execSql(`
+		CREATE TABLE IF NOT EXISTS admin_audit_logs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			actor_id INTEGER DEFAULT NULL,
+			actor_username TEXT NOT NULL DEFAULT 'system',
+			action TEXT NOT NULL,
+			target_type TEXT DEFAULT '',
+			target_id TEXT DEFAULT '',
+			summary TEXT NOT NULL DEFAULT '',
+			detail_json TEXT DEFAULT '',
+			ip TEXT DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+
+		CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON admin_audit_logs(id DESC);
+		CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON admin_audit_logs(action, id DESC);
+		CREATE INDEX IF NOT EXISTS idx_orders_user_id_desc ON orders(user_id, id DESC);
+		CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(status, created_at DESC);
+		CREATE INDEX IF NOT EXISTS idx_orders_provider_funding ON orders(provider_id, awaiting_funding, status);
+		CREATE INDEX IF NOT EXISTS idx_tx_user_id_desc ON transactions(user_id, id DESC);
+		CREATE INDEX IF NOT EXISTS idx_deposits_status_id_desc ON deposits(status, id DESC);
+		CREATE INDEX IF NOT EXISTS idx_users_created_desc ON users(created_at DESC);
+		CREATE INDEX IF NOT EXISTS idx_users_role_active ON users(role, is_active);
+		CREATE INDEX IF NOT EXISTS idx_vouchers_assigned_user ON vouchers(assigned_user_id);
+	`);
+
+	// 4. Transparently encrypt legacy plaintext secrets at rest (AES-256-GCM, idempotent)
+	const secretSettings = all('SELECT key, value FROM settings');
+	secretSettings.forEach((row) => {
+		if (SENSITIVE_SETTING_KEYS.has(row.key) && row.value && !isEncrypted(row.value)) {
+			run("UPDATE settings SET value = ?, updated_at = datetime('now') WHERE key = ?", [
+				encryptSecret(row.value),
+				row.key,
+			], { skipSave: true });
+		}
+	});
+
+	const provRows = all("SELECT id, api_key FROM api_providers WHERE api_key != ''");
+	provRows.forEach((p) => {
+		if (p.api_key && !isEncrypted(p.api_key)) {
+			run('UPDATE api_providers SET api_key = ? WHERE id = ?', [encryptSecret(p.api_key), p.id], {
+				skipSave: true,
+			});
+		}
+	});
+
+	const totpRows = all("SELECT id, totp_secret FROM users WHERE totp_secret != ''");
+	totpRows.forEach((u) => {
+		if (u.totp_secret && !isEncrypted(u.totp_secret)) {
+			run('UPDATE users SET totp_secret = ? WHERE id = ?', [encryptSecret(u.totp_secret), u.id], {
+				skipSave: true,
+			});
+		}
+	});
+
+	// 5. Hygiene cleanup: prune expired/used OTP rows older than 7 days
+	run(
+		"DELETE FROM password_reset_otps WHERE created_at < datetime('now', '-7 days')",
+		[],
+		{ skipSave: true },
+	);
+}
+
 async function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
 
 	initPromise = (async () => {
 		ensureDataDir();
-		const SQL = await initSqlJs();
-		if (fs.existsSync(DB_PATH)) {
-			const fileBuffer = fs.readFileSync(DB_PATH);
-			db = new SQL.Database(fileBuffer);
+		if (BetterSqlite3) {
+			db = new BetterSqlite3(DB_PATH);
+			dbEngine = 'better-sqlite3';
+			// Enterprise WAL tuning: non-blocking reads, fast 4KB page writes, 64MB page cache, 10s lock wait
+			db.pragma('journal_mode = WAL');
+			db.pragma('synchronous = NORMAL');
+			db.pragma('foreign_keys = ON');
+			db.pragma('temp_store = MEMORY');
+			db.pragma('cache_size = -64000');
+			db.pragma('busy_timeout = 10000');
 		} else {
-			db = new SQL.Database();
+			const SQL = await initSqlJs();
+			dbEngine = 'sql.js';
+			if (fs.existsSync(DB_PATH)) {
+				const fileBuffer = fs.readFileSync(DB_PATH);
+				db = new SQL.Database(fileBuffer);
+			} else {
+				db = new SQL.Database();
+			}
 		}
 		createSchema();
 		seedInitialData();
@@ -2523,6 +2747,7 @@ async function initDb() {
 		migrateProviderWatchdog();
 		migrateGlobalProvidersAndCatalog();
 		migrateSecurityAndProtection();
+		migrateEnterpriseBackbone();
 		saveDb();
 		return db;
 	})();
@@ -2546,6 +2771,9 @@ module.exports = {
 	run,
 	execTransaction,
 	saveDb,
+	exportBackupFile,
+	closeDb,
+	getDbHealthStats,
 	getSetting,
 	setSetting,
 	getAllSettings,

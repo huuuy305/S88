@@ -53,6 +53,7 @@
 		"@types/react-dom": "^18.0.8",
 		"apexcharts": "^3.36.3",
 		"bcryptjs": "^3.0.3",
+		"better-sqlite3": "^11.10.0",
 		"classnames": "^2.3.2",
 		"concurrently": "^9.2.5",
 		"cors": "^2.8.6",

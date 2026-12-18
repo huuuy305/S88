@@ -3,6 +3,7 @@ const { all, get, run, execTransaction, getAllSettings } = require('../db');
 const { applyWalletDelta, getEffectiveDepositBonus } = require('../services/walletService');
 const { creditReferralCommission } = require('../services/affiliateService');
 const telegramService = require('../services/telegramService');
+const { safeEqual } = require('../services/cryptoVault');
 
 const router = express.Router();
 
@@ -263,7 +264,7 @@ router.post('/bank', (req, res) => {
 
 		const expectedSecret = String(settings.webhook_secret || '').trim();
 		const providedSecret = extractWebhookToken(req);
-		if (!expectedSecret || providedSecret !== expectedSecret) {
+		if (!expectedSecret || !safeEqual(providedSecret, expectedSecret)) {
 			return res.status(401).json({ success: false, error: 'Invalid webhook secret / API key.' });
 		}
 

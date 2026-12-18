@@ -9,7 +9,14 @@ import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import showNotification from '../../components/extras/showNotification';
 import AuthContext from '../../contexts/authContext';
-import { apiRequest, formatDateTime, formatVnd, ISmmUser, ITierInfo } from '../../services/api';
+import {
+	apiRequest,
+	formatDateTime,
+	formatVnd,
+	ISmmUser,
+	ITierInfo,
+	TOKEN_STORAGE_KEY,
+} from '../../services/api';
 
 const FALLBACK_TIERS: ITierInfo[] = [
 	{ key: 'member', label: 'Thành viên', discountPercent: 0, minDeposit: 0, color: 'secondary' },
@@ -81,13 +88,19 @@ const ProfilePage = () => {
 		}
 		setSavingPass(true);
 		try {
-			await apiRequest('/api/auth/password', {
-				method: 'PUT',
-				body: { current_password: currentPassword, new_password: newPassword },
-			});
+			const res = await apiRequest<{ token?: string; message?: string }>(
+				'/api/auth/password',
+				{
+					method: 'PUT',
+					body: { current_password: currentPassword, new_password: newPassword },
+				},
+			);
+			if (res.token) {
+				localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+			}
 			showNotification(
 				'Đổi mật khẩu thành công',
-				'Vui lòng ghi nhớ mật khẩu mới của bạn.',
+				res.message || 'Vui lòng ghi nhớ mật khẩu mới của bạn.',
 				'success',
 			);
 			setCurrentPassword('');

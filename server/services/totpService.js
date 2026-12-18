@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { decryptSecret } = require('./cryptoVault');
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -63,18 +64,20 @@ function hotp(secret, counter) {
 }
 
 function generateTotpCode(secret, timeMs = Date.now(), stepSec = 30) {
+	const plainSecret = decryptSecret(secret);
 	const counter = Math.floor(timeMs / 1000 / stepSec);
-	return hotp(secret, counter);
+	return hotp(plainSecret, counter);
 }
 
 function verifyTotpCode(secret, code, window = 1, stepSec = 30) {
+	const plainSecret = decryptSecret(secret);
 	const cleanCode = String(code || '').replace(/\s+/g, '');
-	if (!secret || !/^\d{6}$/.test(cleanCode)) return false;
+	if (!plainSecret || !/^\d{6}$/.test(cleanCode)) return false;
 	const currentCounter = Math.floor(Date.now() / 1000 / stepSec);
 	const inputBuf = Buffer.from(cleanCode, 'utf8');
 
 	for (let offset = -window; offset <= window; offset += 1) {
-		const expected = hotp(secret, currentCounter + offset);
+		const expected = hotp(plainSecret, currentCounter + offset);
 		const expectedBuf = Buffer.from(expected, 'utf8');
 		if (expectedBuf.length === inputBuf.length && crypto.timingSafeEqual(expectedBuf, inputBuf)) {
 			return true;

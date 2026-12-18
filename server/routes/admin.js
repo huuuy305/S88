@@ -1,8 +1,19 @@
 const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
-const { all, get, run, execTransaction, getAllSettings, setSetting } = require('../db');
+const {
+	all,
+	get,
+	run,
+	execTransaction,
+	getAllSettings,
+	setSetting,
+	getDbHealthStats,
+} = require('../db');
 const { requireAdmin, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
+const { getClientIp } = require('../middleware/rateLimit');
+const { encryptSecret, decryptSecret } = require('../services/cryptoVault');
+const { recordAuditLog, listAuditLogs } = require('../services/auditService');
 const baostarClient = require('../services/baostarClient');
 const {
 	syncOrders,
@@ -524,12 +535,13 @@ router.post('/provider/sync', async (req, res) => {
 
 // 2B. Multi-Provider SMM API Manager (Add unlimited external cheap SMM sources & cherry-pick services)
 function sanitizeProvider(p) {
+	const plainKey = decryptSecret(p.api_key || '');
 	return {
 		id: p.id,
 		name: p.name,
 		api_url: p.api_url,
-		api_key_masked: maskSecret(p.api_key || ''),
-		has_key: !!(p.api_key || ''),
+		api_key_masked: maskSecret(plainKey),
+		has_key: !!plainKey,
 		mode: p.mode || 'demo',
 		currency: p.currency || 'VND',
 		exchange_rate: Number(p.exchange_rate || 27000),
@@ -893,7 +905,13 @@ router.post('/integrations/test-webhook', (req, res) => {
 
 // 2F. Vouchers & Giftcodes Management (CRUD)
 router.get('/vouchers', (_req, res) => {
-	const vouchers = all('SELECT * FROM vouchers ORDER BY id DESC');
+	const vouchers = all(
+		`SELECT v.*, u.username AS assigned_username
+		 FROM vouchers v
+		 LEFT JOIN users u ON u.id = v.assigned_user_id
+		 ORDER BY v.id DESC
+		 LIMIT 200`,
+	);
 	return res.json({ vouchers });
 });
 
@@ -985,13 +1003,14 @@ router.post('/providers', (req, res) => {
 		}
 		const exchangeRate = Number(req.body.exchange_rate);
 		const defaultMarkup = Number(req.body.default_markup);
+		const rawApiKey = String(req.body.api_key || '').trim();
 		const r = run(
 			`INSERT INTO api_providers (name, api_url, api_key, mode, currency, exchange_rate, default_markup, note, is_active)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			[
 				name,
 				apiUrl,
-				String(req.body.api_key || '').trim(),
+				rawApiKey ? encryptSecret(rawApiKey) : '',
 				req.body.mode === 'live' ? 'live' : 'demo',
 				String(req.body.currency || 'VND').toUpperCase() === 'USD' ? 'USD' : 'VND',
 				Number.isFinite(exchangeRate) && exchangeRate > 0 ? exchangeRate : 27000,
@@ -1019,7 +1038,7 @@ router.put('/providers/:id', (req, res) => {
 		req.body.clear_api_key === true
 			? ''
 			: typeof req.body.api_key === 'string' && req.body.api_key.trim() !== ''
-			? req.body.api_key.trim()
+			? encryptSecret(req.body.api_key.trim())
 			: existing.api_key;
 	const nextMode =
 		req.body.clear_api_key === true
@@ -1830,10 +1849,252 @@ router.post('/orders/sync-all', async (_req, res) => {
 	}
 });
 
-// 5. Users & Deposits Management
-router.get('/users', (_req, res) => {
-	const users = all('SELECT * FROM users ORDER BY id DESC').map(sanitizeUser);
-	return res.json({ users });
+// 5. Users, Customer 360°, Exclusive Compensation Vouchers & Deposits Management
+router.get('/users', (req, res) => {
+	const q = String(req.query.q || '').trim().toLowerCase();
+	const tier = String(req.query.tier || 'all').trim().toLowerCase();
+	const status = String(req.query.status || 'all').trim().toLowerCase();
+	const sort = String(req.query.sort || 'id_desc').trim().toLowerCase();
+	const limit = Math.max(5, Math.min(200, Number(req.query.limit) || 50));
+	const page = Math.max(1, Number(req.query.page) || 1);
+	const offset = (page - 1) * limit;
+
+	const clauses = [];
+	const params = [];
+	if (q) {
+		clauses.push(
+			'(LOWER(username) LIKE ? OR LOWER(full_name) LIKE ? OR LOWER(email) LIKE ? OR LOWER(phone) LIKE ? OR CAST(id AS TEXT) = ?)',
+		);
+		const like = `%${q}%`;
+		params.push(like, like, like, like, q);
+	}
+	if (tier && tier !== 'all') {
+		clauses.push('tier = ?');
+		params.push(tier);
+	}
+	if (status === 'active') {
+		clauses.push('is_active = 1');
+	} else if (status === 'locked') {
+		clauses.push('is_active = 0');
+	} else if (status === 'admin') {
+		clauses.push("role = 'admin'");
+	}
+
+	const orderMap = {
+		id_desc: 'u.id DESC',
+		balance_desc: 'u.balance DESC, u.id DESC',
+		deposited_desc: 'u.total_deposited DESC, u.id DESC',
+		spent_desc: 'u.total_spent DESC, u.id DESC',
+	};
+	const orderSql = orderMap[sort] || 'u.id DESC';
+	const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+
+	const totalFiltered = Number(
+		get(`SELECT COUNT(*) AS cnt FROM users ${whereSql}`, params)?.cnt || 0,
+	);
+	const rows = all(
+		`SELECT u.*,
+		        (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS order_count,
+		        (SELECT COUNT(*) FROM deposits d WHERE d.user_id = u.id AND d.status = 'approved') AS deposit_count
+		 FROM users u
+		 ${whereSql}
+		 ORDER BY ${orderSql}
+		 LIMIT ? OFFSET ?`,
+		[...params, limit, offset],
+	);
+
+	const summaryRow = get(
+		`SELECT
+			COUNT(*) AS total_users,
+			SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active_users,
+			SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) AS locked_users,
+			SUM(CASE WHEN date(created_at, '+7 hours') = date('now', '+7 hours') THEN 1 ELSE 0 END) AS new_today,
+			SUM(CASE WHEN created_at >= datetime('now', '-7 days') THEN 1 ELSE 0 END) AS new_7d,
+			COALESCE(SUM(balance), 0) AS total_wallet_balance,
+			COALESCE(SUM(total_deposited), 0) AS total_deposited,
+			COALESCE(SUM(total_spent), 0) AS total_spent
+		 FROM users`,
+	);
+
+	const users = rows.map((u) => ({
+		...sanitizeUser(u, { includeAdminMeta: true }),
+		order_count: Number(u.order_count || 0),
+		deposit_count: Number(u.deposit_count || 0),
+	}));
+
+	return res.json({
+		users,
+		summary: {
+			total_users: Number(summaryRow?.total_users || 0),
+			active_users: Number(summaryRow?.active_users || 0),
+			locked_users: Number(summaryRow?.locked_users || 0),
+			new_today: Number(summaryRow?.new_today || 0),
+			new_7d: Number(summaryRow?.new_7d || 0),
+			total_wallet_balance: Math.round(Number(summaryRow?.total_wallet_balance || 0)),
+			total_deposited: Math.round(Number(summaryRow?.total_deposited || 0)),
+			total_spent: Math.round(Number(summaryRow?.total_spent || 0)),
+		},
+		pagination: {
+			page,
+			limit,
+			total: totalFiltered,
+			total_pages: Math.max(1, Math.ceil(totalFiltered / limit)),
+		},
+	});
+});
+
+// Full Customer 360° Inspector for Admin troubleshooting, refunding & gifting
+router.get('/users/:id/profile', (req, res) => {
+	const userId = Number(req.params.id);
+	const user = get('SELECT * FROM users WHERE id = ?', [userId]);
+	if (!user) return res.status(404).json({ error: 'Không tìm thấy thành viên.' });
+
+	const referrer = user.referred_by
+		? get('SELECT id, username, full_name FROM users WHERE id = ?', [user.referred_by])
+		: null;
+	const orders = all(
+		`SELECT id, service_name, platform, link, quantity, charge, provider_cost, status, remains, provider_name, created_at
+		 FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 30`,
+		[userId],
+	);
+	const deposits = all(
+		`SELECT * FROM deposits WHERE user_id = ? ORDER BY id DESC LIMIT 30`,
+		[userId],
+	);
+	const transactions = all(
+		`SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 50`,
+		[userId],
+	);
+	const tickets = all(
+		`SELECT id, subject, category, order_id, status, created_at, updated_at
+		 FROM tickets WHERE user_id = ? ORDER BY id DESC LIMIT 20`,
+		[userId],
+	);
+	const exclusiveVouchers = all(
+		`SELECT * FROM vouchers WHERE assigned_user_id = ? ORDER BY id DESC LIMIT 20`,
+		[userId],
+	);
+	const stats = {
+		order_count: Number(get('SELECT COUNT(*) AS cnt FROM orders WHERE user_id = ?', [userId])?.cnt || 0),
+		active_orders: Number(
+			get(
+				"SELECT COUNT(*) AS cnt FROM orders WHERE user_id = ? AND status IN ('Pending', 'Processing', 'In progress')",
+				[userId],
+			)?.cnt || 0,
+		),
+		deposit_count: Number(
+			get("SELECT COUNT(*) AS cnt FROM deposits WHERE user_id = ? AND status = 'approved'", [
+				userId,
+			])?.cnt || 0,
+		),
+		ticket_count: Number(get('SELECT COUNT(*) AS cnt FROM tickets WHERE user_id = ?', [userId])?.cnt || 0),
+		resource_order_count: Number(
+			get('SELECT COUNT(*) AS cnt FROM resource_orders WHERE user_id = ?', [userId])?.cnt || 0,
+		),
+	};
+
+	return res.json({
+		user: sanitizeUser(user, { includeAdminMeta: true }),
+		referrer,
+		stats,
+		orders,
+		deposits,
+		transactions,
+		tickets,
+		exclusive_vouchers: exclusiveVouchers,
+	});
+});
+
+// 1-Click Exclusive Giftcode / Compensation Voucher locked strictly to THIS specific user
+router.post('/users/:id/grant-voucher', async (req, res) => {
+	try {
+		const userId = Number(req.params.id);
+		const user = get('SELECT * FROM users WHERE id = ?', [userId]);
+		if (!user) return res.status(404).json({ error: 'Không tìm thấy thành viên.' });
+
+		const type = ['wallet_gift', 'order_percent', 'order_fixed'].includes(String(req.body.type))
+			? String(req.body.type)
+			: 'wallet_gift';
+		const value = Math.round(Number(req.body.value || 0));
+		if (!Number.isFinite(value) || value <= 0) {
+			return res.status(400).json({ error: 'Giá trị quà tặng / giảm giá phải lớn hơn 0.' });
+		}
+		if (type === 'order_percent' && value > 90) {
+			return res.status(400).json({ error: 'Mã giảm phần trăm tối đa 90%.' });
+		}
+
+		const customCode = String(req.body.code || '')
+			.trim()
+			.toUpperCase()
+			.replace(/[^A-Z0-9_-]/g, '');
+		const userTag = user.username
+			.toUpperCase()
+			.replace(/[^A-Z0-9]/g, '')
+			.slice(0, 6);
+		const code =
+			customCode.length >= 3
+				? customCode
+				: `S88-${userTag || 'VIP'}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+		const expiresDays = Number(req.body.expires_days ?? 14);
+		const expiresAt =
+			Number.isFinite(expiresDays) && expiresDays > 0
+				? new Date(Date.now() + expiresDays * 86400000).toISOString().slice(0, 10)
+				: '';
+		const note = String(
+			req.body.note || `Quà tặng / đền bù độc quyền dành riêng cho @${user.username}`,
+		).trim();
+		const minOrder = type === 'wallet_gift' ? 0 : Math.max(0, Math.round(Number(req.body.min_order || 0)));
+		const maxDiscount =
+			type === 'order_percent' ? Math.max(0, Math.round(Number(req.body.max_discount || 50000))) : 0;
+
+		const r = run(
+			`INSERT INTO vouchers (code, type, value, min_order, max_discount, max_uses, expires_at, is_active, note, assigned_user_id)
+			 VALUES (?, ?, ?, ?, ?, 1, ?, 1, ?, ?)`,
+			[code, type, value, minOrder, maxDiscount, expiresAt, note, user.id],
+		);
+		const voucher = get('SELECT * FROM vouchers WHERE id = ?', [r.lastInsertRowid]);
+
+		recordAuditLog({
+			actorId: req.user.id,
+			actorUsername: req.user.username,
+			action: 'grant_exclusive_voucher',
+			targetType: 'user',
+			targetId: String(user.id),
+			summary: `Tặng mã độc quyền ${code} (${type}: ${value.toLocaleString('vi-VN')}) cho @${user.username}`,
+			detail: { code, type, value, expires_at: expiresAt, note },
+			ip: getClientIp(req),
+		});
+
+		let emailSent = false;
+		let emailNote = '';
+		if (req.body.send_email && user.email && mailService.isMailConfigured()) {
+			try {
+				const mailRes = await mailService.sendExclusiveVoucherEmail({
+					to: user.email,
+					username: user.username,
+					code,
+					type,
+					value,
+					note,
+					expiresAt,
+				});
+				emailSent = Boolean(mailRes.sent);
+			} catch (mailErr) {
+				emailNote = ` (Chưa gửi được email: ${mailErr.message})`;
+			}
+		}
+
+		return res.status(201).json({
+			voucher,
+			email_sent: emailSent,
+			message: `Đã tạo mã độc quyền ${code} khóa riêng cho @${user.username}!${
+				emailSent ? ` Đã gửi thẳng về email ${user.email}.` : emailNote
+			}`,
+		});
+	} catch (err) {
+		return res.status(400).json({ error: err.message });
+	}
 });
 
 router.get('/users/:id/transactions', (req, res) => {
@@ -1844,7 +2105,7 @@ router.get('/users/:id/transactions', (req, res) => {
 		'SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 100',
 		[userId],
 	);
-	return res.json({ user: sanitizeUser(user), transactions });
+	return res.json({ user: sanitizeUser(user, { includeAdminMeta: true }), transactions });
 });
 
 router.post('/users/:id/adjust-balance', (req, res) => {
@@ -1859,6 +2120,7 @@ router.post('/users/:id/adjust-balance', (req, res) => {
 		const user = get('SELECT * FROM users WHERE id = ?', [userId]);
 		if (!user) return res.status(404).json({ error: 'Không tìm thấy thành viên.' });
 
+		const balanceBefore = Number(user.balance || 0);
 		applyWalletDelta({
 			userId,
 			type: amount > 0 ? 'deposit' : 'adjust',
@@ -1870,8 +2132,26 @@ router.post('/users/:id/adjust-balance', (req, res) => {
 		});
 
 		const updated = get('SELECT * FROM users WHERE id = ?', [userId]);
+		recordAuditLog({
+			actorId: req.user.id,
+			actorUsername: req.user.username,
+			action: amount > 0 ? 'balance_credit' : 'balance_debit',
+			targetType: 'user',
+			targetId: String(userId),
+			summary: `${amount > 0 ? 'Cộng' : 'Trừ'} ${Math.abs(amount).toLocaleString('vi-VN')} đ cho @${
+				user.username
+			} (${reason})`,
+			detail: {
+				balance_before: balanceBefore,
+				balance_after: Number(updated?.balance || 0),
+				delta: amount,
+				reason,
+			},
+			ip: getClientIp(req),
+		});
+
 		return res.json({
-			user: sanitizeUser(updated),
+			user: sanitizeUser(updated, { includeAdminMeta: true }),
 			message: `Đã ${amount > 0 ? 'cộng' : 'trừ'} ${Math.abs(amount).toLocaleString('vi-VN')} đ cho tài khoản ${user.username}!`,
 		});
 	} catch (err) {
@@ -1900,13 +2180,56 @@ router.patch('/users/:id', (req, res) => {
 		return res.status(400).json({ error: 'Không thể tự khóa hoặc hạ quyền tài khoản Admin đang đăng nhập.' });
 	}
 
-	run('UPDATE users SET tier = ?, role = ?, is_active = ? WHERE id = ?', [
-		tier,
-		role,
-		isActive,
-		userId,
-	]);
-	return res.json({ user: sanitizeUser(get('SELECT * FROM users WHERE id = ?', [userId])) });
+	const revokeSession = (!isActive && user.is_active) || role !== user.role;
+	run(
+		`UPDATE users
+		 SET tier = ?, role = ?, is_active = ?,
+		     token_version = CASE WHEN ? = 1 THEN COALESCE(token_version, 1) + 1 ELSE COALESCE(token_version, 1) END,
+		     failed_login_attempts = CASE WHEN ? = 1 THEN 0 ELSE failed_login_attempts END,
+		     locked_until = CASE WHEN ? = 1 THEN '' ELSE locked_until END
+		 WHERE id = ?`,
+		[tier, role, isActive, revokeSession ? 1 : 0, isActive, isActive, userId],
+	);
+	recordAuditLog({
+		actorId: req.user.id,
+		actorUsername: req.user.username,
+		action: !isActive && user.is_active ? 'user_lock' : isActive && !user.is_active ? 'user_unlock' : 'user_update',
+		targetType: 'user',
+		targetId: String(userId),
+		summary: `Cập nhật @${user.username}: cấp ${tier}, vai trò ${role}, trạng thái ${
+			isActive ? 'Hoạt động' : 'Đã khóa'
+		}`,
+		detail: { old_tier: user.tier, new_tier: tier, old_active: !!user.is_active, new_active: !!isActive },
+		ip: getClientIp(req),
+	});
+	return res.json({
+		user: sanitizeUser(get('SELECT * FROM users WHERE id = ?', [userId]), { includeAdminMeta: true }),
+	});
+});
+
+// Immutable Audit Logs & Database/Security Health Monitor
+router.get('/audit-logs', (req, res) => {
+	return res.json(
+		listAuditLogs({
+			page: req.query.page,
+			limit: req.query.limit,
+			action: req.query.action,
+			q: req.query.q,
+		}),
+	);
+});
+
+router.get('/system-health', (_req, res) => {
+	const mem = process.memoryUsage();
+	return res.json({
+		db: getDbHealthStats(),
+		runtime: {
+			node_version: process.version,
+			uptime_sec: Math.round(process.uptime()),
+			rss_mb: Math.round((mem.rss / 1024 / 1024) * 10) / 10,
+			heap_used_mb: Math.round((mem.heapUsed / 1024 / 1024) * 10) / 10,
+		},
+	});
 });
 
 router.get('/deposits', (_req, res) => {
@@ -1927,6 +2250,18 @@ router.post('/deposits/:id/approve', (req, res) => {
 			adminUserId: req.user.id,
 			sourceLabel: 'Admin duyệt VietQR',
 		});
+		recordAuditLog({
+			actorId: req.user.id,
+			actorUsername: req.user.username,
+			action: 'deposit_approve',
+			targetType: 'deposit',
+			targetId: String(id),
+			summary: `Duyệt phiếu nạp #${id} (+${result.totalCredit.toLocaleString('vi-VN')} đ) cho @${
+				result.user?.username || 'khách'
+			}`,
+			detail: { total_credit: result.totalCredit, user_id: result.user?.id },
+			ip: getClientIp(req),
+		});
 		return res.json({
 			deposit: result.deposit,
 			message: `Đã duyệt phiếu nạp #${id} (+${result.totalCredit.toLocaleString('vi-VN')} đ) cho @${
@@ -1941,10 +2276,20 @@ router.post('/deposits/:id/approve', (req, res) => {
 router.post('/deposits/:id/reject', (req, res) => {
 	try {
 		const id = Number(req.params.id);
+		const note = String(req.body.note || 'Chưa nhận được giao dịch chuyển khoản');
 		rejectPendingDeposit({
 			depositId: id,
 			adminUserId: req.user.id,
-			note: String(req.body.note || 'Chưa nhận được giao dịch chuyển khoản'),
+			note,
+		});
+		recordAuditLog({
+			actorId: req.user.id,
+			actorUsername: req.user.username,
+			action: 'deposit_reject',
+			targetType: 'deposit',
+			targetId: String(id),
+			summary: `Từ chối phiếu nạp #${id} (${note})`,
+			ip: getClientIp(req),
 		});
 		return res.json({ message: `Đã từ chối phiếu nạp #${id}.` });
 	} catch (err) {
@@ -2679,10 +3024,25 @@ router.post('/users/:id/reset-password', (req, res) => {
 		return res.status(404).json({ error: 'Không tìm thấy thành viên.' });
 	}
 	const hash = bcrypt.hashSync(newPassword, 10);
-	run('UPDATE users SET password_hash = ? WHERE id = ?', [hash, user.id]);
+	run(
+		`UPDATE users
+		 SET password_hash = ?, token_version = COALESCE(token_version, 1) + 1,
+		     failed_login_attempts = 0, locked_until = ''
+		 WHERE id = ?`,
+		[hash, user.id],
+	);
 	run('UPDATE password_reset_otps SET used = 1 WHERE user_id = ? AND used = 0', [user.id]);
+	recordAuditLog({
+		actorId: req.user.id,
+		actorUsername: req.user.username,
+		action: 'admin_reset_password',
+		targetType: 'user',
+		targetId: String(user.id),
+		summary: `Đặt lại mật khẩu & hủy phiên cũ của @${user.username}`,
+		ip: getClientIp(req),
+	});
 	return res.json({
-		message: `Đã đặt lại mật khẩu mới cho tài khoản @${user.username} thành công!`,
+		message: `Đã đặt lại mật khẩu mới (và đăng xuất mọi phiên cũ) cho tài khoản @${user.username} thành công!`,
 	});
 });
 

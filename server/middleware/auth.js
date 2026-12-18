@@ -34,17 +34,18 @@ function signToken(user) {
 			sub: user.id,
 			username: user.username,
 			role: user.role,
+			tv: Number(user.token_version || 1),
 		},
 		JWT_SECRET,
 		{ expiresIn: '7d' },
 	);
 }
 
-function sanitizeUser(user) {
+function sanitizeUser(user, { includeAdminMeta = false } = {}) {
 	if (!user) return null;
 	const tierMap = getTierConfigMap();
 	const tierInfo = tierMap[user.tier] || tierMap.member;
-	return {
+	const base = {
 		id: user.id,
 		username: user.username,
 		email: user.email,
@@ -57,12 +58,21 @@ function sanitizeUser(user) {
 		balance: Number(user.balance || 0),
 		total_deposited: Number(user.total_deposited || 0),
 		total_spent: Number(user.total_spent || 0),
-		api_key: user.api_key,
+		api_key: includeAdminMeta ? '' : user.api_key,
 		phone: user.phone || '',
 		is_active: !!user.is_active,
 		totp_enabled: Boolean(user.totp_enabled),
 		created_at: user.created_at,
 	};
+	if (includeAdminMeta) {
+		base.last_login_at = user.last_login_at || '';
+		base.last_login_ip = user.last_login_ip || '';
+		base.failed_login_attempts = Number(user.failed_login_attempts || 0);
+		base.locked_until = user.locked_until || '';
+		base.referred_by = user.referred_by || null;
+		base.affiliate_earned = Number(user.affiliate_earned || 0);
+	}
+	return base;
 }
 
 function extractBearer(req) {
@@ -82,7 +92,9 @@ function optionalAuth(req, _res, next) {
 	try {
 		const decoded = jwt.verify(token, JWT_SECRET);
 		const user = get('SELECT * FROM users WHERE id = ? AND is_active = 1', [decoded.sub]);
-		req.user = user || null;
+		const tokenVer = Number(decoded.tv || 1);
+		const userVer = Number(user?.token_version || 1);
+		req.user = user && tokenVer === userVer ? user : null;
 	} catch (err) {
 		req.user = null;
 	}
@@ -99,6 +111,11 @@ function requireAuth(req, res, next) {
 		const user = get('SELECT * FROM users WHERE id = ? AND is_active = 1', [decoded.sub]);
 		if (!user) {
 			return res.status(401).json({ error: 'Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị khóa.' });
+		}
+		if (Number(decoded.tv || 1) !== Number(user.token_version || 1)) {
+			return res.status(401).json({
+				error: 'Phiên đăng nhập đã hết hiệu lực do thay đổi bảo mật. Vui lòng đăng nhập lại.',
+			});
 		}
 		req.user = user;
 		return next();

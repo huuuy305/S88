@@ -1,3 +1,5 @@
+const { decryptSecret } = require('./cryptoVault');
+
 const DEFAULT_API_URL = 'https://smm.baostar.net/api/v2';
 
 /**
@@ -58,11 +60,15 @@ async function sendSmmPost(url, payload, useJson = false) {
  */
 async function callBaostarApi(apiUrl, payload) {
 	const url = (apiUrl || DEFAULT_API_URL).trim();
+	const safePayload =
+		payload && typeof payload === 'object' && payload.key
+			? { ...payload, key: decryptSecret(payload.key) }
+			: payload;
 	let response;
 	try {
-		response = await sendSmmPost(url, payload, false);
+		response = await sendSmmPost(url, safePayload, false);
 		if (response.status === 415 || response.status === 400) {
-			const retryRes = await sendSmmPost(url, payload, true);
+			const retryRes = await sendSmmPost(url, safePayload, true);
 			if (retryRes.ok || retryRes.status !== 415) {
 				response = retryRes;
 			}

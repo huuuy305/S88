@@ -44,7 +44,13 @@ router.post('/subscriptions', requireAuth, (req, res) => {
 		const postsPerDay = Math.round(Number(req.body.posts_per_day || 5));
 		const qtyPerPost = Math.round(Number(req.body.qty_per_post || 100));
 		const durationDays = Math.round(Number(req.body.duration_days || 30));
-		const reactions = String(req.body.reactions || 'like').trim().slice(0, 120);
+		const allowedReactions = ['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry'];
+		const rawReaction = String(req.body.reactions || 'like')
+			.trim()
+			.toLowerCase()
+			.split(',')[0]
+			.trim();
+		const reactions = allowedReactions.includes(rawReaction) ? rawReaction : 'like';
 		const note = String(req.body.note || '').trim();
 
 		if (!targetLink || targetLink.length < 4) {

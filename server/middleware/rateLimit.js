@@ -96,9 +96,17 @@ const promoLimiter = createRateLimiter({
 	message: 'Quá nhiều lượt yêu cầu ưu đãi từ địa chỉ IP này.',
 });
 
+const globalApiLimiter = createRateLimiter({
+	name: 'global_api',
+	windowMs: 60 * 1000,
+	max: 300,
+	message: 'Hệ thống phát hiện lưu lượng truy cập bất thường từ IP của bạn.',
+});
+
 module.exports = {
 	getClientIp,
 	createRateLimiter,
+	globalApiLimiter,
 	loginLimiter,
 	registerLimiter,
 	otpLimiter,

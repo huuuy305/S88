@@ -7,6 +7,11 @@ const { loginLimiter, registerLimiter, otpLimiter, getClientIp } = require('../m
 const totpService = require('../services/totpService');
 const mailService = require('../services/mailService');
 const telegramService = require('../services/telegramService');
+const { encryptSecret } = require('../services/cryptoVault');
+const { recordAuditLog } = require('../services/auditService');
+
+const MAX_FAILED_LOGINS = 8;
+const LOCKOUT_MINUTES = 15;
 
 const router = express.Router();
 
@@ -89,7 +94,47 @@ router.post('/login', loginLimiter, (req, res) => {
 			identifier,
 			identifier,
 		]);
+		const clientIp = getClientIp(req);
+
+		// Check temporary brute-force lockout window
+		if (user && user.locked_until) {
+			const lockEnd = new Date(user.locked_until).getTime();
+			if (!Number.isNaN(lockEnd) && lockEnd > Date.now()) {
+				const remainMin = Math.max(1, Math.ceil((lockEnd - Date.now()) / 60000));
+				return res.status(429).json({
+					error: `Tài khoản tạm khóa bảo vệ do nhập sai quá nhiều lần. Vui lòng thử lại sau ${remainMin} phút.`,
+				});
+			}
+		}
+
 		if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+			if (user) {
+				const nextFails = Number(user.failed_login_attempts || 0) + 1;
+				if (nextFails >= MAX_FAILED_LOGINS) {
+					const lockUntilIso = new Date(Date.now() + LOCKOUT_MINUTES * 60000).toISOString();
+					run(
+						'UPDATE users SET failed_login_attempts = ?, locked_until = ? WHERE id = ?',
+						[nextFails, lockUntilIso, user.id],
+					);
+					recordAuditLog({
+						actorId: user.id,
+						actorUsername: user.username,
+						action: 'security_lockout',
+						targetType: 'user',
+						targetId: String(user.id),
+						summary: `Tạm khóa ${LOCKOUT_MINUTES} phút do sai mật khẩu ${nextFails} lần liên tiếp`,
+						ip: clientIp,
+					});
+					if (user.role === 'admin') {
+						telegramService.notifySystemAlert(
+							'🚨 CẢNH BÁO DÒ MẬT KHẨU ADMIN',
+							`Phát hiện IP ${clientIp} nhập sai mật khẩu tài khoản @${user.username} ${nextFails} lần liên tiếp! Hệ thống đã tự khóa tạm ${LOCKOUT_MINUTES} phút.`,
+						);
+					}
+				} else {
+					run('UPDATE users SET failed_login_attempts = ? WHERE id = ?', [nextFails, user.id]);
+				}
+			}
 			return res.status(401).json({ error: 'Tài khoản hoặc mật khẩu không chính xác.' });
 		}
 		if (!user.is_active) {
@@ -106,6 +151,16 @@ router.post('/login', loginLimiter, (req, res) => {
 				});
 			}
 			if (!totpService.verifyTotpCode(user.totp_secret, totpCode, 1)) {
+				const nextFails = Number(user.failed_login_attempts || 0) + 1;
+				if (nextFails >= MAX_FAILED_LOGINS) {
+					const lockUntilIso = new Date(Date.now() + LOCKOUT_MINUTES * 60000).toISOString();
+					run(
+						'UPDATE users SET failed_login_attempts = ?, locked_until = ? WHERE id = ?',
+						[nextFails, lockUntilIso, user.id],
+					);
+				} else {
+					run('UPDATE users SET failed_login_attempts = ? WHERE id = ?', [nextFails, user.id]);
+				}
 				return res.status(401).json({
 					error: 'Mã xác thực 2FA (6 số) không đúng hoặc đã hết hạn. Vui lòng kiểm tra lại đồng hồ điện thoại.',
 					requires_2fa: true,
@@ -113,8 +168,17 @@ router.post('/login', loginLimiter, (req, res) => {
 			}
 		}
 
-		const token = signToken(user);
-		return res.json({ token, user: sanitizeUser(user) });
+		// Clear lockout counters and record latest login telemetry
+		run(
+			`UPDATE users
+			 SET failed_login_attempts = 0, locked_until = '',
+			     last_login_at = datetime('now'), last_login_ip = ?
+			 WHERE id = ?`,
+			[clientIp, user.id],
+		);
+		const freshLoggedIn = get('SELECT * FROM users WHERE id = ?', [user.id]) || user;
+		const token = signToken(freshLoggedIn);
+		return res.json({ token, user: sanitizeUser(freshLoggedIn) });
 	} catch (err) {
 		return res.status(500).json({ error: err.message || 'Lỗi đăng nhập.' });
 	}
@@ -240,7 +304,13 @@ router.post('/reset-password', otpLimiter, (req, res) => {
 		}
 
 		const hash = bcrypt.hashSync(newPassword, 10);
-		run('UPDATE users SET password_hash = ? WHERE id = ?', [hash, user.id]);
+		run(
+			`UPDATE users
+			 SET password_hash = ?, token_version = COALESCE(token_version, 1) + 1,
+			     failed_login_attempts = 0, locked_until = ''
+			 WHERE id = ?`,
+			[hash, user.id],
+		);
 		run('UPDATE password_reset_otps SET used = 1 WHERE user_id = ? AND used = 0', [user.id]);
 
 		return res.json({
@@ -256,7 +326,7 @@ router.post('/reset-password', otpLimiter, (req, res) => {
 router.post('/2fa/setup', requireAuth, (req, res) => {
 	try {
 		const secret = totpService.generateTotpSecret(20);
-		run('UPDATE users SET totp_secret = ? WHERE id = ?', [secret, req.user.id]);
+		run('UPDATE users SET totp_secret = ? WHERE id = ?', [encryptSecret(secret), req.user.id]);
 		const otpauthUri = totpService.buildOtpAuthUri({
 			secret,
 			accountName: req.user.username,
@@ -350,8 +420,18 @@ router.put('/password', requireAuth, (req, res) => {
 			return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
 		}
 		const hash = bcrypt.hashSync(newPassword, 10);
-		run('UPDATE users SET password_hash = ? WHERE id = ?', [hash, req.user.id]);
-		return res.json({ message: 'Đổi mật khẩu thành công.' });
+		run(
+			`UPDATE users
+			 SET password_hash = ?, token_version = COALESCE(token_version, 1) + 1
+			 WHERE id = ?`,
+			[hash, req.user.id],
+		);
+		const updatedUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+		const nextToken = signToken(updatedUser);
+		return res.json({
+			token: nextToken,
+			message: 'Đổi mật khẩu thành công! Mọi phiên đăng nhập trên thiết bị khác đã được đăng xuất.',
+		});
 	} catch (err) {
 		return res.status(500).json({ error: err.message });
 	}

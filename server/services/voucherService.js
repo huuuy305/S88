@@ -19,6 +19,12 @@ function assertVoucherUsable(voucher, userId) {
 			throw Object.assign(new Error('Mã khuyến mãi này đã hết hạn sử dụng.'), { status: 400 });
 		}
 	}
+	if (voucher.assigned_user_id && Number(voucher.assigned_user_id) !== Number(userId)) {
+		throw Object.assign(
+			new Error('Mã khuyến mãi này là quà tặng độc quyền dành riêng cho tài khoản khác.'),
+			{ status: 403 },
+		);
+	}
 	if (Number(voucher.max_uses) > 0 && Number(voucher.used_count) >= Number(voucher.max_uses)) {
 		throw Object.assign(new Error('Mã khuyến mãi này đã hết lượt sử dụng.'), { status: 400 });
 	}

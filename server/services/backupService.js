@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { DATA_DIR, DB_PATH, saveDb, getSetting, setSetting, execTransaction } = require('../db');
+const { DATA_DIR, exportBackupFile, getSetting, setSetting, execTransaction } = require('../db');
 const telegramService = require('./telegramService');
 
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
@@ -91,16 +91,10 @@ async function createBackup({ sendTelegram = null, reason = 'manual' } = {}) {
 	state.lastError = '';
 	try {
 		ensureBackupDir();
-		saveDb();
-
-		if (!fs.existsSync(DB_PATH)) {
-			throw new Error('Không tìm thấy file database s88.sqlite để sao lưu.');
-		}
-
 		const cfg = getBackupConfig();
 		const fileName = `s88-backup-${formatStamp()}.sqlite`;
 		const destPath = path.join(BACKUP_DIR, fileName);
-		fs.copyFileSync(DB_PATH, destPath);
+		await exportBackupFile(destPath);
 		const st = fs.statSync(destPath);
 		pruneOldBackups(cfg.keepCount);
 

@@ -35,6 +35,8 @@ const REACTION_OPTIONS = [
 	{ key: 'care', label: '🥰 Care' },
 	{ key: 'haha', label: '😂 Haha' },
 	{ key: 'wow', label: '😮 Wow' },
+	{ key: 'sad', label: '😢 Sad' },
+	{ key: 'angry', label: '😡 Angry' },
 ];
 
 const DURATION_OPTIONS = [7, 15, 30, 60, 90];
@@ -58,7 +60,7 @@ const VipSubscriptionsPage = () => {
 	const [postsPerDay, setPostsPerDay] = useState<number>(5);
 	const [qtyPerPost, setQtyPerPost] = useState<number>(100);
 	const [durationDays, setDurationDays] = useState<number>(30);
-	const [selectedReactions, setSelectedReactions] = useState<string[]>(['like', 'love']);
+	const [selectedReaction, setSelectedReaction] = useState<string>('like');
 	const [note, setNote] = useState<string>('');
 
 	const loadData = useCallback(async () => {
@@ -112,13 +114,8 @@ const VipSubscriptionsPage = () => {
 	const remainingBalance = (currentUser?.balance || 0) - totalCharge;
 	const isMaint = activeService?.service_status === 'maintenance';
 
-	const toggleReaction = (key: string) => {
-		setSelectedReactions((prev) => {
-			if (prev.includes(key)) {
-				return prev.length > 1 ? prev.filter((k) => k !== key) : prev;
-			}
-			return [...prev, key];
-		});
+	const selectSingleReaction = (key: string) => {
+		setSelectedReaction(key);
 	};
 
 	const handleSubscribe = async (e: React.FormEvent) => {
@@ -151,7 +148,7 @@ const VipSubscriptionsPage = () => {
 					posts_per_day: postsPerDay,
 					qty_per_post: qtyPerPost,
 					duration_days: durationDays,
-					reactions: selectedReactions.join(','),
+					reactions: selectedReaction,
 					note: note.trim(),
 				},
 			});
@@ -409,21 +406,19 @@ const VipSubscriptionsPage = () => {
 										{platform === 'facebook' && (
 											<div className='col-12'>
 												<div className='small fw-bold mb-1'>
-													Cảm xúc ưu tiên (Facebook):
+													Chọn 1 cảm xúc chạy cho bài viết (Facebook):
 												</div>
 												<div className='d-flex flex-wrap gap-2'>
 													{REACTION_OPTIONS.map((r) => {
-														const on = selectedReactions.includes(
-															r.key,
-														);
+														const on = selectedReaction === r.key;
 														return (
 															<Button
 																key={r.key}
 																size='sm'
-																color={on ? 'info' : 'light'}
+																color={on ? 'primary' : 'light'}
 																isLight={!on}
 																onClick={() =>
-																	toggleReaction(r.key)
+																	selectSingleReaction(r.key)
 																}>
 																{r.label}
 															</Button>
