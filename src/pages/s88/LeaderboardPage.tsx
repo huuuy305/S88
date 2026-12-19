@@ -208,10 +208,10 @@ const LeaderboardPage = () => {
 											<div
 												className='rounded-3 d-flex align-items-center justify-content-center flex-shrink-0'
 												style={{
-													width: 44,
-													height: 44,
+													width: 42,
+													height: 42,
 													background: isActive
-														? 'rgba(245, 158, 11, 0.2)'
+														? 'rgba(217, 45, 32, 0.12)'
 														: 'rgba(15, 23, 42, 0.05)',
 												}}>
 												<Icon
@@ -226,7 +226,9 @@ const LeaderboardPage = () => {
 												</div>
 												<div
 													className={`text-truncate ${
-														isActive ? 'text-warning' : 'text-muted'
+														isActive
+															? 'text-primary fw-semibold'
+															: 'text-muted'
 													}`}
 													style={{ fontSize: '0.76rem' }}>
 													Top 1: +{formatVnd(cat.top_reward)}
@@ -240,55 +242,50 @@ const LeaderboardPage = () => {
 						</div>
 
 						{/* ============================================================
-						 * 2. GRAND OLYMPIC 3-TIER CHAMPIONSHIP PODIUM ARENA
+						 * 2. GRAND OLYMPIC 3-TIER CHAMPIONSHIP PODIUM ARENA (HARMONIZED)
 						 * ============================================================ */}
 						<div className='s88-podium-arena mb-4'>
 							{/* Arena Top Bar: Race Name + Countdown + Personal Rank Pill */}
 							<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4'>
 								<div>
 									<div className='d-flex align-items-center gap-2 flex-wrap mb-1'>
-										<span className='badge bg-warning text-dark fw-bold px-3 py-1 rounded-pill'>
+										<span className='badge bg-l10-warning text-warning fw-bold px-3 py-1 rounded-pill'>
 											🏆 {data.category_meta.label} —{' '}
 											{formatMonthLabel(data.month_key)}
 										</span>
-										<span className='badge bg-white bg-opacity-10 text-white px-3 py-1 rounded-pill'>
+										<span className='badge bg-l10-info text-info px-3 py-1 rounded-pill'>
 											⏱️{' '}
 											{data.is_current_month
 												? `Còn ${formatCountdown(remainingSec)}`
 												: 'Đã khép lại'}
 										</span>
 									</div>
-									<div className='small text-white-50'>
+									<div className='small text-muted'>
 										{data.category_meta.description}
 									</div>
 								</div>
 
 								{/* My Live Rank Compact Summary */}
 								{my && (
-									<div
-										className='px-3 py-2 rounded-3 border d-flex align-items-center gap-3'
-										style={{
-											background: 'rgba(255,255,255,0.08)',
-											borderColor: 'rgba(255,255,255,0.16)',
-										}}>
+									<div className='px-3 py-2 rounded-3 border bg-light bg-opacity-50 d-flex align-items-center gap-3'>
 										<div className='lh-sm'>
 											<div
-												className='text-white-50'
+												className='text-muted'
 												style={{ fontSize: '0.72rem' }}>
 												Hạng của bạn
 											</div>
-											<div className='fw-bold text-warning'>
+											<div className='fw-bold text-primary'>
 												{my.rank ? `Top #${my.rank}` : 'Chưa lên bảng'}
 											</div>
 										</div>
-										<div className='vr bg-white opacity-25' />
+										<div className='vr opacity-25' />
 										<div className='lh-sm'>
 											<div
-												className='text-white-50'
+												className='text-muted'
 												style={{ fontSize: '0.72rem' }}>
 												Thành tích tháng
 											</div>
-											<div className='fw-bold text-white'>
+											<div className='fw-bold'>
 												{formatMetric(my.metric_value || 0, unit)}
 											</div>
 										</div>
@@ -330,8 +327,8 @@ const LeaderboardPage = () => {
 															slot.rankNum === 1
 																? 'bg-warning text-dark'
 																: slot.rankNum === 2
-																? 'bg-light text-dark'
-																: 'bg-danger bg-opacity-75 text-white'
+																? 'bg-secondary bg-opacity-25 text-body'
+																: 'bg-l10-danger text-danger'
 														}`}
 														style={{ fontSize: '0.72rem' }}>
 														TOP {slot.rankNum} • {badgeLabel}
@@ -342,15 +339,15 @@ const LeaderboardPage = () => {
 														{e ? getInitials(e.display_name) : '?'}
 													</div>
 
-													<div className='fw-bold fs-6 text-white text-truncate'>
+													<div className='fw-bold fs-6 text-truncate'>
 														{e ? e.display_name : 'Đang chờ chủ nhân'}
 													</div>
 
 													<div
 														className={`fw-bold mt-1 ${
 															slot.rankNum === 1
-																? 'h4 text-warning'
-																: 'h5 text-white'
+																? 'h4 text-primary'
+																: 'h5'
 														} mb-1`}>
 														{e
 															? formatMetric(e.metric_value, unit)
@@ -358,7 +355,7 @@ const LeaderboardPage = () => {
 													</div>
 
 													<div
-														className='text-white-50'
+														className='text-muted'
 														style={{ fontSize: '0.75rem' }}>
 														{e
 															? category === 'referral'
@@ -376,13 +373,13 @@ const LeaderboardPage = () => {
 												{/* Prominent Cash + Physical/Digital Gift Showcase */}
 												<div className='s88-prize-box'>
 													<div
-														className='text-warning fw-bold'
-														style={{ fontSize: '0.88rem' }}>
+														className='text-success fw-bold'
+														style={{ fontSize: '0.9rem' }}>
 														💰 +{formatVnd(rewardVal)}
 													</div>
 													{giftText && (
 														<div
-															className='text-white mt-1 fw-semibold'
+															className='fw-semibold mt-1'
 															style={{ fontSize: '0.76rem' }}>
 															🎁 {giftText}
 														</div>
@@ -390,15 +387,15 @@ const LeaderboardPage = () => {
 													{e && (
 														<div className='mt-2'>
 															{e.awarded ? (
-																<span className='badge bg-success text-white'>
+																<span className='badge bg-l10-success text-success'>
 																	✓ Đã trao giải
 																</span>
 															) : e.qualified ? (
-																<span className='badge bg-success bg-opacity-75 text-white'>
+																<span className='badge bg-l10-success text-success'>
 																	✅ Đủ mốc nhận thưởng
 																</span>
 															) : (
-																<span className='badge bg-warning bg-opacity-25 text-warning'>
+																<span className='badge bg-l10-warning text-warning'>
 																	Thiếu{' '}
 																	{formatMetric(
 																		e.shortfall_to_qualify,
@@ -417,40 +414,33 @@ const LeaderboardPage = () => {
 
 							{/* Personal Progress Bar at Bottom of Arena */}
 							{my && my.min_spend > 0 && (
-								<div
-									className='mt-4 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-3'
-									style={{ borderColor: 'rgba(255,255,255,0.12)' }}>
+								<div className='mt-4 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-3'>
 									<div className='flex-grow-1' style={{ minWidth: 240 }}>
 										<div className='d-flex justify-content-between small mb-1'>
-											<span className='text-white-50'>
+											<span className='text-muted'>
 												Tiến độ đạt mốc nhận quà của bạn:
 											</span>
-											<strong className='text-warning'>
+											<strong className='text-primary'>
 												{myProgress}% (
 												{formatMetric(my.metric_value || 0, unit)} /{' '}
 												{formatMetric(my.min_spend, unit)})
 											</strong>
 										</div>
-										<div
-											className='progress'
-											style={{
-												height: 7,
-												backgroundColor: 'rgba(255,255,255,0.15)',
-											}}>
+										<div className='progress' style={{ height: 7 }}>
 											<div
 												className={`progress-bar ${
-													my.qualified ? 'bg-success' : 'bg-warning'
+													my.qualified ? 'bg-success' : 'bg-primary'
 												}`}
 												role='progressbar'
 												style={{ width: `${myProgress}%` }}
 											/>
 										</div>
 									</div>
-									<div className='small text-white-50'>
+									<div className='small text-muted'>
 										{my.gap_to_above && my.gap_to_above > 0 ? (
 											<span>
 												Còn thiếu{' '}
-												<strong className='text-warning'>
+												<strong className='text-primary'>
 													{formatMetric(my.gap_to_above, unit)}
 												</strong>{' '}
 												để vượt lên Hạng #{(my.rank || 2) - 1}
@@ -462,7 +452,7 @@ const LeaderboardPage = () => {
 										) : (
 											<span>
 												Cần thêm{' '}
-												<strong className='text-warning'>
+												<strong className='text-primary'>
 													{formatMetric(my.shortfall_to_qualify, unit)}
 												</strong>{' '}
 												để mở khóa giải thưởng

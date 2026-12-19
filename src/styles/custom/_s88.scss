@@ -182,15 +182,6 @@ pre,
 	background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%) !important;
 	border-right: 1px solid rgba(148, 163, 184, 0.12) !important;
 
-	&::before {
-		content: '';
-		display: block;
-		height: 3px;
-		width: 100%;
-		flex-shrink: 0;
-		background: linear-gradient(90deg, #f59e0b 0%, #d92d20 50%, #0e7490 100%);
-	}
-
 	.navigation-title {
 		text-transform: uppercase;
 		letter-spacing: 0.08em;
@@ -239,16 +230,6 @@ pre,
 	position: relative;
 	overflow: hidden;
 	transition: border-color 0.18s ease, transform 0.18s ease;
-
-	&::after {
-		content: '';
-		position: absolute;
-		top: 0;
-		left: 0;
-		right: 0;
-		height: 2px;
-		background: linear-gradient(90deg, #f59e0b 0%, #d92d20 55%, #0e7490 100%);
-	}
 
 	&:hover {
 		border-color: rgba(248, 113, 113, 0.45);
@@ -380,16 +361,6 @@ pre,
 	color: #ffffff;
 	position: relative;
 	overflow: hidden;
-
-	&::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		left: 0;
-		right: 0;
-		height: 3px;
-		background: linear-gradient(90deg, #f59e0b 0%, #d92d20 50%, #0e7490 100%);
-	}
 }
 
 .s88-hero-btn-primary {
@@ -1060,17 +1031,6 @@ body {
 	overflow: hidden;
 	animation: s88DialogSpringIn 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 
-	&::before {
-		content: '';
-		display: block;
-		height: 4px;
-		width: 100%;
-		flex-shrink: 0;
-		background: linear-gradient(90deg, #f59e0b 0%, #d92d20 35%, #0e7490 70%, #f59e0b 100%);
-		background-size: 200% 100%;
-		animation: s88ShimmerBar 3.6s linear infinite;
-	}
-
 	&.is-closing {
 		animation: s88DialogOut 0.19s ease-in forwards;
 	}
@@ -1221,16 +1181,6 @@ body {
 .s88-bulletin-card {
 	position: relative;
 	overflow: hidden;
-
-	&::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		left: 0;
-		right: 0;
-		height: 3px;
-		background: linear-gradient(90deg, #f59e0b 0%, #d92d20 50%, #0e7490 100%);
-	}
 }
 
 .s88-bulletin-feed {
@@ -1361,7 +1311,7 @@ body {
 }
 
 // ============================================================================
-// S88 Grand Championship Podium (Top 1-2-3 Luxury Arena)
+// S88 Grand Championship Podium (Theme-Harmonized Light & Dark Surface)
 // ============================================================================
 @keyframes s88CrownFloat {
 	0%,
@@ -1369,81 +1319,74 @@ body {
 		transform: translateY(0px) rotate(-2deg);
 	}
 	50% {
-		transform: translateY(-5px) rotate(2deg);
+		transform: translateY(-4px) rotate(2deg);
 	}
 }
 
 .s88-podium-arena {
 	position: relative;
-	border-radius: 1.25rem;
-	padding: 1.5rem 1.25rem 1.35rem;
-	background: radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.22) 0%, transparent 56%),
-		radial-gradient(circle at 12% 90%, rgba(217, 45, 32, 0.18) 0%, transparent 48%),
-		radial-gradient(circle at 88% 90%, rgba(14, 116, 144, 0.2) 0%, transparent 48%),
-		linear-gradient(180deg, #0b1120 0%, #111827 55%, #0f172a 100%);
-	border: 1px solid rgba(245, 158, 11, 0.28);
-	color: #f8fafc;
+	border-radius: 1rem;
+	padding: 1.35rem 1.25rem;
+	background: radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.08) 0%, transparent 56%),
+		var(--s88-surface);
+	border: 1px solid var(--s88-border);
+	color: inherit;
 	overflow: hidden;
-	box-shadow: 0 20px 44px -16px rgba(15, 23, 42, 0.48);
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.04);
+}
 
-	&::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		left: 0;
-		right: 0;
-		height: 3.5px;
-		background: linear-gradient(90deg, #f59e0b 0%, #ef4444 35%, #fbbf24 68%, #0e7490 100%);
-		background-size: 200% 100%;
-		animation: s88ShimmerBar 4s linear infinite;
-	}
+[theme='dark'] .s88-podium-arena {
+	background: radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.12) 0%, transparent 56%),
+		#111827;
+	border-color: rgba(148, 163, 184, 0.16);
 }
 
 .s88-podium-card {
 	position: relative;
-	border-radius: 1.1rem;
-	padding: 1.15rem 1rem;
+	border-radius: 1rem;
+	padding: 1.1rem 0.95rem;
 	text-align: center;
-	transition: transform 0.22s ease, box-shadow 0.22s ease;
+	transition: transform 0.2s ease, box-shadow 0.2s ease;
 	height: 100%;
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
 
 	&:hover {
-		transform: translateY(-4px);
+		transform: translateY(-3px);
 	}
 
 	&.is-gold {
-		background: linear-gradient(
-			165deg,
-			rgba(251, 191, 36, 0.22) 0%,
-			rgba(217, 119, 6, 0.12) 48%,
-			rgba(15, 23, 42, 0.92) 100%
-		);
-		border: 1.5px solid rgba(251, 191, 36, 0.72);
-		box-shadow: 0 18px 36px -10px rgba(245, 158, 11, 0.34),
-			inset 0 1px 0 rgba(254, 243, 199, 0.32);
+		background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+		border: 1.5px solid #f59e0b;
+		box-shadow: 0 12px 28px -10px rgba(245, 158, 11, 0.25);
 	}
 
 	&.is-silver {
-		background: linear-gradient(
-			165deg,
-			rgba(226, 232, 240, 0.16) 0%,
-			rgba(148, 163, 184, 0.08) 50%,
-			rgba(15, 23, 42, 0.88) 100%
-		);
-		border: 1px solid rgba(203, 213, 225, 0.42);
+		background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+		border: 1.5px solid #cbd5e1;
 	}
 
 	&.is-bronze {
-		background: linear-gradient(
-			165deg,
-			rgba(234, 88, 12, 0.18) 0%,
-			rgba(180, 83, 9, 0.09) 50%,
-			rgba(15, 23, 42, 0.88) 100%
-		);
-		border: 1px solid rgba(251, 146, 60, 0.42);
+		background: linear-gradient(180deg, #fff7ed 0%, #ffffff 100%);
+		border: 1.5px solid #fdba74;
+	}
+}
+
+[theme='dark'] .s88-podium-card {
+	&.is-gold {
+		background: linear-gradient(180deg, rgba(245, 158, 11, 0.16) 0%, rgba(17, 24, 39, 0.95) 100%);
+		border-color: rgba(251, 191, 36, 0.65);
+	}
+
+	&.is-silver {
+		background: linear-gradient(180deg, rgba(148, 163, 184, 0.14) 0%, rgba(17, 24, 39, 0.95) 100%);
+		border-color: rgba(203, 213, 225, 0.35);
+	}
+
+	&.is-bronze {
+		background: linear-gradient(180deg, rgba(234, 88, 12, 0.14) 0%, rgba(17, 24, 39, 0.95) 100%);
+		border-color: rgba(251, 146, 60, 0.4);
 	}
 }
 
@@ -1455,59 +1398,108 @@ body {
 
 .s88-podium-crown {
 	display: inline-block;
-	font-size: 2rem;
+	font-size: 1.9rem;
 	line-height: 1;
 	animation: s88CrownFloat 2.6s ease-in-out infinite;
-	filter: drop-shadow(0 6px 14px rgba(251, 191, 36, 0.55));
+	filter: drop-shadow(0 4px 10px rgba(245, 158, 11, 0.4));
 }
 
 .s88-podium-avatar {
-	width: 56px;
-	height: 56px;
+	width: 54px;
+	height: 54px;
 	border-radius: 999px;
 	margin: 0.4rem auto 0.55rem;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	font-weight: 800;
-	font-size: 1.1rem;
+	font-size: 1.05rem;
 	letter-spacing: 0.02em;
 	color: #0f172a;
 
 	&.is-gold {
-		width: 66px;
-		height: 66px;
-		font-size: 1.25rem;
-		background: linear-gradient(135deg, #fef08a 0%, #f59e0b 55%, #d97706 100%);
-		box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.28), 0 10px 24px rgba(245, 158, 11, 0.42);
+		width: 64px;
+		height: 64px;
+		font-size: 1.2rem;
+		background: linear-gradient(135deg, #fef08a 0%, #f59e0b 60%, #d97706 100%);
+		box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.2), 0 8px 18px rgba(245, 158, 11, 0.3);
 	}
 
 	&.is-silver {
-		background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 60%, #94a3b8 100%);
-		box-shadow: 0 0 0 3px rgba(203, 213, 225, 0.22);
+		background: linear-gradient(135deg, #f1f5f9 0%, #cbd5e1 65%, #94a3b8 100%);
+		box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.2);
 	}
 
 	&.is-bronze {
 		background: linear-gradient(135deg, #fed7aa 0%, #fb923c 55%, #c2410c 100%);
 		color: #ffffff;
-		box-shadow: 0 0 0 3px rgba(251, 146, 60, 0.22);
+		box-shadow: 0 0 0 3px rgba(251, 146, 60, 0.2);
 	}
 }
 
 .s88-prize-box {
-	background: rgba(255, 255, 255, 0.07);
-	border: 1px dashed rgba(251, 191, 36, 0.45);
+	background: rgba(245, 158, 11, 0.09);
+	border: 1px dashed rgba(217, 119, 6, 0.45);
 	border-radius: 0.72rem;
 	padding: 0.5rem 0.65rem;
 	margin-top: 0.65rem;
+}
+
+[theme='dark'] .s88-prize-box {
+	background: rgba(245, 158, 11, 0.12);
+	border-color: rgba(251, 191, 36, 0.4);
+}
+
+.s88-mini-top-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.45rem 0.65rem;
+	border-radius: 0.65rem;
+	border: 1px solid var(--s88-border);
+	background: var(--s88-surface);
+	transition: border-color 0.15s ease;
+
+	&.is-top1 {
+		background: #fffbeb;
+		border-color: #fcd34d;
+	}
+
+	&.is-top2 {
+		background: #f8fafc;
+		border-color: #cbd5e1;
+	}
+
+	&.is-top3 {
+		background: #fff7ed;
+		border-color: #fdba74;
+	}
+}
+
+[theme='dark'] .s88-mini-top-row {
+	&.is-top1 {
+		background: rgba(245, 158, 11, 0.14);
+		border-color: rgba(251, 191, 36, 0.45);
+	}
+
+	&.is-top2 {
+		background: rgba(148, 163, 184, 0.12);
+		border-color: rgba(203, 213, 225, 0.3);
+	}
+
+	&.is-top3 {
+		background: rgba(234, 88, 12, 0.12);
+		border-color: rgba(251, 146, 60, 0.35);
+	}
 }
 
 .s88-race-pill {
 	display: flex;
 	align-items: center;
 	gap: 0.7rem;
-	padding: 0.75rem 1rem;
-	border-radius: 0.9rem;
+	padding: 0.72rem 0.95rem;
+	border-radius: 0.85rem;
 	border: 1.5px solid var(--s88-border);
 	background: var(--s88-surface);
 	color: inherit;
@@ -1517,14 +1509,18 @@ body {
 	transition: all 0.16s ease;
 
 	&:hover {
-		border-color: rgba(217, 45, 32, 0.42);
+		border-color: rgba(217, 45, 32, 0.4);
 		transform: translateY(-1px);
 	}
 
 	&.is-active {
-		background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-		border-color: #f59e0b;
-		color: #ffffff;
-		box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18);
+		border-color: #d92d20;
+		background: rgba(217, 45, 32, 0.05);
+		box-shadow: 0 4px 14px rgba(217, 45, 32, 0.1);
 	}
+}
+
+[theme='dark'] .s88-race-pill.is-active {
+	background: rgba(217, 45, 32, 0.14);
+	border-color: #f87171;
 }

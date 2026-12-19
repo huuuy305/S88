@@ -77,14 +77,6 @@ interface IBulletinEntry {
 const formatMetric = (val: number, unit: string) =>
 	unit === 'đơn' ? `${formatNumber(val)} đơn` : formatVnd(val);
 
-const getInitials = (name: string) => {
-	const clean = String(name || '')
-		.replace(/^@/, '')
-		.replace(/\*/g, '')
-		.trim();
-	return (clean.slice(0, 2) || 'S8').toUpperCase();
-};
-
 const UserDashboardPage = () => {
 	const { currentUser, setCurrentUser } = useContext(AuthContext);
 	const { modules, smmGroups } = useContext(SiteConfigContext);
@@ -275,31 +267,8 @@ const UserDashboardPage = () => {
 	);
 
 	const lbUnit = leaderboard?.category_meta?.unit || 'đ';
-	const lbTiers = leaderboard?.category_meta?.tiers || [];
+	const lbTop1Tier = leaderboard?.category_meta?.tiers?.[0] || null;
 	const lbRankings = leaderboard?.rankings || [];
-	const lbPodium = [
-		{
-			rankNum: 2 as const,
-			entry: lbRankings[1] || null,
-			tier: lbTiers.find((t) => 2 >= t.rank_from && 2 <= t.rank_to) || null,
-			variant: 'silver' as const,
-			colCls: 'col-sm-4 order-2 order-sm-1',
-		},
-		{
-			rankNum: 1 as const,
-			entry: lbRankings[0] || null,
-			tier: lbTiers.find((t) => 1 >= t.rank_from && 1 <= t.rank_to) || null,
-			variant: 'gold' as const,
-			colCls: 'col-sm-4 order-1 order-sm-2 s88-podium-col-gold',
-		},
-		{
-			rankNum: 3 as const,
-			entry: lbRankings[2] || null,
-			tier: lbTiers.find((t) => 3 >= t.rank_from && 3 <= t.rank_to) || null,
-			variant: 'bronze' as const,
-			colCls: 'col-sm-4 order-3 order-sm-3',
-		},
-	];
 
 	return (
 		<PageWrapper title='Trang chủ hệ thống'>
@@ -461,17 +430,18 @@ const UserDashboardPage = () => {
 						</div>
 
 						{/* ============================================================
-						 * 2. SYMMETRICAL ROW: BẢNG TIN (6 cols) + ĐƠN HÀNG GẦN ĐÂY (6 cols)
+						 * 2. MAIN WORKSPACE:
+						 *    LEFT (8 cols): Bảng Tin + Đơn hàng gần đây (thu gọn vừa mắt)
+						 *    RIGHT (4 cols): Mini Đua Top (đồng màu, trên Điểm danh!) + Tiện ích
 						 * ============================================================ */}
-						<div className='row g-4 mb-4 align-items-stretch'>
-							{/* Left (6 cols): Bulletin Board */}
-							<div className='col-xl-6'>
-								<Card stretch className='mb-0 s88-bulletin-card'>
+						<div className='row g-4 align-items-start'>
+							{/* Left Column (8 cols): Bulletin Board + Compact Recent Orders */}
+							<div className='col-xl-8 d-flex flex-column gap-4'>
+								{/* Bulletin Board */}
+								<Card className='mb-0 s88-bulletin-card'>
 									<CardHeader borderSize={1} className='py-3'>
 										<CardLabel icon='Campaign' iconColor='primary'>
-											<CardTitle className='fs-6'>
-												Bảng tin Khuyến mãi &amp; Dịch vụ
-											</CardTitle>
+											<CardTitle>Bảng tin Khuyến mãi &amp; Dịch vụ</CardTitle>
 										</CardLabel>
 										<CardActions>
 											<div className='d-flex align-items-center gap-1'>
@@ -479,7 +449,7 @@ const UserDashboardPage = () => {
 													[
 														{ key: 'all', label: 'Tất cả' },
 														{ key: 'promo', label: 'Khuyến mãi' },
-														{ key: 'updates', label: 'Giá' },
+														{ key: 'updates', label: 'Biến động giá' },
 													] as const
 												).map((tab) => (
 													<button
@@ -499,24 +469,45 @@ const UserDashboardPage = () => {
 									</CardHeader>
 									<CardBody className='p-0'>
 										{hasDepositPromo && bonusPromo && (
-											<div className='px-3 py-2 bg-l10-success border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2'>
-												<div className='small fw-bold text-success'>
-													🎁{' '}
-													{bonusPromo.label ||
-														`Thưởng nạp VietQR +${bonusPromo.effective_percent}%`}
+											<div className='px-3 px-sm-4 py-3 bg-l10-success border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2'>
+												<div className='d-flex align-items-center gap-2'>
+													<Icon
+														icon='LocalOffer'
+														color='success'
+														size='lg'
+													/>
+													<div>
+														<div className='fw-bold text-success small'>
+															🎁{' '}
+															{bonusPromo.label ||
+																`Khuyến mãi nạp VietQR +${bonusPromo.effective_percent}%`}
+														</div>
+														<div className='small text-muted'>
+															Tự động cộng thêm{' '}
+															<strong>
+																+{bonusPromo.effective_percent}%
+															</strong>{' '}
+															khi nạp tiền
+															{bonusPromo.end_at
+																? ` • Đến ${formatDateTime(
+																		bonusPromo.end_at,
+																  )}`
+																: ''}
+														</div>
+													</div>
 												</div>
-												<button
-													type='button'
-													className='btn btn-sm btn-success py-0 px-2 fw-semibold'
+												<Button
+													size='sm'
+													color='success'
 													onClick={() => navigate('/deposit')}>
-													Nạp ngay →
-												</button>
+													Nạp nhận ưu đãi →
+												</Button>
 											</div>
 										)}
 
 										<div
 											className='s88-bulletin-feed px-2 px-sm-3 py-2'
-											style={{ maxHeight: 330, overflowY: 'auto' }}>
+											style={{ maxHeight: 370, overflowY: 'auto' }}>
 											{filteredBulletin.length === 0 ? (
 												<div className='text-center py-5 text-muted small'>
 													Hiện chưa có bản tin nào trong mục này.
@@ -533,17 +524,17 @@ const UserDashboardPage = () => {
 															}}
 														/>
 														<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1'>
-															<div className='d-flex align-items-center gap-1 flex-wrap'>
+															<div className='d-flex align-items-center gap-2 flex-wrap'>
 																<span
 																	className={`badge ${item.badgeCls} fw-bold`}
-																	style={{ fontSize: '0.7rem' }}>
+																	style={{ fontSize: '0.72rem' }}>
 																	{item.badge}
 																</span>
 																{item.isPinned && (
 																	<span
 																		className='badge bg-l10-danger text-danger'
 																		style={{
-																			fontSize: '0.68rem',
+																			fontSize: '0.7rem',
 																		}}>
 																		Ghim
 																	</span>
@@ -551,23 +542,19 @@ const UserDashboardPage = () => {
 															</div>
 															<span
 																className='text-muted text-nowrap'
-																style={{ fontSize: '0.74rem' }}>
-																{
-																	formatDateTime(
-																		item.createdAt,
-																	).split(' ')[0]
-																}
+																style={{ fontSize: '0.75rem' }}>
+																{formatDateTime(item.createdAt)}
 															</span>
 														</div>
 
-														<div className='fw-bold small mb-1'>
+														<div className='fw-bold mb-1'>
 															{item.title}
 														</div>
 														<div
 															className='small text-muted'
 															style={{
 																whiteSpace: 'pre-line',
-																lineHeight: 1.5,
+																lineHeight: 1.55,
 															}}>
 															{item.content}
 														</div>
@@ -604,7 +591,7 @@ const UserDashboardPage = () => {
 																			)
 																		}>
 																		{item.ctaLabel ||
-																			'Xem ngay'}{' '}
+																			'Xem chi tiết'}{' '}
 																		→
 																	</button>
 																)}
@@ -616,12 +603,10 @@ const UserDashboardPage = () => {
 										</div>
 									</CardBody>
 								</Card>
-							</div>
 
-							{/* Right (6 cols): Compact Recent Orders Matching Bulletin Size */}
-							<div className='col-xl-6'>
-								<Card stretch className='mb-0'>
-									<CardHeader borderSize={1} className='py-3'>
+								{/* Compact Recent Orders Card (Neatly trimmed down right below Bulletin) */}
+								<Card className='mb-0'>
+									<CardHeader borderSize={1} className='py-2 px-3'>
 										<CardLabel icon='ReceiptLong' iconColor='primary'>
 											<CardTitle className='fs-6'>Đơn hàng gần đây</CardTitle>
 										</CardLabel>
@@ -636,23 +621,103 @@ const UserDashboardPage = () => {
 											</Button>
 										</CardActions>
 									</CardHeader>
-									<CardBody
-										className='p-2 p-sm-3'
-										style={{ maxHeight: 375, overflowY: 'auto' }}>
-										{!data?.recent_orders || data.recent_orders.length === 0 ? (
-											<div className='text-center py-5 text-muted small'>
-												Bạn chưa có đơn hàng nào.{' '}
-												<Button
-													size='sm'
-													color='primary'
-													isLink
-													onClick={() => navigate('/new-order')}>
-													Tạo đơn đầu tiên ngay!
-												</Button>
-											</div>
-										) : (
-											<div className='d-flex flex-column gap-2'>
-												{data.recent_orders.map((o) => {
+									<CardBody className='p-2 p-sm-3'>
+										<div className='table-responsive d-none d-md-block'>
+											<table className='table table-modern table-sm table-hover align-middle mb-0'>
+												<thead>
+													<tr>
+														<th>Mã đơn</th>
+														<th>Dịch vụ</th>
+														<th>SL</th>
+														<th>Thành tiền</th>
+														<th>Trạng thái</th>
+														<th>Thời gian</th>
+													</tr>
+												</thead>
+												<tbody>
+													{!data?.recent_orders ||
+													data.recent_orders.length === 0 ? (
+														<tr>
+															<td
+																colSpan={6}
+																className='text-center py-3 text-muted small'>
+																Bạn chưa có đơn hàng nào.{' '}
+																<Button
+																	size='sm'
+																	color='primary'
+																	isLink
+																	onClick={() =>
+																		navigate('/new-order')
+																	}>
+																	Tạo đơn ngay!
+																</Button>
+															</td>
+														</tr>
+													) : (
+														data.recent_orders.slice(0, 5).map((o) => {
+															const pm = getPlatformMeta(
+																o.platform,
+																smmGroups,
+															);
+															const sm = getOrderStatusMeta(o.status);
+															return (
+																<tr key={o.id}>
+																	<td className='fw-bold small'>
+																		#{o.id}
+																	</td>
+																	<td>
+																		<div className='d-flex align-items-center gap-2'>
+																			<Icon
+																				icon={pm.icon}
+																				color={pm.color}
+																				size='sm'
+																			/>
+																			<span
+																				className='fw-semibold small text-truncate'
+																				style={{
+																					maxWidth: 230,
+																				}}>
+																				{o.service_name}
+																			</span>
+																		</div>
+																	</td>
+																	<td className='small fw-semibold'>
+																		{formatNumber(o.quantity)}
+																	</td>
+																	<td className='small fw-bold text-primary'>
+																		{formatVnd(o.charge)}
+																	</td>
+																	<td>
+																		<span
+																			className={`badge bg-l10-${sm.color} text-${sm.color} px-2 py-1`}>
+																			{sm.label}
+																		</span>
+																	</td>
+																	<td
+																		className='text-muted text-nowrap'
+																		style={{
+																			fontSize: '0.75rem',
+																		}}>
+																		{formatDateTime(
+																			o.created_at,
+																		)}
+																	</td>
+																</tr>
+															);
+														})
+													)}
+												</tbody>
+											</table>
+										</div>
+
+										<div className='d-md-none d-flex flex-column gap-2'>
+											{!data?.recent_orders ||
+											data.recent_orders.length === 0 ? (
+												<div className='text-center py-3 text-muted small'>
+													Bạn chưa có đơn hàng nào.
+												</div>
+											) : (
+												data.recent_orders.slice(0, 4).map((o) => {
 													const pm = getPlatformMeta(
 														o.platform,
 														smmGroups,
@@ -662,326 +727,172 @@ const UserDashboardPage = () => {
 														<div
 															key={o.id}
 															className='p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center gap-2'>
-															<div className='d-flex align-items-center gap-2 min-w-0'>
-																<Icon
-																	icon={pm.icon}
-																	color={pm.color}
-																	size='lg'
-																/>
-																<div className='min-w-0'>
-																	<div className='fw-semibold small text-truncate'>
+															<div className='min-w-0'>
+																<div className='d-flex align-items-center gap-1 small fw-semibold'>
+																	<Icon
+																		icon={pm.icon}
+																		color={pm.color}
+																		size='sm'
+																	/>
+																	<span className='text-truncate'>
 																		#{o.id} • {o.service_name}
-																	</div>
-																	<div
-																		className='text-muted text-truncate'
-																		style={{
-																			fontSize: '0.74rem',
-																		}}>
-																		SL:{' '}
-																		{formatNumber(o.quantity)} •{' '}
-																		{formatDateTime(
-																			o.created_at,
-																		)}
-																	</div>
+																	</span>
+																</div>
+																<div
+																	className='text-muted'
+																	style={{ fontSize: '0.73rem' }}>
+																	SL: {formatNumber(o.quantity)} •{' '}
+																	<strong className='text-primary'>
+																		{formatVnd(o.charge)}
+																	</strong>
 																</div>
 															</div>
-															<div className='text-end flex-shrink-0'>
-																<div className='fw-bold text-primary small'>
-																	{formatVnd(o.charge)}
-																</div>
-																<span
-																	className={`badge bg-l10-${sm.color} text-${sm.color}`}
-																	style={{ fontSize: '0.68rem' }}>
-																	{sm.label}
-																</span>
-															</div>
+															<span
+																className={`badge bg-l10-${sm.color} text-${sm.color} flex-shrink-0`}>
+																{sm.label}
+															</span>
 														</div>
 													);
-												})}
-											</div>
-										)}
+												})
+											)}
+										</div>
 									</CardBody>
 								</Card>
 							</div>
-						</div>
 
-						{/* ============================================================
-						 * 3. SPACIOUS ARENA ROW: GRAND ĐUA TOP (7 cols) + UTILITIES (5 cols)
-						 * ============================================================ */}
-						<div className='row g-4 align-items-start'>
-							{/* Left (7 cols): Grand Multi-Race Top 1-2-3 Podium Showcase */}
-							{modules.leaderboard && leaderboard?.config?.enabled && (
-								<div className='col-xl-7'>
-									<div className='s88-podium-arena'>
-										{/* Header + 3 Race Tabs */}
-										<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3'>
-											<div>
-												<div className='d-flex align-items-center gap-2 flex-wrap'>
-													<span className='badge bg-warning text-dark fw-bold px-2 py-1 rounded-pill'>
-														🏆 ĐUA TOP THÁNG{' '}
-														{leaderboard.month_key.split('-')[1]}
-													</span>
-													<span className='fw-bold text-white'>
-														{leaderboard.category_meta.label}
-													</span>
-												</div>
-												<div
-													className='text-white-50 mt-1'
-													style={{ fontSize: '0.76rem' }}>
-													{leaderboard.category_meta.description}
-												</div>
-											</div>
-											<Button
-												size='sm'
-												color='warning'
-												className='fw-bold text-dark'
-												onClick={() => navigate('/leaderboard')}>
-												Xem toàn bộ BXH →
-											</Button>
-										</div>
-
-										{/* 3 Race Category Pills */}
-										<div className='d-flex flex-wrap gap-2 mb-3'>
-											{(
-												[
-													{ key: 'spend', label: '🏆 Top Chi Tiêu' },
-													{ key: 'orders', label: '⚡ Top Cày Đơn' },
-													{ key: 'referral', label: '🤝 Top Giới Thiệu' },
-												] as const
-											).map((c) => (
+							{/* Right Column (4 cols): Mini Leaderboard ABOVE Check-in (Same Clean Card Theme!) */}
+							<div className='col-xl-4 d-flex flex-column gap-3'>
+								{/* 1. Theme-Harmonized Mini Đua Top Card RIGHT ABOVE Check-in */}
+								{modules.leaderboard && leaderboard?.config?.enabled && (
+									<Card className='mb-0'>
+										<CardBody className='p-3'>
+											<div className='d-flex justify-content-between align-items-center mb-2'>
+												<span className='fw-bold small d-flex align-items-center gap-1'>
+													<Icon
+														icon='EmojiEvents'
+														color='warning'
+														size='sm'
+													/>
+													Đua Top Tháng{' '}
+													{leaderboard.month_key.split('-')[1]}
+												</span>
 												<button
-													key={c.key}
 													type='button'
-													onClick={() => setLbCat(c.key)}
-													className={`btn btn-sm rounded-pill px-3 fw-semibold ${
-														lbCat === c.key
-															? 'btn-warning text-dark'
-															: 'btn-outline-light opacity-75'
-													}`}
-													style={{ fontSize: '0.76rem' }}>
-													{c.label}
+													className='btn btn-link btn-sm p-0 fw-semibold text-primary text-decoration-none'
+													onClick={() => navigate('/leaderboard')}>
+													Xem BXH →
 												</button>
-											))}
-										</div>
-
-										{lbLoading ? (
-											<div className='text-center py-4'>
-												<Spinner color='warning' />
 											</div>
-										) : (
-											<>
-												{/* Top 2 | Elevated Crowned Top 1 | Top 3 Podium */}
-												<div className='row g-2 g-sm-3 align-items-end pt-sm-2'>
-													{lbPodium.map((slot) => {
-														const e = slot.entry;
-														const rewardVal = e
-															? e.projected_reward
-															: slot.tier?.reward || 0;
-														const giftText = e
-															? e.gift_item
-															: slot.tier?.gift_item || '';
-														return (
-															<div
-																className={slot.colCls}
-																key={slot.rankNum}>
-																<div
-																	className={`s88-podium-card is-${slot.variant} p-3`}>
-																	<div>
-																		{slot.rankNum === 1 ? (
-																			<span
-																				className='s88-podium-crown'
-																				style={{
-																					fontSize:
-																						'1.6rem',
-																				}}>
-																				👑
-																			</span>
-																		) : (
-																			<span className='fs-4'>
-																				{slot.rankNum === 2
-																					? '🥈'
-																					: '🥉'}
-																			</span>
-																		)}
-																		<div
-																			className={`s88-podium-avatar is-${slot.variant}`}
-																			style={
-																				slot.rankNum === 1
-																					? {
-																							width: 52,
-																							height: 52,
-																							fontSize:
-																								'1rem',
-																					  }
-																					: {
-																							width: 44,
-																							height: 44,
-																							fontSize:
-																								'0.9rem',
-																					  }
-																			}>
-																			{e
-																				? getInitials(
-																						e.display_name,
-																				  )
-																				: '?'}
-																		</div>
-																		<div className='fw-bold small text-white text-truncate'>
-																			{e
-																				? e.display_name
-																				: `Top #${slot.rankNum}`}
-																		</div>
-																		<div
-																			className={`fw-bold mt-1 ${
-																				slot.rankNum === 1
-																					? 'fs-5 text-warning'
-																					: 'fs-6 text-white'
-																			}`}>
-																			{e
-																				? formatMetric(
-																						e.metric_value,
-																						lbUnit,
-																				  )
-																				: '—'}
-																		</div>
-																	</div>
 
-																	<div className='s88-prize-box p-2'>
-																		<div
-																			className='text-warning fw-bold'
-																			style={{
-																				fontSize: '0.78rem',
-																			}}>
-																			+{formatVnd(rewardVal)}
-																		</div>
-																		{giftText && (
-																			<div
-																				className='text-white text-truncate mt-1'
-																				style={{
-																					fontSize:
-																						'0.7rem',
-																				}}
-																				title={giftText}>
-																				🎁 {giftText}
-																			</div>
-																		)}
-																	</div>
-																</div>
-															</div>
-														);
-													})}
+											{/* 3 Compact Race Switcher Chips */}
+											<div className='d-flex gap-1 mb-2 flex-wrap'>
+												{(
+													[
+														{ key: 'spend', label: 'Chi tiêu' },
+														{ key: 'orders', label: 'Cày đơn' },
+														{ key: 'referral', label: 'Giới thiệu' },
+													] as const
+												).map((c) => (
+													<button
+														key={c.key}
+														type='button'
+														onClick={() => setLbCat(c.key)}
+														className={`s88-server-filter-chip ${
+															lbCat === c.key ? 'is-active' : ''
+														}`}
+														style={{
+															fontSize: '0.72rem',
+															padding: '0.18rem 0.55rem',
+														}}>
+														{c.label}
+													</button>
+												))}
+											</div>
+
+											{lbLoading ? (
+												<div className='text-center py-3'>
+													<Spinner color='primary' isSmall />
 												</div>
-
-												{/* Ranks #4 & #5 Compact Bar right beneath Podium */}
-												{lbRankings.length > 3 && (
-													<div className='d-flex flex-column gap-1 mt-3 pt-2 border-top border-white border-opacity-10'>
-														{lbRankings.slice(3, 6).map((r) => (
-															<div
-																key={r.rank}
-																className='d-flex justify-content-between align-items-center px-3 py-1 rounded-3'
-																style={{
-																	background:
-																		'rgba(255,255,255,0.06)',
-																}}>
-																<div className='small text-white d-flex align-items-center gap-2 min-w-0'>
-																	<span className='badge bg-white bg-opacity-10 text-white-50'>
-																		#{r.rank}
-																	</span>
-																	<span className='fw-semibold text-truncate'>
+											) : lbRankings.length === 0 ? (
+												<div className='small text-muted py-2'>
+													Chưa có thành viên trên bảng xếp hạng tháng này.
+												</div>
+											) : (
+												<div className='d-flex flex-column gap-1'>
+													{lbRankings.slice(0, 5).map((r) => (
+														<div
+															key={r.rank}
+															className={`s88-mini-top-row ${
+																r.rank === 1
+																	? 'is-top1'
+																	: r.rank === 2
+																	? 'is-top2'
+																	: r.rank === 3
+																	? 'is-top3'
+																	: ''
+															}`}>
+															<div className='d-flex align-items-center gap-2 min-w-0'>
+																<span
+																	className='fw-bold flex-shrink-0'
+																	style={{ width: 22 }}>
+																	{r.rank === 1
+																		? '👑'
+																		: r.rank === 2
+																		? '🥈'
+																		: r.rank === 3
+																		? '🥉'
+																		: `#${r.rank}`}
+																</span>
+																<div className='min-w-0 lh-sm'>
+																	<div className='fw-semibold small text-truncate'>
 																		{r.display_name}
-																	</span>
-																	{r.gift_item && (
-																		<span
-																			className='text-warning d-none d-sm-inline text-truncate'
+																	</div>
+																	{r.rank <= 3 && r.gift_item && (
+																		<div
+																			className='text-muted text-truncate'
 																			style={{
-																				fontSize: '0.72rem',
+																				fontSize: '0.68rem',
 																			}}>
-																			• +
+																			+
 																			{formatVnd(
 																				r.projected_reward,
-																			)}
-																		</span>
+																			)}{' '}
+																			• {r.gift_item}
+																		</div>
 																	)}
 																</div>
-																<span className='fw-bold small text-warning flex-shrink-0 ms-2'>
-																	{formatMetric(
-																		r.metric_value,
-																		lbUnit,
-																	)}
-																</span>
 															</div>
-														))}
-													</div>
-												)}
-											</>
-										)}
-									</div>
-								</div>
-							)}
+															<span className='fw-bold small text-primary flex-shrink-0'>
+																{formatMetric(
+																	r.metric_value,
+																	lbUnit,
+																)}
+															</span>
+														</div>
+													))}
+												</div>
+											)}
 
-							{/* Right (5 cols — or full width if leaderboard disabled): Breathable Utilities */}
-							<div
-								className={
-									modules.leaderboard && leaderboard?.config?.enabled
-										? 'col-xl-5 d-flex flex-column gap-3'
-										: 'col-12 d-flex flex-column gap-3'
-								}>
-								{/* Quick Shortcuts 2x2 */}
-								<div className='row g-2'>
-									{[
-										{
-											title: 'Tạo đơn MXH',
-											icon: 'AddShoppingCart' as const,
-											color: 'primary' as const,
-											path: '/new-order',
-											tourKey: 's88-tile-order',
-											show: true,
-										},
-										{
-											title: 'Kho Tài Nguyên',
-											icon: 'Storefront' as const,
-											color: 'info' as const,
-											path: '/resources',
-											tourKey: 's88-tile-resources',
-											show: modules.resources,
-										},
-										{
-											title: 'Combo & 0đ',
-											icon: 'AutoAwesome' as const,
-											color: 'warning' as const,
-											path: '/combos',
-											tourKey: 's88-tile-deposit',
-											show: modules.combos,
-										},
-										{
-											title: 'Hỗ trợ & Refill',
-											icon: 'SupportAgent' as const,
-											color: 'secondary' as const,
-											path: '/tickets',
-											tourKey: 's88-tile-support',
-											show: true,
-										},
-									]
-										.filter((q) => q.show)
-										.map((q) => (
-											<div
-												className='col-6'
-												key={q.path}
-												data-tour={q.tourKey}>
-												<button
-													type='button'
-													className='s88-shortcut-mini py-2 px-3'
-													onClick={() => navigate(q.path)}>
-													<Icon icon={q.icon} color={q.color} size='lg' />
-													<span className='fw-semibold small text-truncate'>
-														{q.title}
+											{lbTop1Tier && (
+												<div
+													className='mt-2 pt-2 border-top d-flex justify-content-between align-items-center text-muted'
+													style={{ fontSize: '0.73rem' }}>
+													<span className='text-truncate'>
+														🎁 Top 1:{' '}
+														<strong className='text-success'>
+															+{formatVnd(lbTop1Tier.reward)}
+														</strong>
+														{lbTop1Tier.gift_item
+															? ` + ${lbTop1Tier.gift_item}`
+															: ''}
 													</span>
-												</button>
-											</div>
-										))}
-								</div>
+												</div>
+											)}
+										</CardBody>
+									</Card>
+								)}
 
-								{/* Daily Check-in */}
+								{/* 2. Daily Check-in RIGHT BELOW Mini Leaderboard */}
 								{checkin?.enabled && (
 									<Card className='mb-0'>
 										<CardBody className='p-3'>
@@ -996,12 +907,12 @@ const UserDashboardPage = () => {
 														<div className='fw-bold small text-truncate'>
 															Điểm danh Tuần #
 															{checkin.week_number || 1} (
-															{checkin.current_streak}/7 ngày)
+															{checkin.current_streak}/7)
 														</div>
 														<button
 															type='button'
 															className='btn btn-link p-0 text-muted text-decoration-none'
-															style={{ fontSize: '0.74rem' }}
+															style={{ fontSize: '0.73rem' }}
 															onClick={() =>
 																setShowCheckinDays((v) => !v)
 															}>
@@ -1066,18 +977,73 @@ const UserDashboardPage = () => {
 									</Card>
 								)}
 
-								{/* Tier Progress */}
+								{/* 3. Compact 2x2 Quick Shortcuts */}
+								<div className='row g-2'>
+									{[
+										{
+											title: 'Tạo đơn MXH',
+											icon: 'AddShoppingCart' as const,
+											color: 'primary' as const,
+											path: '/new-order',
+											tourKey: 's88-tile-order',
+											show: true,
+										},
+										{
+											title: 'Kho Tài Nguyên',
+											icon: 'Storefront' as const,
+											color: 'info' as const,
+											path: '/resources',
+											tourKey: 's88-tile-resources',
+											show: modules.resources,
+										},
+										{
+											title: 'Combo & 0đ',
+											icon: 'AutoAwesome' as const,
+											color: 'warning' as const,
+											path: '/combos',
+											tourKey: 's88-tile-deposit',
+											show: modules.combos,
+										},
+										{
+											title: 'Hỗ trợ & Refill',
+											icon: 'SupportAgent' as const,
+											color: 'secondary' as const,
+											path: '/tickets',
+											tourKey: 's88-tile-support',
+											show: true,
+										},
+									]
+										.filter((q) => q.show)
+										.map((q) => (
+											<div
+												className='col-6'
+												key={q.path}
+												data-tour={q.tourKey}>
+												<button
+													type='button'
+													className='s88-shortcut-mini'
+													onClick={() => navigate(q.path)}>
+													<Icon icon={q.icon} color={q.color} size='lg' />
+													<span className='fw-semibold small text-truncate'>
+														{q.title}
+													</span>
+												</button>
+											</div>
+										))}
+								</div>
+
+								{/* 4. Compact Tier Progress */}
 								<Card className='mb-0'>
 									<CardBody className='p-3'>
 										<div className='d-flex justify-content-between align-items-center mb-2'>
 											<span className='fw-bold small d-flex align-items-center gap-1'>
 												<Icon icon='Star' color='warning' size='sm' />
-												Tiến độ Cấp bậc: {user?.tier_label}
+												Cấp bậc: {user?.tier_label}
 											</span>
 											{nextTier ? (
 												<span
 													className='badge bg-l10-primary text-primary'
-													style={{ fontSize: '0.73rem' }}>
+													style={{ fontSize: '0.72rem' }}>
 													{tierProgress}% → {nextTier.label}
 												</span>
 											) : (
@@ -1086,7 +1052,7 @@ const UserDashboardPage = () => {
 												</span>
 											)}
 										</div>
-										<div className='progress' style={{ height: 7 }}>
+										<div className='progress' style={{ height: 6 }}>
 											<div
 												className='progress-bar bg-primary'
 												role='progressbar'
@@ -1098,8 +1064,8 @@ const UserDashboardPage = () => {
 										</div>
 										{nextTier && (
 											<div
-												className='text-muted mt-2'
-												style={{ fontSize: '0.76rem' }}>
+												className='text-muted mt-1'
+												style={{ fontSize: '0.75rem' }}>
 												Nạp thêm{' '}
 												<strong className='text-primary'>
 													{formatVnd(
@@ -1110,20 +1076,20 @@ const UserDashboardPage = () => {
 														),
 													)}
 												</strong>{' '}
-												để lên <strong>{nextTier.label}</strong> (giảm{' '}
-												<strong>{nextTier.discountPercent}%</strong>).
+												để giảm <strong>{nextTier.discountPercent}%</strong>{' '}
+												mọi dịch vụ.
 											</div>
 										)}
 									</CardBody>
 								</Card>
 
-								{/* Breathable 7-Day Spending Chart */}
+								{/* 5. Mini 7-Day Spending Chart */}
 								<Card className='mb-0'>
 									<CardBody className='p-3 pb-2'>
 										<div className='d-flex justify-content-between align-items-center mb-1'>
 											<span className='fw-bold small d-flex align-items-center gap-1'>
 												<Icon icon='TrendingUp' color='primary' size='sm' />
-												Chi tiêu 7 ngày gần nhất
+												Chi tiêu 7 ngày
 											</span>
 											<span className='small fw-bold text-primary'>
 												{formatVnd(totalWeeklySpent)}
@@ -1131,7 +1097,7 @@ const UserDashboardPage = () => {
 										</div>
 										<Chart
 											type='area'
-											height={142}
+											height={118}
 											series={[
 												{
 													name: 'Chi tiêu (VNĐ)',
