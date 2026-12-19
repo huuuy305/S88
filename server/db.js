@@ -3257,6 +3257,80 @@ function migrateMonthlyLeaderboard() {
 	}
 }
 
+function migrateHybridResourceProviders() {
+	// 1. External Digital Resource API Providers (CMSNT/ShopClone, TaphoaMMO, Custom Proxy/Account JSON APIs, Sandbox)
+	execSql(`
+		CREATE TABLE IF NOT EXISTS resource_api_providers (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			adapter_type TEXT NOT NULL DEFAULT 'cmsnt_shopclone',
+			api_url TEXT NOT NULL,
+			api_key TEXT NOT NULL DEFAULT '',
+			username TEXT DEFAULT '',
+			currency TEXT NOT NULL DEFAULT 'VND',
+			exchange_rate REAL NOT NULL DEFAULT 1,
+			balance REAL NOT NULL DEFAULT 0,
+			is_active INTEGER NOT NULL DEFAULT 1,
+			config_json TEXT DEFAULT '{}',
+			last_synced_at TEXT DEFAULT '',
+			last_error TEXT DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+	`);
+
+	// 2. Extend resource_products for Hybrid Source Routing (local_only | hybrid | api_only)
+	ensureColumn('resource_products', 'source_mode', "TEXT NOT NULL DEFAULT 'local_only'");
+	ensureColumn('resource_products', 'api_provider_id', 'INTEGER DEFAULT NULL');
+	ensureColumn('resource_products', 'remote_product_id', "TEXT DEFAULT ''");
+	ensureColumn('resource_products', 'remote_stock', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('resource_products', 'remote_cost_price', 'REAL NOT NULL DEFAULT 0');
+	ensureColumn('resource_products', 'auto_sync_price', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('resource_products', 'api_markup_percent', 'REAL NOT NULL DEFAULT 30');
+	ensureColumn('resource_products', 'remote_synced_at', "TEXT DEFAULT ''");
+	ensureColumn('resource_products', 'is_demo_seed', 'INTEGER NOT NULL DEFAULT 0');
+
+	// Mark original seeded demo products so Admin can wipe demo inventory in 1 click before production launch
+	const seedMarkerDone = getSetting('resource_demo_marked', '0');
+	if (seedMarkerDone !== '1') {
+		run(
+			`UPDATE resource_products SET is_demo_seed = 1
+			 WHERE id IN (
+				SELECT DISTINCT product_id FROM resource_stock_items
+				WHERE content LIKE '%@s88mail.vn%' OR content LIKE '%s88proxy.vn%' OR content LIKE '%canva-pro%'
+			 )`,
+			[],
+			{ skipSave: true },
+		);
+		setSetting('resource_demo_marked', '1', { skipSave: true });
+	}
+
+	// 3. Extend resource_stock_items for per-item source & warranty provenance
+	ensureColumn('resource_stock_items', 'source_type', "TEXT NOT NULL DEFAULT 'local'");
+	ensureColumn('resource_stock_items', 'provider_id', 'INTEGER DEFAULT NULL');
+	ensureColumn('resource_stock_items', 'remote_order_id', "TEXT DEFAULT ''");
+	ensureColumn('resource_stock_items', 'unit_cost', 'REAL NOT NULL DEFAULT 0');
+
+	// 4. Extend resource_orders for Hybrid local+API split accounting
+	ensureColumn('resource_orders', 'local_qty', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('resource_orders', 'api_qty', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('resource_orders', 'api_provider_id', 'INTEGER DEFAULT NULL');
+	ensureColumn('resource_orders', 'api_order_ref', "TEXT DEFAULT ''");
+	ensureColumn('resource_orders', 'source_summary', "TEXT NOT NULL DEFAULT 'local'");
+
+	// Release any stale 'reserved' stock items left behind by an unclean crash on startup
+	run(
+		"UPDATE resource_stock_items SET status = 'available' WHERE status = 'reserved' AND order_id IS NULL",
+		[],
+		{ skipSave: true },
+	);
+
+	execSql(`
+		CREATE INDEX IF NOT EXISTS idx_res_prod_api ON resource_products(api_provider_id, source_mode);
+		CREATE INDEX IF NOT EXISTS idx_res_stock_source ON resource_stock_items(order_id, source_type);
+	`);
+}
+
 async function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
@@ -3297,6 +3371,7 @@ async function initDb() {
 		migrateCatalogAndSovereignty();
 		migratePromoAnnouncements();
 		migrateMonthlyLeaderboard();
+		migrateHybridResourceProviders();
 		saveDb();
 		return db;
 	})();

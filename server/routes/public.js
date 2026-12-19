@@ -3,16 +3,24 @@ const { all, get, getAllSettings, hasActiveLiveProvider } = require('../db');
 const { optionalAuth, getEffectiveRate, getTierConfigMap } = require('../middleware/auth');
 const { getServiceHealthMap, getDefaultHealth } = require('../services/healthMetricsService');
 const { getEffectiveDepositBonus } = require('../services/walletService');
+const { getActiveProviderMap, computeProductStockInfo } = require('../services/resourceFulfillmentService');
 
 const router = express.Router();
 
 router.get('/public/overview', (_req, res) => {
 	const settings = getAllSettings();
 	const serviceCount = get('SELECT COUNT(*) AS count FROM services WHERE is_active = 1')?.count || 0;
-	const resourceProductCount =
-		get('SELECT COUNT(*) AS count FROM resource_products WHERE is_active = 1')?.count || 0;
-	const resourceStockCount =
-		get("SELECT COUNT(*) AS count FROM resource_stock_items WHERE status = 'available'")?.count || 0;
+	const activeResProviders = getActiveProviderMap();
+	const activeResRows = all(
+		`SELECT p.*,
+		        (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = p.id AND s.status = 'available') AS local_stock
+		 FROM resource_products p WHERE p.is_active = 1`,
+	);
+	const resourceProductCount = activeResRows.length;
+	const resourceStockCount = activeResRows.reduce(
+		(sum, p) => sum + computeProductStockInfo(p, activeResProviders).effective_stock,
+		0,
+	);
 	const orderCount = get('SELECT COUNT(*) AS count FROM orders')?.count || 0;
 	const resourceOrderCount = get('SELECT COUNT(*) AS count FROM resource_orders')?.count || 0;
 	const userCount = get('SELECT COUNT(*) AS count FROM users')?.count || 0;

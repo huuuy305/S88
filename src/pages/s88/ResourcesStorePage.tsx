@@ -483,8 +483,11 @@ const ResourcesStorePage = () => {
 																			? 'text-success'
 																			: 'text-danger'
 																	}>
-																	Còn{' '}
-																	{formatNumber(p.stock_count)}
+																	{inStock
+																		? `Còn ${formatNumber(
+																				p.stock_count,
+																		  )}`
+																		: 'Hết hàng'}
 																</strong>
 															)}{' '}
 															• Đã bán {formatNumber(p.sold_count)}

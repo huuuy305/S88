@@ -267,6 +267,28 @@ function notifyMarginAlert({ providerName, action, items = [] }) {
 	fireSafe('telegram_notify_error', text);
 }
 
+function notifyResourceApiLowBalance({
+	providerName,
+	productName,
+	apiQty,
+	estimatedCost = 0,
+	username,
+	reason = '',
+}) {
+	const text = [
+		`🚨 <b>NGUỒN API TÀI NGUYÊN THIẾU SỐ DƯ — CẦN NẠP NGAY!</b>`,
+		`• Nguồn API: <b>${escapeHtml(providerName)}</b>`,
+		`• Sản phẩm: ${escapeHtml(productName)}`,
+		`• Khách đang đặt: <b>@${escapeHtml(username)}</b> (cần bù API: <b>${apiQty}</b>)`,
+		estimatedCost > 0 ? `• Ước tính cần: <b>~${fmtVnd(estimatedCost)}</b>` : '',
+		reason ? `• Phản hồi nguồn: <code>${escapeHtml(String(reason).slice(0, 180))}</code>` : '',
+		`👉 <i>Hệ thống đã bảo toàn tồn kho nhà & chưa trừ tiền khách. Vui lòng nạp thêm số dư tại nguồn!</i>`,
+	]
+		.filter(Boolean)
+		.join('\n');
+	sendTelegramMessage(text).catch(() => {});
+}
+
 function notifyPasswordResetFallback({ username, email, otp, ip }) {
 	const text = [
 		`🔑 <b>YÊU CẦU LẤY LẠI MẬT KHẨU (Chưa bật Email SMTP)</b>`,
@@ -334,6 +356,7 @@ module.exports = {
 	notifySystemAlert,
 	notifyFundingNeeded,
 	notifyFundingResumed,
+	notifyResourceApiLowBalance,
 	notifyMarginAlert,
 	notifyPasswordResetFallback,
 };

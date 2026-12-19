@@ -439,6 +439,9 @@ export interface IResourceWarrantyClaim {
 	refund_amount: number;
 	admin_note: string;
 	available_stock?: number;
+	item_source_type?: 'local' | 'api' | string;
+	item_provider_name?: string;
+	item_remote_order_id?: string;
 	created_at: string;
 	updated_at: string;
 }
@@ -992,6 +995,29 @@ export interface ICatalogGroup {
 	product_count?: number;
 }
 
+export type TResourceSourceMode = 'local_only' | 'hybrid' | 'api_only';
+export type TResourceApiAdapter = 'cmsnt_shopclone' | 'taphoammo' | 'generic_json' | 'mock_sandbox';
+
+export interface IResourceApiProvider {
+	id: number;
+	name: string;
+	adapter_type: TResourceApiAdapter;
+	api_url: string;
+	username?: string;
+	has_key: boolean;
+	api_key_preview?: string;
+	currency: string;
+	exchange_rate: number;
+	balance: number;
+	is_active: boolean;
+	config?: Record<string, any>;
+	linked_products?: number;
+	last_synced_at?: string;
+	last_error?: string;
+	created_at?: string;
+	updated_at?: string;
+}
+
 export interface IResourceProduct {
 	id: number;
 	group_slug?: string;
@@ -1002,6 +1028,17 @@ export interface IResourceProduct {
 	warranty: string;
 	format_hint: string;
 	delivery_type?: 'instant_stock' | 'manual_fulfill';
+	source_mode?: TResourceSourceMode;
+	api_provider_id?: number | null;
+	provider_name?: string;
+	provider_is_active?: boolean;
+	remote_product_id?: string;
+	remote_stock?: number;
+	remote_cost_price?: number;
+	auto_sync_price?: boolean;
+	api_markup_percent?: number;
+	remote_synced_at?: string;
+	is_demo_seed?: boolean;
 	customer_input_label?: string;
 	customer_input_placeholder?: string;
 	cost_price?: number;
@@ -1017,6 +1054,9 @@ export interface IResourceProduct {
 	sold_count: number;
 	stock_count?: number;
 	available_stock?: number;
+	local_stock?: number;
+	api_stock?: number;
+	effective_stock?: number;
 	sold_stock?: number;
 	total_revenue?: number;
 	total_cost?: number;
@@ -1036,6 +1076,12 @@ export interface IResourceOrder {
 	customer_input?: string;
 	fulfillment_data?: string;
 	quantity: number;
+	local_qty?: number;
+	api_qty?: number;
+	api_provider_id?: number | null;
+	api_provider_name?: string;
+	api_order_ref?: string;
+	source_summary?: 'local' | 'api' | 'hybrid' | 'manual' | string;
 	unit_price: number;
 	total_price: number;
 	cost_price?: number;

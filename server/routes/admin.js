@@ -48,6 +48,16 @@ const backupService = require('../services/backupService');
 const mailService = require('../services/mailService');
 const leaderboardService = require('../services/leaderboardService');
 const { recordServiceChange, getProfitAnalytics } = require('../services/healthMetricsService');
+const {
+	VALID_SOURCE_MODES,
+	sanitizeProviderForAdmin,
+	getActiveProviderMap,
+	computeProductStockInfo,
+	syncResourceProvider,
+	syncAllActiveResourceProviders,
+	clearDemoResourceData,
+	saveResourceProvider,
+} = require('../services/resourceFulfillmentService');
 const { hydrateCombo } = require('./combos');
 
 const router = express.Router();
@@ -167,15 +177,28 @@ router.get('/stats', (_req, res) => {
 		 FROM api_providers p
 		 ORDER BY p.id ASC`,
 	);
+	const activeResProvMap = getActiveProviderMap();
 	const lowStockResources = all(
-		`SELECT p.id, p.name, p.category,
+		`SELECT p.*,
 		        (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = p.id AND s.status = 'available') AS available_stock
 		 FROM resource_products p
-		 WHERE p.is_active = 1
-		   AND (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = p.id AND s.status = 'available') < 8
-		 ORDER BY available_stock ASC
-		 LIMIT 8`,
-	);
+		 WHERE p.is_active = 1 AND COALESCE(p.delivery_type, 'instant_stock') != 'manual_fulfill'`,
+	)
+		.map((p) => {
+			const info = computeProductStockInfo(p, activeResProvMap);
+			return {
+				id: p.id,
+				name: p.name,
+				category: p.category,
+				available_stock: info.effective_stock,
+				local_stock: info.local_stock,
+				api_stock: info.api_stock,
+				source_mode: info.source_mode,
+			};
+		})
+		.filter((p) => p.available_stock < 8)
+		.sort((a, b) => a.available_stock - b.available_stock)
+		.slice(0, 8);
 
 	const settings = getAllSettings();
 	const smmRevenue = Number(orderTotals?.total_revenue || 0);
@@ -2477,9 +2500,122 @@ router.delete('/announcements/:id', (req, res) => {
 	return res.json({ message: 'Đã xóa thông báo.' });
 });
 
-// 7. Digital Resources Store & Inventory Management
+// 7. Digital Resources Store, Hybrid Inventory & External Resource API Providers
+router.get('/resources/providers', (_req, res) => {
+	const rows = all(
+		`SELECT p.*,
+		        (SELECT COUNT(*) FROM resource_products rp WHERE rp.api_provider_id = p.id) AS linked_products
+		 FROM resource_api_providers p
+		 ORDER BY p.id ASC`,
+	);
+	return res.json({ providers: rows.map(sanitizeProviderForAdmin) });
+});
+
+router.post('/resources/providers', (req, res) => {
+	try {
+		const provider = saveResourceProvider({ body: req.body });
+		recordAuditLog({
+			actorId: req.user.id,
+			actorUsername: req.user.username,
+			action: 'resource_provider_create',
+			targetType: 'resource_provider',
+			targetId: String(provider.id),
+			summary: `Thêm nguồn API Tài Nguyên "${provider.name}" (${provider.adapter_type})`,
+			ip: getClientIp(req),
+		});
+		return res.status(201).json({ provider, message: `Đã thêm nguồn API "${provider.name}"!` });
+	} catch (err) {
+		return res.status(err.status || 400).json({ error: err.message });
+	}
+});
+
+router.put('/resources/providers/:id', (req, res) => {
+	try {
+		const provider = saveResourceProvider({ id: Number(req.params.id), body: req.body });
+		recordAuditLog({
+			actorId: req.user.id,
+			actorUsername: req.user.username,
+			action: 'resource_provider_update',
+			targetType: 'resource_provider',
+			targetId: String(provider.id),
+			summary: `Cập nhật nguồn API Tài Nguyên "${provider.name}"`,
+			ip: getClientIp(req),
+		});
+		return res.json({ provider, message: `Đã cập nhật nguồn API "${provider.name}"!` });
+	} catch (err) {
+		return res.status(err.status || 400).json({ error: err.message });
+	}
+});
+
+router.delete('/resources/providers/:id', (req, res) => {
+	const id = Number(req.params.id);
+	const existing = get('SELECT * FROM resource_api_providers WHERE id = ?', [id]);
+	if (!existing) return res.status(404).json({ error: 'Không tìm thấy nguồn API tài nguyên.' });
+
+	execTransaction(() => {
+		run(
+			`UPDATE resource_products
+			 SET api_provider_id = NULL, remote_stock = 0,
+			     source_mode = CASE WHEN source_mode = 'api_only' THEN 'local_only' ELSE source_mode END,
+			     updated_at = datetime('now')
+			 WHERE api_provider_id = ?`,
+			[id],
+			{ skipSave: true },
+		);
+		run('DELETE FROM resource_api_providers WHERE id = ?', [id], { skipSave: true });
+	});
+	recordAuditLog({
+		actorId: req.user.id,
+		actorUsername: req.user.username,
+		action: 'resource_provider_delete',
+		targetType: 'resource_provider',
+		targetId: String(id),
+		summary: `Xóa nguồn API Tài Nguyên "${existing.name}"`,
+		ip: getClientIp(req),
+	});
+	return res.json({ message: `Đã xóa nguồn API "${existing.name}" và ngắt liên kết các sản phẩm gắn nguồn này.` });
+});
+
+router.post('/resources/providers/:id/sync', async (req, res) => {
+	try {
+		const result = await syncResourceProvider(Number(req.params.id));
+		return res.json({
+			...result,
+			message: `Đồng bộ thành công! Quét ${result.remote_catalog_count} SP từ nguồn & cập nhật tồn kho ${result.linked_updated} SP liên kết.`,
+		});
+	} catch (err) {
+		return res.status(err.status || 400).json({ error: err.message || 'Không thể kết nối tới API nguồn.' });
+	}
+});
+
+router.post('/resources/providers/sync-all', async (_req, res) => {
+	try {
+		const result = await syncAllActiveResourceProviders();
+		return res.json({
+			...result,
+			message: `Đã đồng bộ xong ${result.synced}/${result.checked} nguồn API tài nguyên đang hoạt động!`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
+router.post('/resources/clear-demo', (req, res) => {
+	try {
+		const result = clearDemoResourceData({ adminUser: req.user, ipAddress: getClientIp(req) });
+		return res.json(result);
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
 router.get('/resources/products', (_req, res) => {
-	const products = all(
+	const activeProvMap = getActiveProviderMap();
+	const allProvMap = new Map();
+	all('SELECT id, name, is_active FROM resource_api_providers').forEach((rp) => {
+		allProvMap.set(Number(rp.id), rp);
+	});
+	const rows = all(
 		`SELECT p.*,
 		        (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = p.id AND s.status = 'available') AS available_stock,
 		        (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = p.id AND s.status = 'sold') AS sold_stock,
@@ -2488,7 +2624,23 @@ router.get('/resources/products', (_req, res) => {
 		 FROM resource_products p
 		 ORDER BY p.sort_order ASC, p.id DESC`,
 	);
-	return res.json({ products });
+	const products = rows.map((p) => {
+		const info = computeProductStockInfo(p, activeProvMap);
+		const linkedProv = p.api_provider_id ? allProvMap.get(Number(p.api_provider_id)) : null;
+		return {
+			...p,
+			source_mode: info.source_mode,
+			local_stock: info.local_stock,
+			api_stock: info.api_stock,
+			effective_stock: info.effective_stock,
+			provider_name: linkedProv ? linkedProv.name : '',
+			provider_is_active: linkedProv ? Boolean(linkedProv.is_active) : false,
+			auto_sync_price: Boolean(p.auto_sync_price),
+			is_demo_seed: Boolean(p.is_demo_seed),
+		};
+	});
+	const demoSeedCount = products.filter((p) => p.is_demo_seed).length;
+	return res.json({ products, demo_seed_count: demoSeedCount });
 });
 
 router.post('/resources/products', (req, res) => {
@@ -2502,6 +2654,13 @@ router.post('/resources/products', (req, res) => {
 			warranty,
 			format_hint,
 			delivery_type,
+			source_mode,
+			api_provider_id,
+			remote_product_id,
+			remote_stock,
+			remote_cost_price,
+			auto_sync_price,
+			api_markup_percent,
 			customer_input_label,
 			customer_input_placeholder,
 			cost_price,
@@ -2528,6 +2687,25 @@ router.post('/resources/products', (req, res) => {
 			? String(service_status)
 			: 'active';
 		const safeDelivery = String(delivery_type) === 'manual_fulfill' ? 'manual_fulfill' : 'instant_stock';
+		const safeSourceMode =
+			safeDelivery === 'manual_fulfill'
+				? 'local_only'
+				: VALID_SOURCE_MODES.includes(String(source_mode))
+				? String(source_mode)
+				: 'local_only';
+		const safeApiProviderId =
+			safeSourceMode !== 'local_only' && Number(api_provider_id) > 0 ? Number(api_provider_id) : null;
+		const safeRemoteId = safeSourceMode !== 'local_only' ? String(remote_product_id || '').trim() : '';
+		const safeRemoteStock = Number.isFinite(Number(remote_stock))
+			? Math.max(0, Math.round(Number(remote_stock)))
+			: 0;
+		const safeRemoteCost = Number.isFinite(Number(remote_cost_price))
+			? Math.max(0, Math.round(Number(remote_cost_price)))
+			: 0;
+		const safeAutoPrice = auto_sync_price ? 1 : 0;
+		const safeMarkup = Number.isFinite(Number(api_markup_percent))
+			? Math.max(0, Number(api_markup_percent))
+			: 30;
 		const safeGroupSlug =
 			String(group_slug || 'marketing')
 				.trim()
@@ -2537,9 +2715,10 @@ router.post('/resources/products', (req, res) => {
 		const r = run(
 			`INSERT INTO resource_products
 			 (group_slug, category, name, description, country, warranty, format_hint, delivery_type,
+			  source_mode, api_provider_id, remote_product_id, remote_stock, remote_cost_price, auto_sync_price, api_markup_percent,
 			  customer_input_label, customer_input_placeholder, cost_price, duration_days,
 			  price, original_price, badge, is_active, service_status, status_note)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			[
 				safeGroupSlug,
 				String(category).trim(),
@@ -2549,6 +2728,13 @@ router.post('/resources/products', (req, res) => {
 				String(warranty || 'Bảo hành đăng nhập lần đầu 24h').trim(),
 				String(format_hint || (safeDelivery === 'manual_fulfill' ? 'Nâng cấp trực tiếp' : 'UID|PASS|2FA|MAIL')).trim(),
 				safeDelivery,
+				safeSourceMode,
+				safeApiProviderId,
+				safeRemoteId,
+				safeRemoteStock,
+				safeRemoteCost,
+				safeAutoPrice,
+				safeMarkup,
 				String(customer_input_label || (safeDelivery === 'manual_fulfill' ? 'Nhập Email / Tài khoản cần xử lý' : '')).trim(),
 				String(customer_input_placeholder || '').trim(),
 				safeCost,
@@ -2589,6 +2775,40 @@ router.put('/resources/products/:id', (req, res) => {
 				? 'manual_fulfill'
 				: 'instant_stock'
 			: existing.delivery_type || 'instant_stock';
+	const nextSourceMode =
+		nextDelivery === 'manual_fulfill'
+			? 'local_only'
+			: req.body.source_mode !== undefined && VALID_SOURCE_MODES.includes(String(req.body.source_mode))
+			? String(req.body.source_mode)
+			: existing.source_mode || 'local_only';
+	const nextApiProviderId =
+		req.body.api_provider_id !== undefined
+			? Number(req.body.api_provider_id) > 0
+				? Number(req.body.api_provider_id)
+				: null
+			: existing.api_provider_id || null;
+	const nextRemoteId =
+		req.body.remote_product_id !== undefined
+			? String(req.body.remote_product_id || '').trim()
+			: existing.remote_product_id || '';
+	const nextRemoteStock =
+		req.body.remote_stock !== undefined && Number.isFinite(Number(req.body.remote_stock))
+			? Math.max(0, Math.round(Number(req.body.remote_stock)))
+			: Number(existing.remote_stock || 0);
+	const nextRemoteCost =
+		req.body.remote_cost_price !== undefined && Number.isFinite(Number(req.body.remote_cost_price))
+			? Math.max(0, Math.round(Number(req.body.remote_cost_price)))
+			: Number(existing.remote_cost_price || 0);
+	const nextAutoPrice =
+		req.body.auto_sync_price !== undefined
+			? req.body.auto_sync_price
+				? 1
+				: 0
+			: Number(existing.auto_sync_price || 0);
+	const nextMarkup =
+		req.body.api_markup_percent !== undefined && Number.isFinite(Number(req.body.api_markup_percent))
+			? Math.max(0, Number(req.body.api_markup_percent))
+			: Number(existing.api_markup_percent || 30);
 	const nextGroupSlug =
 		req.body.group_slug !== undefined
 			? String(req.body.group_slug)
@@ -2600,7 +2820,9 @@ router.put('/resources/products/:id', (req, res) => {
 	run(
 		`UPDATE resource_products
 		 SET group_slug = ?, category = ?, name = ?, description = ?, country = ?, warranty = ?, format_hint = ?,
-		     delivery_type = ?, customer_input_label = ?, customer_input_placeholder = ?, cost_price = ?, duration_days = ?,
+		     delivery_type = ?, source_mode = ?, api_provider_id = ?, remote_product_id = ?,
+		     remote_stock = ?, remote_cost_price = ?, auto_sync_price = ?, api_markup_percent = ?,
+		     customer_input_label = ?, customer_input_placeholder = ?, cost_price = ?, duration_days = ?,
 		     price = ?, original_price = ?, badge = ?, is_active = ?, service_status = ?, status_note = ?, updated_at = datetime('now')
 		 WHERE id = ?`,
 		[
@@ -2612,6 +2834,13 @@ router.put('/resources/products/:id', (req, res) => {
 			req.body.warranty ?? existing.warranty,
 			req.body.format_hint ?? existing.format_hint,
 			nextDelivery,
+			nextSourceMode,
+			nextSourceMode === 'local_only' ? null : nextApiProviderId,
+			nextSourceMode === 'local_only' ? '' : nextRemoteId,
+			nextRemoteStock,
+			nextRemoteCost,
+			nextAutoPrice,
+			nextMarkup,
 			req.body.customer_input_label !== undefined
 				? String(req.body.customer_input_label).trim()
 				: existing.customer_input_label || '',
@@ -2751,9 +2980,10 @@ router.delete('/resources/products/:id/stock-available', (req, res) => {
 
 router.get('/resources/orders', (_req, res) => {
 	const orders = all(
-		`SELECT o.*, u.username, u.full_name
+		`SELECT o.*, u.username, u.full_name, rp.name AS api_provider_name
 		 FROM resource_orders o
 		 JOIN users u ON u.id = o.user_id
+		 LEFT JOIN resource_api_providers rp ON rp.id = o.api_provider_id
 		 ORDER BY CASE WHEN o.status IN ('pending', 'processing') THEN 0 ELSE 1 END, o.id DESC
 		 LIMIT 250`,
 	);
@@ -3140,9 +3370,13 @@ router.patch('/subscriptions/:id', (req, res) => {
 router.get('/resource-warranties', (_req, res) => {
 	const claims = all(
 		`SELECT c.*, u.username, u.full_name,
+		        si.source_type AS item_source_type, si.remote_order_id AS item_remote_order_id,
+		        rp.name AS item_provider_name,
 		        (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = c.product_id AND s.status = 'available') AS available_stock
 		 FROM resource_warranty_claims c
 		 JOIN users u ON u.id = c.user_id
+		 LEFT JOIN resource_stock_items si ON si.id = c.stock_item_id
+		 LEFT JOIN resource_api_providers rp ON rp.id = si.provider_id
 		 ORDER BY CASE WHEN c.status = 'pending' THEN 0 ELSE 1 END, c.id DESC
 		 LIMIT 200`,
 	);

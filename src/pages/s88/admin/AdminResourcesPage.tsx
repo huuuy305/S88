@@ -22,6 +22,7 @@ import showNotification from '../../../components/extras/showNotification';
 import AuthContext from '../../../contexts/authContext';
 import SiteConfigContext from '../../../contexts/siteConfigContext';
 import { AdminCatalogGroupsModal } from '../../../components/s88/AdminCatalogGroupsModal';
+import { AdminResourceProvidersTab } from '../../../components/s88/AdminResourceProvidersTab';
 import BrandLogo, { inferResourceBrand } from '../../../components/s88/BrandLogo';
 import {
 	COUNTRY_OPTIONS,
@@ -36,10 +37,12 @@ import {
 	formatNumber,
 	formatVnd,
 	ICatalogGroup,
+	IResourceApiProvider,
 	IResourceOrder,
 	IResourceProduct,
 	IResourceStockItem,
 	IResourceWarrantyClaim,
+	TResourceSourceMode,
 } from '../../../services/api';
 
 interface IProductForm {
@@ -52,6 +55,13 @@ interface IProductForm {
 	warranty: string;
 	format_hint: string;
 	delivery_type: 'instant_stock' | 'manual_fulfill';
+	source_mode: TResourceSourceMode;
+	api_provider_id: number | null;
+	remote_product_id: string;
+	remote_stock: number;
+	remote_cost_price: number;
+	auto_sync_price: boolean;
+	api_markup_percent: number;
 	customer_input_label: string;
 	customer_input_placeholder: string;
 	cost_price: number;
@@ -73,6 +83,13 @@ const EMPTY_PRODUCT: IProductForm = {
 	warranty: 'Bảo hành đăng nhập lần đầu 24h',
 	format_hint: 'UID|PASS|2FA|MAIL',
 	delivery_type: 'instant_stock',
+	source_mode: 'local_only',
+	api_provider_id: null,
+	remote_product_id: '',
+	remote_stock: 0,
+	remote_cost_price: 0,
+	auto_sync_price: false,
+	api_markup_percent: 30,
 	customer_input_label: '',
 	customer_input_placeholder: '',
 	cost_price: 25000,
@@ -88,10 +105,14 @@ const EMPTY_PRODUCT: IProductForm = {
 const AdminResourcesPage = () => {
 	const { isAdmin } = useContext(AuthContext);
 	const { resourceGroups, refreshSiteConfig } = useContext(SiteConfigContext);
-	const [activeTab, setActiveTab] = useState<'products' | 'orders' | 'warranties'>(
+	const [activeTab, setActiveTab] = useState<'products' | 'providers' | 'orders' | 'warranties'>(
 		isAdmin ? 'products' : 'orders',
 	);
 	const [products, setProducts] = useState<IResourceProduct[]>([]);
+	const [demoSeedCount, setDemoSeedCount] = useState<number>(0);
+	const [providers, setProviders] = useState<IResourceApiProvider[]>([]);
+	const [syncingAllApi, setSyncingAllApi] = useState<boolean>(false);
+	const [clearingDemo, setClearingDemo] = useState<boolean>(false);
 	const [catalogGroups, setCatalogGroups] = useState<ICatalogGroup[]>([]);
 	const [groupsModalOpen, setGroupsModalOpen] = useState<boolean>(false);
 	const [orders, setOrders] = useState<IResourceOrder[]>([]);
@@ -123,10 +144,17 @@ const AdminResourcesPage = () => {
 	const loadAll = useCallback(async () => {
 		setLoading(true);
 		try {
-			const [pRes, oRes, wRes, gRes] = await Promise.all([
+			const [pRes, provRes, oRes, wRes, gRes] = await Promise.all([
 				isAdmin
-					? apiRequest<{ products: IResourceProduct[] }>('/api/admin/resources/products')
-					: Promise.resolve({ products: [] }),
+					? apiRequest<{ products: IResourceProduct[]; demo_seed_count?: number }>(
+							'/api/admin/resources/products',
+					  )
+					: Promise.resolve({ products: [], demo_seed_count: 0 }),
+				isAdmin
+					? apiRequest<{ providers: IResourceApiProvider[] }>(
+							'/api/admin/resources/providers',
+					  ).catch(() => ({ providers: [] }))
+					: Promise.resolve({ providers: [] }),
 				apiRequest<{ orders: IResourceOrder[] }>('/api/admin/resources/orders'),
 				apiRequest<{ claims: IResourceWarrantyClaim[] }>('/api/admin/resource-warranties'),
 				apiRequest<{ groups: ICatalogGroup[] }>(
@@ -134,6 +162,8 @@ const AdminResourcesPage = () => {
 				).catch(() => ({ groups: [] })),
 			]);
 			setProducts(pRes.products || []);
+			setDemoSeedCount(Number(pRes.demo_seed_count || 0));
+			setProviders(provRes.providers || []);
 			setOrders(oRes.orders || []);
 			setWarranties(wRes.claims || []);
 			setCatalogGroups(gRes.groups || []);
@@ -143,6 +173,44 @@ const AdminResourcesPage = () => {
 			setLoading(false);
 		}
 	}, [isAdmin]);
+
+	const handleSyncAllProviders = async () => {
+		setSyncingAllApi(true);
+		try {
+			const res = await apiRequest<{ message: string }>(
+				'/api/admin/resources/providers/sync-all',
+				{ method: 'POST' },
+			);
+			showNotification('Đồng bộ tồn kho API', res.message, 'success');
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi đồng bộ API', err.message, 'danger');
+		} finally {
+			setSyncingAllApi(false);
+		}
+	};
+
+	const handleClearDemoResources = async () => {
+		if (
+			!window.confirm(
+				'Xóa toàn bộ dữ liệu mẫu Kho Tài Nguyên (dòng kho ảo @s88mail.vn, sản phẩm mẫu chưa có đơn thật và reset số đã bán ảo)? Các sản phẩm thật bạn thêm sẽ được giữ nguyên.',
+			)
+		) {
+			return;
+		}
+		setClearingDemo(true);
+		try {
+			const res = await apiRequest<{ message: string }>('/api/admin/resources/clear-demo', {
+				method: 'POST',
+			});
+			showNotification('Đã dọn dữ liệu mẫu', res.message, 'success');
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi dọn dữ liệu mẫu', err.message, 'danger');
+		} finally {
+			setClearingDemo(false);
+		}
+	};
 
 	const handleResolveWarranty = async (
 		claimId: number,
@@ -188,6 +256,13 @@ const AdminResourcesPage = () => {
 			format_hint: p.format_hint || '',
 			delivery_type:
 				p.delivery_type === 'manual_fulfill' ? 'manual_fulfill' : 'instant_stock',
+			source_mode: (p.source_mode as TResourceSourceMode) || 'local_only',
+			api_provider_id: p.api_provider_id || null,
+			remote_product_id: p.remote_product_id || '',
+			remote_stock: Number(p.remote_stock || 0),
+			remote_cost_price: Number(p.remote_cost_price || 0),
+			auto_sync_price: Boolean(p.auto_sync_price),
+			api_markup_percent: Number(p.api_markup_percent ?? 30),
 			customer_input_label: p.customer_input_label || '',
 			customer_input_placeholder: p.customer_input_placeholder || '',
 			cost_price: Number(p.cost_price || 0),
@@ -376,10 +451,12 @@ const AdminResourcesPage = () => {
 	const pendingManualCount = orders.filter(
 		(o) => o.status === 'pending' || o.status === 'processing',
 	).length;
-	const totalAvailableStock = products.reduce(
-		(acc, p) => acc + Number(p.available_stock || 0),
+	const totalLocalStock = products.reduce(
+		(acc, p) => acc + Number(p.local_stock ?? p.available_stock ?? 0),
 		0,
 	);
+	const totalApiStock = products.reduce((acc, p) => acc + Number(p.api_stock || 0), 0);
+	const totalEffectiveStock = totalLocalStock + totalApiStock;
 	const totalResRevenue = products.reduce((acc, p) => acc + Number(p.total_revenue || 0), 0);
 	const totalResProfit = products.reduce(
 		(acc, p) => acc + Math.max(0, Number(p.total_revenue || 0) - Number(p.total_cost || 0)),
@@ -396,11 +473,16 @@ const AdminResourcesPage = () => {
 							Cửa hàng Số: Marketing, Proxy, Premium &amp; Phần mềm
 						</div>
 						<div className='small text-muted'>
-							Tồn kho:{' '}
+							Kho nhà:{' '}
 							<strong className='text-success'>
-								{formatNumber(totalAvailableStock)}
+								{formatNumber(totalLocalStock)}
 							</strong>{' '}
-							• Doanh thu:{' '}
+							+ Kho API:{' '}
+							<strong className='text-info'>{formatNumber(totalApiStock)}</strong> (=
+							<strong className='text-dark ms-1'>
+								{formatNumber(totalEffectiveStock)}
+							</strong>{' '}
+							khách thấy) • Doanh thu:{' '}
 							<strong className='text-primary'>{formatVnd(totalResRevenue)}</strong> •
 							Lãi ròng kho:{' '}
 							<strong className='text-success'>{formatVnd(totalResProfit)}</strong>
@@ -429,15 +511,26 @@ const AdminResourcesPage = () => {
 				<div className='mb-4'>
 					<div className='s88-hub-bar'>
 						{isAdmin && (
-							<button
-								type='button'
-								className={`s88-hub-tab ${
-									activeTab === 'products' ? 'is-active' : ''
-								}`}
-								onClick={() => setActiveTab('products')}>
-								<Icon icon='Storefront' size='sm' />
-								<span>Sản phẩm &amp; Tồn kho ({products.length})</span>
-							</button>
+							<>
+								<button
+									type='button'
+									className={`s88-hub-tab ${
+										activeTab === 'products' ? 'is-active' : ''
+									}`}
+									onClick={() => setActiveTab('products')}>
+									<Icon icon='Storefront' size='sm' />
+									<span>Sản phẩm &amp; Tồn kho ({products.length})</span>
+								</button>
+								<button
+									type='button'
+									className={`s88-hub-tab ${
+										activeTab === 'providers' ? 'is-active' : ''
+									}`}
+									onClick={() => setActiveTab('providers')}>
+									<Icon icon='Hub' size='sm' />
+									<span>Nguồn API Tài Nguyên ({providers.length})</span>
+								</button>
+							</>
 						)}
 						<button
 							type='button'
@@ -512,6 +605,22 @@ const AdminResourcesPage = () => {
 														</div>
 														<div className='small text-muted'>
 															{c.product_name}
+														</div>
+														<div className='mt-1'>
+															{c.item_source_type === 'api' ? (
+																<span className='badge bg-l10-info text-info'>
+																	🌐 API:{' '}
+																	{c.item_provider_name ||
+																		'Nguồn ngoài'}
+																	{c.item_remote_order_id
+																		? ` • #${c.item_remote_order_id}`
+																		: ''}
+																</span>
+															) : (
+																<span className='badge bg-l10-success text-success'>
+																	📦 Kho tự nhập
+																</span>
+															)}
 														</div>
 													</td>
 													<td>
@@ -622,24 +731,52 @@ const AdminResourcesPage = () => {
 							</div>
 						</CardBody>
 					</Card>
+				) : activeTab === 'providers' && isAdmin ? (
+					<AdminResourceProvidersTab providers={providers} onRefresh={loadAll} />
 				) : activeTab === 'products' ? (
 					<Card className='border-0 shadow-sm'>
 						<CardHeader borderSize={1}>
 							<CardLabel icon='Storefront' iconColor='primary'>
 								<CardTitle>Danh sách sản phẩm kho ({products.length})</CardTitle>
 							</CardLabel>
-							<Button size='sm' color='light' icon='Refresh' onClick={loadAll}>
-								Làm mới
-							</Button>
+							<div className='d-flex align-items-center gap-2 flex-wrap'>
+								{providers.length > 0 && (
+									<Button
+										size='sm'
+										color='info'
+										isLight
+										icon='Sync'
+										isDisable={syncingAllApi}
+										onClick={handleSyncAllProviders}>
+										{syncingAllApi && <Spinner isSmall inButton isGrow />}
+										Đồng bộ tồn kho API
+									</Button>
+								)}
+								{demoSeedCount > 0 && (
+									<Button
+										size='sm'
+										color='warning'
+										isLight
+										icon='CleaningServices'
+										isDisable={clearingDemo}
+										onClick={handleClearDemoResources}>
+										{clearingDemo && <Spinner isSmall inButton isGrow />}
+										Dọn dữ liệu mẫu ({demoSeedCount})
+									</Button>
+								)}
+								<Button size='sm' color='light' icon='Refresh' onClick={loadAll}>
+									Làm mới
+								</Button>
+							</div>
 						</CardHeader>
 						<CardBody>
 							<div className='table-responsive'>
 								<table className='table table-modern table-hover align-middle mb-0'>
 									<thead>
 										<tr>
-											<th>Sản phẩm & Danh mục</th>
-											<th>Giá bán</th>
-											<th>Còn kho</th>
+											<th>Sản phẩm &amp; Chế độ nguồn</th>
+											<th>Giá bán / Vốn</th>
+											<th>Tồn kho (Nhà + API)</th>
 											<th>Đã bán</th>
 											<th>Trạng thái</th>
 											<th className='text-end'>Quản lý</th>
@@ -647,7 +784,15 @@ const AdminResourcesPage = () => {
 									</thead>
 									<tbody>
 										{products.map((p) => {
-											const avail = Number(p.available_stock || 0);
+											const isManual = p.delivery_type === 'manual_fulfill';
+											const localQty = Number(
+												p.local_stock ?? p.available_stock ?? 0,
+											);
+											const apiQty = Number(p.api_stock || 0);
+											const effQty = Number(
+												p.effective_stock ?? localQty + apiQty,
+											);
+											const sMode = p.source_mode || 'local_only';
 											return (
 												<tr key={p.id}>
 													<td>
@@ -664,10 +809,44 @@ const AdminResourcesPage = () => {
 																		code={p.country}
 																		compact
 																	/>
+																	{isManual ? (
+																		<span className='badge bg-l10-info text-info'>
+																			🛠️ Thủ công
+																		</span>
+																	) : sMode === 'hybrid' ? (
+																		<span className='badge bg-l10-primary text-primary'>
+																			⚡ Kho Lai (Nhà → API)
+																		</span>
+																	) : sMode === 'api_only' ? (
+																		<span className='badge bg-l10-warning text-warning'>
+																			🌐 API ăn chênh
+																		</span>
+																	) : (
+																		<span className='badge bg-l10-secondary text-secondary'>
+																			📦 Kho nhà
+																		</span>
+																	)}
+																	{p.is_demo_seed && (
+																		<span className='badge bg-l10-warning text-warning'>
+																			Mẫu
+																		</span>
+																	)}
 																</div>
 																<div className='small text-muted'>
-																	{p.category} • Định dạng:{' '}
+																	{p.category} •{' '}
 																	<code>{p.format_hint}</code>
+																	{p.provider_name &&
+																		sMode !== 'local_only' && (
+																			<span className='ms-2 text-info fw-semibold'>
+																				• API:{' '}
+																				{p.provider_name} (
+																				<code>
+																					{p.remote_product_id ||
+																						'—'}
+																				</code>
+																				)
+																			</span>
+																		)}
 																</div>
 															</div>
 														</div>
@@ -676,21 +855,61 @@ const AdminResourcesPage = () => {
 														<div className='fw-bold text-primary'>
 															{formatVnd(p.price)}
 														</div>
-														{p.original_price > p.price && (
-															<div className='small text-muted text-decoration-line-through'>
-																{formatVnd(p.original_price)}
-															</div>
-														)}
+														<div
+															className='text-muted'
+															style={{ fontSize: '0.73rem' }}>
+															Vốn nhà: {formatVnd(p.cost_price || 0)}
+															{sMode !== 'local_only' && (
+																<>
+																	{' '}
+																	• API:{' '}
+																	{formatVnd(
+																		p.remote_cost_price || 0,
+																	)}
+																</>
+															)}
+														</div>
 													</td>
 													<td>
-														<span
-															className={`badge px-3 py-2 ${
-																avail > 0
-																	? 'bg-l10-success text-success'
-																	: 'bg-l10-danger text-danger'
-															}`}>
-															{formatNumber(avail)} sẵn sàng
-														</span>
+														{isManual ? (
+															<span className='badge bg-l10-info text-info px-2 py-1'>
+																Nhận đơn 24/7
+															</span>
+														) : (
+															<div>
+																<span
+																	className={`badge px-2 py-1 ${
+																		effQty > 0
+																			? 'bg-l10-success text-success'
+																			: 'bg-l10-danger text-danger'
+																	}`}>
+																	{effQty > 0
+																		? `Khách thấy: ${formatNumber(
+																				effQty,
+																		  )}`
+																		: 'Hết cả 2 kho'}
+																</span>
+																<div
+																	className='text-muted mt-1'
+																	style={{ fontSize: '0.73rem' }}>
+																	Nhà:{' '}
+																	<strong>
+																		{formatNumber(localQty)}
+																	</strong>
+																	{sMode !== 'local_only' && (
+																		<>
+																			{' '}
+																			• API:{' '}
+																			<strong className='text-info'>
+																				{formatNumber(
+																					apiQty,
+																				)}
+																			</strong>
+																		</>
+																	)}
+																</div>
+															</div>
+														)}
 													</td>
 													<td className='small'>
 														<strong>
@@ -848,6 +1067,23 @@ const AdminResourcesPage = () => {
 															</div>
 															<div className='small text-muted'>
 																{o.category}
+																{o.source_summary === 'hybrid' && (
+																	<span className='badge bg-l10-primary text-primary ms-2'>
+																		⚡ Kho Lai: Nhà{' '}
+																		{o.local_qty || 0} + API{' '}
+																		{o.api_qty || 0}
+																	</span>
+																)}
+																{o.source_summary === 'api' && (
+																	<span className='badge bg-l10-info text-info ms-2'>
+																		🌐 API:{' '}
+																		{o.api_provider_name ||
+																			'Nguồn ngoài'}
+																		{o.api_order_ref
+																			? ` #${o.api_order_ref}`
+																			: ''}
+																	</span>
+																)}
 																{o.customer_input ? (
 																	<span className='ms-2 text-primary'>
 																		• Input:{' '}
@@ -1035,6 +1271,181 @@ const AdminResourcesPage = () => {
 								required
 							/>
 						</div>
+						{prodForm.delivery_type === 'instant_stock' && (
+							<div className='col-12'>
+								<div className='p-3 rounded-3 border bg-light row g-2'>
+									<div className='col-sm-6'>
+										<label
+											htmlFor='rp-source-mode'
+											className='form-label small fw-bold mb-1'>
+											Chế độ nguồn hàng (Kho nhà &amp; API ăn chênh lệch)
+										</label>
+										<select
+											id='rp-source-mode'
+											className='form-select form-select-sm'
+											value={prodForm.source_mode}
+											onChange={(e) =>
+												setProdForm((f) => ({
+													...f,
+													source_mode: e.target
+														.value as TResourceSourceMode,
+												}))
+											}>
+											<option value='local_only'>
+												📦 Chỉ bán kho tự nhập (hết kho mình → báo hết)
+											</option>
+											<option value='hybrid'>
+												⚡ Kho Lai — Ưu tiên kho nhà trước, hết/thiếu tự mua
+												API ăn chênh
+											</option>
+											<option value='api_only'>
+												🌐 Chỉ API nguồn (100% mua từ API ăn chênh lệch)
+											</option>
+										</select>
+									</div>
+
+									{prodForm.source_mode !== 'local_only' && (
+										<>
+											<div className='col-sm-6'>
+												<label
+													htmlFor='rp-api-prov'
+													className='form-label small fw-bold mb-1'>
+													Chọn Nguồn API Tài Nguyên
+												</label>
+												<select
+													id='rp-api-prov'
+													className='form-select form-select-sm'
+													value={prodForm.api_provider_id || ''}
+													onChange={(e) =>
+														setProdForm((f) => ({
+															...f,
+															api_provider_id: e.target.value
+																? Number(e.target.value)
+																: null,
+														}))
+													}>
+													<option value=''>-- Chọn nguồn API --</option>
+													{providers.map((prov) => (
+														<option key={prov.id} value={prov.id}>
+															{prov.name} ({prov.adapter_type})
+														</option>
+													))}
+												</select>
+											</div>
+											<div className='col-sm-4'>
+												<label
+													htmlFor='rp-remote-id'
+													className='form-label small fw-semibold mb-1'>
+													ID SP / Kiosk Token bên nguồn API
+												</label>
+												<Input
+													id='rp-remote-id'
+													size='sm'
+													placeholder='VD: 12 hoặc KIOSK_TOKEN...'
+													value={prodForm.remote_product_id}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) =>
+														setProdForm((f) => ({
+															...f,
+															remote_product_id: e.target.value,
+														}))
+													}
+												/>
+											</div>
+											<div className='col-sm-4'>
+												<label
+													htmlFor='rp-remote-cost'
+													className='form-label small fw-semibold mb-1'>
+													Giá nhập API (VNĐ)
+												</label>
+												<Input
+													id='rp-remote-cost'
+													size='sm'
+													type='number'
+													min={0}
+													value={prodForm.remote_cost_price}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) =>
+														setProdForm((f) => ({
+															...f,
+															remote_cost_price: Number(
+																e.target.value,
+															),
+														}))
+													}
+												/>
+											</div>
+											<div className='col-sm-4'>
+												<label
+													htmlFor='rp-remote-stock'
+													className='form-label small fw-semibold mb-1'>
+													Tồn kho API (tự cập nhật khi Sync)
+												</label>
+												<Input
+													id='rp-remote-stock'
+													size='sm'
+													type='number'
+													min={0}
+													value={prodForm.remote_stock}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) =>
+														setProdForm((f) => ({
+															...f,
+															remote_stock: Number(e.target.value),
+														}))
+													}
+												/>
+											</div>
+											<div className='col-sm-7 d-flex align-items-center'>
+												<div className='form-check form-switch mb-0'>
+													<input
+														id='rp-auto-price'
+														type='checkbox'
+														className='form-check-input'
+														checked={prodForm.auto_sync_price}
+														onChange={(e) =>
+															setProdForm((f) => ({
+																...f,
+																auto_sync_price: e.target.checked,
+															}))
+														}
+													/>
+													<label
+														htmlFor='rp-auto-price'
+														className='form-check-label small fw-semibold'>
+														Tự tính giá bán theo % ăn chênh khi Sync API
+													</label>
+												</div>
+											</div>
+											<div className='col-sm-5'>
+												<div className='input-group input-group-sm'>
+													<span className='input-group-text'>
+														Lãi API (%)
+													</span>
+													<input
+														type='number'
+														min={0}
+														className='form-control'
+														value={prodForm.api_markup_percent}
+														onChange={(e) =>
+															setProdForm((f) => ({
+																...f,
+																api_markup_percent: Number(
+																	e.target.value,
+																),
+															}))
+														}
+													/>
+												</div>
+											</div>
+										</>
+									)}
+								</div>
+							</div>
+						)}
 						{prodForm.delivery_type === 'manual_fulfill' && (
 							<>
 								<div className='col-sm-6'>

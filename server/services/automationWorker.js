@@ -1,5 +1,6 @@
 const { all, getSetting, setSetting } = require('../db');
 const { syncOrders, processAwaitingFundingQueue } = require('./orderService');
+const { syncAllActiveResourceProviders } = require('./resourceFulfillmentService');
 
 /**
  * Lightweight, zero-dependency Background Automation Worker.
@@ -49,6 +50,9 @@ async function runSyncCycle({ includeDemo = false } = {}) {
 			const updated = await syncOrders(activeOrders);
 			updatedCount = updated.length;
 		}
+		// 3. Background sync live external Digital Resource API providers (stock & balance)
+		await syncAllActiveResourceProviders().catch(() => {});
+
 		state.lastRunAt = new Date().toISOString();
 		state.lastSyncedCount = updatedCount + Number(fundingRes.dispatched || 0);
 		state.runCount += 1;
