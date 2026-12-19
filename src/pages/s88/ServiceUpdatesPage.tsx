@@ -15,11 +15,16 @@ import Icon from '../../components/icon/Icon';
 import Spinner from '../../components/bootstrap/Spinner';
 import showNotification from '../../components/extras/showNotification';
 import { SmmHubTabs } from '../../components/s88/SmmHubTabs';
+import BrandLogo from '../../components/s88/BrandLogo';
+import {
+	CountryBadge,
+	inferServiceOrigin,
+	stripRawFlagEmoji,
+} from '../../components/s88/CountryFlag';
 import {
 	apiRequest,
 	formatDateTime,
 	formatVnd,
-	getPlatformMeta,
 	getServiceOpStatusMeta,
 	IServiceUpdate,
 	ISmmService,
@@ -209,7 +214,6 @@ const ServiceUpdatesPage = () => {
 												const badge =
 													CHANGE_BADGES[u.change_type] ||
 													CHANGE_BADGES.info;
-												const pm = getPlatformMeta(u.platform);
 												return (
 													<tr key={u.id}>
 														<td>
@@ -220,16 +224,18 @@ const ServiceUpdatesPage = () => {
 														</td>
 														<td>
 															<div className='d-flex align-items-center gap-2'>
-																<Icon
-																	icon={pm.icon}
-																	color={pm.color}
+																<BrandLogo
+																	brand={u.platform}
+																	size={22}
 																/>
 																<div>
 																	<div className='fw-semibold small'>
 																		{u.provider_service_id
 																			? `#${u.provider_service_id} — `
 																			: ''}
-																		{u.service_name}
+																		{stripRawFlagEmoji(
+																			u.service_name,
+																		)}
 																	</div>
 																</div>
 															</div>
@@ -304,7 +310,7 @@ const ServiceUpdatesPage = () => {
 									</thead>
 									<tbody>
 										{filteredServices.map((s) => {
-											const pm = getPlatformMeta(s.platform);
+											const origin = inferServiceOrigin(s);
 											const h = s.health;
 											const op = getServiceOpStatusMeta(s.service_status);
 											return (
@@ -316,13 +322,22 @@ const ServiceUpdatesPage = () => {
 													</td>
 													<td>
 														<div className='d-flex align-items-center gap-2'>
-															<Icon icon={pm.icon} color={pm.color} />
+															<BrandLogo
+																brand={s.platform}
+																size={22}
+															/>
 															<div>
-																<div className='fw-semibold small'>
-																	{s.name}
+																<div className='fw-semibold small d-flex align-items-center gap-1 flex-wrap'>
+																	<span>
+																		{stripRawFlagEmoji(s.name)}
+																	</span>
+																	<CountryBadge
+																		code={origin.code}
+																		compact
+																	/>
 																</div>
 																<div className='small text-muted'>
-																	{s.category}
+																	{stripRawFlagEmoji(s.category)}
 																	{s.status_note && (
 																		<span
 																			className={`ms-2 text-${op.color} fw-semibold`}>

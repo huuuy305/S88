@@ -22,6 +22,13 @@ import showNotification from '../../../components/extras/showNotification';
 import AuthContext from '../../../contexts/authContext';
 import SiteConfigContext from '../../../contexts/siteConfigContext';
 import { AdminCatalogGroupsModal } from '../../../components/s88/AdminCatalogGroupsModal';
+import BrandLogo, { inferResourceBrand } from '../../../components/s88/BrandLogo';
+import {
+	COUNTRY_OPTIONS,
+	CountryBadge,
+	CountryFlag,
+	normalizeCountryCode,
+} from '../../../components/s88/CountryFlag';
 import {
 	apiRequest,
 	downloadAdminCsv,
@@ -644,10 +651,25 @@ const AdminResourcesPage = () => {
 											return (
 												<tr key={p.id}>
 													<td>
-														<div className='fw-bold'>{p.name}</div>
-														<div className='small text-muted'>
-															{p.category} • Định dạng:{' '}
-															<code>{p.format_hint}</code>
+														<div className='d-flex align-items-start gap-2'>
+															<BrandLogo
+																brand={inferResourceBrand(p)}
+																size={28}
+																className='mt-1'
+															/>
+															<div>
+																<div className='fw-bold d-flex align-items-center gap-2 flex-wrap'>
+																	<span>{p.name}</span>
+																	<CountryBadge
+																		code={p.country}
+																		compact
+																	/>
+																</div>
+																<div className='small text-muted'>
+																	{p.category} • Định dạng:{' '}
+																	<code>{p.format_hint}</code>
+																</div>
+															</div>
 														</div>
 													</td>
 													<td>
@@ -965,16 +987,27 @@ const AdminResourcesPage = () => {
 							/>
 						</div>
 						<div className='col-sm-3'>
-							<label htmlFor='rp-country' className='form-label small fw-bold'>
-								Quốc gia
+							<label
+								htmlFor='rp-country'
+								className='form-label small fw-bold d-flex align-items-center gap-2'>
+								<span>Quốc gia</span>
+								<CountryFlag code={prodForm.country} width={18} />
 							</label>
-							<Input
+							<select
 								id='rp-country'
-								value={prodForm.country}
-								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+								className='form-select'
+								value={normalizeCountryCode(prodForm.country)}
+								onChange={(e) =>
 									setProdForm((f) => ({ ...f, country: e.target.value }))
-								}
-							/>
+								}>
+								{COUNTRY_OPTIONS.map((c) => (
+									<option key={c.code} value={c.code}>
+										{c.code === 'GLOBAL'
+											? 'Global — Quốc tế'
+											: `${c.code} — ${c.label}`}
+									</option>
+								))}
+							</select>
 						</div>
 						<div className='col-sm-3'>
 							<label htmlFor='rp-badge' className='form-label small fw-bold'>

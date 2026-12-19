@@ -10,12 +10,17 @@ import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import useDarkMode from '../../hooks/useDarkMode';
 import AuthContext from '../../contexts/authContext';
+import BrandLogo, { inferResourceBrand } from '../../components/s88/BrandLogo';
+import {
+	CountryBadge,
+	inferServiceOrigin,
+	stripRawFlagEmoji,
+} from '../../components/s88/CountryFlag';
 import {
 	apiRequest,
 	formatNumber,
 	formatPerUnitVnd,
 	formatVnd,
-	getPlatformMeta,
 	IAnnouncement,
 	IDepositBonusPromo,
 	IResourceProduct,
@@ -564,15 +569,8 @@ const LandingPage = () => {
 												behavior: 'smooth',
 											});
 										}}
-										className={classNames(
-											'btn btn-sm rounded-pill px-3 py-2 d-inline-flex align-items-center gap-1 fw-semibold border',
-											{
-												'bg-white text-dark shadow-sm': !darkModeStatus,
-												'bg-dark text-light border-secondary':
-													darkModeStatus,
-											},
-										)}>
-										<Icon icon={p.icon} size='sm' color={p.color} />
+										className='s88-platform-chip is-sm'>
+										<BrandLogo brand={p.key} size={20} />
 										<span>{p.label}</span>
 									</button>
 								))}
@@ -958,22 +956,11 @@ const LandingPage = () => {
 											<button
 												key={p.key}
 												type='button'
-												className={classNames(
-													'btn btn-sm d-inline-flex align-items-center gap-1 fw-semibold',
-													selectedPlatform === p.key
-														? 'btn-dark text-white'
-														: 'btn-light border text-dark',
-												)}
+												className={classNames('s88-platform-chip is-sm', {
+													'is-active': selectedPlatform === p.key,
+												})}
 												onClick={() => setSelectedPlatform(p.key)}>
-												<Icon
-													icon={p.icon}
-													size='sm'
-													color={
-														selectedPlatform === p.key
-															? 'primary'
-															: p.color
-													}
-												/>
+												<BrandLogo brand={p.key} size={20} />
 												<span>{p.label}</span>
 											</button>
 										))}
@@ -1004,7 +991,7 @@ const LandingPage = () => {
 													</thead>
 													<tbody>
 														{visibleServices.map((s) => {
-															const pm = getPlatformMeta(s.platform);
+															const origin = inferServiceOrigin(s);
 															return (
 																<tr key={s.id}>
 																	<td>
@@ -1014,17 +1001,28 @@ const LandingPage = () => {
 																	</td>
 																	<td>
 																		<div className='d-flex align-items-center gap-2'>
-																			<Icon
-																				icon={pm.icon}
-																				color={pm.color}
-																				size='lg'
+																			<BrandLogo
+																				brand={s.platform}
+																				size={24}
 																			/>
 																			<div>
-																				<div className='fw-semibold'>
-																					{s.name}
+																				<div className='fw-semibold d-flex align-items-center gap-2 flex-wrap'>
+																					<span>
+																						{stripRawFlagEmoji(
+																							s.name,
+																						)}
+																					</span>
+																					<CountryBadge
+																						code={
+																							origin.code
+																						}
+																						compact
+																					/>
 																				</div>
 																				<div className='small text-muted'>
-																					{s.category}
+																					{stripRawFlagEmoji(
+																						s.category,
+																					)}
 																				</div>
 																			</div>
 																		</div>
@@ -1085,7 +1083,7 @@ const LandingPage = () => {
 											{/* Mobile Cards */}
 											<div className='d-md-none d-flex flex-column gap-3'>
 												{visibleServices.map((s) => {
-													const pm = getPlatformMeta(s.platform);
+													const origin = inferServiceOrigin(s);
 													return (
 														<div
 															key={s.id}
@@ -1097,14 +1095,19 @@ const LandingPage = () => {
 																		darkModeStatus,
 																},
 															)}>
-															<div className='d-flex justify-content-between align-items-center mb-1'>
-																<span className='badge bg-l10-primary text-primary fw-bold d-inline-flex align-items-center gap-1'>
-																	<Icon
-																		icon={pm.icon}
-																		size='sm'
-																		color={pm.color}
+															<div className='d-flex justify-content-between align-items-center mb-1 gap-2'>
+																<span className='d-inline-flex align-items-center gap-2 flex-wrap'>
+																	<BrandLogo
+																		brand={s.platform}
+																		size={20}
 																	/>
-																	#{s.provider_service_id}
+																	<span className='badge bg-l10-primary text-primary fw-bold'>
+																		#{s.provider_service_id}
+																	</span>
+																	<CountryBadge
+																		code={origin.code}
+																		compact
+																	/>
 																</span>
 																{s.refill && (
 																	<span className='badge bg-l10-success text-success'>
@@ -1113,7 +1116,7 @@ const LandingPage = () => {
 																)}
 															</div>
 															<div className='fw-bold small mb-2'>
-																{s.name}
+																{stripRawFlagEmoji(s.name)}
 															</div>
 															<div className='d-flex justify-content-between align-items-center pt-2 border-top'>
 																<div>
@@ -1206,9 +1209,15 @@ const LandingPage = () => {
 													)}>
 													<div>
 														<div className='d-flex justify-content-between align-items-center gap-2 mb-2'>
-															<span className='badge bg-l10-info text-info text-truncate'>
-																{r.category}
-															</span>
+															<div className='d-flex align-items-center gap-2 min-w-0'>
+																<BrandLogo
+																	brand={inferResourceBrand(r)}
+																	size={28}
+																/>
+																<span className='badge bg-l10-info text-info text-truncate'>
+																	{r.category}
+																</span>
+															</div>
 															<span
 																className={`badge flex-shrink-0 ${
 																	(r.stock_count || 0) > 0
@@ -1219,8 +1228,14 @@ const LandingPage = () => {
 															</span>
 														</div>
 														<h6 className='fw-bold mb-2'>{r.name}</h6>
-														<div className='small text-success fw-semibold mb-3'>
-															✓ {r.warranty}
+														<div className='d-flex align-items-center gap-2 flex-wrap mb-3'>
+															<CountryBadge
+																code={r.country}
+																compact
+															/>
+															<span className='small text-success fw-semibold'>
+																✓ {r.warranty}
+															</span>
 														</div>
 													</div>
 													<div className='d-flex justify-content-between align-items-center pt-2 border-top'>
@@ -1231,8 +1246,7 @@ const LandingPage = () => {
 																)}
 															</div>
 															<div className='small text-muted'>
-																Đã bán {formatNumber(r.sold_count)}{' '}
-																• {r.country}
+																Đã bán {formatNumber(r.sold_count)}
 															</div>
 														</div>
 														<Button

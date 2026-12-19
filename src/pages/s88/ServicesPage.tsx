@@ -15,11 +15,17 @@ import Icon from '../../components/icon/Icon';
 import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import AuthContext from '../../contexts/authContext';
+import BrandLogo from '../../components/s88/BrandLogo';
+import {
+	CountryBadge,
+	CountryFlag,
+	inferServiceOrigin,
+	stripRawFlagEmoji,
+} from '../../components/s88/CountryFlag';
 import {
 	apiRequest,
 	formatNumber,
 	formatVnd,
-	getPlatformMeta,
 	ISmmService,
 	PLATFORM_LIST,
 } from '../../services/api';
@@ -31,6 +37,7 @@ const ServicesPage = () => {
 	const [services, setServices] = useState<ISmmService[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [platform, setPlatform] = useState<string>('all');
+	const [originFilter, setOriginFilter] = useState<'all' | 'vn' | 'intl'>('all');
 	const [search, setSearch] = useState<string>('');
 	const [refillOnly, setRefillOnly] = useState<boolean>(false);
 
@@ -45,6 +52,8 @@ const ServicesPage = () => {
 		const q = search.trim().toLowerCase();
 		return services.filter((s) => {
 			if (platform !== 'all' && s.platform !== platform) return false;
+			if (originFilter === 'vn' && inferServiceOrigin(s).code !== 'VN') return false;
+			if (originFilter === 'intl' && inferServiceOrigin(s).code === 'VN') return false;
 			if (refillOnly && !s.refill) return false;
 			if (
 				q &&
@@ -56,7 +65,7 @@ const ServicesPage = () => {
 			}
 			return true;
 		});
-	}, [services, platform, search, refillOnly]);
+	}, [services, platform, originFilter, search, refillOnly]);
 
 	return (
 		<PageWrapper title='Bảng giá dịch vụ'>
@@ -109,18 +118,48 @@ const ServicesPage = () => {
 						</div>
 					</CardHeader>
 					<CardBody>
-						<div className='d-flex flex-wrap gap-2 mb-4'>
+						<div className='d-flex flex-wrap gap-2 mb-3'>
 							{PLATFORM_LIST.map((p) => (
-								<Button
+								<button
 									key={p.key}
-									size='sm'
-									color={platform === p.key ? 'dark' : 'light'}
-									className={platform === p.key ? 'text-white' : 'border'}
-									icon={p.icon}
+									type='button'
+									className={`s88-platform-chip is-sm ${
+										platform === p.key ? 'is-active' : ''
+									}`}
 									onClick={() => setPlatform(p.key)}>
-									{p.label}
-								</Button>
+									<BrandLogo brand={p.key} size={20} />
+									<span>{p.label}</span>
+								</button>
 							))}
+						</div>
+						<div className='d-flex align-items-center gap-2 flex-wrap mb-4'>
+							<span className='small text-muted fw-semibold'>Xuất xứ dịch vụ:</span>
+							<button
+								type='button'
+								className={`s88-country-filter-btn ${
+									originFilter === 'all' ? 'is-active' : ''
+								}`}
+								onClick={() => setOriginFilter('all')}>
+								Tất cả
+							</button>
+							<button
+								type='button'
+								className={`s88-country-filter-btn ${
+									originFilter === 'vn' ? 'is-active' : ''
+								}`}
+								onClick={() => setOriginFilter('vn')}>
+								<CountryFlag code='VN' width={16} />
+								<span>Việt Nam</span>
+							</button>
+							<button
+								type='button'
+								className={`s88-country-filter-btn ${
+									originFilter === 'intl' ? 'is-active' : ''
+								}`}
+								onClick={() => setOriginFilter('intl')}>
+								<CountryFlag code='GLOBAL' width={16} />
+								<span>Quốc tế</span>
+							</button>
 						</div>
 
 						{loading ? (
@@ -143,7 +182,7 @@ const ServicesPage = () => {
 									</thead>
 									<tbody>
 										{filtered.map((s) => {
-											const pm = getPlatformMeta(s.platform);
+											const origin = inferServiceOrigin(s);
 											return (
 												<tr key={s.id}>
 													<td>
@@ -153,18 +192,23 @@ const ServicesPage = () => {
 													</td>
 													<td>
 														<div className='d-flex align-items-start gap-2'>
-															<Icon
-																icon={pm.icon}
-																color={pm.color}
-																size='lg'
+															<BrandLogo
+																brand={s.platform}
+																size={26}
 																className='mt-1'
 															/>
 															<div>
-																<div className='fw-bold'>
-																	{s.name}
+																<div className='fw-bold d-flex align-items-center gap-2 flex-wrap'>
+																	<span>
+																		{stripRawFlagEmoji(s.name)}
+																	</span>
+																	<CountryBadge
+																		code={origin.code}
+																		compact
+																	/>
 																</div>
 																<div className='small text-muted'>
-																	{s.category}
+																	{stripRawFlagEmoji(s.category)}
 																</div>
 																{s.description && (
 																	<div className='small text-muted fst-italic mt-1'>

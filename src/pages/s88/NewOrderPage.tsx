@@ -20,6 +20,13 @@ import AuthContext from '../../contexts/authContext';
 import SiteConfigContext from '../../contexts/siteConfigContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import { SmmHubTabs } from '../../components/s88/SmmHubTabs';
+import BrandLogo from '../../components/s88/BrandLogo';
+import {
+	CountryBadge,
+	CountryFlag,
+	inferServiceOrigin,
+	stripRawFlagEmoji,
+} from '../../components/s88/CountryFlag';
 import {
 	apiRequest,
 	buildPlatformListFromGroups,
@@ -27,7 +34,6 @@ import {
 	formatPerUnitVnd,
 	formatVnd,
 	generateSeedingComments,
-	getPlatformMeta,
 	getServiceOpStatusMeta,
 	ISavedTarget,
 	ISmmOrder,
@@ -56,6 +62,7 @@ const NewOrderPage = () => {
 	const [serverFilter, setServerFilter] = useState<'all' | 'cheapest' | 'refill' | 'active'>(
 		'all',
 	);
+	const [originFilter, setOriginFilter] = useState<'all' | 'vn' | 'intl'>('all');
 	const [serverViewMode, setServerViewMode] = useState<'list' | 'select'>('list');
 
 	const [link, setLink] = useState<string>('');
@@ -217,26 +224,36 @@ const NewOrderPage = () => {
 		}
 
 		let filtered = base;
+		if (originFilter === 'vn') {
+			filtered = filtered.filter((s) => inferServiceOrigin(s).code === 'VN');
+		} else if (originFilter === 'intl') {
+			filtered = filtered.filter((s) => inferServiceOrigin(s).code !== 'VN');
+		}
 		if (serverFilter === 'refill') {
-			filtered = base.filter((s) => Boolean(s.refill));
+			filtered = filtered.filter((s) => Boolean(s.refill));
 		} else if (serverFilter === 'active') {
-			filtered = base.filter((s) => (s.service_status || 'active') !== 'maintenance');
+			filtered = filtered.filter((s) => (s.service_status || 'active') !== 'maintenance');
 		}
 		if (serverFilter === 'cheapest') {
 			return [...filtered].sort((a, b) => a.effective_rate - b.effective_rate);
 		}
 		return filtered;
-	}, [services, platformServices, selectedCategory, serviceSearch, serverFilter]);
+	}, [services, platformServices, selectedCategory, serviceSearch, serverFilter, originFilter]);
 
 	const activeService = useMemo(
 		() =>
 			categoryServices.find((s) => s.id === selectedServiceId) || categoryServices[0] || null,
 		[categoryServices, selectedServiceId],
 	);
+	const activeOrigin = useMemo(
+		() => (activeService ? inferServiceOrigin(activeService) : null),
+		[activeService],
+	);
 
 	const handleSelectPlatform = (newPlatform: string) => {
 		setServiceSearch('');
 		setServerFilter('all');
+		setOriginFilter('all');
 		setPlatform(newPlatform);
 		const list =
 			newPlatform === 'favorites'
@@ -282,6 +299,7 @@ const NewOrderPage = () => {
 	const handleSelectCategory = (newCat: string) => {
 		setSelectedCategory(newCat);
 		setServerFilter('all');
+		setOriginFilter('all');
 		const list = platformServices.filter((s) => s.category === newCat);
 		if (list.length > 0) {
 			setSelectedServiceId(list[0].id);
@@ -516,54 +534,36 @@ const NewOrderPage = () => {
 					</div>
 				) : (
 					<>
-						{/* Platform Selection Strip (Horizontal Scroll on Mobile) */}
+						{/* Platform Selection Strip with Authentic Full-Color Brand Vector Logos */}
 						<Card className='mb-4'>
 							<CardBody className='py-3'>
 								<div className='s88-scroll-x'>
-									<Button
-										color={platform === 'favorites' ? 'dark' : 'light'}
-										icon='Star'
-										className={classNames({
-											border: platform !== 'favorites',
-											'text-white': platform === 'favorites',
+									<button
+										type='button'
+										className={classNames('s88-platform-chip is-fav', {
+											'is-active': platform === 'favorites',
 										})}
 										onClick={() => handleSelectPlatform('favorites')}>
-										Yêu thích{' '}
-										<span
-											className={classNames('badge ms-1 rounded-pill', {
-												'bg-warning text-dark': platform === 'favorites',
-												'bg-l10-warning text-warning':
-													platform !== 'favorites',
-											})}>
-											{favoriteCount}
-										</span>
-									</Button>
+										<BrandLogo brand='favorites' size={22} />
+										<span>Yêu thích</span>
+										<span className='s88-platform-count'>{favoriteCount}</span>
+									</button>
 									{dynamicPlatforms.map((p) => {
 										const count = platformCounts[p.key] || 0;
 										if (p.key !== 'all' && count === 0) return null;
 										const isActive = platform === p.key;
 										return (
-											<Button
+											<button
 												key={p.key}
-												color={isActive ? 'dark' : 'light'}
-												icon={p.icon}
-												className={classNames({
-													border: !isActive,
-													'text-white': isActive,
+												type='button'
+												className={classNames('s88-platform-chip', {
+													'is-active': isActive,
 												})}
 												onClick={() => handleSelectPlatform(p.key)}>
-												{p.label}{' '}
-												<span
-													className={classNames(
-														'badge ms-1 rounded-pill',
-														{
-															'bg-primary text-white': isActive,
-															'bg-white text-dark border': !isActive,
-														},
-													)}>
-													{count}
-												</span>
-											</Button>
+												<BrandLogo brand={p.key} size={22} />
+												<span>{p.label}</span>
+												<span className='s88-platform-count'>{count}</span>
+											</button>
 										);
 									})}
 								</div>
@@ -631,7 +631,7 @@ const NewOrderPage = () => {
 														}>
 														{categories.map((cat) => (
 															<option key={cat} value={cat}>
-																{cat}
+																{stripRawFlagEmoji(cat)}
 															</option>
 														))}
 													</select>
@@ -648,6 +648,40 @@ const NewOrderPage = () => {
 														</span>
 													</div>
 													<div className='d-flex flex-wrap align-items-center gap-1'>
+														<button
+															type='button'
+															className={classNames(
+																's88-country-filter-btn',
+																{
+																	'is-active':
+																		originFilter === 'vn',
+																},
+															)}
+															onClick={() =>
+																setOriginFilter((o) =>
+																	o === 'vn' ? 'all' : 'vn',
+																)
+															}>
+															<CountryFlag code='VN' width={15} />
+															<span>Việt Nam</span>
+														</button>
+														<button
+															type='button'
+															className={classNames(
+																's88-country-filter-btn',
+																{
+																	'is-active':
+																		originFilter === 'intl',
+																},
+															)}
+															onClick={() =>
+																setOriginFilter((o) =>
+																	o === 'intl' ? 'all' : 'intl',
+																)
+															}>
+															<CountryFlag code='GLOBAL' width={15} />
+															<span>Quốc tế</span>
+														</button>
 														{[
 															{ key: 'all', label: 'Mặc định' },
 															{
@@ -720,7 +754,8 @@ const NewOrderPage = () => {
 																Bấm biểu tượng ngôi sao ★ ở bất kỳ
 																gói dịch vụ nào để lưu nhanh!
 															</>
-														) : serverFilter !== 'all' ? (
+														) : serverFilter !== 'all' ||
+														  originFilter !== 'all' ? (
 															<>
 																Không có server nào khớp bộ lọc đang
 																chọn trong danh mục này.
@@ -740,6 +775,7 @@ const NewOrderPage = () => {
 																onClick={() => {
 																	setServiceSearch('');
 																	setServerFilter('all');
+																	setOriginFilter('all');
 																	if (platform === 'favorites') {
 																		handleSelectPlatform('all');
 																	}
@@ -779,11 +815,18 @@ const NewOrderPage = () => {
 																const op = getServiceOpStatusMeta(
 																	svc.service_status,
 																);
+																const origin =
+																	inferServiceOrigin(svc);
 																return (
 																	<option
 																		key={svc.id}
 																		value={svc.id}>
-																		#{svc.id} • {svc.name} —{' '}
+																		#{svc.id} [
+																		{origin.shortLabel}] •{' '}
+																		{stripRawFlagEmoji(
+																			svc.name,
+																		)}{' '}
+																		—{' '}
 																		{formatVnd(
 																			svc.effective_rate,
 																		)}
@@ -812,6 +855,8 @@ const NewOrderPage = () => {
 																const op = getServiceOpStatusMeta(
 																	svc.service_status,
 																);
+																const origin =
+																	inferServiceOrigin(svc);
 																return (
 																	<div
 																		key={svc.id}
@@ -852,12 +897,27 @@ const NewOrderPage = () => {
 																					)
 																				}
 																			/>
+																			<BrandLogo
+																				brand={svc.platform}
+																				size={22}
+																				className='mt-1'
+																			/>
 																			<div className='min-w-0 flex-grow-1'>
-																				<div className='fw-bold small lh-sm'>
-																					<span className='badge bg-dark text-white me-1'>
+																				<div className='fw-bold small lh-sm d-flex flex-wrap align-items-center gap-1'>
+																					<span className='badge bg-dark text-white'>
 																						#{svc.id}
 																					</span>
-																					{svc.name}
+																					<CountryBadge
+																						code={
+																							origin.code
+																						}
+																						compact
+																					/>
+																					<span>
+																						{stripRawFlagEmoji(
+																							svc.name,
+																						)}
+																					</span>
 																				</div>
 																				<div
 																					className='d-flex flex-wrap align-items-center gap-1 mt-1 text-muted'
@@ -1505,28 +1565,34 @@ const NewOrderPage = () => {
 								<div className='s88-order-sticky'>
 									{activeService && (
 										<Card className='mb-4'>
-											<CardHeader borderSize={1}>
-												<CardLabel
-													icon={
-														getPlatformMeta(activeService.platform).icon
-													}
-													iconColor={
-														getPlatformMeta(activeService.platform)
-															.color
-													}>
-													<CardTitle>Chi tiết gói đang chọn</CardTitle>
-													<CardSubTitle>
-														Mã Server: #{activeService.id} • ≈{' '}
-														{formatPerUnitVnd(
-															activeService.effective_rate,
-														)}{' '}
-														/ lượt
-													</CardSubTitle>
-												</CardLabel>
+											<CardHeader borderSize={1} className='py-3'>
+												<div className='d-flex align-items-center justify-content-between gap-2 w-100 flex-wrap'>
+													<div className='d-flex align-items-center gap-3 min-w-0'>
+														<BrandLogo
+															brand={activeService.platform}
+															size={38}
+														/>
+														<div className='min-w-0'>
+															<div className='fw-bold fs-6 lh-sm'>
+																Chi tiết gói đang chọn
+															</div>
+															<div className='small text-muted'>
+																Mã Server: #{activeService.id} • ≈{' '}
+																{formatPerUnitVnd(
+																	activeService.effective_rate,
+																)}{' '}
+																/ lượt
+															</div>
+														</div>
+													</div>
+													{activeOrigin && (
+														<CountryBadge code={activeOrigin.code} />
+													)}
+												</div>
 											</CardHeader>
 											<CardBody>
 												<h5 className='fw-bold mb-3'>
-													{activeService.name}
+													{stripRawFlagEmoji(activeService.name)}
 												</h5>
 												<div className='row g-2 mb-3'>
 													<div className='col-6'>

@@ -25,6 +25,7 @@ import showNotification from '../../components/extras/showNotification';
 import AuthContext from '../../contexts/authContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import { SmmHubTabs } from '../../components/s88/SmmHubTabs';
+import BrandLogo from '../../components/s88/BrandLogo';
 import {
 	apiRequest,
 	formatDateTime,
@@ -292,15 +293,16 @@ const CombosPage = () => {
 							{PLATFORM_LIST.filter(
 								(p) => p.key === 'all' || combos.some((c) => c.platform === p.key),
 							).map((p) => (
-								<Button
+								<button
 									key={p.key}
-									size='sm'
-									color={platformFilter === p.key ? 'dark' : 'light'}
-									className={platformFilter === p.key ? 'text-white' : 'border'}
-									icon={p.icon}
+									type='button'
+									className={`s88-platform-chip is-sm ${
+										platformFilter === p.key ? 'is-active' : ''
+									}`}
 									onClick={() => setPlatformFilter(p.key)}>
-									{p.label}
-								</Button>
+									<BrandLogo brand={p.key} size={20} />
+									<span>{p.label}</span>
+								</button>
 							))}
 						</div>
 
@@ -324,11 +326,12 @@ const CombosPage = () => {
 													{ 'opacity-75': cb.has_maintenance_item },
 												)}>
 												<CardHeader borderSize={1} className='py-3'>
-													<CardLabel icon={pm.icon} iconColor={pm.color}>
-														<CardTitle className='fs-6'>
+													<div className='d-flex align-items-center gap-2 min-w-0'>
+														<BrandLogo brand={cb.platform} size={28} />
+														<span className='fw-bold fs-6 text-truncate'>
 															{pm.label} Combo
-														</CardTitle>
-													</CardLabel>
+														</span>
+													</div>
 													<div className='d-flex gap-1 align-items-center'>
 														{cb.saving_percent > 0 && (
 															<span className='badge bg-l10-success text-success'>

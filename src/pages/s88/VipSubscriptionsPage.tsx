@@ -18,6 +18,7 @@ import showNotification from '../../components/extras/showNotification';
 import AuthContext from '../../contexts/authContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import { SmmHubTabs } from '../../components/s88/SmmHubTabs';
+import BrandLogo from '../../components/s88/BrandLogo';
 import {
 	apiRequest,
 	formatDateTime,
@@ -257,12 +258,12 @@ const VipSubscriptionsPage = () => {
 														const pm = getPlatformMeta(pKey);
 														const active = platform === pKey;
 														return (
-															<Button
+															<button
 																key={pKey}
-																size='sm'
-																color={active ? 'primary' : 'light'}
-																isLight={!active}
-																icon={pm.icon}
+																type='button'
+																className={`s88-platform-chip is-sm ${
+																	active ? 'is-active' : ''
+																}`}
 																onClick={() => {
 																	setPlatform(pKey);
 																	const first = services.find(
@@ -271,8 +272,9 @@ const VipSubscriptionsPage = () => {
 																	if (first)
 																		setServiceId(first.id);
 																}}>
-																{pm.label}
-															</Button>
+																<BrandLogo brand={pKey} size={20} />
+																<span>{pm.label}</span>
+															</button>
 														);
 													},
 												)}
@@ -525,7 +527,6 @@ const VipSubscriptionsPage = () => {
 									) : (
 										<div className='d-flex flex-column gap-3'>
 											{subs.map((s) => {
-												const pm = getPlatformMeta(s.platform);
 												const maxPosts = s.posts_per_day * s.duration_days;
 												const pct =
 													maxPosts > 0
@@ -544,9 +545,9 @@ const VipSubscriptionsPage = () => {
 														<div className='d-flex justify-content-between align-items-start gap-2 mb-2'>
 															<div>
 																<div className='fw-bold d-flex align-items-center gap-2'>
-																	<Icon
-																		icon={pm.icon}
-																		color={pm.color}
+																	<BrandLogo
+																		brand={s.platform}
+																		size={22}
 																	/>
 																	<span>
 																		#{s.id} — {s.target_label}

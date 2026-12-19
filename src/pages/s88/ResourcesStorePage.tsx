@@ -4,7 +4,7 @@ import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
 import Page from '../../layout/Page/Page';
-import Card, { CardBody, CardHeader, CardLabel, CardTitle } from '../../components/bootstrap/Card';
+import Card, { CardBody, CardHeader } from '../../components/bootstrap/Card';
 import Button from '../../components/bootstrap/Button';
 import Icon from '../../components/icon/Icon';
 import Input from '../../components/bootstrap/forms/Input';
@@ -18,6 +18,13 @@ import Modal, {
 import showNotification from '../../components/extras/showNotification';
 import AuthContext from '../../contexts/authContext';
 import useDarkMode from '../../hooks/useDarkMode';
+import BrandLogo, { inferResourceBrand } from '../../components/s88/BrandLogo';
+import {
+	CountryBadge,
+	CountryFlag,
+	getCountryMeta,
+	normalizeCountryCode,
+} from '../../components/s88/CountryFlag';
 import {
 	apiRequest,
 	copyTextToClipboard,
@@ -43,6 +50,7 @@ const ResourcesStorePage = () => {
 	>([]);
 	const [selectedGroup, setSelectedGroup] = useState<string>('all');
 	const [selectedCategory, setSelectedCategory] = useState<string>('all');
+	const [selectedCountry, setSelectedCountry] = useState<string>('all');
 	const [search, setSearch] = useState<string>('');
 	const [loading, setLoading] = useState<boolean>(true);
 
@@ -84,6 +92,15 @@ const ResourcesStorePage = () => {
 		return categories.filter((c) => (c.group_slug || 'marketing') === selectedGroup);
 	}, [categories, selectedGroup]);
 
+	const availableCountries = useMemo(() => {
+		const seen = new Set<string>();
+		products.forEach((p) => {
+			if (selectedGroup !== 'all' && (p.group_slug || 'marketing') !== selectedGroup) return;
+			seen.add(normalizeCountryCode(p.country));
+		});
+		return Array.from(seen).map((code) => getCountryMeta(code));
+	}, [products, selectedGroup]);
+
 	const filtered = useMemo(() => {
 		const q = search.trim().toLowerCase();
 		return products.filter((p) => {
@@ -91,17 +108,21 @@ const ResourcesStorePage = () => {
 				return false;
 			}
 			if (selectedCategory !== 'all' && p.category !== selectedCategory) return false;
+			if (selectedCountry !== 'all' && normalizeCountryCode(p.country) !== selectedCountry) {
+				return false;
+			}
 			if (
 				q &&
 				!p.name.toLowerCase().includes(q) &&
 				!p.category.toLowerCase().includes(q) &&
-				!p.description.toLowerCase().includes(q)
+				!p.description.toLowerCase().includes(q) &&
+				!(p.country || '').toLowerCase().includes(q)
 			) {
 				return false;
 			}
 			return true;
 		});
-	}, [products, selectedGroup, selectedCategory, search]);
+	}, [products, selectedGroup, selectedCategory, selectedCountry, search]);
 
 	const openBuyModal = (product: IResourceProduct) => {
 		setSelectedProduct(product);
@@ -218,6 +239,7 @@ const ResourcesStorePage = () => {
 								onClick={() => {
 									setSelectedGroup('all');
 									setSelectedCategory('all');
+									setSelectedCountry('all');
 								}}>
 								<Icon icon='Apps' size='sm' />
 								<span>Tất cả ngành ({products.length})</span>
@@ -232,6 +254,7 @@ const ResourcesStorePage = () => {
 									onClick={() => {
 										setSelectedGroup(g.slug);
 										setSelectedCategory('all');
+										setSelectedCountry('all');
 									}}>
 									<Icon icon={(g.icon || 'Category') as any} size='sm' />
 									<span>
@@ -289,6 +312,33 @@ const ResourcesStorePage = () => {
 								/>
 							</div>
 						</div>
+						{availableCountries.length > 1 && (
+							<div className='d-flex align-items-center gap-2 flex-wrap mt-3 pt-2 border-top'>
+								<span className='small text-muted fw-semibold'>
+									Lọc theo quốc gia:
+								</span>
+								<button
+									type='button'
+									className={classNames('s88-country-filter-btn', {
+										'is-active': selectedCountry === 'all',
+									})}
+									onClick={() => setSelectedCountry('all')}>
+									Tất cả
+								</button>
+								{availableCountries.map((c) => (
+									<button
+										key={c.code}
+										type='button'
+										className={classNames('s88-country-filter-btn', {
+											'is-active': selectedCountry === c.code,
+										})}
+										onClick={() => setSelectedCountry(c.code)}>
+										<CountryFlag code={c.code} width={16} />
+										<span>{c.label}</span>
+									</button>
+								))}
+							</div>
+						)}
 					</CardBody>
 				</Card>
 
@@ -311,6 +361,7 @@ const ResourcesStorePage = () => {
 							const op = getServiceOpStatusMeta(p.service_status);
 							const isMaint = op.key === 'maintenance';
 							const canBuy = inStock && !isMaint;
+							const brandKey = inferResourceBrand(p);
 							return (
 								<div className='col-md-6 col-xl-4' key={p.id}>
 									<Card
@@ -320,22 +371,32 @@ const ResourcesStorePage = () => {
 											{ 'opacity-75': isMaint },
 										)}>
 										<CardHeader borderSize={1} className='py-3'>
-											<CardLabel icon='Storefront' iconColor='primary'>
-												<CardTitle className='fs-6'>{p.category}</CardTitle>
-											</CardLabel>
-											<div className='d-flex gap-1 align-items-center flex-wrap'>
-												<span
-													className={`badge bg-l10-${op.color} text-${op.color}`}>
-													{op.dot} {op.shortLabel}
-												</span>
-												<span className='badge bg-l10-info text-info'>
-													{p.country}
-												</span>
-												{p.badge && (
-													<span className='badge bg-l10-warning text-warning'>
-														{p.badge}
+											<div className='d-flex align-items-center justify-content-between gap-2 w-100 flex-wrap'>
+												<div className='d-flex align-items-center gap-2 min-w-0'>
+													<BrandLogo brand={brandKey} size={32} />
+													<div className='min-w-0 lh-sm'>
+														<div className='fw-bold small text-truncate'>
+															{p.category}
+														</div>
+														<div className='mt-1'>
+															<CountryBadge
+																code={p.country}
+																compact
+															/>
+														</div>
+													</div>
+												</div>
+												<div className='d-flex gap-1 align-items-center flex-wrap'>
+													<span
+														className={`badge bg-l10-${op.color} text-${op.color}`}>
+														{op.dot} {op.shortLabel}
 													</span>
-												)}
+													{p.badge && (
+														<span className='badge bg-l10-warning text-warning'>
+															{p.badge}
+														</span>
+													)}
+												</div>
 											</div>
 										</CardHeader>
 										<CardBody className='d-flex flex-column justify-content-between'>
@@ -483,9 +544,22 @@ const ResourcesStorePage = () => {
 				titleId='buy-res-modal'>
 				<ModalHeader setIsOpen={setBuyModalOpen}>
 					<ModalTitle id='buy-res-modal'>
-						{deliveredOrder
-							? `Giao tài nguyên thành công — ${deliveredOrder.order_code}`
-							: `Mua tài nguyên: ${selectedProduct?.name || ''}`}
+						{deliveredOrder ? (
+							`Giao tài nguyên thành công — ${deliveredOrder.order_code}`
+						) : (
+							<span className='d-inline-flex align-items-center gap-2 flex-wrap'>
+								{selectedProduct && (
+									<BrandLogo
+										brand={inferResourceBrand(selectedProduct)}
+										size={26}
+									/>
+								)}
+								<span>{selectedProduct?.name || 'Mua tài nguyên'}</span>
+								{selectedProduct && (
+									<CountryBadge code={selectedProduct.country} compact />
+								)}
+							</span>
+						)}
 					</ModalTitle>
 				</ModalHeader>
 

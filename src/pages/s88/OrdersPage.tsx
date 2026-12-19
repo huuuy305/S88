@@ -11,6 +11,8 @@ import Spinner from '../../components/bootstrap/Spinner';
 import showNotification from '../../components/extras/showNotification';
 import AuthContext from '../../contexts/authContext';
 import { OrderHistoryHubTabs } from '../../components/s88/SmmHubTabs';
+import BrandLogo from '../../components/s88/BrandLogo';
+import { stripRawFlagEmoji } from '../../components/s88/CountryFlag';
 import {
 	apiRequest,
 	copyTextToClipboard,
@@ -18,7 +20,6 @@ import {
 	formatNumber,
 	formatVnd,
 	getOrderStatusMeta,
-	getPlatformMeta,
 	ISmmOrder,
 	ISmmUser,
 } from '../../services/api';
@@ -233,7 +234,6 @@ const OrdersPage = () => {
 										</thead>
 										<tbody>
 											{orders.map((o) => {
-												const pm = getPlatformMeta(o.platform);
 												const sm = getOrderStatusMeta(o.status);
 												const delivered = Math.max(
 													0,
@@ -282,12 +282,14 @@ const OrdersPage = () => {
 														</td>
 														<td>
 															<div className='d-flex align-items-center gap-2 mb-1 flex-wrap'>
-																<Icon
-																	icon={pm.icon}
-																	color={pm.color}
+																<BrandLogo
+																	brand={o.platform}
+																	size={20}
 																/>
 																<span className='fw-semibold small'>
-																	{o.service_name}
+																	{stripRawFlagEmoji(
+																		o.service_name,
+																	)}
 																</span>
 																{Number(o.drip_runs || 1) > 1 && (
 																	<span className='badge bg-l10-info text-info'>
@@ -466,7 +468,6 @@ const OrdersPage = () => {
 								{/* Mobile Card View */}
 								<div className='d-md-none d-flex flex-column gap-3'>
 									{orders.map((o) => {
-										const pm = getPlatformMeta(o.platform);
 										const sm = getOrderStatusMeta(o.status);
 										const delivered = Math.max(0, o.quantity - o.remains);
 										const pct =
@@ -491,12 +492,8 @@ const OrdersPage = () => {
 										return (
 											<div key={o.id} className='p-3 rounded-3 border'>
 												<div className='d-flex justify-content-between align-items-center mb-2'>
-													<div className='fw-bold d-flex align-items-center gap-1'>
-														<Icon
-															icon={pm.icon}
-															color={pm.color}
-															size='sm'
-														/>
+													<div className='fw-bold d-flex align-items-center gap-2'>
+														<BrandLogo brand={o.platform} size={18} />
 														<span>Đơn #{o.id}</span>
 													</div>
 													<span

@@ -19,13 +19,14 @@ import SiteConfigContext from '../../contexts/siteConfigContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import showNotification from '../../components/extras/showNotification';
 import { HomePromoModal } from '../../components/s88/HomePromoModal';
+import BrandLogo from '../../components/s88/BrandLogo';
+import { stripRawFlagEmoji } from '../../components/s88/CountryFlag';
 import {
 	apiRequest,
 	formatDateTime,
 	formatNumber,
 	formatVnd,
 	getOrderStatusMeta,
-	getPlatformMeta,
 	IAnnouncement,
 	ICheckinStatus,
 	IDepositBonusPromo,
@@ -91,7 +92,7 @@ const formatMetric = (val: number, unit: string) =>
 
 const UserDashboardPage = () => {
 	const { currentUser, setCurrentUser } = useContext(AuthContext);
-	const { modules, smmGroups } = useContext(SiteConfigContext);
+	const { modules } = useContext(SiteConfigContext);
 	const { darkModeStatus } = useDarkMode();
 	const navigate = useNavigate();
 
@@ -713,10 +714,6 @@ const UserDashboardPage = () => {
 																</tr>
 															) : (
 																data.recent_orders.map((o) => {
-																	const pm = getPlatformMeta(
-																		o.platform,
-																		smmGroups,
-																	);
 																	const sm = getOrderStatusMeta(
 																		o.status,
 																	);
@@ -727,23 +724,20 @@ const UserDashboardPage = () => {
 																			</td>
 																			<td>
 																				<div className='d-flex align-items-center gap-2'>
-																					<Icon
-																						icon={
-																							pm.icon
+																					<BrandLogo
+																						brand={
+																							o.platform
 																						}
-																						color={
-																							pm.color
-																						}
-																						size='sm'
+																						size={20}
 																					/>
 																					<span
 																						className='fw-semibold small text-truncate'
 																						style={{
 																							maxWidth: 230,
 																						}}>
-																						{
-																							o.service_name
-																						}
+																						{stripRawFlagEmoji(
+																							o.service_name,
+																						)}
 																					</span>
 																				</div>
 																			</td>
@@ -791,25 +785,22 @@ const UserDashboardPage = () => {
 														</div>
 													) : (
 														data.recent_orders.map((o) => {
-															const pm = getPlatformMeta(
-																o.platform,
-																smmGroups,
-															);
 															const sm = getOrderStatusMeta(o.status);
 															return (
 																<div
 																	key={o.id}
 																	className='p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center gap-2'>
 																	<div className='min-w-0'>
-																		<div className='d-flex align-items-center gap-1 small fw-semibold'>
-																			<Icon
-																				icon={pm.icon}
-																				color={pm.color}
-																				size='sm'
+																		<div className='d-flex align-items-center gap-2 small fw-semibold'>
+																			<BrandLogo
+																				brand={o.platform}
+																				size={18}
 																			/>
 																			<span className='text-truncate'>
 																				#{o.id} •{' '}
-																				{o.service_name}
+																				{stripRawFlagEmoji(
+																					o.service_name,
+																				)}
 																			</span>
 																		</div>
 																		<div
@@ -868,10 +859,6 @@ const UserDashboardPage = () => {
 															</tr>
 														) : (
 															data.system_recent_orders.map((o) => {
-																const pm = getPlatformMeta(
-																	o.platform,
-																	smmGroups,
-																);
 																const sm = getOrderStatusMeta(
 																	o.status,
 																);
@@ -882,17 +869,20 @@ const UserDashboardPage = () => {
 																		</td>
 																		<td>
 																			<div className='d-flex align-items-center gap-2'>
-																				<Icon
-																					icon={pm.icon}
-																					color={pm.color}
-																					size='sm'
+																				<BrandLogo
+																					brand={
+																						o.platform
+																					}
+																					size={20}
 																				/>
 																				<span
 																					className='fw-semibold small text-truncate'
 																					style={{
 																						maxWidth: 215,
 																					}}>
-																					{o.service_name}
+																					{stripRawFlagEmoji(
+																						o.service_name,
+																					)}
 																				</span>
 																			</div>
 																		</td>
