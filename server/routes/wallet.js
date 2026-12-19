@@ -8,6 +8,7 @@ const {
 } = require('../services/walletService');
 const { creditReferralCommission } = require('../services/affiliateService');
 const { sanitizeOrderForCustomer } = require('../services/orderService');
+const { maskUsername } = require('../services/leaderboardService');
 const telegramService = require('../services/telegramService');
 
 const router = express.Router();
@@ -66,9 +67,27 @@ router.get('/summary', requireAuth, (req, res) => {
 	}
 
 	const recentOrders = all(
-		'SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 6',
+		'SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 20',
 		[req.user.id],
 	).map(sanitizeOrderForCustomer);
+
+	// Privacy-safe live system orders feed (masked username, zero private customer links or provider info)
+	const systemRecentOrders = all(
+		`SELECT o.id, o.platform, o.service_name, o.quantity, o.charge, o.status, o.created_at, u.username
+		 FROM orders o
+		 JOIN users u ON u.id = o.user_id
+		 ORDER BY o.id DESC
+		 LIMIT 20`,
+	).map((o) => ({
+		id: o.id,
+		platform: o.platform,
+		service_name: o.service_name,
+		quantity: o.quantity,
+		charge: o.charge,
+		status: o.status,
+		created_at: o.created_at,
+		buyer_masked: maskUsername(o.username),
+	}));
 	const announcements = all(
 		`SELECT id, title, content, level, category, badge_text, promo_code, cta_label, cta_url,
 		        is_pinned, show_popup, show_on_home, is_active, expires_at, created_at, updated_at
@@ -148,6 +167,7 @@ router.get('/summary', requireAuth, (req, res) => {
 		next_tier: nextTier,
 		tiers: Object.values(tierMap),
 		recent_orders: recentOrders,
+		system_recent_orders: systemRecentOrders,
 		announcements,
 	});
 });

@@ -37,6 +37,17 @@ import {
 	TLeaderboardCategory,
 } from '../../services/api';
 
+interface ISystemRecentOrder {
+	id: number;
+	platform: string;
+	service_name: string;
+	quantity: number;
+	charge: number;
+	status: string;
+	created_at: string;
+	buyer_masked: string;
+}
+
 interface IWalletSummary {
 	user: ISmmUser;
 	order_stats: {
@@ -56,6 +67,7 @@ interface IWalletSummary {
 	};
 	next_tier: ITierInfo | null;
 	recent_orders: ISmmOrder[];
+	system_recent_orders?: ISystemRecentOrder[];
 	announcements: IAnnouncement[];
 }
 
@@ -94,6 +106,7 @@ const UserDashboardPage = () => {
 
 	const [promoModalOpen, setPromoModalOpen] = useState<boolean>(false);
 	const [bulletinTab, setBulletinTab] = useState<'all' | 'promo' | 'updates'>('all');
+	const [ordersFeedTab, setOrdersFeedTab] = useState<'mine' | 'system'>('mine');
 	const [showCheckinDays, setShowCheckinDays] = useState<boolean>(false);
 
 	const loadSummary = useCallback(async () => {
@@ -506,7 +519,7 @@ const UserDashboardPage = () => {
 										)}
 
 										<div
-											className='s88-bulletin-feed px-2 px-sm-3 py-2'
+											className='s88-bulletin-feed s88-slim-scroll px-2 px-sm-3 py-2'
 											style={{ maxHeight: 370, overflowY: 'auto' }}>
 											{filteredBulletin.length === 0 ? (
 												<div className='text-center py-5 text-muted small'>
@@ -604,295 +617,315 @@ const UserDashboardPage = () => {
 									</CardBody>
 								</Card>
 
-								{/* Compact Recent Orders Card (Neatly trimmed down right below Bulletin) */}
+								{/* Compact Scrollable Recent Orders Card (Mine vs Live System Feed) */}
 								<Card className='mb-0'>
 									<CardHeader borderSize={1} className='py-2 px-3'>
 										<CardLabel icon='ReceiptLong' iconColor='primary'>
 											<CardTitle className='fs-6'>Đơn hàng gần đây</CardTitle>
 										</CardLabel>
 										<CardActions>
-											<Button
-												color='primary'
-												isLight
-												size='sm'
-												icon='ArrowForward'
-												onClick={() => navigate('/orders')}>
-												Tất cả đơn
-											</Button>
+											<div className='d-flex align-items-center gap-1 flex-wrap'>
+												<button
+													type='button'
+													onClick={() => setOrdersFeedTab('mine')}
+													className={`s88-server-filter-chip ${
+														ordersFeedTab === 'mine' ? 'is-active' : ''
+													}`}>
+													Đơn của tôi ({data?.recent_orders?.length || 0})
+												</button>
+												<button
+													type='button'
+													onClick={() => setOrdersFeedTab('system')}
+													className={`s88-server-filter-chip ${
+														ordersFeedTab === 'system'
+															? 'is-active'
+															: ''
+													}`}>
+													Toàn hệ thống (
+													{data?.system_recent_orders?.length || 0})
+												</button>
+												<Button
+													color='primary'
+													isLight
+													size='sm'
+													icon='ArrowForward'
+													onClick={() => navigate('/orders')}>
+													Tất cả
+												</Button>
+											</div>
 										</CardActions>
 									</CardHeader>
 									<CardBody className='p-2 p-sm-3'>
-										<div className='table-responsive d-none d-md-block'>
-											<table className='table table-modern table-sm table-hover align-middle mb-0'>
-												<thead>
-													<tr>
-														<th>Mã đơn</th>
-														<th>Dịch vụ</th>
-														<th>SL</th>
-														<th>Thành tiền</th>
-														<th>Trạng thái</th>
-														<th>Thời gian</th>
-													</tr>
-												</thead>
-												<tbody>
+										{ordersFeedTab === 'mine' ? (
+											<>
+												<div
+													className='table-responsive d-none d-md-block s88-slim-scroll'
+													style={{ maxHeight: 285, overflowY: 'auto' }}>
+													<table className='table table-modern table-sm table-hover align-middle mb-0'>
+														<thead
+															style={{
+																position: 'sticky',
+																top: 0,
+																zIndex: 2,
+															}}>
+															<tr>
+																<th>Mã đơn</th>
+																<th>Dịch vụ</th>
+																<th>SL</th>
+																<th>Thành tiền</th>
+																<th>Trạng thái</th>
+																<th>Thời gian</th>
+															</tr>
+														</thead>
+														<tbody>
+															{!data?.recent_orders ||
+															data.recent_orders.length === 0 ? (
+																<tr>
+																	<td
+																		colSpan={6}
+																		className='text-center py-4 text-muted small'>
+																		Bạn chưa có đơn hàng nào.{' '}
+																		<Button
+																			size='sm'
+																			color='primary'
+																			isLink
+																			onClick={() =>
+																				navigate(
+																					'/new-order',
+																				)
+																			}>
+																			Tạo đơn ngay!
+																		</Button>
+																	</td>
+																</tr>
+															) : (
+																data.recent_orders.map((o) => {
+																	const pm = getPlatformMeta(
+																		o.platform,
+																		smmGroups,
+																	);
+																	const sm = getOrderStatusMeta(
+																		o.status,
+																	);
+																	return (
+																		<tr key={o.id}>
+																			<td className='fw-bold small'>
+																				#{o.id}
+																			</td>
+																			<td>
+																				<div className='d-flex align-items-center gap-2'>
+																					<Icon
+																						icon={
+																							pm.icon
+																						}
+																						color={
+																							pm.color
+																						}
+																						size='sm'
+																					/>
+																					<span
+																						className='fw-semibold small text-truncate'
+																						style={{
+																							maxWidth: 230,
+																						}}>
+																						{
+																							o.service_name
+																						}
+																					</span>
+																				</div>
+																			</td>
+																			<td className='small fw-semibold'>
+																				{formatNumber(
+																					o.quantity,
+																				)}
+																			</td>
+																			<td className='small fw-bold text-primary'>
+																				{formatVnd(
+																					o.charge,
+																				)}
+																			</td>
+																			<td>
+																				<span
+																					className={`badge bg-l10-${sm.color} text-${sm.color} px-2 py-1`}>
+																					{sm.label}
+																				</span>
+																			</td>
+																			<td
+																				className='text-muted text-nowrap'
+																				style={{
+																					fontSize:
+																						'0.74rem',
+																				}}>
+																				{formatDateTime(
+																					o.created_at,
+																				)}
+																			</td>
+																		</tr>
+																	);
+																})
+															)}
+														</tbody>
+													</table>
+												</div>
+
+												<div
+													className='d-md-none d-flex flex-column gap-2 s88-slim-scroll'
+													style={{ maxHeight: 285, overflowY: 'auto' }}>
 													{!data?.recent_orders ||
 													data.recent_orders.length === 0 ? (
-														<tr>
-															<td
-																colSpan={6}
-																className='text-center py-3 text-muted small'>
-																Bạn chưa có đơn hàng nào.{' '}
-																<Button
-																	size='sm'
-																	color='primary'
-																	isLink
-																	onClick={() =>
-																		navigate('/new-order')
-																	}>
-																	Tạo đơn ngay!
-																</Button>
-															</td>
-														</tr>
+														<div className='text-center py-3 text-muted small'>
+															Bạn chưa có đơn hàng nào.
+														</div>
 													) : (
-														data.recent_orders.slice(0, 5).map((o) => {
+														data.recent_orders.map((o) => {
 															const pm = getPlatformMeta(
 																o.platform,
 																smmGroups,
 															);
 															const sm = getOrderStatusMeta(o.status);
 															return (
-																<tr key={o.id}>
-																	<td className='fw-bold small'>
-																		#{o.id}
-																	</td>
-																	<td>
-																		<div className='d-flex align-items-center gap-2'>
+																<div
+																	key={o.id}
+																	className='p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center gap-2'>
+																	<div className='min-w-0'>
+																		<div className='d-flex align-items-center gap-1 small fw-semibold'>
 																			<Icon
 																				icon={pm.icon}
 																				color={pm.color}
 																				size='sm'
 																			/>
-																			<span
-																				className='fw-semibold small text-truncate'
-																				style={{
-																					maxWidth: 230,
-																				}}>
+																			<span className='text-truncate'>
+																				#{o.id} •{' '}
 																				{o.service_name}
 																			</span>
 																		</div>
-																	</td>
-																	<td className='small fw-semibold'>
-																		{formatNumber(o.quantity)}
-																	</td>
-																	<td className='small fw-bold text-primary'>
-																		{formatVnd(o.charge)}
-																	</td>
-																	<td>
-																		<span
-																			className={`badge bg-l10-${sm.color} text-${sm.color} px-2 py-1`}>
-																			{sm.label}
-																		</span>
-																	</td>
-																	<td
-																		className='text-muted text-nowrap'
-																		style={{
-																			fontSize: '0.75rem',
-																		}}>
-																		{formatDateTime(
-																			o.created_at,
-																		)}
-																	</td>
-																</tr>
+																		<div
+																			className='text-muted'
+																			style={{
+																				fontSize: '0.73rem',
+																			}}>
+																			SL:{' '}
+																			{formatNumber(
+																				o.quantity,
+																			)}{' '}
+																			•{' '}
+																			<strong className='text-primary'>
+																				{formatVnd(
+																					o.charge,
+																				)}
+																			</strong>
+																		</div>
+																	</div>
+																	<span
+																		className={`badge bg-l10-${sm.color} text-${sm.color} flex-shrink-0`}>
+																		{sm.label}
+																	</span>
+																</div>
 															);
 														})
 													)}
-												</tbody>
-											</table>
-										</div>
-
-										<div className='d-md-none d-flex flex-column gap-2'>
-											{!data?.recent_orders ||
-											data.recent_orders.length === 0 ? (
-												<div className='text-center py-3 text-muted small'>
-													Bạn chưa có đơn hàng nào.
 												</div>
-											) : (
-												data.recent_orders.slice(0, 4).map((o) => {
-													const pm = getPlatformMeta(
-														o.platform,
-														smmGroups,
-													);
-													const sm = getOrderStatusMeta(o.status);
-													return (
-														<div
-															key={o.id}
-															className='p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center gap-2'>
-															<div className='min-w-0'>
-																<div className='d-flex align-items-center gap-1 small fw-semibold'>
-																	<Icon
-																		icon={pm.icon}
-																		color={pm.color}
-																		size='sm'
-																	/>
-																	<span className='text-truncate'>
-																		#{o.id} • {o.service_name}
-																	</span>
-																</div>
-																<div
-																	className='text-muted'
-																	style={{ fontSize: '0.73rem' }}>
-																	SL: {formatNumber(o.quantity)} •{' '}
-																	<strong className='text-primary'>
-																		{formatVnd(o.charge)}
-																	</strong>
-																</div>
-															</div>
-															<span
-																className={`badge bg-l10-${sm.color} text-${sm.color} flex-shrink-0`}>
-																{sm.label}
-															</span>
-														</div>
-													);
-												})
-											)}
-										</div>
+											</>
+										) : (
+											/* Live Masked System-Wide Orders Feed (All Users) */
+											<div
+												className='table-responsive s88-slim-scroll'
+												style={{ maxHeight: 285, overflowY: 'auto' }}>
+												<table className='table table-modern table-sm table-hover align-middle mb-0'>
+													<thead
+														style={{
+															position: 'sticky',
+															top: 0,
+															zIndex: 2,
+														}}>
+														<tr>
+															<th>Thành viên</th>
+															<th>Dịch vụ</th>
+															<th>SL</th>
+															<th>Giá trị</th>
+															<th>Trạng thái</th>
+															<th>Thời gian</th>
+														</tr>
+													</thead>
+													<tbody>
+														{!data?.system_recent_orders ||
+														data.system_recent_orders.length === 0 ? (
+															<tr>
+																<td
+																	colSpan={6}
+																	className='text-center py-4 text-muted small'>
+																	Chưa có hoạt động đơn hàng trên
+																	hệ thống.
+																</td>
+															</tr>
+														) : (
+															data.system_recent_orders.map((o) => {
+																const pm = getPlatformMeta(
+																	o.platform,
+																	smmGroups,
+																);
+																const sm = getOrderStatusMeta(
+																	o.status,
+																);
+																return (
+																	<tr key={`sys-${o.id}`}>
+																		<td className='fw-bold small text-nowrap'>
+																			{o.buyer_masked}
+																		</td>
+																		<td>
+																			<div className='d-flex align-items-center gap-2'>
+																				<Icon
+																					icon={pm.icon}
+																					color={pm.color}
+																					size='sm'
+																				/>
+																				<span
+																					className='fw-semibold small text-truncate'
+																					style={{
+																						maxWidth: 215,
+																					}}>
+																					{o.service_name}
+																				</span>
+																			</div>
+																		</td>
+																		<td className='small fw-semibold'>
+																			{formatNumber(
+																				o.quantity,
+																			)}
+																		</td>
+																		<td className='small fw-bold text-primary text-nowrap'>
+																			{formatVnd(o.charge)}
+																		</td>
+																		<td>
+																			<span
+																				className={`badge bg-l10-${sm.color} text-${sm.color} px-2 py-1`}>
+																				{sm.label}
+																			</span>
+																		</td>
+																		<td
+																			className='text-muted text-nowrap'
+																			style={{
+																				fontSize: '0.74rem',
+																			}}>
+																			{formatDateTime(
+																				o.created_at,
+																			)}
+																		</td>
+																	</tr>
+																);
+															})
+														)}
+													</tbody>
+												</table>
+											</div>
+										)}
 									</CardBody>
 								</Card>
 							</div>
 
-							{/* Right Column (4 cols): Mini Leaderboard ABOVE Check-in (Same Clean Card Theme!) */}
+							{/* Right Column (4 cols): Check-in + 4 Shortcuts ABOVE Mini Leaderboard! */}
 							<div className='col-xl-4 d-flex flex-column gap-3'>
-								{/* 1. Theme-Harmonized Mini Đua Top Card RIGHT ABOVE Check-in */}
-								{modules.leaderboard && leaderboard?.config?.enabled && (
-									<Card className='mb-0'>
-										<CardBody className='p-3'>
-											<div className='d-flex justify-content-between align-items-center mb-2'>
-												<span className='fw-bold small d-flex align-items-center gap-1'>
-													<Icon
-														icon='EmojiEvents'
-														color='warning'
-														size='sm'
-													/>
-													Đua Top Tháng{' '}
-													{leaderboard.month_key.split('-')[1]}
-												</span>
-												<button
-													type='button'
-													className='btn btn-link btn-sm p-0 fw-semibold text-primary text-decoration-none'
-													onClick={() => navigate('/leaderboard')}>
-													Xem BXH →
-												</button>
-											</div>
-
-											{/* 3 Compact Race Switcher Chips */}
-											<div className='d-flex gap-1 mb-2 flex-wrap'>
-												{(
-													[
-														{ key: 'spend', label: 'Chi tiêu' },
-														{ key: 'orders', label: 'Cày đơn' },
-														{ key: 'referral', label: 'Giới thiệu' },
-													] as const
-												).map((c) => (
-													<button
-														key={c.key}
-														type='button'
-														onClick={() => setLbCat(c.key)}
-														className={`s88-server-filter-chip ${
-															lbCat === c.key ? 'is-active' : ''
-														}`}
-														style={{
-															fontSize: '0.72rem',
-															padding: '0.18rem 0.55rem',
-														}}>
-														{c.label}
-													</button>
-												))}
-											</div>
-
-											{lbLoading ? (
-												<div className='text-center py-3'>
-													<Spinner color='primary' isSmall />
-												</div>
-											) : lbRankings.length === 0 ? (
-												<div className='small text-muted py-2'>
-													Chưa có thành viên trên bảng xếp hạng tháng này.
-												</div>
-											) : (
-												<div className='d-flex flex-column gap-1'>
-													{lbRankings.slice(0, 5).map((r) => (
-														<div
-															key={r.rank}
-															className={`s88-mini-top-row ${
-																r.rank === 1
-																	? 'is-top1'
-																	: r.rank === 2
-																	? 'is-top2'
-																	: r.rank === 3
-																	? 'is-top3'
-																	: ''
-															}`}>
-															<div className='d-flex align-items-center gap-2 min-w-0'>
-																<span
-																	className='fw-bold flex-shrink-0'
-																	style={{ width: 22 }}>
-																	{r.rank === 1
-																		? '👑'
-																		: r.rank === 2
-																		? '🥈'
-																		: r.rank === 3
-																		? '🥉'
-																		: `#${r.rank}`}
-																</span>
-																<div className='min-w-0 lh-sm'>
-																	<div className='fw-semibold small text-truncate'>
-																		{r.display_name}
-																	</div>
-																	{r.rank <= 3 && r.gift_item && (
-																		<div
-																			className='text-muted text-truncate'
-																			style={{
-																				fontSize: '0.68rem',
-																			}}>
-																			+
-																			{formatVnd(
-																				r.projected_reward,
-																			)}{' '}
-																			• {r.gift_item}
-																		</div>
-																	)}
-																</div>
-															</div>
-															<span className='fw-bold small text-primary flex-shrink-0'>
-																{formatMetric(
-																	r.metric_value,
-																	lbUnit,
-																)}
-															</span>
-														</div>
-													))}
-												</div>
-											)}
-
-											{lbTop1Tier && (
-												<div
-													className='mt-2 pt-2 border-top d-flex justify-content-between align-items-center text-muted'
-													style={{ fontSize: '0.73rem' }}>
-													<span className='text-truncate'>
-														🎁 Top 1:{' '}
-														<strong className='text-success'>
-															+{formatVnd(lbTop1Tier.reward)}
-														</strong>
-														{lbTop1Tier.gift_item
-															? ` + ${lbTop1Tier.gift_item}`
-															: ''}
-													</span>
-												</div>
-											)}
-										</CardBody>
-									</Card>
-								)}
-
-								{/* 2. Daily Check-in RIGHT BELOW Mini Leaderboard */}
+								{/* 1. Daily Check-in AT TOP */}
 								{checkin?.enabled && (
 									<Card className='mb-0'>
 										<CardBody className='p-3'>
@@ -977,7 +1010,7 @@ const UserDashboardPage = () => {
 									</Card>
 								)}
 
-								{/* 3. Compact 2x2 Quick Shortcuts */}
+								{/* 2. Compact 2x2 Quick Shortcuts ABOVE Leaderboard */}
 								<div className='row g-2'>
 									{[
 										{
@@ -1031,6 +1064,141 @@ const UserDashboardPage = () => {
 											</div>
 										))}
 								</div>
+
+								{/* 3. Theme-Harmonized Scrollable Mini Đua Top Card RIGHT BELOW Shortcuts */}
+								{modules.leaderboard && leaderboard?.config?.enabled && (
+									<Card className='mb-0'>
+										<CardBody className='p-3'>
+											<div className='d-flex justify-content-between align-items-center mb-2'>
+												<span className='fw-bold small d-flex align-items-center gap-1'>
+													<Icon
+														icon='EmojiEvents'
+														color='warning'
+														size='sm'
+													/>
+													Đua Top Tháng{' '}
+													{leaderboard.month_key.split('-')[1]}
+												</span>
+												<button
+													type='button'
+													className='btn btn-link btn-sm p-0 fw-semibold text-primary text-decoration-none'
+													onClick={() => navigate('/leaderboard')}>
+													Xem BXH →
+												</button>
+											</div>
+
+											{/* 3 Compact Race Switcher Chips */}
+											<div className='d-flex gap-1 mb-2 flex-wrap'>
+												{(
+													[
+														{ key: 'spend', label: 'Chi tiêu' },
+														{ key: 'orders', label: 'Cày đơn' },
+														{ key: 'referral', label: 'Giới thiệu' },
+													] as const
+												).map((c) => (
+													<button
+														key={c.key}
+														type='button'
+														onClick={() => setLbCat(c.key)}
+														className={`s88-server-filter-chip ${
+															lbCat === c.key ? 'is-active' : ''
+														}`}
+														style={{
+															fontSize: '0.72rem',
+															padding: '0.18rem 0.55rem',
+														}}>
+														{c.label}
+													</button>
+												))}
+											</div>
+
+											{lbLoading ? (
+												<div className='text-center py-3'>
+													<Spinner color='primary' isSmall />
+												</div>
+											) : lbRankings.length === 0 ? (
+												<div className='small text-muted py-2'>
+													Chưa có thành viên trên bảng xếp hạng tháng này.
+												</div>
+											) : (
+												<div
+													className='d-flex flex-column gap-1 s88-slim-scroll pe-1'
+													style={{ maxHeight: 270, overflowY: 'auto' }}>
+													{lbRankings.slice(0, 15).map((r) => (
+														<div
+															key={r.rank}
+															className={`s88-mini-top-row ${
+																r.rank === 1
+																	? 'is-top1'
+																	: r.rank === 2
+																	? 'is-top2'
+																	: r.rank === 3
+																	? 'is-top3'
+																	: ''
+															}`}>
+															<div className='d-flex align-items-center gap-2 min-w-0'>
+																<span
+																	className='fw-bold flex-shrink-0 text-center'
+																	style={{
+																		width: 24,
+																		fontSize: '0.82rem',
+																	}}>
+																	{r.rank === 1
+																		? '👑'
+																		: r.rank === 2
+																		? '🥈'
+																		: r.rank === 3
+																		? '🥉'
+																		: `#${r.rank}`}
+																</span>
+																<div className='min-w-0 lh-sm'>
+																	<div className='fw-semibold small text-truncate'>
+																		{r.display_name}
+																	</div>
+																	{r.rank <= 3 && r.gift_item && (
+																		<div
+																			className='text-muted text-truncate'
+																			style={{
+																				fontSize: '0.68rem',
+																			}}>
+																			+
+																			{formatVnd(
+																				r.projected_reward,
+																			)}{' '}
+																			• {r.gift_item}
+																		</div>
+																	)}
+																</div>
+															</div>
+															<span className='fw-bold small text-primary flex-shrink-0'>
+																{formatMetric(
+																	r.metric_value,
+																	lbUnit,
+																)}
+															</span>
+														</div>
+													))}
+												</div>
+											)}
+
+											{lbTop1Tier && (
+												<div
+													className='mt-2 pt-2 border-top d-flex justify-content-between align-items-center text-muted'
+													style={{ fontSize: '0.73rem' }}>
+													<span className='text-truncate'>
+														🎁 Top 1:{' '}
+														<strong className='text-success'>
+															+{formatVnd(lbTop1Tier.reward)}
+														</strong>
+														{lbTop1Tier.gift_item
+															? ` + ${lbTop1Tier.gift_item}`
+															: ''}
+													</span>
+												</div>
+											)}
+										</CardBody>
+									</Card>
+								)}
 
 								{/* 4. Compact Tier Progress */}
 								<Card className='mb-0'>
