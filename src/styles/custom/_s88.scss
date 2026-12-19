@@ -1548,3 +1548,339 @@ body {
 		}
 	}
 }
+
+// ============================================================================
+// Unified Segmented Tab Controls & Card Header Action Buttons (32px rhythm)
+// ============================================================================
+.s88-seg-control {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	padding: 3px;
+	height: 32px;
+	border-radius: 10px;
+	background: #f1f5f9;
+	border: 1px solid #e2e8f0;
+}
+
+[theme='dark'] .s88-seg-control {
+	background: rgba(255, 255, 255, 0.05);
+	border-color: rgba(148, 163, 184, 0.14);
+}
+
+.s88-seg-item {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.3rem;
+	height: 24px;
+	padding: 0 0.65rem;
+	border: none;
+	border-radius: 7px;
+	background: transparent;
+	color: #64748b;
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+
+	&:hover {
+		color: #0f172a;
+	}
+
+	&.is-active {
+		background: #ffffff;
+		color: #0f172a;
+		box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1), 0 1px 1px rgba(15, 23, 42, 0.05);
+	}
+}
+
+[theme='dark'] .s88-seg-item {
+	color: #94a3b8;
+
+	&:hover {
+		color: #f8fafc;
+	}
+
+	&.is-active {
+		background: #1e293b;
+		color: #ffffff;
+		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+	}
+}
+
+.s88-card-action {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.25rem;
+	height: 32px;
+	padding: 0 0.72rem;
+	border-radius: 10px;
+	border: 1px solid #e2e8f0;
+	background: #ffffff;
+	color: #475569;
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: all 0.15s ease;
+
+	&:hover {
+		border-color: rgba(217, 45, 32, 0.35);
+		background: rgba(217, 45, 32, 0.05);
+		color: #d92d20;
+	}
+}
+
+[theme='dark'] .s88-card-action {
+	background: rgba(255, 255, 255, 0.04);
+	border-color: rgba(148, 163, 184, 0.16);
+	color: #cbd5e1;
+
+	&:hover {
+		border-color: rgba(248, 113, 113, 0.45);
+		background: rgba(217, 45, 32, 0.15);
+		color: #fca5a5;
+	}
+}
+
+// ============================================================================
+// Upgraded Balanced KPI Stat Cards & Weekly Check-in Polish
+// ============================================================================
+.s88-stat-card {
+	position: relative;
+	height: 100%;
+	background: var(--s88-surface);
+	border: 1px solid var(--s88-border);
+	border-radius: 1rem;
+	padding: 1.05rem 1.15rem;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.025);
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 0.65rem;
+	transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+
+	&:hover {
+		transform: translateY(-2px);
+		border-color: rgba(148, 163, 184, 0.55);
+		box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.1);
+	}
+}
+
+[theme='dark'] .s88-stat-card {
+	background: #111827;
+	border-color: rgba(148, 163, 184, 0.14);
+
+	&:hover {
+		border-color: rgba(148, 163, 184, 0.3);
+	}
+}
+
+.s88-stat-icon {
+	width: 38px;
+	height: 38px;
+	border-radius: 11px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+
+	&.is-crimson {
+		background: rgba(217, 45, 32, 0.1);
+		color: #d92d20;
+	}
+
+	&.is-emerald {
+		background: rgba(5, 150, 105, 0.1);
+		color: #059669;
+	}
+
+	&.is-teal {
+		background: rgba(14, 116, 144, 0.1);
+		color: #0e7490;
+	}
+
+	&.is-amber {
+		background: rgba(217, 119, 6, 0.12);
+		color: #d97706;
+	}
+
+	&.is-slate {
+		background: rgba(71, 85, 105, 0.1);
+		color: #475569;
+	}
+}
+
+[theme='dark'] .s88-stat-icon {
+	&.is-crimson {
+		background: rgba(239, 68, 68, 0.16);
+		color: #f87171;
+	}
+
+	&.is-emerald {
+		background: rgba(16, 185, 129, 0.16);
+		color: #34d399;
+	}
+
+	&.is-teal {
+		background: rgba(6, 182, 212, 0.16);
+		color: #22d3ee;
+	}
+
+	&.is-amber {
+		background: rgba(245, 158, 11, 0.18);
+		color: #fbbf24;
+	}
+
+	&.is-slate {
+		background: rgba(148, 163, 184, 0.15);
+		color: #cbd5e1;
+	}
+}
+
+.s88-stat-value {
+	font-family: var(--s88-font-display);
+	font-size: 1.42rem;
+	font-weight: 800;
+	letter-spacing: -0.025em;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+}
+
+.s88-stat-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding-top: 0.55rem;
+	border-top: 1px solid #f1f5f9;
+	font-size: 0.76rem;
+	min-height: 28px;
+}
+
+[theme='dark'] .s88-stat-foot {
+	border-top-color: rgba(148, 163, 184, 0.1);
+}
+
+.s88-stat-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	padding: 0.18rem 0.55rem;
+	border-radius: 999px;
+	font-size: 0.72rem;
+	font-weight: 600;
+	border: none;
+	line-height: 1.2;
+
+	&.is-action {
+		background: rgba(217, 45, 32, 0.08);
+		color: #d92d20;
+		cursor: pointer;
+		transition: all 0.15s ease;
+
+		&:hover {
+			background: #d92d20;
+			color: #ffffff;
+		}
+	}
+
+	&.is-emerald {
+		background: rgba(5, 150, 105, 0.1);
+		color: #047857;
+	}
+
+	&.is-teal {
+		background: rgba(14, 116, 144, 0.1);
+		color: #0e7490;
+	}
+}
+
+[theme='dark'] .s88-stat-pill {
+	&.is-action {
+		background: rgba(239, 68, 68, 0.18);
+		color: #fca5a5;
+
+		&:hover {
+			background: #ef4444;
+			color: #ffffff;
+		}
+	}
+
+	&.is-emerald {
+		background: rgba(16, 185, 129, 0.16);
+		color: #6ee7b7;
+	}
+
+	&.is-teal {
+		background: rgba(6, 182, 212, 0.16);
+		color: #67e8f9;
+	}
+}
+
+// Upgraded Compact Weekly Check-in Card
+.s88-checkin-card {
+	background: radial-gradient(circle at 0% 0%, rgba(245, 158, 11, 0.09) 0%, transparent 55%),
+		var(--s88-surface);
+	border: 1px solid var(--s88-border);
+	border-radius: 1rem;
+	padding: 0.95rem 1.05rem;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.025);
+}
+
+[theme='dark'] .s88-checkin-card {
+	background: radial-gradient(circle at 0% 0%, rgba(245, 158, 11, 0.12) 0%, transparent 55%),
+		#111827;
+	border-color: rgba(148, 163, 184, 0.16);
+}
+
+.s88-streak-dots {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.s88-streak-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 999px;
+	background: #e2e8f0;
+	transition: all 0.2s ease;
+
+	&.is-done {
+		background: #10b981;
+	}
+
+	&.is-today {
+		width: 16px;
+		background: #f59e0b;
+		box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+	}
+}
+
+[theme='dark'] .s88-streak-dot {
+	background: #334155;
+
+	&.is-done {
+		background: #34d399;
+	}
+
+	&.is-today {
+		background: #fbbf24;
+	}
+}
+
+.s88-shortcut-icon {
+	width: 30px;
+	height: 30px;
+	border-radius: 8px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
