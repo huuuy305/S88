@@ -11,15 +11,13 @@ import Spinner from '../../components/bootstrap/Spinner';
 import useDarkMode from '../../hooks/useDarkMode';
 import AuthContext from '../../contexts/authContext';
 import BrandLogo, { inferResourceBrand } from '../../components/s88/BrandLogo';
-import {
-	CountryBadge,
-	inferServiceOrigin,
-	stripRawFlagEmoji,
-} from '../../components/s88/CountryFlag';
+import { CountryBadge, inferServiceOrigin } from '../../components/s88/CountryFlag';
 import {
 	apiRequest,
+	formatCategoryDisplayName,
 	formatNumber,
 	formatPerUnitVnd,
+	formatServiceDisplayName,
 	formatVnd,
 	IAnnouncement,
 	IDepositBonusPromo,
@@ -1008,7 +1006,7 @@ const LandingPage = () => {
 																			<div>
 																				<div className='fw-semibold d-flex align-items-center gap-2 flex-wrap'>
 																					<span>
-																						{stripRawFlagEmoji(
+																						{formatServiceDisplayName(
 																							s.name,
 																						)}
 																					</span>
@@ -1020,7 +1018,7 @@ const LandingPage = () => {
 																					/>
 																				</div>
 																				<div className='small text-muted'>
-																					{stripRawFlagEmoji(
+																					{formatCategoryDisplayName(
 																						s.category,
 																					)}
 																				</div>
@@ -1116,7 +1114,7 @@ const LandingPage = () => {
 																)}
 															</div>
 															<div className='fw-bold small mb-2'>
-																{stripRawFlagEmoji(s.name)}
+																{formatServiceDisplayName(s.name)}
 															</div>
 															<div className='d-flex justify-content-between align-items-center pt-2 border-top'>
 																<div>

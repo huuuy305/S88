@@ -40,8 +40,10 @@ body,
 button,
 input,
 select,
+select option,
+optgroup,
 textarea {
-	font-family: var(--bs-font-sans-serif);
+	font-family: var(--bs-font-sans-serif) !important;
 	font-optical-sizing: auto;
 	text-rendering: optimizeLegibility;
 }
@@ -119,6 +121,9 @@ pre,
 
 .form-control,
 .form-select {
+	font-family: var(--bs-font-sans-serif) !important;
+	font-size: 0.9rem;
+	font-weight: 500;
 	border: 1px solid #cbd5e1;
 	background-color: #f8fafc;
 	border-radius: 0.65rem;
@@ -2169,15 +2174,17 @@ body {
 	}
 
 	.s88-platform-count {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 22px;
-		height: 20px;
-		padding: 0 6px;
+		display: inline-grid;
+		place-items: center;
+		min-width: 21px;
+		height: 21px;
+		padding: 1px 6px 0;
 		border-radius: 999px;
-		font-size: 0.7rem;
+		font-family: var(--bs-font-sans-serif);
+		font-size: 0.69rem;
 		font-weight: 700;
+		line-height: 1;
+		letter-spacing: -0.01em;
 		background: #f1f5f9;
 		color: #475569;
 		font-variant-numeric: tabular-nums;
@@ -2385,4 +2392,180 @@ body {
 		color: #ffffff;
 		box-shadow: 0 2px 8px rgba(217, 45, 32, 0.4);
 	}
+}
+
+// ============================================================================
+// Streamlined Order Checkout — Airy Server Cards, Quantity Chips & Optional Bar
+// ============================================================================
+.s88-server-id {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.1rem 0.42rem;
+	border-radius: 6px;
+	background: #f1f5f9;
+	color: #475569;
+	font-size: 0.7rem;
+	font-weight: 700;
+	line-height: 1.25;
+	font-variant-numeric: tabular-nums;
+	flex-shrink: 0;
+}
+
+.s88-server-item.is-selected .s88-server-id {
+	background: rgba(217, 45, 32, 0.12);
+	color: #b42318;
+}
+
+[theme='dark'] .s88-server-id {
+	background: rgba(148, 163, 184, 0.16);
+	color: #cbd5e1;
+}
+
+[theme='dark'] .s88-server-item.is-selected .s88-server-id {
+	background: rgba(239, 68, 68, 0.22);
+	color: #fca5a5;
+}
+
+.s88-fav-star-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 8px;
+	border: none;
+	background: transparent;
+	color: #94a3b8;
+	cursor: pointer;
+	flex-shrink: 0;
+	transition: background-color 0.15s ease, color 0.15s ease;
+
+	&:hover {
+		background: rgba(245, 158, 11, 0.12);
+		color: #d97706;
+	}
+
+	&.is-fav {
+		color: #f59e0b;
+		background: rgba(245, 158, 11, 0.1);
+	}
+}
+
+.s88-qty-chip {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0.24rem 0.68rem;
+	border-radius: 999px;
+	border: 1px solid #e2e8f0;
+	background: #ffffff;
+	color: #475569;
+	font-size: 0.76rem;
+	font-weight: 600;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	transition: all 0.14s ease;
+
+	&:hover {
+		border-color: #94a3b8;
+		color: #0f172a;
+	}
+
+	&.is-active {
+		background: #0f172a;
+		border-color: #0f172a;
+		color: #ffffff;
+	}
+}
+
+[theme='dark'] .s88-qty-chip {
+	background: rgba(255, 255, 255, 0.04);
+	border-color: rgba(148, 163, 184, 0.2);
+	color: #cbd5e1;
+
+	&:hover {
+		border-color: rgba(148, 163, 184, 0.42);
+		color: #ffffff;
+	}
+
+	&.is-active {
+		background: #d92d20;
+		border-color: #d92d20;
+		color: #ffffff;
+	}
+}
+
+.s88-extra-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.32rem 0.72rem;
+	border-radius: 999px;
+	border: 1px dashed #cbd5e1;
+	background: transparent;
+	color: #475569;
+	font-size: 0.78rem;
+	font-weight: 600;
+	line-height: 1.2;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: all 0.15s ease;
+
+	&:hover {
+		border-style: solid;
+		border-color: #94a3b8;
+		color: #0f172a;
+		background: #f8fafc;
+	}
+
+	&.is-on {
+		border-style: solid;
+		border-color: rgba(14, 116, 144, 0.45);
+		background: rgba(14, 116, 144, 0.08);
+		color: #0e7490;
+	}
+
+	&.is-applied {
+		border-style: solid;
+		border-color: rgba(5, 150, 105, 0.4);
+		background: rgba(5, 150, 105, 0.08);
+		color: #059669;
+	}
+}
+
+[theme='dark'] .s88-extra-toggle {
+	border-color: rgba(148, 163, 184, 0.28);
+	color: #94a3b8;
+
+	&:hover {
+		border-color: rgba(148, 163, 184, 0.55);
+		color: #f8fafc;
+		background: rgba(255, 255, 255, 0.04);
+	}
+
+	&.is-on {
+		border-color: rgba(34, 211, 238, 0.45);
+		background: rgba(6, 182, 212, 0.14);
+		color: #67e8f9;
+	}
+
+	&.is-applied {
+		border-color: rgba(52, 211, 153, 0.45);
+		background: rgba(16, 185, 129, 0.14);
+		color: #6ee7b7;
+	}
+}
+
+.s88-extra-panel {
+	margin-top: 0.65rem;
+	padding: 0.75rem 0.9rem;
+	border-radius: 0.75rem;
+	border: 1px solid var(--s88-border);
+	background: #f8fafc;
+}
+
+[theme='dark'] .s88-extra-panel {
+	background: rgba(255, 255, 255, 0.03);
+	border-color: rgba(148, 163, 184, 0.16);
 }

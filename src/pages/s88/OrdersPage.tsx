@@ -12,12 +12,12 @@ import showNotification from '../../components/extras/showNotification';
 import AuthContext from '../../contexts/authContext';
 import { OrderHistoryHubTabs } from '../../components/s88/SmmHubTabs';
 import BrandLogo from '../../components/s88/BrandLogo';
-import { stripRawFlagEmoji } from '../../components/s88/CountryFlag';
 import {
 	apiRequest,
 	copyTextToClipboard,
 	formatDateTime,
 	formatNumber,
+	formatServiceDisplayName,
 	formatVnd,
 	getOrderStatusMeta,
 	ISmmOrder,
@@ -287,7 +287,7 @@ const OrdersPage = () => {
 																	size={20}
 																/>
 																<span className='fw-semibold small'>
-																	{stripRawFlagEmoji(
+																	{formatServiceDisplayName(
 																		o.service_name,
 																	)}
 																</span>

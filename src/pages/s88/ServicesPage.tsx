@@ -16,15 +16,12 @@ import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import AuthContext from '../../contexts/authContext';
 import BrandLogo from '../../components/s88/BrandLogo';
-import {
-	CountryBadge,
-	CountryFlag,
-	inferServiceOrigin,
-	stripRawFlagEmoji,
-} from '../../components/s88/CountryFlag';
+import { CountryBadge, CountryFlag, inferServiceOrigin } from '../../components/s88/CountryFlag';
 import {
 	apiRequest,
+	formatCategoryDisplayName,
 	formatNumber,
+	formatServiceDisplayName,
 	formatVnd,
 	ISmmService,
 	PLATFORM_LIST,
@@ -200,7 +197,9 @@ const ServicesPage = () => {
 															<div>
 																<div className='fw-bold d-flex align-items-center gap-2 flex-wrap'>
 																	<span>
-																		{stripRawFlagEmoji(s.name)}
+																		{formatServiceDisplayName(
+																			s.name,
+																		)}
 																	</span>
 																	<CountryBadge
 																		code={origin.code}
@@ -208,7 +207,9 @@ const ServicesPage = () => {
 																	/>
 																</div>
 																<div className='small text-muted'>
-																	{stripRawFlagEmoji(s.category)}
+																	{formatCategoryDisplayName(
+																		s.category,
+																	)}
 																</div>
 																{s.description && (
 																	<div className='small text-muted fst-italic mt-1'>

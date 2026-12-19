@@ -21,17 +21,14 @@ import SiteConfigContext from '../../contexts/siteConfigContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import { SmmHubTabs } from '../../components/s88/SmmHubTabs';
 import BrandLogo from '../../components/s88/BrandLogo';
-import {
-	CountryBadge,
-	CountryFlag,
-	inferServiceOrigin,
-	stripRawFlagEmoji,
-} from '../../components/s88/CountryFlag';
+import { CountryBadge, CountryFlag, inferServiceOrigin } from '../../components/s88/CountryFlag';
 import {
 	apiRequest,
 	buildPlatformListFromGroups,
+	formatCategoryDisplayName,
 	formatNumber,
 	formatPerUnitVnd,
+	formatServiceDisplayName,
 	formatVnd,
 	generateSeedingComments,
 	getServiceOpStatusMeta,
@@ -59,11 +56,10 @@ const NewOrderPage = () => {
 	const [selectedCategory, setSelectedCategory] = useState<string>('');
 	const [selectedServiceId, setSelectedServiceId] = useState<number>(0);
 	const [serviceSearch, setServiceSearch] = useState<string>('');
-	const [serverFilter, setServerFilter] = useState<'all' | 'cheapest' | 'refill' | 'active'>(
-		'all',
-	);
+	const [serverFilter, setServerFilter] = useState<'all' | 'cheapest' | 'refill'>('all');
 	const [originFilter, setOriginFilter] = useState<'all' | 'vn' | 'intl'>('all');
-	const [serverViewMode, setServerViewMode] = useState<'list' | 'select'>('list');
+	const [showVoucherBox, setShowVoucherBox] = useState<boolean>(false);
+	const [showNoteBox, setShowNoteBox] = useState<boolean>(false);
 
 	const [link, setLink] = useState<string>('');
 	const [quantity, setQuantity] = useState<number>(1000);
@@ -206,39 +202,51 @@ const NewOrderPage = () => {
 		return Array.from(set);
 	}, [platformServices]);
 
-	const categoryServices = useMemo(() => {
+	const baseCategoryServices = useMemo(() => {
 		const q = serviceSearch.trim().toLowerCase();
-		let base: ISmmService[];
 		if (q) {
-			base = services.filter(
+			return services.filter(
 				(s) =>
 					s.name.toLowerCase().includes(q) ||
 					s.category.toLowerCase().includes(q) ||
 					String(s.id).includes(q) ||
 					s.provider_service_id.toLowerCase().includes(q),
 			);
-		} else if (!selectedCategory) {
-			base = platformServices;
-		} else {
-			base = platformServices.filter((s) => s.category === selectedCategory);
 		}
+		if (!selectedCategory) return platformServices;
+		return platformServices.filter((s) => s.category === selectedCategory);
+	}, [services, platformServices, selectedCategory, serviceSearch]);
 
-		let filtered = base;
-		if (originFilter === 'vn') {
-			filtered = filtered.filter((s) => inferServiceOrigin(s).code === 'VN');
-		} else if (originFilter === 'intl') {
-			filtered = filtered.filter((s) => inferServiceOrigin(s).code !== 'VN');
+	const hasBothOrigins = useMemo(() => {
+		let hasVn = false;
+		let hasIntl = false;
+		baseCategoryServices.forEach((s) => {
+			if (inferServiceOrigin(s).code === 'VN') hasVn = true;
+			else hasIntl = true;
+		});
+		return hasVn && hasIntl;
+	}, [baseCategoryServices]);
+
+	const categoryServices = useMemo(() => {
+		let filtered = baseCategoryServices;
+		if (hasBothOrigins) {
+			if (originFilter === 'vn') {
+				filtered = filtered.filter((s) => inferServiceOrigin(s).code === 'VN');
+			} else if (originFilter === 'intl') {
+				filtered = filtered.filter((s) => inferServiceOrigin(s).code !== 'VN');
+			}
 		}
 		if (serverFilter === 'refill') {
 			filtered = filtered.filter((s) => Boolean(s.refill));
-		} else if (serverFilter === 'active') {
-			filtered = filtered.filter((s) => (s.service_status || 'active') !== 'maintenance');
 		}
 		if (serverFilter === 'cheapest') {
 			return [...filtered].sort((a, b) => a.effective_rate - b.effective_rate);
 		}
 		return filtered;
-	}, [services, platformServices, selectedCategory, serviceSearch, serverFilter, originFilter]);
+	}, [baseCategoryServices, hasBothOrigins, serverFilter, originFilter]);
+
+	const showPlatformLogoInList =
+		platform === 'all' || platform === 'favorites' || Boolean(serviceSearch.trim());
 
 	const activeService = useMemo(
 		() =>
@@ -586,110 +594,130 @@ const NewOrderPage = () => {
 									</CardHeader>
 									<CardBody>
 										<form onSubmit={handleSubmitOrder}>
-											{/* Instant Search Across All Services */}
-											<div className='mb-3'>
-												<div className='d-flex justify-content-between align-items-center mb-1'>
-													<label
-														htmlFor='order-search-svc'
-														className='form-label small fw-bold mb-0'>
-														Tìm nhanh gói dịch vụ theo từ khóa hoặc mã
-														ID
-													</label>
-													{serviceSearch.trim() && (
-														<Button
-															size='sm'
-															color='light'
-															onClick={() => setServiceSearch('')}>
-															✕ Xóa tìm kiếm
-														</Button>
-													)}
+											{/* Row 1: Category Select + Instant Search side-by-side */}
+											<div className='row g-3 mb-4'>
+												{!serviceSearch.trim() && (
+													<div className='col-md-7'>
+														<label
+															htmlFor='order-category'
+															className='form-label small fw-bold mb-1'>
+															1. Danh mục dịch vụ
+														</label>
+														<select
+															id='order-category'
+															className='form-select'
+															value={selectedCategory}
+															onChange={(e) =>
+																handleSelectCategory(e.target.value)
+															}>
+															{categories.map((cat) => (
+																<option key={cat} value={cat}>
+																	{formatCategoryDisplayName(cat)}
+																</option>
+															))}
+														</select>
+													</div>
+												)}
+												<div
+													className={
+														serviceSearch.trim() ? 'col-12' : 'col-md-5'
+													}>
+													<div className='d-flex justify-content-between align-items-center mb-1'>
+														<label
+															htmlFor='order-search-svc'
+															className='form-label small fw-bold mb-0'>
+															Tìm nhanh gói / mã ID
+														</label>
+														{serviceSearch.trim() && (
+															<button
+																type='button'
+																className='btn btn-link btn-sm p-0 text-danger text-decoration-none fw-semibold'
+																style={{ fontSize: '0.75rem' }}
+																onClick={() =>
+																	setServiceSearch('')
+																}>
+																✕ Xóa lọc
+															</button>
+														)}
+													</div>
+													<Input
+														id='order-search-svc'
+														placeholder='Like việt, view tiktok, #68...'
+														value={serviceSearch}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setServiceSearch(e.target.value)}
+													/>
 												</div>
-												<Input
-													id='order-search-svc'
-													placeholder='Gõ nhanh: like việt, follow tiktok, mắt live, #101...'
-													value={serviceSearch}
-													onChange={(
-														e: React.ChangeEvent<HTMLInputElement>,
-													) => setServiceSearch(e.target.value)}
-												/>
 											</div>
 
-											{/* Category */}
-											{!serviceSearch.trim() && (
-												<div className='mb-4'>
-													<label
-														htmlFor='order-category'
-														className='form-label fw-bold'>
-														1. Danh mục dịch vụ
-													</label>
-													<select
-														id='order-category'
-														className='form-select form-select-lg'
-														value={selectedCategory}
-														onChange={(e) =>
-															handleSelectCategory(e.target.value)
-														}>
-														{categories.map((cat) => (
-															<option key={cat} value={cat}>
-																{stripRawFlagEmoji(cat)}
-															</option>
-														))}
-													</select>
-												</div>
-											)}
-
-											{/* Server / Service Compact Scrollable Picker (Scalable for 2–25+ servers) */}
+											{/* Section 2: Clean Streamlined Server Picker */}
 											<div className='mb-4'>
 												<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2'>
-													<div className='form-label fw-bold mb-0 d-flex align-items-center gap-2'>
-														<span>2. Chọn Server / Gói dịch vụ</span>
-														<span className='badge bg-dark text-white rounded-pill'>
-															{categoryServices.length} server
+													<div className='form-label small fw-bold mb-0 d-flex align-items-center gap-2'>
+														<span>2. Chọn gói dịch vụ</span>
+														<span className='text-muted fw-normal'>
+															({categoryServices.length} gói)
 														</span>
 													</div>
 													<div className='d-flex flex-wrap align-items-center gap-1'>
-														<button
-															type='button'
-															className={classNames(
-																's88-country-filter-btn',
-																{
-																	'is-active':
-																		originFilter === 'vn',
-																},
-															)}
-															onClick={() =>
-																setOriginFilter((o) =>
-																	o === 'vn' ? 'all' : 'vn',
-																)
-															}>
-															<CountryFlag code='VN' width={15} />
-															<span>Việt Nam</span>
-														</button>
-														<button
-															type='button'
-															className={classNames(
-																's88-country-filter-btn',
-																{
-																	'is-active':
-																		originFilter === 'intl',
-																},
-															)}
-															onClick={() =>
-																setOriginFilter((o) =>
-																	o === 'intl' ? 'all' : 'intl',
-																)
-															}>
-															<CountryFlag code='GLOBAL' width={15} />
-															<span>Quốc tế</span>
-														</button>
+														{hasBothOrigins && (
+															<>
+																<button
+																	type='button'
+																	className={classNames(
+																		's88-country-filter-btn',
+																		{
+																			'is-active':
+																				originFilter ===
+																				'vn',
+																		},
+																	)}
+																	onClick={() =>
+																		setOriginFilter((o) =>
+																			o === 'vn'
+																				? 'all'
+																				: 'vn',
+																		)
+																	}>
+																	<CountryFlag
+																		code='VN'
+																		width={14}
+																	/>
+																	<span>Việt Nam</span>
+																</button>
+																<button
+																	type='button'
+																	className={classNames(
+																		's88-country-filter-btn',
+																		{
+																			'is-active':
+																				originFilter ===
+																				'intl',
+																		},
+																	)}
+																	onClick={() =>
+																		setOriginFilter((o) =>
+																			o === 'intl'
+																				? 'all'
+																				: 'intl',
+																		)
+																	}>
+																	<CountryFlag
+																		code='GLOBAL'
+																		width={14}
+																	/>
+																	<span>Quốc tế</span>
+																</button>
+															</>
+														)}
 														{[
-															{ key: 'all', label: 'Mặc định' },
+															{ key: 'all', label: 'Tất cả' },
 															{
 																key: 'cheapest',
-																label: 'Giá tốt nhất',
+																label: 'Giá rẻ nhất',
 															},
 															{ key: 'refill', label: 'Có BH' },
-															{ key: 'active', label: 'Ổn định' },
 														].map((f) => (
 															<button
 																key={f.key}
@@ -706,42 +734,12 @@ const NewOrderPage = () => {
 																		f.key as
 																			| 'all'
 																			| 'cheapest'
-																			| 'refill'
-																			| 'active',
+																			| 'refill',
 																	)
 																}>
 																{f.label}
 															</button>
 														))}
-														<button
-															type='button'
-															className='s88-server-filter-chip'
-															title={
-																serverViewMode === 'list'
-																	? 'Chuyển sang hộp chọn Dropdown 1 dòng siêu gọn'
-																	: 'Chuyển sang danh sách xem nhanh nhiều server'
-															}
-															onClick={() =>
-																setServerViewMode((m) =>
-																	m === 'list'
-																		? 'select'
-																		: 'list',
-																)
-															}>
-															<Icon
-																icon={
-																	serverViewMode === 'list'
-																		? 'UnfoldMore'
-																		: 'ViewList'
-																}
-																size='sm'
-															/>
-															<span>
-																{serverViewMode === 'list'
-																	? 'Dropdown'
-																	: 'Danh sách'}
-															</span>
-														</button>
 													</div>
 												</div>
 
@@ -750,21 +748,20 @@ const NewOrderPage = () => {
 														{platform === 'favorites' &&
 														!serviceSearch.trim() ? (
 															<>
-																Bạn chưa ghim server yêu thích nào.
-																Bấm biểu tượng ngôi sao ★ ở bất kỳ
-																gói dịch vụ nào để lưu nhanh!
+																Bạn chưa ghim gói yêu thích nào. Bấm
+																biểu tượng ngôi sao ★ ở bất kỳ gói
+																nào để lưu nhanh.
 															</>
 														) : serverFilter !== 'all' ||
 														  originFilter !== 'all' ? (
 															<>
-																Không có server nào khớp bộ lọc đang
+																Không có gói nào khớp bộ lọc đang
 																chọn trong danh mục này.
 															</>
 														) : (
 															<>
-																Không tìm thấy gói dịch vụ nào khớp
-																từ khóa “
-																<strong>{serviceSearch}</strong>”.
+																Không tìm thấy gói nào khớp từ khóa
+																“<strong>{serviceSearch}</strong>”.
 															</>
 														)}
 														<div className='mt-2'>
@@ -780,75 +777,13 @@ const NewOrderPage = () => {
 																		handleSelectPlatform('all');
 																	}
 																}}>
-																Hiện lại danh sách dịch vụ
+																Hiện lại danh sách
 															</Button>
-														</div>
-													</div>
-												) : serverViewMode === 'select' ? (
-													<div>
-														<select
-															aria-label='Chọn nhanh Server dịch vụ'
-															className='form-select form-select-lg'
-															value={activeService?.id || 0}
-															onChange={(e) => {
-																const nextId = Number(
-																	e.target.value,
-																);
-																const picked =
-																	categoryServices.find(
-																		(x) => x.id === nextId,
-																	);
-																setSelectedServiceId(nextId);
-																if (picked) {
-																	setQuantity(
-																		Math.max(
-																			picked.min_qty,
-																			Math.min(
-																				quantity || 1000,
-																				picked.max_qty,
-																			),
-																		),
-																	);
-																}
-															}}>
-															{categoryServices.map((svc) => {
-																const op = getServiceOpStatusMeta(
-																	svc.service_status,
-																);
-																const origin =
-																	inferServiceOrigin(svc);
-																return (
-																	<option
-																		key={svc.id}
-																		value={svc.id}>
-																		#{svc.id} [
-																		{origin.shortLabel}] •{' '}
-																		{stripRawFlagEmoji(
-																			svc.name,
-																		)}{' '}
-																		—{' '}
-																		{formatVnd(
-																			svc.effective_rate,
-																		)}
-																		/1k [{op.dot}{' '}
-																		{op.shortLabel}]
-																		{svc.refill
-																			? ' [Có BH]'
-																			: ''}
-																	</option>
-																);
-															})}
-														</select>
-														<div className='small text-muted mt-1'>
-															Đang xem ở chế độ Dropdown 1 dòng — xem
-															đầy đủ mô tả, tốc độ &amp; bảo hành ở
-															khung <strong>Chi tiết gói</strong> bên
-															phải.
 														</div>
 													</div>
 												) : (
 													<>
-														<div className='s88-server-viewport'>
+														<div className='s88-server-viewport s88-slim-scroll'>
 															{categoryServices.map((svc) => {
 																const isSelected =
 																	activeService?.id === svc.id;
@@ -857,6 +792,10 @@ const NewOrderPage = () => {
 																);
 																const origin =
 																	inferServiceOrigin(svc);
+																const cleanName =
+																	formatServiceDisplayName(
+																		svc.name,
+																	);
 																return (
 																	<div
 																		key={svc.id}
@@ -897,15 +836,22 @@ const NewOrderPage = () => {
 																					)
 																				}
 																			/>
-																			<BrandLogo
-																				brand={svc.platform}
-																				size={22}
-																				className='mt-1'
-																			/>
+																			{showPlatformLogoInList && (
+																				<BrandLogo
+																					brand={
+																						svc.platform
+																					}
+																					size={20}
+																					className='mt-1'
+																				/>
+																			)}
 																			<div className='min-w-0 flex-grow-1'>
-																				<div className='fw-bold small lh-sm d-flex flex-wrap align-items-center gap-1'>
-																					<span className='badge bg-dark text-white'>
+																				<div className='fw-semibold small lh-sm d-flex flex-wrap align-items-center gap-2'>
+																					<span className='s88-server-id'>
 																						#{svc.id}
+																					</span>
+																					<span>
+																						{cleanName}
 																					</span>
 																					<CountryBadge
 																						code={
@@ -913,24 +859,18 @@ const NewOrderPage = () => {
 																						}
 																						compact
 																					/>
-																					<span>
-																						{stripRawFlagEmoji(
-																							svc.name,
-																						)}
-																					</span>
 																				</div>
 																				<div
-																					className='d-flex flex-wrap align-items-center gap-1 mt-1 text-muted'
+																					className='d-flex flex-wrap align-items-center gap-2 mt-1 text-muted'
 																					style={{
 																						fontSize:
-																							'0.74rem',
+																							'0.73rem',
 																					}}>
 																					<span>
-																						Min{' '}
 																						{formatNumber(
 																							svc.min_qty,
 																						)}{' '}
-																						– Max{' '}
+																						–{' '}
 																						{formatNumber(
 																							svc.max_qty,
 																						)}
@@ -944,12 +884,12 @@ const NewOrderPage = () => {
 																					</span>
 																					{svc.refill && (
 																						<span className='badge bg-l10-success text-success px-1 py-0'>
-																							BH
+																							Bảo hành
 																						</span>
 																					)}
 																					{svc.dripfeed && (
 																						<span className='badge bg-l10-info text-info px-1 py-0'>
-																							Drip
+																							Nhỏ giọt
 																						</span>
 																					)}
 																				</div>
@@ -957,7 +897,7 @@ const NewOrderPage = () => {
 																		</div>
 
 																		<div className='d-flex align-items-center gap-2 flex-shrink-0'>
-																			<div className='text-end'>
+																			<div className='text-end lh-sm'>
 																				<div className='fw-bold text-primary small s88-num text-nowrap'>
 																					{formatVnd(
 																						svc.effective_rate,
@@ -966,34 +906,33 @@ const NewOrderPage = () => {
 																						/1k
 																					</span>
 																				</div>
-																				<span
-																					className={`badge bg-l10-${op.color} text-${op.color}`}
+																				<div
+																					className={`text-${op.color} fw-semibold mt-1`}
 																					style={{
 																						fontSize:
-																							'0.68rem',
+																							'0.7rem',
 																					}}>
 																					{op.dot}{' '}
 																					{op.shortLabel}
-																				</span>
+																				</div>
 																			</div>
-																			<Button
-																				size='sm'
-																				color={
-																					svc.is_favorite
-																						? 'warning'
-																						: 'light'
-																				}
-																				isLight={
-																					!svc.is_favorite
-																				}
-																				icon={
-																					svc.is_favorite
-																						? 'Star'
-																						: 'StarBorder'
-																				}
-																				isDisable={
+																			<button
+																				type='button'
+																				disabled={
 																					togglingFavId ===
 																					svc.id
+																				}
+																				className={classNames(
+																					's88-fav-star-btn',
+																					{
+																						'is-fav':
+																							svc.is_favorite,
+																					},
+																				)}
+																				title={
+																					svc.is_favorite
+																						? 'Bỏ yêu thích'
+																						: 'Lưu gói yêu thích'
 																				}
 																				aria-label='Ghim server yêu thích'
 																				onClick={(
@@ -1003,53 +942,60 @@ const NewOrderPage = () => {
 																						e,
 																						svc.id,
 																					)
-																				}
-																			/>
+																				}>
+																				<Icon
+																					icon={
+																						svc.is_favorite
+																							? 'Star'
+																							: 'StarBorder'
+																					}
+																					size='md'
+																				/>
+																			</button>
 																		</div>
 																	</div>
 																);
 															})}
 														</div>
 														{categoryServices.length > 4 && (
-															<div className='d-flex justify-content-between align-items-center small text-muted mt-1 px-1'>
-																<span>
-																	↕ Cuộn trong khung để xem toàn
-																	bộ {categoryServices.length}{' '}
-																	server (không phải kéo dài
-																	trang).
-																</span>
+															<div
+																className='text-muted mt-1 px-1'
+																style={{ fontSize: '0.73rem' }}>
+																↕ Cuộn trong khung để xem toàn bộ{' '}
+																{categoryServices.length} gói
 															</div>
 														)}
 													</>
 												)}
 											</div>
 
-											{/* Link / UID + Agency Saved Targets */}
+											{/* Section 3: Link / UID + Saved Targets */}
 											<div className='mb-3'>
 												<div className='d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1'>
 													<label
 														htmlFor='order-link'
-														className='form-label fw-bold mb-0'>
+														className='form-label small fw-bold mb-0'>
 														3. Link bài viết / Video / Trang cá nhân
 														(hoặc UID)
 													</label>
-													<Button
-														size='sm'
-														color='info'
-														isLight
-														icon='Bookmark'
+													<button
+														type='button'
+														className='btn btn-link btn-sm p-0 text-info text-decoration-none fw-semibold d-inline-flex align-items-center gap-1'
+														style={{ fontSize: '0.78rem' }}
 														onClick={() =>
 															setShowSaveTargetBox((v) => !v)
 														}>
-														{showSaveTargetBox
-															? 'Đóng lưu link'
-															: 'Lưu link khách quen'}
-													</Button>
+														<Icon icon='BookmarkBorder' size='sm' />
+														<span>
+															{showSaveTargetBox
+																? 'Đóng'
+																: 'Lưu link khách quen'}
+														</span>
+													</button>
 												</div>
 												<Input
 													id='order-link'
-													size='lg'
-													placeholder='Ví dụ: https://www.facebook.com/... hoặc https://www.tiktok.com/@...'
+													placeholder='Dán link Facebook, TikTok, Instagram, YouTube hoặc UID...'
 													value={link}
 													onChange={(
 														e: React.ChangeEvent<HTMLInputElement>,
@@ -1194,17 +1140,16 @@ const NewOrderPage = () => {
 												</div>
 											)}
 
-											{/* Quantity */}
+											{/* Section 4: Quantity + Slim Presets */}
 											<div className='mb-3'>
 												<label
 													htmlFor='order-qty'
-													className='form-label fw-bold'>
+													className='form-label small fw-bold mb-1'>
 													4. Số lượng cần tăng
 												</label>
 												<Input
 													id='order-qty'
 													type='number'
-													size='lg'
 													min={activeService?.min_qty || 1}
 													max={activeService?.max_qty || 1000000}
 													disabled={
@@ -1217,72 +1162,171 @@ const NewOrderPage = () => {
 													required
 												/>
 												{!isCustomComment && (
-													<div className='d-flex gap-2 mt-2 flex-wrap'>
+													<div className='d-flex gap-1 mt-2 flex-wrap'>
 														{[100, 500, 1000, 2000, 5000, 10000].map(
 															(preset) => (
-																<Button
+																<button
 																	key={preset}
-																	size='sm'
-																	color={
-																		quantity === preset
-																			? 'dark'
-																			: 'light'
-																	}
-																	className={classNames({
-																		border: quantity !== preset,
-																		'text-white':
-																			quantity === preset,
-																	})}
+																	type='button'
+																	className={classNames(
+																		's88-qty-chip',
+																		{
+																			'is-active':
+																				quantity === preset,
+																		},
+																	)}
 																	onClick={() =>
 																		setQuantity(preset)
 																	}>
 																	{formatNumber(preset)}
-																</Button>
+																</button>
 															),
 														)}
 													</div>
 												)}
 											</div>
 
-											{/* Drip-Feed Natural Delivery Option */}
-											{canDripFeed && (
-												<div
-													className={classNames(
-														'p-3 rounded-3 border mb-3',
-														{
-															'bg-l10-info border-info':
-																useDrip && !darkModeStatus,
-															'bg-lo10-info border-info':
-																useDrip && darkModeStatus,
-														},
-													)}>
-													<div className='form-check form-switch mb-0'>
-														<input
-															id='order-dripfeed'
-															type='checkbox'
-															className='form-check-input'
-															checked={useDrip}
-															onChange={(e) =>
-																setUseDrip(e.target.checked)
-															}
-														/>
-														<label
-															htmlFor='order-dripfeed'
-															className='form-check-label fw-bold'>
-															Chạy nhỏ giọt tự nhiên (Drip-Feed)
-														</label>
+											{/* Compact Optional Extras Row (Voucher • Drip-Feed • Note) */}
+											<div className='mb-4'>
+												<div className='d-flex flex-wrap align-items-center gap-2'>
+													<button
+														type='button'
+														className={classNames('s88-extra-toggle', {
+															'is-applied': Boolean(appliedVoucher),
+															'is-on':
+																showVoucherBox && !appliedVoucher,
+														})}
+														onClick={() =>
+															setShowVoucherBox((v) => !v)
+														}>
+														<Icon icon='LocalOffer' size='sm' />
+														<span>
+															{appliedVoucher
+																? `Mã ${
+																		appliedVoucher.code
+																  } (-${formatVnd(discountAmount)})`
+																: 'Có mã giảm giá?'}
+														</span>
+													</button>
+
+													{canDripFeed && (
+														<button
+															type='button'
+															className={classNames(
+																's88-extra-toggle',
+																{ 'is-on': useDrip },
+															)}
+															onClick={() => setUseDrip((v) => !v)}>
+															<Icon icon='WaterDrop' size='sm' />
+															<span>
+																{useDrip
+																	? `Nhỏ giọt: ${effectiveDripRuns} đợt`
+																	: 'Chạy nhỏ giọt'}
+															</span>
+														</button>
+													)}
+
+													<button
+														type='button'
+														className={classNames('s88-extra-toggle', {
+															'is-on':
+																showNoteBox || Boolean(note.trim()),
+														})}
+														onClick={() => setShowNoteBox((v) => !v)}>
+														<Icon icon='EditNote' size='sm' />
+														<span>
+															{note.trim()
+																? 'Đã có ghi chú'
+																: 'Thêm ghi chú'}
+														</span>
+													</button>
+												</div>
+
+												{/* Expandable 1-line Voucher Box (Button never wraps!) */}
+												{(showVoucherBox || appliedVoucher) && (
+													<div className='s88-extra-panel'>
+														<div className='d-flex align-items-center gap-2'>
+															<Input
+																id='order-voucher'
+																className='flex-grow-1'
+																placeholder='Nhập mã giảm giá / Voucher...'
+																value={voucherCode}
+																onChange={(
+																	e: React.ChangeEvent<HTMLInputElement>,
+																) =>
+																	setVoucherCode(
+																		e.target.value.toUpperCase(),
+																	)
+																}
+															/>
+															<Button
+																color='primary'
+																isLight
+																className='text-nowrap flex-shrink-0 px-3 fw-semibold'
+																isDisable={checkingVoucher}
+																onClick={handleApplyVoucher}>
+																{checkingVoucher && (
+																	<Spinner
+																		isSmall
+																		inButton
+																		isGrow
+																	/>
+																)}
+																Áp dụng
+															</Button>
+														</div>
+														{appliedVoucher && (
+															<div className='mt-2 d-flex align-items-center justify-content-between gap-2 small text-success'>
+																<span>
+																	<Icon
+																		icon='CheckCircle'
+																		size='sm'
+																		className='me-1'
+																	/>
+																	Đã áp dụng{' '}
+																	<strong>
+																		{appliedVoucher.code}
+																	</strong>
+																	: giảm{' '}
+																	<strong>
+																		-{formatVnd(discountAmount)}
+																	</strong>
+																</span>
+																<button
+																	type='button'
+																	className='btn btn-link btn-sm p-0 text-danger text-decoration-none fw-semibold'
+																	onClick={() => {
+																		setAppliedVoucher(null);
+																		setVoucherCode('');
+																	}}>
+																	Bỏ mã
+																</button>
+															</div>
+														)}
 													</div>
-													<div className='small text-muted mt-1'>
-														Chia nhỏ đơn thành nhiều đợt giãn cách nhau
-														để tương tác lên đều tự nhiên & hạn chế tụt.
-													</div>
-													{useDrip && (
-														<div className='row g-2 mt-2'>
+												)}
+
+												{/* Expandable Drip-Feed Settings */}
+												{canDripFeed && useDrip && (
+													<div className='s88-extra-panel'>
+														<div className='d-flex justify-content-between align-items-center mb-2'>
+															<span className='small fw-bold text-info'>
+																Cấu hình chạy nhỏ giọt (Drip-Feed)
+															</span>
+															<button
+																type='button'
+																className='btn btn-link btn-sm p-0 text-muted text-decoration-none'
+																style={{ fontSize: '0.75rem' }}
+																onClick={() => setUseDrip(false)}>
+																Tắt
+															</button>
+														</div>
+														<div className='row g-2'>
 															<div className='col-sm-6'>
 																<label
 																	htmlFor='order-drip-runs'
-																	className='form-label small fw-semibold mb-1'>
-																	Số đợt chạy (2 – 100 lần)
+																	className='form-label small text-muted mb-1'>
+																	Số đợt chạy (2 – 100)
 																</label>
 																<Input
 																	id='order-drip-runs'
@@ -1302,8 +1346,8 @@ const NewOrderPage = () => {
 															<div className='col-sm-6'>
 																<label
 																	htmlFor='order-drip-interval'
-																	className='form-label small fw-semibold mb-1'>
-																	Giãn cách mỗi đợt (Phút)
+																	className='form-label small text-muted mb-1'>
+																	Giãn cách mỗi đợt (phút)
 																</label>
 																<Input
 																	id='order-drip-interval'
@@ -1321,99 +1365,29 @@ const NewOrderPage = () => {
 																/>
 															</div>
 															<div className='col-12 small text-info fw-semibold'>
-																Tổng thực chạy:{' '}
+																Tổng chạy:{' '}
 																{formatNumber(effectiveQty)} ×{' '}
 																{effectiveDripRuns} đợt ={' '}
-																<strong>
-																	{formatNumber(totalQty)} lượt
-																</strong>{' '}
-																(cách nhau {effectiveDripInterval}{' '}
-																phút/đợt).
+																{formatNumber(totalQty)} lượt (mỗi{' '}
+																{effectiveDripInterval} phút)
 															</div>
 														</div>
-													)}
-												</div>
-											)}
-
-											{/* Voucher / Discount Code */}
-											<div className='mb-3'>
-												<label
-													htmlFor='order-voucher'
-													className='form-label fw-semibold'>
-													Mã giảm giá / Voucher (Thử ngay:{' '}
-													<code>S88WELCOME</code>)
-												</label>
-												<div className='d-flex gap-2'>
-													<Input
-														id='order-voucher'
-														placeholder='Nhập mã Voucher giảm giá đơn hàng...'
-														value={voucherCode}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) =>
-															setVoucherCode(
-																e.target.value.toUpperCase(),
-															)
-														}
-													/>
-													<Button
-														color='info'
-														isLight
-														icon='LocalOffer'
-														isDisable={checkingVoucher}
-														onClick={handleApplyVoucher}>
-														{checkingVoucher && (
-															<Spinner isSmall inButton isGrow />
-														)}
-														Áp dụng
-													</Button>
-												</div>
-												{appliedVoucher && (
-													<div className='mt-2 d-flex align-items-center justify-content-between p-2 px-3 rounded-3 bg-l10-success text-success small'>
-														<span>
-															<Icon
-																icon='CheckCircle'
-																size='sm'
-																className='me-1'
-															/>
-															Đã áp dụng{' '}
-															<strong>{appliedVoucher.code}</strong>:
-															giảm{' '}
-															<strong>
-																-{formatVnd(discountAmount)}
-															</strong>
-															{appliedVoucher.note
-																? ` (${appliedVoucher.note})`
-																: ''}
-														</span>
-														<Button
-															size='sm'
-															color='light'
-															onClick={() => {
-																setAppliedVoucher(null);
-																setVoucherCode('');
-															}}>
-															Bỏ
-														</Button>
 													</div>
 												)}
-											</div>
 
-											{/* Optional Note */}
-											<div className='mb-4'>
-												<label
-													htmlFor='order-note'
-													className='form-label fw-semibold'>
-													Ghi chú riêng (tùy chọn)
-												</label>
-												<Input
-													id='order-note'
-													placeholder='Ghi chú để bạn dễ nhớ đơn khách hàng...'
-													value={note}
-													onChange={(
-														e: React.ChangeEvent<HTMLInputElement>,
-													) => setNote(e.target.value)}
-												/>
+												{/* Expandable Note Input */}
+												{showNoteBox && (
+													<div className='s88-extra-panel'>
+														<Input
+															id='order-note'
+															placeholder='Ghi chú riêng cho đơn hàng này...'
+															value={note}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) => setNote(e.target.value)}
+														/>
+													</div>
+												)}
 											</div>
 
 											{/* Price Breakdown */}
@@ -1592,7 +1566,7 @@ const NewOrderPage = () => {
 											</CardHeader>
 											<CardBody>
 												<h5 className='fw-bold mb-3'>
-													{stripRawFlagEmoji(activeService.name)}
+													{formatServiceDisplayName(activeService.name)}
 												</h5>
 												<div className='row g-2 mb-3'>
 													<div className='col-6'>

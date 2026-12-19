@@ -16,14 +16,12 @@ import Spinner from '../../components/bootstrap/Spinner';
 import showNotification from '../../components/extras/showNotification';
 import { SmmHubTabs } from '../../components/s88/SmmHubTabs';
 import BrandLogo from '../../components/s88/BrandLogo';
-import {
-	CountryBadge,
-	inferServiceOrigin,
-	stripRawFlagEmoji,
-} from '../../components/s88/CountryFlag';
+import { CountryBadge, inferServiceOrigin } from '../../components/s88/CountryFlag';
 import {
 	apiRequest,
+	formatCategoryDisplayName,
 	formatDateTime,
+	formatServiceDisplayName,
 	formatVnd,
 	getServiceOpStatusMeta,
 	IServiceUpdate,
@@ -233,7 +231,7 @@ const ServiceUpdatesPage = () => {
 																		{u.provider_service_id
 																			? `#${u.provider_service_id} — `
 																			: ''}
-																		{stripRawFlagEmoji(
+																		{formatServiceDisplayName(
 																			u.service_name,
 																		)}
 																	</div>
@@ -329,7 +327,9 @@ const ServiceUpdatesPage = () => {
 															<div>
 																<div className='fw-semibold small d-flex align-items-center gap-1 flex-wrap'>
 																	<span>
-																		{stripRawFlagEmoji(s.name)}
+																		{formatServiceDisplayName(
+																			s.name,
+																		)}
 																	</span>
 																	<CountryBadge
 																		code={origin.code}
@@ -337,7 +337,9 @@ const ServiceUpdatesPage = () => {
 																	/>
 																</div>
 																<div className='small text-muted'>
-																	{stripRawFlagEmoji(s.category)}
+																	{formatCategoryDisplayName(
+																		s.category,
+																	)}
 																	{s.status_note && (
 																		<span
 																			className={`ms-2 text-${op.color} fw-semibold`}>

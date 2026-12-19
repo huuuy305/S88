@@ -20,11 +20,11 @@ import useDarkMode from '../../hooks/useDarkMode';
 import showNotification from '../../components/extras/showNotification';
 import { HomePromoModal } from '../../components/s88/HomePromoModal';
 import BrandLogo from '../../components/s88/BrandLogo';
-import { stripRawFlagEmoji } from '../../components/s88/CountryFlag';
 import {
 	apiRequest,
 	formatDateTime,
 	formatNumber,
+	formatServiceDisplayName,
 	formatVnd,
 	getOrderStatusMeta,
 	IAnnouncement,
@@ -735,7 +735,7 @@ const UserDashboardPage = () => {
 																						style={{
 																							maxWidth: 230,
 																						}}>
-																						{stripRawFlagEmoji(
+																						{formatServiceDisplayName(
 																							o.service_name,
 																						)}
 																					</span>
@@ -798,7 +798,7 @@ const UserDashboardPage = () => {
 																			/>
 																			<span className='text-truncate'>
 																				#{o.id} •{' '}
-																				{stripRawFlagEmoji(
+																				{formatServiceDisplayName(
 																					o.service_name,
 																				)}
 																			</span>
@@ -880,7 +880,7 @@ const UserDashboardPage = () => {
 																					style={{
 																						maxWidth: 215,
 																					}}>
-																					{stripRawFlagEmoji(
+																					{formatServiceDisplayName(
 																						o.service_name,
 																					)}
 																				</span>

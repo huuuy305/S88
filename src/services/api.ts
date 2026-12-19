@@ -1256,6 +1256,50 @@ export function formatNumber(value: number | string | undefined | null): string 
 	return num.toLocaleString('vi-VN');
 }
 
+/**
+ * Tidies up raw/imported SMM service names for customer-facing display:
+ * - Strips broken Windows flag emojis & decorative spam icons
+ * - Removes noisy prefixes like "SV1 - " and stale hardcoded price snippets
+ * - Converts cluttered [Bracket] blocks into clean uniform Vietnamese phrasing
+ */
+export function formatServiceDisplayName(raw?: string | null): string {
+	let s = String(raw || '').trim();
+	if (!s) return '';
+	// Strip Regional Indicator flag emojis + common decorative emojis/symbols
+	s = s
+		.replace(/[\uD83C][\uDDE6-\uDDFF][\uD83C][\uDDE6-\uDDFF]/g, '')
+		.replace(/[👍🔥❤️⚡🚀⭐💎👑✨🎁✅❌🔴🟡🟢♾∞]/gu, '')
+		.replace(/\uFE0F|\u200D/g, '');
+	// Remove noisy leading "SV1 - " / "Server 2 -" prefixes
+	s = s.replace(/^(?:SV|Server)\s*\d+\s*[-:|–—]\s*/i, '');
+	// Remove stale hardcoded price strings like "Chỉ 550đ/1k -"
+	s = s.replace(/chỉ\s*[\d.,]+\s*đ\s*\/\s*1k\s*[-–—|•]?\s*/gi, '');
+	// Convert [tag1 - tag2] into clean " — tag1, tag2"
+	s = s.replace(/\s*\[([^\]]+)\]/g, (_, inner: string) => {
+		const cleaned = inner
+			.replace(/\s*[-–—|]+\s*/g, ', ')
+			.replace(/^,\s*|,\s*$/g, '')
+			.trim();
+		return cleaned ? ` — ${cleaned}` : '';
+	});
+	// Normalize spacing & stray punctuation
+	s = s
+		.replace(/\s*\(\s*\)\s*/g, ' ')
+		.replace(/\s+—\s+—\s+/g, ' — ')
+		.replace(/\s{2,}/g, ' ')
+		.replace(/^[-–—•,\s]+|[-–—•,\s]+$/g, '')
+		.trim();
+	return s;
+}
+
+export function formatCategoryDisplayName(raw?: string | null): string {
+	return String(raw || '')
+		.replace(/[\uD83C][\uDDE6-\uDDFF][\uD83C][\uDDE6-\uDDFF]/g, '')
+		.replace(/\s+-\s+/g, ' — ')
+		.replace(/\s{2,}/g, ' ')
+		.trim();
+}
+
 export function formatDateTime(iso: string | undefined | null): string {
 	if (!iso) return '—';
 	const normalized = iso.includes('T') ? iso : `${iso.replace(' ', 'T')}Z`;
