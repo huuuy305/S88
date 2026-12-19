@@ -442,8 +442,8 @@ router.post('/child-panels', requireAuth, (req, res) => {
 router.get('/leaderboard', requireAuth, (req, res) => {
 	const monthKey = String(req.query.month || '').trim();
 	const category = String(req.query.category || 'spend').trim().toLowerCase();
-	const rawLimit = Number(req.query.limit || 25);
-	const limit = Math.max(5, Math.min(100, Number.isFinite(rawLimit) ? Math.round(rawLimit) : 25));
+	const rawLimit = Number(req.query.limit || 50);
+	const limit = Math.max(5, Math.min(50, Number.isFinite(rawLimit) ? Math.round(rawLimit) : 50));
 	const board = leaderboardService.computeMonthlyLeaderboard({
 		monthKey,
 		category,

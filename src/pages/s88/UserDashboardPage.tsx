@@ -131,7 +131,7 @@ const UserDashboardPage = () => {
 		setLbLoading(true);
 		try {
 			const res = await apiRequest<ILeaderboardResponse>(
-				`/api/growth/leaderboard?category=${cat}&limit=15`,
+				`/api/growth/leaderboard?category=${cat}&limit=10`,
 			);
 			setLeaderboard(res);
 		} catch {
@@ -1160,7 +1160,7 @@ const UserDashboardPage = () => {
 													<span
 														className='text-muted fw-normal'
 														style={{ fontSize: '0.72rem' }}>
-														• Top 15
+														• Top 10
 													</span>
 												</span>
 												<button
@@ -1211,7 +1211,7 @@ const UserDashboardPage = () => {
 												<div
 													className='d-flex flex-column gap-1 s88-slim-scroll pe-1'
 													style={{ maxHeight: 270, overflowY: 'auto' }}>
-													{lbRankings.slice(0, 15).map((r) => (
+													{lbRankings.slice(0, 10).map((r) => (
 														<div
 															key={r.rank}
 															className={`s88-mini-top-row ${

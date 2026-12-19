@@ -61,7 +61,7 @@ const LeaderboardPage = () => {
 	const navigate = useNavigate();
 	const [category, setCategory] = useState<TLeaderboardCategory>('spend');
 	const [monthKey, setMonthKey] = useState<string>('');
-	const [topLimit, setTopLimit] = useState<25 | 50 | 100>(25);
+	const [topLimit, setTopLimit] = useState<10 | 50>(50);
 	const [data, setData] = useState<ILeaderboardResponse | null>(null);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [remainingSec, setRemainingSec] = useState<number>(0);
@@ -499,7 +499,7 @@ const LeaderboardPage = () => {
 										</CardLabel>
 										<CardActions>
 											<div className='d-flex align-items-center gap-1 flex-wrap'>
-												{([25, 50, 100] as const).map((lim) => (
+												{([10, 50] as const).map((lim) => (
 													<button
 														key={lim}
 														type='button'
