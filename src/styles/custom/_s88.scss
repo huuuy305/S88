@@ -928,7 +928,7 @@ body {
 }
 
 // ============================================================================
-// S88 Bulletin Board (Bảng Tin Khuyến Mãi & Dịch Vụ) + Smooth Promo Modal
+// S88 Bulletin Board (Bảng Tin) + Petite Elastic-Spring Promo Modal
 // ============================================================================
 @keyframes s88OverlayIn {
 	from {
@@ -948,10 +948,14 @@ body {
 	}
 }
 
-@keyframes s88DialogIn {
+@keyframes s88DialogSpringIn {
 	0% {
 		opacity: 0;
-		transform: translateY(22px) scale(0.95);
+		transform: translateY(30px) scale(0.84);
+	}
+	65% {
+		opacity: 1;
+		transform: translateY(-3px) scale(1.02);
 	}
 	100% {
 		opacity: 1;
@@ -966,7 +970,60 @@ body {
 	}
 	100% {
 		opacity: 0;
-		transform: translateY(10px) scale(0.97);
+		transform: translateY(14px) scale(0.92);
+	}
+}
+
+@keyframes s88ShimmerBar {
+	0% {
+		background-position: 0% 50%;
+	}
+	100% {
+		background-position: 200% 50%;
+	}
+}
+
+@keyframes s88EmblemPop {
+	0% {
+		opacity: 0;
+		transform: scale(0.5) rotate(-14deg);
+	}
+	65% {
+		opacity: 1;
+		transform: scale(1.1) rotate(6deg);
+	}
+	82% {
+		transform: scale(0.97) rotate(-4deg);
+	}
+	100% {
+		opacity: 1;
+		transform: scale(1) rotate(0deg);
+	}
+}
+
+@keyframes s88HaloPulse {
+	0% {
+		transform: scale(0.95);
+		opacity: 0.65;
+	}
+	70% {
+		transform: scale(1.38);
+		opacity: 0;
+	}
+	100% {
+		transform: scale(1.38);
+		opacity: 0;
+	}
+}
+
+@keyframes s88ContentRise {
+	0% {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+	100% {
+		opacity: 1;
+		transform: translateY(0);
 	}
 }
 
@@ -978,111 +1035,181 @@ body {
 	align-items: center;
 	justify-content: center;
 	padding: 1rem;
-	background: rgba(15, 23, 42, 0.54);
-	backdrop-filter: blur(7px);
-	-webkit-backdrop-filter: blur(7px);
-	animation: s88OverlayIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+	background: radial-gradient(circle at center, rgba(15, 23, 42, 0.42) 0%, rgba(15, 23, 42, 0.62) 100%);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	animation: s88OverlayIn 0.25s ease-out forwards;
 
 	&.is-closing {
-		animation: s88OverlayOut 0.18s ease-in forwards;
+		animation: s88OverlayOut 0.19s ease-in forwards;
 	}
 }
 
 .s88-notice-dialog {
 	position: relative;
 	width: 100%;
-	max-width: 580px;
-	max-height: calc(100vh - 2rem);
+	max-width: 400px;
+	max-height: calc(100vh - 2.5rem);
 	display: flex;
 	flex-direction: column;
 	background: var(--s88-surface);
 	color: inherit;
-	border-radius: 1.25rem;
-	border: 1px solid var(--s88-border);
-	box-shadow: 0 24px 64px -12px rgba(15, 23, 42, 0.28), 0 8px 24px -6px rgba(15, 23, 42, 0.14);
+	border-radius: 1.4rem;
+	border: 1px solid rgba(148, 163, 184, 0.24);
+	box-shadow: 0 28px 64px -14px rgba(15, 23, 42, 0.34), 0 8px 20px -6px rgba(217, 45, 32, 0.12);
 	overflow: hidden;
-	animation: s88DialogIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+	animation: s88DialogSpringIn 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 
 	&::before {
 		content: '';
 		display: block;
-		height: 3.5px;
+		height: 4px;
 		width: 100%;
 		flex-shrink: 0;
-		background: linear-gradient(90deg, #f59e0b 0%, #d92d20 50%, #0e7490 100%);
+		background: linear-gradient(90deg, #f59e0b 0%, #d92d20 35%, #0e7490 70%, #f59e0b 100%);
+		background-size: 200% 100%;
+		animation: s88ShimmerBar 3.6s linear infinite;
 	}
 
 	&.is-closing {
-		animation: s88DialogOut 0.18s ease-in forwards;
+		animation: s88DialogOut 0.19s ease-in forwards;
 	}
 }
 
 [theme='dark'] .s88-notice-dialog {
 	background: #111827;
-	border-color: rgba(148, 163, 184, 0.18);
-	box-shadow: 0 28px 72px rgba(0, 0, 0, 0.58);
+	border-color: rgba(148, 163, 184, 0.22);
+	box-shadow: 0 28px 72px rgba(0, 0, 0, 0.65);
 }
 
 .s88-notice-close-btn {
-	width: 34px;
-	height: 34px;
+	position: absolute;
+	top: 14px;
+	right: 14px;
+	z-index: 3;
+	width: 30px;
+	height: 30px;
 	border-radius: 999px;
 	border: 1px solid var(--s88-border);
-	background: transparent;
+	background: rgba(255, 255, 255, 0.85);
 	color: #64748b;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	cursor: pointer;
-	flex-shrink: 0;
-	transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+	transition: background-color 0.16s ease, color 0.16s ease, transform 0.22s ease;
 
 	&:hover {
-		background: rgba(15, 23, 42, 0.06);
-		color: #0f172a;
-		transform: rotate(90deg);
+		background: #0f172a;
+		border-color: #0f172a;
+		color: #ffffff;
+		transform: rotate(90deg) scale(1.06);
 	}
 }
 
 [theme='dark'] .s88-notice-close-btn {
+	background: rgba(30, 41, 59, 0.85);
 	color: #94a3b8;
-	border-color: rgba(148, 163, 184, 0.2);
+	border-color: rgba(148, 163, 184, 0.22);
 
 	&:hover {
-		background: rgba(255, 255, 255, 0.08);
-		color: #f8fafc;
+		background: #d92d20;
+		border-color: #d92d20;
+		color: #ffffff;
+	}
+}
+
+.s88-notice-top-glow {
+	position: relative;
+	padding: 1.5rem 1.35rem 0.65rem;
+	text-align: center;
+	background: radial-gradient(
+		circle at 50% 0%,
+		rgba(217, 45, 32, 0.11) 0%,
+		rgba(245, 158, 11, 0.06) 45%,
+		transparent 78%
+	);
+}
+
+.s88-notice-emblem-wrap {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	margin-bottom: 0.75rem;
+
+	&::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: 999px;
+		background: rgba(217, 45, 32, 0.28);
+		animation: s88HaloPulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 	}
 }
 
 .s88-notice-icon-badge {
-	width: 42px;
-	height: 42px;
-	border-radius: 12px;
+	position: relative;
+	z-index: 1;
+	width: 54px;
+	height: 54px;
+	border-radius: 999px;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	flex-shrink: 0;
-	background: linear-gradient(135deg, rgba(217, 45, 32, 0.12) 0%, rgba(245, 158, 11, 0.16) 100%);
-	border: 1px solid rgba(217, 45, 32, 0.18);
+	background: linear-gradient(135deg, #d92d20 0%, #f59e0b 100%);
+	color: #ffffff;
+	box-shadow: 0 10px 22px rgba(217, 45, 32, 0.28);
+	animation: s88EmblemPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 0.08s both;
 }
 
 .s88-notice-body {
 	overflow-y: auto;
-	padding: 1rem 1.35rem;
+	padding: 0.2rem 1.35rem 1.15rem;
+	text-align: center;
+	animation: s88ContentRise 0.36s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+}
+
+.s88-notice-dots {
 	display: flex;
-	flex-direction: column;
-	gap: 0.75rem;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	margin-top: 0.85rem;
+}
+
+.s88-notice-dot-btn {
+	width: 7px;
+	height: 7px;
+	padding: 0;
+	border: none;
+	border-radius: 999px;
+	background: #cbd5e1;
+	cursor: pointer;
+	transition: all 0.22s ease;
+
+	&.is-active {
+		width: 22px;
+		background: #d92d20;
+	}
+}
+
+[theme='dark'] .s88-notice-dot-btn {
+	background: #334155;
+
+	&.is-active {
+		background: #f87171;
+	}
 }
 
 .s88-notice-footer {
-	padding: 0.85rem 1.35rem;
+	padding: 0.72rem 1.2rem;
 	border-top: 1px solid var(--s88-border);
 	background: #f8fafc;
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.75rem;
+	gap: 0.65rem;
 }
 
 [theme='dark'] .s88-notice-footer {

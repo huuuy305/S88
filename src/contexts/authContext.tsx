@@ -51,6 +51,7 @@ export const AuthContextProvider: FC<IAuthContextProviderProps> = ({ children })
 
 	const logout = useCallback(() => {
 		localStorage.removeItem(TOKEN_STORAGE_KEY);
+		sessionStorage.removeItem('s88_promo_closed_session_sig');
 		setToken(null);
 		setCurrentUser(null);
 		setIsAuthLoading(false);
@@ -112,6 +113,7 @@ export const AuthContextProvider: FC<IAuthContextProviderProps> = ({ children })
 				throw err;
 			}
 			localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+			sessionStorage.removeItem('s88_promo_closed_session_sig');
 			setToken(res.token);
 			setCurrentUser(res.user);
 			setIsAuthLoading(false);
@@ -135,6 +137,7 @@ export const AuthContextProvider: FC<IAuthContextProviderProps> = ({ children })
 				token: null,
 			});
 			localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+			sessionStorage.removeItem('s88_promo_closed_session_sig');
 			setToken(res.token);
 			setCurrentUser(res.user);
 			setIsAuthLoading(false);
