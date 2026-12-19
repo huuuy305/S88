@@ -131,7 +131,7 @@ const UserDashboardPage = () => {
 		setLbLoading(true);
 		try {
 			const res = await apiRequest<ILeaderboardResponse>(
-				`/api/growth/leaderboard?category=${cat}`,
+				`/api/growth/leaderboard?category=${cat}&limit=15`,
 			);
 			setLeaderboard(res);
 		} catch {
@@ -652,7 +652,7 @@ const UserDashboardPage = () => {
 													className={`s88-server-filter-chip ${
 														ordersFeedTab === 'mine' ? 'is-active' : ''
 													}`}>
-													Đơn của tôi ({data?.recent_orders?.length || 0})
+													Đơn của tôi
 												</button>
 												<button
 													type='button'
@@ -662,8 +662,7 @@ const UserDashboardPage = () => {
 															? 'is-active'
 															: ''
 													}`}>
-													Toàn hệ thống (
-													{data?.system_recent_orders?.length || 0})
+													Toàn hệ thống
 												</button>
 												<button
 													type='button'
@@ -680,13 +679,8 @@ const UserDashboardPage = () => {
 												<div
 													className='table-responsive d-none d-md-block s88-slim-scroll'
 													style={{ maxHeight: 285, overflowY: 'auto' }}>
-													<table className='table table-modern table-sm table-hover align-middle mb-0'>
-														<thead
-															style={{
-																position: 'sticky',
-																top: 0,
-																zIndex: 2,
-															}}>
+													<table className='table table-modern table-sm table-hover align-middle mb-0 s88-sticky-table'>
+														<thead>
 															<tr>
 																<th>Mã đơn</th>
 																<th>Dịch vụ</th>
@@ -850,13 +844,8 @@ const UserDashboardPage = () => {
 											<div
 												className='table-responsive s88-slim-scroll'
 												style={{ maxHeight: 285, overflowY: 'auto' }}>
-												<table className='table table-modern table-sm table-hover align-middle mb-0'>
-													<thead
-														style={{
-															position: 'sticky',
-															top: 0,
-															zIndex: 2,
-														}}>
+												<table className='table table-modern table-sm table-hover align-middle mb-0 s88-sticky-table'>
+													<thead>
 														<tr>
 															<th>Thành viên</th>
 															<th>Dịch vụ</th>
@@ -955,8 +944,7 @@ const UserDashboardPage = () => {
 												<div className='min-w-0'>
 													<div className='d-flex align-items-center gap-2 flex-wrap'>
 														<span className='fw-bold small text-truncate'>
-															Điểm danh Tuần #
-															{checkin.week_number || 1}
+															Điểm danh hàng ngày
 														</span>
 														<span
 															className='badge bg-l10-warning text-warning fw-bold'
@@ -1021,33 +1009,79 @@ const UserDashboardPage = () => {
 										</div>
 
 										{showCheckinDays && (
-											<div className='row g-1 mt-2 pt-2 border-top'>
-												{checkin.rewards.map((amt, idx) => {
-													const dayNum = idx + 1;
-													const isDone = dayNum <= checkin.current_streak;
-													const isToday =
-														!checkin.checked_today &&
-														dayNum === checkin.next_day;
-													return (
-														<div
-															className='col text-center'
-															key={dayNum}>
-															<div
-																className={`py-1 rounded-2 border ${
+											<>
+												<div className='s88-checkin-grid'>
+													{checkin.rewards.map((amt, idx) => {
+														const dayNum = idx + 1;
+														const isDone =
+															dayNum <= checkin.current_streak;
+														const isToday =
+															!checkin.checked_today &&
+															dayNum === checkin.next_day;
+														const stateCls = isDone
+															? 'is-done'
+															: isToday
+															? 'is-today'
+															: 'is-upcoming';
+														return (
+															<button
+																key={dayNum}
+																type='button'
+																disabled={
+																	!isToday || claimingCheckin
+																}
+																onClick={
+																	isToday
+																		? handleDailyCheckin
+																		: undefined
+																}
+																title={
 																	isDone
-																		? 'bg-l10-success border-success text-success fw-bold'
+																		? `Ngày ${dayNum}: Đã nhận +${amt}đ`
 																		: isToday
-																		? 'bg-l10-warning border-warning text-warning fw-bold'
-																		: 'text-muted'
-																}`}
-																style={{ fontSize: '0.68rem' }}>
-																<div>N{dayNum}</div>
-																<div>+{amt}đ</div>
-															</div>
-														</div>
-													);
-												})}
-											</div>
+																		? `Bấm để nhận ngay +${amt}đ hôm nay`
+																		: `Ngày ${dayNum}: +${amt}đ`
+																}
+																className={`s88-checkin-day ${stateCls}`}>
+																<span className='s88-checkin-day-label'>
+																	N{dayNum}
+																</span>
+																<span className='s88-checkin-day-badge'>
+																	{isDone ? (
+																		<svg
+																			width='10'
+																			height='10'
+																			viewBox='0 0 12 12'
+																			fill='none'
+																			aria-hidden='true'>
+																			<path
+																				d='M2.2 6.3L4.8 8.9L9.8 3.4'
+																				stroke='currentColor'
+																				strokeWidth='2'
+																				strokeLinecap='round'
+																				strokeLinejoin='round'
+																			/>
+																		</svg>
+																	) : isToday ? (
+																		'★'
+																	) : (
+																		'+'
+																	)}
+																</span>
+																<span className='s88-checkin-day-amt'>
+																	+{amt}đ
+																</span>
+															</button>
+														);
+													})}
+												</div>
+												<div
+													className='text-muted text-center mt-2'
+													style={{ fontSize: '0.7rem' }}>
+													Hoàn thành đủ 7 ngày sẽ tự động mở chu kỳ 7 ngày
+													mới liên tục
+												</div>
+											</>
 										)}
 									</div>
 								)}
@@ -1123,6 +1157,11 @@ const UserDashboardPage = () => {
 													/>
 													Đua Top Tháng{' '}
 													{leaderboard.month_key.split('-')[1]}
+													<span
+														className='text-muted fw-normal'
+														style={{ fontSize: '0.72rem' }}>
+														• Top 15
+													</span>
 												</span>
 												<button
 													type='button'

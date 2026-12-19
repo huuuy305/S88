@@ -331,7 +331,7 @@ router.post('/checkin', requireAuth, promoLimiter, (req, res) => {
 				userId: req.user.id,
 				type: 'checkin',
 				delta: rewardAmount,
-				description: `Điểm danh Tuần #${weekNumber} — Ngày ${streakDay}/7 (${today})`,
+				description: `Điểm danh hàng ngày — Ngày ${streakDay}/7 (${today})`,
 				refId: `CHK-${today}`,
 				inTransaction: true,
 			});
@@ -346,10 +346,10 @@ router.post('/checkin', requireAuth, promoLimiter, (req, res) => {
 			user: sanitizeUser(updatedUser),
 			message:
 				streakDay === 7
-					? `Hoàn thành Tuần #${weekNumber} (Ngày 7/7)! Đã cộng +${rewardAmount.toLocaleString(
+					? `Hoàn thành đủ 7/7 ngày! Đã cộng +${rewardAmount.toLocaleString(
 							'vi-VN',
-					  )} đ — Ngày mai tự động mở Tuần #${weekNumber + 1}!`
-					: `Điểm danh Tuần #${weekNumber} (Ngày ${streakDay}/7) thành công! Đã cộng +${rewardAmount.toLocaleString(
+					  )} đ — Ngày mai tự động mở chu kỳ 7 ngày mới!`
+					: `Điểm danh Ngày ${streakDay}/7 thành công! Đã cộng +${rewardAmount.toLocaleString(
 							'vi-VN',
 					  )} đ vào ví S88.`,
 		});
@@ -442,12 +442,14 @@ router.post('/child-panels', requireAuth, (req, res) => {
 router.get('/leaderboard', requireAuth, (req, res) => {
 	const monthKey = String(req.query.month || '').trim();
 	const category = String(req.query.category || 'spend').trim().toLowerCase();
+	const rawLimit = Number(req.query.limit || 25);
+	const limit = Math.max(5, Math.min(100, Number.isFinite(rawLimit) ? Math.round(rawLimit) : 25));
 	const board = leaderboardService.computeMonthlyLeaderboard({
 		monthKey,
 		category,
 		includeAdminData: false,
 		viewerUserId: req.user.id,
-		limit: 20,
+		limit,
 	});
 	return res.json(board);
 });

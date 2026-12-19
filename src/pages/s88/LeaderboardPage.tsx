@@ -3,7 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
 import Page from '../../layout/Page/Page';
-import Card, { CardBody, CardHeader, CardLabel, CardTitle } from '../../components/bootstrap/Card';
+import Card, {
+	CardActions,
+	CardBody,
+	CardHeader,
+	CardLabel,
+	CardSubTitle,
+	CardTitle,
+} from '../../components/bootstrap/Card';
 import Button from '../../components/bootstrap/Button';
 import Icon from '../../components/icon/Icon';
 import Spinner from '../../components/bootstrap/Spinner';
@@ -54,31 +61,38 @@ const LeaderboardPage = () => {
 	const navigate = useNavigate();
 	const [category, setCategory] = useState<TLeaderboardCategory>('spend');
 	const [monthKey, setMonthKey] = useState<string>('');
+	const [topLimit, setTopLimit] = useState<25 | 50 | 100>(25);
 	const [data, setData] = useState<ILeaderboardResponse | null>(null);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [remainingSec, setRemainingSec] = useState<number>(0);
 
-	const loadBoard = useCallback(async (targetCat: TLeaderboardCategory, targetMonth?: string) => {
-		setLoading(true);
-		try {
-			const params = new URLSearchParams({ category: targetCat });
-			if (targetMonth) params.set('month', targetMonth);
-			const res = await apiRequest<ILeaderboardResponse>(
-				`/api/growth/leaderboard?${params.toString()}`,
-			);
-			setData(res);
-			setRemainingSec(res.remaining_seconds || 0);
-			if (!targetMonth) setMonthKey(res.month_key);
-		} catch {
-			// ignore
-		} finally {
-			setLoading(false);
-		}
-	}, []);
+	const loadBoard = useCallback(
+		async (targetCat: TLeaderboardCategory, targetLimit: number, targetMonth?: string) => {
+			setLoading(true);
+			try {
+				const params = new URLSearchParams({
+					category: targetCat,
+					limit: String(targetLimit),
+				});
+				if (targetMonth) params.set('month', targetMonth);
+				const res = await apiRequest<ILeaderboardResponse>(
+					`/api/growth/leaderboard?${params.toString()}`,
+				);
+				setData(res);
+				setRemainingSec(res.remaining_seconds || 0);
+				if (!targetMonth) setMonthKey(res.month_key);
+			} catch {
+				// ignore
+			} finally {
+				setLoading(false);
+			}
+		},
+		[],
+	);
 
 	useEffect(() => {
-		loadBoard(category, monthKey || undefined);
-	}, [loadBoard, category, monthKey]);
+		loadBoard(category, topLimit, monthKey || undefined);
+	}, [loadBoard, category, topLimit, monthKey]);
 
 	useEffect(() => {
 		if (!data?.is_current_month || remainingSec <= 0) return undefined;
@@ -472,14 +486,38 @@ const LeaderboardPage = () => {
 									<CardHeader borderSize={1} className='py-3'>
 										<CardLabel icon='Leaderboard' iconColor='primary'>
 											<CardTitle>
-												Bảng xếp hạng {data.category_meta.label} (
-												{rankings.length} thành viên)
+												Bảng xếp hạng {data.category_meta.label}
 											</CardTitle>
+											<CardSubTitle>
+												Đang hiển thị Top {topLimit}
+												{data.total_participants > 0
+													? ` • Tổng ${formatNumber(
+															data.total_participants,
+													  )} thành viên tham gia`
+													: ''}
+											</CardSubTitle>
 										</CardLabel>
+										<CardActions>
+											<div className='d-flex align-items-center gap-1 flex-wrap'>
+												{([25, 50, 100] as const).map((lim) => (
+													<button
+														key={lim}
+														type='button'
+														onClick={() => setTopLimit(lim)}
+														className={`s88-server-filter-chip ${
+															topLimit === lim ? 'is-active' : ''
+														}`}>
+														Top {lim}
+													</button>
+												))}
+											</div>
+										</CardActions>
 									</CardHeader>
-									<CardBody className='p-3'>
-										<div className='table-responsive'>
-											<table className='table table-modern table-hover align-middle mb-0'>
+									<CardBody className='p-2 p-sm-3'>
+										<div
+											className='table-responsive s88-slim-scroll'
+											style={{ maxHeight: 540, overflowY: 'auto' }}>
+											<table className='table table-modern table-hover align-middle mb-0 s88-sticky-table'>
 												<thead>
 													<tr>
 														<th>Hạng</th>
