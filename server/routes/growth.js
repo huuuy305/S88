@@ -4,6 +4,7 @@ const { requireAuth, sanitizeUser, getEffectiveRate } = require('../middleware/a
 const { computeOrderCharge, computeProviderCost } = require('../services/pricingEngine');
 const { applyWalletDelta } = require('../services/walletService');
 const telegramService = require('../services/telegramService');
+const leaderboardService = require('../services/leaderboardService');
 const { promoLimiter } = require('../middleware/rateLimit');
 
 const router = express.Router();
@@ -435,6 +436,18 @@ router.post('/child-panels', requireAuth, (req, res) => {
 	} catch (err) {
 		return res.status(err.status || 400).json({ error: err.message });
 	}
+});
+
+// ==================== 5. MONTHLY SPEND LEADERBOARD (ĐUA TOP THÁNG CHỐNG GIAN LẬN) ====================
+router.get('/leaderboard', requireAuth, (req, res) => {
+	const monthKey = String(req.query.month || '').trim();
+	const board = leaderboardService.computeMonthlyLeaderboard({
+		monthKey,
+		includeAdminData: false,
+		viewerUserId: req.user.id,
+		limit: 20,
+	});
+	return res.json(board);
 });
 
 module.exports = router;

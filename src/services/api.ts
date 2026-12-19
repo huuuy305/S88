@@ -620,6 +620,7 @@ export interface ISiteModules {
 	tools: boolean;
 	updates: boolean;
 	checkin: boolean;
+	leaderboard: boolean;
 	usdt: boolean;
 	show_demo_login: boolean;
 }
@@ -631,6 +632,7 @@ export const DEFAULT_SITE_MODULES: ISiteModules = {
 	tools: true,
 	updates: true,
 	checkin: true,
+	leaderboard: true,
 	usdt: true,
 	show_demo_login: true,
 };
@@ -817,6 +819,108 @@ export interface ITierInfo {
 	discountPercent: number;
 	minDeposit: number;
 	color: TColor;
+}
+
+export interface ILeaderboardTier {
+	rank_from: number;
+	rank_to: number;
+	reward: number;
+	min_spend: number;
+	badge: string;
+	bonus_note: string;
+}
+
+export interface ILeaderboardConfig {
+	enabled: boolean;
+	title: string;
+	subtitle: string;
+	exclude_demo: boolean;
+	tiers: ILeaderboardTier[];
+}
+
+export interface ILeaderboardEntry {
+	rank: number;
+	user_id?: number;
+	display_name: string;
+	username?: string;
+	full_name?: string;
+	tier: string;
+	is_me: boolean;
+	net_spend: number;
+	net_cost?: number;
+	gross_profit?: number;
+	smm_spend: number;
+	resource_spend: number;
+	vip_spend: number;
+	completed_orders: number;
+	prize_badge: string;
+	projected_reward: number;
+	min_spend: number;
+	qualified: boolean;
+	shortfall_to_qualify: number;
+	gap_to_above: number;
+	reward_ratio_percent?: number;
+	net_profit_after_reward?: number;
+	awarded: boolean;
+	awarded_amount: number;
+	awarded_at: string | null;
+}
+
+export interface ILeaderboardProfitGuard {
+	prize_zone_revenue: number;
+	prize_zone_cost: number;
+	prize_zone_gross_profit: number;
+	qualified_count: number;
+	pending_award_count: number;
+	qualified_reward_budget: number;
+	already_awarded_total: number;
+	net_profit_after_rewards: number;
+	reward_to_revenue_percent: number;
+	is_safe_margin: boolean;
+}
+
+export interface ILeaderboardResponse {
+	config: ILeaderboardConfig;
+	month_key: string;
+	is_current_month: boolean;
+	available_months: string[];
+	end_at_iso: string;
+	remaining_seconds: number;
+	total_participants: number;
+	rankings: ILeaderboardEntry[];
+	my_status: {
+		rank: number | null;
+		is_me: boolean;
+		net_spend: number;
+		completed_orders: number;
+		qualified: boolean;
+		projected_reward: number;
+		min_spend: number;
+		shortfall_to_qualify: number;
+		gap_to_above?: number;
+		gap_to_top_prize_zone?: number;
+		prize_badge?: string;
+	} | null;
+	hall_of_fame: {
+		month_key: string;
+		rank_pos: number;
+		display_name: string;
+		username?: string;
+		net_spend: number;
+		reward_amount: number;
+		reward_note: string;
+		awarded_at: string;
+	}[];
+	profit_guard?: ILeaderboardProfitGuard;
+	excluded_users?: {
+		user_id: number;
+		username: string;
+		full_name: string;
+		tier: string;
+		net_spend: number;
+		net_cost: number;
+		completed_orders: number;
+	}[];
 }
 
 export interface ICatalogGroup {

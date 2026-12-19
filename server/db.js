@@ -2883,6 +2883,77 @@ function migratePromoAnnouncements() {
 	});
 }
 
+function migrateMonthlyLeaderboard() {
+	ensureColumn('users', 'leaderboard_excluded', 'INTEGER NOT NULL DEFAULT 0');
+
+	execSql(`
+		CREATE TABLE IF NOT EXISTS leaderboard_payouts (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			month_key TEXT NOT NULL,
+			rank_pos INTEGER NOT NULL,
+			user_id INTEGER NOT NULL,
+			username TEXT NOT NULL,
+			net_spend REAL NOT NULL DEFAULT 0,
+			net_cost REAL NOT NULL DEFAULT 0,
+			reward_amount REAL NOT NULL DEFAULT 0,
+			reward_note TEXT DEFAULT '',
+			status TEXT NOT NULL DEFAULT 'awarded',
+			awarded_by INTEGER,
+			awarded_at TEXT NOT NULL DEFAULT (datetime('now')),
+			UNIQUE(month_key, user_id),
+			FOREIGN KEY (user_id) REFERENCES users(id)
+		);
+		CREATE INDEX IF NOT EXISTS idx_lb_payouts_month ON leaderboard_payouts(month_key, rank_pos);
+	`);
+
+	const defaultTiers = [
+		{
+			rank_from: 1,
+			rank_to: 1,
+			reward: 300000,
+			min_spend: 5000000,
+			badge: '🥇 Quán Quân Tháng',
+			bonus_note: 'Cộng 300.000đ ví S88 + Huy hiệu Quán Quân',
+		},
+		{
+			rank_from: 2,
+			rank_to: 2,
+			reward: 150000,
+			min_spend: 3000000,
+			badge: '🥈 Á Quân Tháng',
+			bonus_note: 'Cộng 150.000đ ví S88 + Huy hiệu Á Quân',
+		},
+		{
+			rank_from: 3,
+			rank_to: 3,
+			reward: 80000,
+			min_spend: 1500000,
+			badge: '🥉 Hạng Ba Tháng',
+			bonus_note: 'Cộng 80.000đ ví S88 + Huy hiệu Top 3',
+		},
+		{
+			rank_from: 4,
+			rank_to: 5,
+			reward: 30000,
+			min_spend: 700000,
+			badge: '🎖️ Top 5 Xuất Sắc',
+			bonus_note: 'Cộng 30.000đ ví S88 khuyến khích',
+		},
+	];
+
+	const defaults = {
+		module_leaderboard: '1',
+		leaderboard_title: 'Đua Top Chi Tiêu Tháng — Thưởng Nóng Về Ví S88',
+		leaderboard_subtitle:
+			'Chỉ tính đơn hàng hoàn thành thực tế trong tháng (loại trừ đơn hủy/hoàn). Quà tặng cộng trực tiếp vào ví S88 đầu tháng sau!',
+		leaderboard_exclude_demo: '0',
+		leaderboard_rules_json: JSON.stringify(defaultTiers),
+	};
+	Object.entries(defaults).forEach(([k, v]) => {
+		run('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', [k, v], { skipSave: true });
+	});
+}
+
 async function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
@@ -2922,6 +2993,7 @@ async function initDb() {
 		migrateEnterpriseBackbone();
 		migrateCatalogAndSovereignty();
 		migratePromoAnnouncements();
+		migrateMonthlyLeaderboard();
 		saveDb();
 		return db;
 	})();

@@ -46,6 +46,7 @@ const automationWorker = require('../services/automationWorker');
 const providerWatchdog = require('../services/providerWatchdog');
 const backupService = require('../services/backupService');
 const mailService = require('../services/mailService');
+const leaderboardService = require('../services/leaderboardService');
 const { recordServiceChange, getProfitAnalytics } = require('../services/healthMetricsService');
 const { hydrateCombo } = require('./combos');
 
@@ -271,6 +272,7 @@ router.get('/cms', (_req, res) => {
 				tools: s.module_tools !== '0',
 				updates: s.module_updates !== '0',
 				checkin: s.checkin_enabled === '1',
+				leaderboard: s.module_leaderboard !== '0',
 				usdt: s.usdt_enabled === '1',
 				show_demo_login: s.show_demo_login !== '0',
 			},
@@ -322,6 +324,7 @@ router.put('/cms', (req, res) => {
 				tools: 'module_tools',
 				updates: 'module_updates',
 				checkin: 'checkin_enabled',
+				leaderboard: 'module_leaderboard',
 				usdt: 'usdt_enabled',
 				show_demo_login: 'show_demo_login',
 			};
@@ -3562,6 +3565,131 @@ router.post('/users/:id/reset-password', (req, res) => {
 	return res.json({
 		message: `Đã đặt lại mật khẩu mới (và đăng xuất mọi phiên cũ) cho tài khoản @${user.username} thành công!`,
 	});
+});
+
+// ==================== MONTHLY LEADERBOARD (ĐUA TOP THÁNG — ADMIN PROFIT GUARD) ====================
+router.get('/leaderboard', (req, res) => {
+	const monthKey = String(req.query.month || '').trim();
+	const board = leaderboardService.computeMonthlyLeaderboard({
+		monthKey,
+		includeAdminData: true,
+		limit: 50,
+	});
+	return res.json(board);
+});
+
+router.put('/leaderboard/config', (req, res) => {
+	try {
+		const config = leaderboardService.saveLeaderboardConfig(req.body || {});
+		recordAuditLog({
+			actorId: req.user.id,
+			actorUsername: req.user.username,
+			action: 'leaderboard_config',
+			targetType: 'leaderboard',
+			targetId: 'config',
+			summary: `Cập nhật cấu hình Đua Top Tháng (${config.tiers.length} hạng giải, bật: ${config.enabled ? 'Có' : 'Tắt'})`,
+			ip: getClientIp(req),
+		});
+		return res.json({
+			config,
+			message: 'Đã lưu cấu hình Đua Top Chi Tiêu Tháng thành công!',
+		});
+	} catch (err) {
+		return res.status(400).json({ error: err.message });
+	}
+});
+
+router.post('/leaderboard/award', async (req, res) => {
+	try {
+		const monthKey = String(req.body?.month_key || '').trim();
+		const userId = req.body?.user_id !== undefined && req.body?.user_id !== null ? Number(req.body.user_id) : null;
+		const result = leaderboardService.awardLeaderboardWinners({
+			monthKey,
+			userId,
+			adminUser: req.user,
+			ipAddress: getClientIp(req),
+		});
+
+		const lines = result.awarded.map(
+			(w) => `• Top #${w.rank} (@${w.username}): +${w.reward_amount.toLocaleString('vi-VN')} đ`,
+		);
+		telegramService.sendTelegramMessage(
+			`🏆 <b>ĐÃ TRAO THƯỞNG ĐUA TOP THÁNG ${result.month_key}</b>\n${lines.join('\n')}\n💰 Tổng phát: <b>${result.total_paid.toLocaleString(
+				'vi-VN',
+			)} đ</b> (cộng vào ví S88)`,
+		);
+
+		return res.json({
+			...result,
+			message: `Đã trao thưởng thành công cho ${result.awarded.length} khách hàng (Tổng ${result.total_paid.toLocaleString('vi-VN')} đ vào ví S88)!`,
+		});
+	} catch (err) {
+		return res.status(err.status || 400).json({ error: err.message });
+	}
+});
+
+router.post('/leaderboard/exclude-user', (req, res) => {
+	const userId = Number(req.body?.user_id);
+	const excluded = req.body?.excluded ? 1 : 0;
+	const user = get('SELECT id, username FROM users WHERE id = ?', [userId]);
+	if (!user) return res.status(404).json({ error: 'Không tìm thấy thành viên.' });
+	run('UPDATE users SET leaderboard_excluded = ? WHERE id = ?', [excluded, user.id]);
+	recordAuditLog({
+		actorId: req.user.id,
+		actorUsername: req.user.username,
+		action: 'leaderboard_exclude',
+		targetType: 'user',
+		targetId: String(user.id),
+		summary: excluded
+			? `Loại @${user.username} khỏi BXH Đua Top Tháng`
+			: `Khôi phục @${user.username} vào BXH Đua Top Tháng`,
+		ip: getClientIp(req),
+	});
+	return res.json({
+		message: excluded
+			? `Đã loại @${user.username} khỏi Bảng xếp hạng Đua Top!`
+			: `Đã khôi phục @${user.username} vào Bảng xếp hạng Đua Top!`,
+	});
+});
+
+router.post('/leaderboard/broadcast', async (req, res) => {
+	try {
+		const monthKey = String(req.body?.month_key || '').trim();
+		const board = leaderboardService.computeMonthlyLeaderboard({
+			monthKey,
+			includeAdminData: false,
+			limit: 5,
+		});
+		const topLines =
+			board.rankings.length > 0
+				? board.rankings
+						.map(
+							(r) =>
+								`${r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : '🎖️'} <b>Top ${r.rank}</b> — <code>${r.display_name}</code>: <b>${r.net_spend.toLocaleString('vi-VN')} đ</b>${r.qualified ? ' ✅' : ''}`,
+						)
+						.join('\n')
+				: 'Đường đua tháng mới vừa khởi động — Ai sẽ là Quán Quân đầu tiên?';
+
+		const prizeLines = board.config.tiers
+			.slice(0, 3)
+			.map(
+				(t) =>
+					`• ${t.badge}: Thưởng <b>${t.reward.toLocaleString('vi-VN')} đ</b> (mốc ≥ ${t.min_spend.toLocaleString('vi-VN')} đ)`,
+			)
+			.join('\n');
+
+		const sent = await telegramService.broadcastPromoToChannel({
+			badge: `🏆 ĐUA TOP THÁNG ${board.month_key}`,
+			title: board.config.title,
+			content: `📊 Bảng xếp hạng tạm tính (chỉ tính đơn hoàn thành):\n${topLines}\n\n🎁 Cơ cấu giải thưởng:\n${prizeLines}`,
+		});
+		if (!sent?.ok) {
+			return res.status(400).json({ error: sent?.error || 'Chưa cấu hình Kênh Telegram khách hàng.' });
+		}
+		return res.json({ message: `Đã đăng BXH Đua Top Tháng ${board.month_key} lên Kênh Telegram khách hàng!` });
+	} catch (err) {
+		return res.status(400).json({ error: err.message });
+	}
 });
 
 module.exports = router;

@@ -86,6 +86,7 @@ router.get('/public/overview', (_req, res) => {
 			tools: settings.module_tools !== '0',
 			updates: settings.module_updates !== '0',
 			checkin: settings.checkin_enabled === '1',
+			leaderboard: settings.module_leaderboard !== '0',
 			usdt: settings.usdt_enabled === '1',
 			show_demo_login: settings.show_demo_login !== '0',
 		},

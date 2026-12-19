@@ -29,6 +29,7 @@ import {
 	IAnnouncement,
 	ICheckinStatus,
 	IDepositBonusPromo,
+	ILeaderboardResponse,
 	IServiceUpdate,
 	ISmmOrder,
 	ISmmUser,
@@ -80,6 +81,7 @@ const UserDashboardPage = () => {
 
 	const [data, setData] = useState<IWalletSummary | null>(null);
 	const [checkin, setCheckin] = useState<ICheckinStatus | null>(null);
+	const [leaderboard, setLeaderboard] = useState<ILeaderboardResponse | null>(null);
 	const [serviceUpdates, setServiceUpdates] = useState<IServiceUpdate[]>([]);
 	const [claimingCheckin, setClaimingCheckin] = useState<boolean>(false);
 	const [loading, setLoading] = useState<boolean>(true);
@@ -90,14 +92,16 @@ const UserDashboardPage = () => {
 
 	const loadSummary = useCallback(async () => {
 		try {
-			const [res, chkRes, updRes] = await Promise.all([
+			const [res, chkRes, updRes, lbRes] = await Promise.all([
 				apiRequest<IWalletSummary>('/api/wallet/summary'),
 				apiRequest<{ checkin: ICheckinStatus }>('/api/growth/checkin/status'),
 				apiRequest<{ updates: IServiceUpdate[] }>('/api/public/service-updates?limit=6'),
+				apiRequest<ILeaderboardResponse>('/api/growth/leaderboard').catch(() => null),
 			]);
 			setData(res);
 			setCheckin(chkRes.checkin || null);
 			setServiceUpdates(updRes.updates || []);
+			setLeaderboard(lbRes);
 			if (res.user) setCurrentUser(res.user);
 		} catch {
 			// ignore silently
@@ -603,12 +607,20 @@ const UserDashboardPage = () => {
 											show: modules.combos,
 										},
 										{
+											title: 'Đua Top Tháng',
+											icon: 'EmojiEvents' as const,
+											color: 'warning' as const,
+											path: '/leaderboard',
+											tourKey: 's88-tile-leaderboard',
+											show: modules.leaderboard,
+										},
+										{
 											title: 'Hỗ trợ & Refill',
 											icon: 'SupportAgent' as const,
 											color: 'secondary' as const,
 											path: '/tickets',
 											tourKey: 's88-tile-support',
-											show: true,
+											show: !modules.leaderboard,
 										},
 									]
 										.filter((q) => q.show)
@@ -629,6 +641,66 @@ const UserDashboardPage = () => {
 											</div>
 										))}
 								</div>
+
+								{/* Compact Monthly Leaderboard Mini-Widget */}
+								{modules.leaderboard && leaderboard?.config?.enabled && (
+									<Card className='mb-0'>
+										<CardBody className='p-3'>
+											<div className='d-flex justify-content-between align-items-center mb-2'>
+												<span className='fw-bold small d-flex align-items-center gap-1'>
+													<Icon
+														icon='EmojiEvents'
+														color='warning'
+														size='sm'
+													/>
+													Đua Top Tháng{' '}
+													{leaderboard.month_key.split('-')[1]}
+												</span>
+												<button
+													type='button'
+													className='btn btn-link btn-sm p-0 fw-semibold text-primary text-decoration-none'
+													onClick={() => navigate('/leaderboard')}>
+													Xem BXH →
+												</button>
+											</div>
+											{leaderboard.rankings.length === 0 ? (
+												<div className='small text-muted'>
+													Top 1 nhận ngay{' '}
+													<strong className='text-success'>
+														+
+														{formatVnd(
+															leaderboard.config.tiers[0]?.reward ||
+																300000,
+														)}
+													</strong>{' '}
+													— hãy dẫn đầu ngay hôm nay!
+												</div>
+											) : (
+												<div className='d-flex flex-column gap-1'>
+													{leaderboard.rankings.slice(0, 3).map((r) => (
+														<div
+															key={r.rank}
+															className={`d-flex justify-content-between align-items-center px-2 py-1 rounded-2 small ${
+																r.is_me ? 'bg-l10-warning' : ''
+															}`}>
+															<span className='text-truncate'>
+																{r.rank === 1
+																	? '🥇'
+																	: r.rank === 2
+																	? '🥈'
+																	: '🥉'}{' '}
+																<strong>{r.display_name}</strong>
+															</span>
+															<span className='fw-bold text-primary flex-shrink-0 ms-2'>
+																{formatVnd(r.net_spend)}
+															</span>
+														</div>
+													))}
+												</div>
+											)}
+										</CardBody>
+									</Card>
+								)}
 
 								{/* Compact Daily Check-in */}
 								{checkin?.enabled && (

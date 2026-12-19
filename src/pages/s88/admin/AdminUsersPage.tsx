@@ -14,6 +14,7 @@ import Input from '../../../components/bootstrap/forms/Input';
 import Spinner from '../../../components/bootstrap/Spinner';
 import showNotification from '../../../components/extras/showNotification';
 import { AdminUser360Modal } from '../../../components/s88/AdminUser360Modal';
+import { AdminLeaderboardTab } from '../../../components/s88/AdminLeaderboardTab';
 import {
 	apiRequest,
 	downloadAdminCsv,
@@ -33,7 +34,13 @@ import {
 
 const AdminUsersPage = () => {
 	const [activeTab, setActiveTab] = useState<
-		'users' | 'deposits' | 'announcements' | 'vouchers' | 'childpanels' | 'audit'
+		| 'users'
+		| 'deposits'
+		| 'announcements'
+		| 'vouchers'
+		| 'leaderboard'
+		| 'childpanels'
+		| 'audit'
 	>('users');
 	const [users, setUsers] = useState<ISmmUser[]>([]);
 	const [usersSummary, setUsersSummary] = useState<IAdminUsersSummary | null>(null);
@@ -533,6 +540,15 @@ const AdminUsersPage = () => {
 							onClick={() => setActiveTab('vouchers')}>
 							<Icon icon='LocalOffer' size='sm' />
 							<span>Voucher ({vouchers.length})</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${
+								activeTab === 'leaderboard' ? 'is-active' : ''
+							}`}
+							onClick={() => setActiveTab('leaderboard')}>
+							<Icon icon='EmojiEvents' size='sm' />
+							<span>Đua Top Tháng</span>
 						</button>
 						<button
 							type='button'
@@ -1383,6 +1399,9 @@ const AdminUsersPage = () => {
 														</option>
 														<option value='/combos'>
 															Combo 1 chạm &amp; 0đ (/combos)
+														</option>
+														<option value='/leaderboard'>
+															Đua Top Chi Tiêu Tháng (/leaderboard)
 														</option>
 														<option value='/vip'>
 															Gói VIP tháng (/vip)
@@ -2371,6 +2390,8 @@ const AdminUsersPage = () => {
 								</CardBody>
 							</Card>
 						)}
+
+						{activeTab === 'leaderboard' && <AdminLeaderboardTab />}
 					</>
 				)}
 			</Page>

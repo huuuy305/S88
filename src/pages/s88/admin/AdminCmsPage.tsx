@@ -69,6 +69,11 @@ const MODULE_CONTROLS: { key: keyof ISiteModules; title: string; desc: string }[
 		desc: 'Vòng lặp điểm danh tự động reset mỗi tuần trên trang Tổng quan.',
 	},
 	{
+		key: 'leaderboard',
+		title: 'Đua Top Chi Tiêu Tháng (Leaderboard)',
+		desc: 'Bảng xếp hạng chi tiêu thực theo tháng chống gian lận — kích thích đại lý gom đơn.',
+	},
+	{
 		key: 'usdt',
 		title: 'Cổng nạp tiền USDT Crypto (TRC20 / BEP20)',
 		desc: 'Hiển thị thêm tab nạp USDT cạnh VietQR cho dân MMO & khách quốc tế.',

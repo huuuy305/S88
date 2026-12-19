@@ -8,30 +8,42 @@ const { all, get, run } = require('../db');
 function recordAuditLog({
 	actorId = null,
 	actorUsername = 'system',
+	adminUser = null,
 	action = 'unknown',
 	targetType = '',
 	targetId = '',
 	summary = '',
 	detail = null,
+	details = null,
 	ip = '',
+	ipAddress = '',
 	skipSave = false,
 } = {}) {
 	try {
+		const resolvedActorId = actorId ?? adminUser?.id ?? null;
+		const resolvedActorUsername =
+			actorUsername && actorUsername !== 'system'
+				? actorUsername
+				: adminUser?.username || 'system';
+		const resolvedDetail = detail !== null ? detail : details;
+		const resolvedIp = ip || ipAddress || '';
 		const detailJson =
-			detail && typeof detail === 'object' ? JSON.stringify(detail) : String(detail || '');
+			resolvedDetail && typeof resolvedDetail === 'object'
+				? JSON.stringify(resolvedDetail)
+				: String(resolvedDetail || '');
 		run(
 			`INSERT INTO admin_audit_logs
 			 (actor_id, actor_username, action, target_type, target_id, summary, detail_json, ip)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 			[
-				actorId ? Number(actorId) : null,
-				String(actorUsername || 'system').slice(0, 64),
+				resolvedActorId ? Number(resolvedActorId) : null,
+				String(resolvedActorUsername || 'system').slice(0, 64),
 				String(action || 'unknown').slice(0, 64),
 				String(targetType || '').slice(0, 48),
 				String(targetId ?? '').slice(0, 64),
 				String(summary || '').slice(0, 300),
 				detailJson.slice(0, 2000),
-				String(ip || '').slice(0, 64),
+				String(resolvedIp).slice(0, 64),
 			],
 			{ skipSave },
 		);

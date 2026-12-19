@@ -22,6 +22,7 @@ const MY_RESOURCES = lazy(() => import('../pages/s88/ResourceOrdersPage'));
 const DEPOSIT = lazy(() => import('../pages/s88/DepositPage'));
 const TOOLS_AFFILIATE = lazy(() => import('../pages/s88/ToolsAndAffiliatePage'));
 const SERVICE_UPDATES = lazy(() => import('../pages/s88/ServiceUpdatesPage'));
+const LEADERBOARD = lazy(() => import('../pages/s88/LeaderboardPage'));
 const TICKETS = lazy(() => import('../pages/s88/TicketsPage'));
 const PROFILE = lazy(() => import('../pages/s88/ProfilePage'));
 
@@ -92,6 +93,7 @@ const contents = [
 	{ path: financeAndSupportMenu.deposit.path, element: <DEPOSIT /> },
 	{ path: financeAndSupportMenu.tools.path, element: <TOOLS_AFFILIATE /> },
 	{ path: 'updates', element: <SERVICE_UPDATES /> },
+	{ path: 'leaderboard', element: <LEADERBOARD /> },
 	{ path: financeAndSupportMenu.tickets.path, element: <TICKETS /> },
 	{ path: 'profile', element: <PROFILE /> },
 
