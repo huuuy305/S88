@@ -22,6 +22,8 @@ import Modal, {
 import showNotification from '../../../components/extras/showNotification';
 import SiteConfigContext from '../../../contexts/siteConfigContext';
 import { AdminCatalogGroupsModal } from '../../../components/s88/AdminCatalogGroupsModal';
+import BrandLogo from '../../../components/s88/BrandLogo';
+import { CountryBadge, inferServiceOrigin } from '../../../components/s88/CountryFlag';
 import {
 	apiRequest,
 	buildPlatformListFromGroups,
@@ -989,7 +991,7 @@ const AdminServicesPage = () => {
 										</thead>
 										<tbody>
 											{sortedServices.map((s) => {
-												const pm = getPlatformMeta(s.platform, smmGroups);
+												const origin = inferServiceOrigin(s);
 												return (
 													<tr key={s.id}>
 														<td>
@@ -1014,13 +1016,17 @@ const AdminServicesPage = () => {
 														</td>
 														<td>
 															<div className='d-flex align-items-center gap-2'>
-																<Icon
-																	icon={pm.icon}
-																	color={pm.color}
+																<BrandLogo
+																	brand={s.platform}
+																	size={24}
 																/>
 																<div>
-																	<div className='fw-semibold small d-flex align-items-center gap-1 flex-wrap'>
+																	<div className='fw-semibold small d-flex align-items-center gap-2 flex-wrap'>
 																		<span>{s.name}</span>
+																		<CountryBadge
+																			code={origin.code}
+																			compact
+																		/>
 																		{Boolean(s.dripfeed) && (
 																			<span className='badge bg-l10-info text-info'>
 																				Drip-Feed

@@ -712,12 +712,12 @@ const NewOrderPage = () => {
 															</>
 														)}
 														{[
-															{ key: 'all', label: 'Tất cả' },
 															{
 																key: 'cheapest',
 																label: 'Giá rẻ nhất',
 															},
 															{ key: 'refill', label: 'Có BH' },
+															{ key: 'all', label: 'Tất cả' },
 														].map((f) => (
 															<button
 																key={f.key}
