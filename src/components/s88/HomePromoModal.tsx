@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ReactDOM from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import Modal, { ModalBody, ModalFooter } from '../bootstrap/Modal';
 import Button from '../bootstrap/Button';
 import Icon from '../icon/Icon';
 import showNotification from '../extras/showNotification';
@@ -31,32 +31,16 @@ interface IHomePromoModalProps {
 	setManualOpen: (open: boolean) => void;
 }
 
-const getCategoryMeta = (cat?: string) => {
+const getBadgeStyle = (cat?: string) => {
 	switch (cat) {
 		case 'promo':
-			return {
-				label: 'Khuyến mãi',
-				icon: 'LocalOffer' as const,
-				badgeClass: 'bg-warning text-dark',
-			};
+			return { label: 'Khuyến mãi', cls: 'bg-l10-warning text-warning' };
 		case 'service':
-			return {
-				label: 'Dịch vụ mới',
-				icon: 'AutoAwesome' as const,
-				badgeClass: 'bg-info text-white',
-			};
+			return { label: 'Dịch vụ mới', cls: 'bg-l10-info text-info' };
 		case 'system':
-			return {
-				label: 'Hệ thống',
-				icon: 'Campaign' as const,
-				badgeClass: 'bg-danger text-white',
-			};
+			return { label: 'Lưu ý', cls: 'bg-l10-danger text-danger' };
 		default:
-			return {
-				label: 'Thông báo',
-				icon: 'Notifications' as const,
-				badgeClass: 'bg-primary text-white',
-			};
+			return { label: 'Thông báo', cls: 'bg-l10-primary text-primary' };
 	}
 };
 
@@ -68,8 +52,9 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 }) => {
 	const navigate = useNavigate();
 	const [autoOpen, setAutoOpen] = useState<boolean>(false);
-	const [selectedIdx, setSelectedIdx] = useState<number>(0);
+	const [closing, setClosing] = useState<boolean>(false);
 	const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
+	const closeTimerRef = useRef<number | null>(null);
 
 	const popupAnnouncements = useMemo(
 		() => announcements.filter((a) => Number(a.show_popup ?? 1) === 1),
@@ -82,301 +67,247 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 		[announcements, bonusPromo],
 	);
 
-	const isDismissedForever =
-		Boolean(signature) && localStorage.getItem(DISMISS_FOREVER_KEY) === signature;
-
 	useEffect(() => {
 		if (!hasAnyContent || !signature) return;
 		const dismissedForever = localStorage.getItem(DISMISS_FOREVER_KEY) === signature;
 		const closedSession = sessionStorage.getItem(CLOSED_SESSION_KEY) === signature;
 		if (!dismissedForever && !closedSession) {
-			setAutoOpen(true);
+			// Gentle slight delay after dashboard renders so entrance animation feels buttery smooth
+			const t = window.setTimeout(() => setAutoOpen(true), 220);
+			return () => window.clearTimeout(t);
 		}
+		return undefined;
 	}, [hasAnyContent, signature]);
 
+	// Sync checkbox state when re-opened manually
 	useEffect(() => {
-		if (selectedIdx >= popupAnnouncements.length) {
-			setSelectedIdx(0);
+		if (manualOpen && signature) {
+			setDontShowAgain(localStorage.getItem(DISMISS_FOREVER_KEY) === signature);
 		}
-	}, [popupAnnouncements.length, selectedIdx]);
+	}, [manualOpen, signature]);
 
-	const isOpen = manualOpen || autoOpen;
-	const activeItem = popupAnnouncements[selectedIdx] || popupAnnouncements[0] || null;
+	const visible = manualOpen || autoOpen;
 
-	const handleClose = (forceDismissForever = false) => {
-		if (signature) {
-			sessionStorage.setItem(CLOSED_SESSION_KEY, signature);
-			if (forceDismissForever || dontShowAgain) {
-				localStorage.setItem(DISMISS_FOREVER_KEY, signature);
-				showNotification(
-					'Đã tắt thông báo này',
-					'Bạn sẽ không thấy lại thông báo này nữa cho đến khi có ưu đãi mới (vẫn xem lại được tại nút Thông báo trên Trang chủ).',
-					'info',
-				);
+	const triggerClose = useCallback(
+		(overrideDontShow?: boolean) => {
+			if (closing) return;
+			const shouldPersistDismiss =
+				overrideDontShow !== undefined ? overrideDontShow : dontShowAgain;
+
+			if (signature) {
+				sessionStorage.setItem(CLOSED_SESSION_KEY, signature);
+				if (shouldPersistDismiss) {
+					localStorage.setItem(DISMISS_FOREVER_KEY, signature);
+				} else {
+					localStorage.removeItem(DISMISS_FOREVER_KEY);
+				}
 			}
-		}
-		setAutoOpen(false);
-		setManualOpen(false);
-	};
 
-	const handleReEnableAutoPopup = () => {
-		localStorage.removeItem(DISMISS_FOREVER_KEY);
-		sessionStorage.removeItem(CLOSED_SESSION_KEY);
-		setDontShowAgain(false);
-		showNotification(
-			'Đã bật lại thông báo tự động',
-			'Hệ thống sẽ tự hiển thị thông báo khuyến mãi khi bạn đăng nhập.',
-			'success',
-		);
-	};
+			setClosing(true);
+			if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+			closeTimerRef.current = window.setTimeout(() => {
+				setClosing(false);
+				setAutoOpen(false);
+				setManualOpen(false);
+			}, 185);
+		},
+		[closing, dontShowAgain, setManualOpen, signature],
+	);
+
+	// Close on Escape key + lock body scroll cleanly while open
+	useEffect(() => {
+		if (!visible) return undefined;
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') triggerClose();
+		};
+		document.addEventListener('keydown', onKeyDown);
+		const prevOverflow = document.body.style.overflow;
+		document.body.style.overflow = 'hidden';
+		return () => {
+			document.removeEventListener('keydown', onKeyDown);
+			document.body.style.overflow = prevOverflow;
+		};
+	}, [visible, triggerClose]);
+
+	useEffect(
+		() => () => {
+			if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+		},
+		[],
+	);
 
 	const handleCopyCode = (code: string) => {
 		navigator.clipboard?.writeText(code).catch(() => {});
-		showNotification(
-			'Đã sao chép mã ưu đãi',
-			`Mã ${code} đã sẵn sàng để dán khi đặt đơn / nạp ví!`,
-			'success',
-		);
+		showNotification('Đã sao chép mã ưu đãi', `Mã ${code} đã sẵn sàng sử dụng!`, 'success');
 	};
 
-	const handleNavigateCta = (url: string) => {
-		handleClose(false);
-		if (/^https?:\/\//i.test(url)) {
-			window.open(url, '_blank', 'noopener,noreferrer');
-		} else {
-			navigate(url);
-		}
+	const handleGoCta = (url: string) => {
+		triggerClose();
+		window.setTimeout(() => {
+			if (/^https?:\/\//i.test(url)) {
+				window.open(url, '_blank', 'noopener,noreferrer');
+			} else {
+				navigate(url);
+			}
+		}, 190);
 	};
 
-	if (!hasAnyContent && !manualOpen) return null;
+	if (!visible || (!hasAnyContent && !manualOpen)) return null;
 
-	return (
-		<Modal
-			isOpen={isOpen}
-			setIsOpen={(open) => {
-				if (!open) handleClose(false);
-			}}
-			size='lg'
-			isCentered
-			titleId='s88-login-promo-modal'>
-			<div className='s88-promo-modal-hero p-3 p-sm-4 rounded-top'>
-				<div className='d-flex justify-content-between align-items-start gap-3'>
-					<div className='d-flex align-items-center gap-3'>
-						<div
-							className='rounded-3 d-flex align-items-center justify-content-center flex-shrink-0'
-							style={{
-								width: 44,
-								height: 44,
-								background: 'rgba(245, 158, 11, 0.2)',
-								border: '1px solid rgba(251, 191, 36, 0.45)',
-							}}>
-							<Icon icon='Campaign' size='2x' color='warning' />
+	const modalNode = (
+		<div
+			className={`s88-notice-overlay ${closing ? 'is-closing' : ''}`}
+			role='dialog'
+			aria-modal='true'
+			aria-labelledby='s88-notice-modal-title'
+			onClick={(e) => {
+				if (e.target === e.currentTarget) triggerClose();
+			}}>
+			<div className={`s88-notice-dialog ${closing ? 'is-closing' : ''}`}>
+				{/* Clean Minimal Header + X button */}
+				<div className='px-4 pt-3 pb-3 border-bottom d-flex align-items-center justify-content-between gap-3'>
+					<div className='d-flex align-items-center gap-3 min-w-0'>
+						<div className='s88-notice-icon-badge'>
+							<Icon icon='Campaign' size='lg' color='primary' />
 						</div>
-						<div>
-							<div className='d-flex align-items-center gap-2 flex-wrap'>
-								<span className='badge bg-warning text-dark fw-bold'>
-									THÔNG BÁO &amp; KHUYẾN MÃI S88
-								</span>
-								{popupAnnouncements.length > 1 && (
-									<span className='badge bg-white bg-opacity-25 text-white'>
-										{popupAnnouncements.length} tin mới
-									</span>
-								)}
-							</div>
-							<h5 id='s88-login-promo-modal' className='fw-bold text-white mb-0 mt-1'>
-								{activeItem?.title ||
-									bonusPromo?.label ||
-									'Ưu đãi dịch vụ mới nhất tại S88 Social Media'}
+						<div className='min-w-0'>
+							<h5 id='s88-notice-modal-title' className='fw-bold mb-0 text-truncate'>
+								Thông báo Dịch vụ &amp; Khuyến mãi
 							</h5>
+							<div className='small text-muted'>
+								Cập nhật mới nhất từ hệ thống S88 Social Media
+							</div>
 						</div>
 					</div>
 					<button
 						type='button'
-						className='btn-close btn-close-white'
+						className='s88-notice-close-btn'
 						aria-label='Đóng thông báo'
-						onClick={() => handleClose(false)}
-					/>
+						onClick={() => triggerClose()}>
+						<Icon icon='Close' size='lg' />
+					</button>
 				</div>
-			</div>
 
-			<ModalBody className='p-3 p-sm-4'>
-				{/* Active Timed Deposit Bonus Banner */}
-				{hasDepositPromo && bonusPromo && (
-					<div className='p-3 rounded-3 bg-l10-success border border-success border-opacity-50 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3'>
-						<div className='d-flex align-items-center gap-2'>
-							<Icon icon='LocalOffer' color='success' size='lg' />
+				{/* Clean Bulletin Body */}
+				<div className='s88-notice-body'>
+					{hasDepositPromo && bonusPromo && (
+						<div className='p-3 rounded-3 bg-l10-success border border-success border-opacity-25 d-flex flex-wrap justify-content-between align-items-center gap-2'>
 							<div>
 								<div className='fw-bold text-success small'>
 									🎁{' '}
 									{bonusPromo.label ||
-										`Khuyến mãi nạp tiền +${bonusPromo.effective_percent}%`}
+										`Khuyến mãi nạp VietQR +${bonusPromo.effective_percent}%`}
 								</div>
 								<div className='small text-muted'>
-									Cộng thêm ngay <strong>+{bonusPromo.effective_percent}%</strong>{' '}
-									giá trị khi nạp VietQR
+									Tự động cộng thêm{' '}
+									<strong>+{bonusPromo.effective_percent}%</strong> khi nạp tiền
 									{bonusPromo.end_at
-										? ` • Đến ${formatDateTime(bonusPromo.end_at)}`
+										? ` đến ${formatDateTime(bonusPromo.end_at)}`
 										: ''}
 								</div>
 							</div>
-						</div>
-						<Button
-							size='sm'
-							color='success'
-							icon='QrCode2'
-							onClick={() => handleNavigateCta('/deposit')}>
-							Nạp nhận +{bonusPromo.effective_percent}%
-						</Button>
-					</div>
-				)}
-
-				{/* Multiple Announcement Switcher */}
-				{popupAnnouncements.length > 1 && (
-					<div className='d-flex flex-wrap gap-2 mb-3'>
-						{popupAnnouncements.map((item, idx) => {
-							const cm = getCategoryMeta(item.category);
-							const active = idx === selectedIdx;
-							return (
-								<button
-									key={item.id}
-									type='button'
-									onClick={() => setSelectedIdx(idx)}
-									className={`btn btn-sm d-inline-flex align-items-center gap-1 ${
-										active ? 'btn-dark fw-bold' : 'btn-light border text-muted'
-									}`}>
-									<Icon icon={cm.icon} size='sm' />
-									<span className='text-truncate' style={{ maxWidth: 190 }}>
-										{item.badge_text || item.title}
-									</span>
-								</button>
-							);
-						})}
-					</div>
-				)}
-
-				{/* Active Announcement Detail Card */}
-				{activeItem ? (
-					<div className='p-3 rounded-3 border bg-light bg-opacity-50'>
-						<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2'>
-							<div className='d-flex align-items-center gap-2 flex-wrap'>
-								<span
-									className={`badge ${
-										getCategoryMeta(activeItem.category).badgeClass
-									}`}>
-									{activeItem.badge_text ||
-										getCategoryMeta(activeItem.category).label}
-								</span>
-								{Boolean(activeItem.is_pinned) && (
-									<span className='badge bg-l10-danger text-danger'>
-										Ghim nổi bật
-									</span>
-								)}
-							</div>
-							<span className='small text-muted'>
-								Cập nhật:{' '}
-								{formatDateTime(activeItem.updated_at || activeItem.created_at)}
-							</span>
-						</div>
-
-						<div className='fw-bold fs-6 mb-2'>{activeItem.title}</div>
-						<div
-							className='small text-body'
-							style={{ whiteSpace: 'pre-line', lineHeight: 1.65 }}>
-							{activeItem.content}
-						</div>
-
-						{/* Optional Voucher Code & CTA inside Card */}
-						{(activeItem.promo_code || activeItem.cta_url) && (
-							<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top'>
-								{activeItem.promo_code ? (
-									<div className='d-flex align-items-center gap-2 flex-wrap'>
-										<span className='small text-muted fw-semibold'>
-											Mã ưu đãi:
-										</span>
-										<button
-											type='button'
-											className='btn btn-sm btn-warning fw-bold font-monospace d-inline-flex align-items-center gap-1'
-											onClick={() =>
-												handleCopyCode(activeItem.promo_code || '')
-											}>
-											<span>{activeItem.promo_code}</span>
-											<Icon icon='ContentCopy' size='sm' />
-										</button>
-									</div>
-								) : (
-									<span />
-								)}
-
-								{activeItem.cta_url && (
-									<Button
-										size='sm'
-										color='primary'
-										icon='ArrowForward'
-										className='fw-bold'
-										onClick={() =>
-											handleNavigateCta(activeItem.cta_url || '/new-order')
-										}>
-										{activeItem.cta_label || 'Xem ngay'}
-									</Button>
-								)}
-							</div>
-						)}
-					</div>
-				) : (
-					!hasDepositPromo && (
-						<div className='text-center py-4 text-muted small'>
-							Hiện chưa có thông báo khuyến mãi mới nào.
-						</div>
-					)
-				)}
-			</ModalBody>
-
-			<ModalFooter className='d-flex flex-wrap justify-content-between align-items-center gap-2 border-top'>
-				<div className='d-flex align-items-center gap-2'>
-					{isDismissedForever ? (
-						<Button
-							size='sm'
-							color='info'
-							isLight
-							icon='NotificationsActive'
-							onClick={handleReEnableAutoPopup}>
-							Bật lại tự động hiện khi đăng nhập
-						</Button>
-					) : (
-						<div className='form-check mb-0'>
-							<input
-								id='s88-promo-dont-show'
-								type='checkbox'
-								className='form-check-input'
-								checked={dontShowAgain}
-								onChange={(e) => setDontShowAgain(e.target.checked)}
-							/>
-							<label
-								htmlFor='s88-promo-dont-show'
-								className='form-check-label small text-muted fw-semibold cursor-pointer'>
-								Không hiển thị lại thông báo này
-							</label>
+							<button
+								type='button'
+								className='btn btn-sm btn-success fw-semibold'
+								onClick={() => handleGoCta('/deposit')}>
+								Nạp ngay →
+							</button>
 						</div>
 					)}
+
+					{popupAnnouncements.length > 0
+						? popupAnnouncements.map((item) => {
+								const bStyle = getBadgeStyle(item.category);
+								return (
+									<div
+										key={item.id}
+										className='p-3 rounded-3 border bg-light bg-opacity-50'>
+										<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1'>
+											<span className={`badge ${bStyle.cls} fw-bold`}>
+												{item.badge_text || bStyle.label}
+											</span>
+											<span
+												className='text-muted'
+												style={{ fontSize: '0.75rem' }}>
+												{formatDateTime(item.updated_at || item.created_at)}
+											</span>
+										</div>
+										<div className='fw-bold mb-1'>{item.title}</div>
+										<div
+											className='small text-muted'
+											style={{ whiteSpace: 'pre-line', lineHeight: 1.6 }}>
+											{item.content}
+										</div>
+
+										{(item.promo_code || item.cta_url) && (
+											<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 pt-2 border-top'>
+												{item.promo_code ? (
+													<button
+														type='button'
+														className='s88-voucher-pill'
+														onClick={() =>
+															handleCopyCode(item.promo_code || '')
+														}>
+														<span>Mã: {item.promo_code}</span>
+														<Icon icon='ContentCopy' size='sm' />
+													</button>
+												) : (
+													<span />
+												)}
+												{item.cta_url && (
+													<button
+														type='button'
+														className='btn btn-link btn-sm p-0 fw-bold text-primary text-decoration-none'
+														onClick={() =>
+															handleGoCta(
+																item.cta_url || '/new-order',
+															)
+														}>
+														{item.cta_label || 'Xem ngay'} →
+													</button>
+												)}
+											</div>
+										)}
+									</div>
+								);
+						  })
+						: !hasDepositPromo && (
+								<div className='text-center py-4 text-muted small'>
+									Hiện chưa có thông báo khuyến mãi mới nào.
+								</div>
+						  )}
 				</div>
 
-				<div className='d-flex align-items-center gap-2'>
-					{!isDismissedForever && (
-						<Button
-							size='sm'
-							color='light'
-							className='border text-muted'
-							onClick={() => handleClose(true)}>
-							Tắt luôn
-						</Button>
-					)}
-					<Button size='sm' color='dark' icon='Check' onClick={() => handleClose(false)}>
-						Đã hiểu &amp; Đóng
+				{/* Ultra-Simple Footer: 1 Checkbox + 1 Button */}
+				<div className='s88-notice-footer'>
+					<label
+						htmlFor='s88-notice-skip-forever'
+						className='form-check d-flex align-items-center gap-2 mb-0 cursor-pointer select-none'>
+						<input
+							id='s88-notice-skip-forever'
+							type='checkbox'
+							className='form-check-input mt-0 cursor-pointer'
+							checked={dontShowAgain}
+							onChange={(e) => setDontShowAgain(e.target.checked)}
+						/>
+						<span className='small text-muted fw-medium'>
+							Không hiển thị lại thông báo này
+						</span>
+					</label>
+
+					<Button
+						size='sm'
+						color='dark'
+						className='px-4 fw-semibold'
+						onClick={() => triggerClose()}>
+						Đóng
 					</Button>
 				</div>
-			</ModalFooter>
-		</Modal>
+			</div>
+		</div>
 	);
+
+	return ReactDOM.createPortal(modalNode, document.body);
 };
 
 export default HomePromoModal;
