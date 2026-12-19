@@ -163,6 +163,30 @@ function notifyNewOrder({
 	fireSafe('telegram_notify_order', text);
 }
 
+function notifyManualResourceOrder({
+	orderCode,
+	username,
+	productName,
+	quantity,
+	totalPrice,
+	customerInput,
+	durationDays = 0,
+}) {
+	const text = [
+		`🛍️ <b>ĐƠN NÂNG CẤP / CẤP THỦ CÔNG MỚI ${escapeHtml(orderCode)}</b>`,
+		`• Khách hàng: <b>@${escapeHtml(username)}</b>`,
+		`• Sản phẩm: <b>${escapeHtml(productName)}</b> (SL: ${quantity}${
+			durationDays > 0 ? ` • ${durationDays} ngày` : ''
+		})`,
+		`• Đã thanh toán: <b>${fmtVnd(totalPrice)}</b>`,
+		customerInput ? `• Thông tin khách nhập: <code>${escapeHtml(customerInput)}</code>` : '',
+		`👉 Mở <b>Admin → Kho Tài Nguyên Số → Đơn bán</b> để xử lý &amp; bấm Hoàn thành giao kết quả cho khách!`,
+	]
+		.filter(Boolean)
+		.join('\n');
+	fireSafe('telegram_notify_order', text);
+}
+
 function notifyTicket({ ticketId, username, subject, orderId }) {
 	const text = [
 		`🎫 <b>PHIẾU HỖ TRỢ MỚI #${ticketId}</b>`,
@@ -305,6 +329,7 @@ module.exports = {
 	notifyDeposit,
 	notifyPendingDeposit,
 	notifyNewOrder,
+	notifyManualResourceOrder,
 	notifyTicket,
 	notifySystemAlert,
 	notifyFundingNeeded,

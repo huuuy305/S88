@@ -6,8 +6,8 @@ const telegramService = require('../services/telegramService');
 const router = express.Router();
 
 router.get('/', requireAuth, (req, res) => {
-	const isAdmin = req.user.role === 'admin' && req.query.all === '1';
-	const tickets = isAdmin
+	const isStaff = ['admin', 'support'].includes(req.user.role) && req.query.all === '1';
+	const tickets = isStaff
 		? all(
 				`SELECT t.*, u.username, u.full_name,
 				        (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id) AS message_count
@@ -81,7 +81,7 @@ router.get('/:id', requireAuth, (req, res) => {
 	if (!ticket) {
 		return res.status(404).json({ error: 'Không tìm thấy phiếu hỗ trợ.' });
 	}
-	if (req.user.role !== 'admin' && ticket.user_id !== req.user.id) {
+	if (!['admin', 'support'].includes(req.user.role) && ticket.user_id !== req.user.id) {
 		return res.status(403).json({ error: 'Bạn không có quyền xem phiếu này.' });
 	}
 
@@ -109,11 +109,12 @@ router.post('/:id/reply', requireAuth, (req, res) => {
 		if (!ticket) {
 			return res.status(404).json({ error: 'Không tìm thấy phiếu hỗ trợ.' });
 		}
-		if (req.user.role !== 'admin' && ticket.user_id !== req.user.id) {
+		const isStaff = ['admin', 'support'].includes(req.user.role);
+		if (!isStaff && ticket.user_id !== req.user.id) {
 			return res.status(403).json({ error: 'Không có quyền phản hồi phiếu này.' });
 		}
 
-		const nextStatus = req.user.role === 'admin' ? 'answered' : 'open';
+		const nextStatus = isStaff ? 'answered' : 'open';
 		execTransaction(() => {
 			run(
 				`INSERT INTO ticket_messages (ticket_id, sender_id, sender_role, message)
@@ -144,13 +145,14 @@ router.post('/:id/reply', requireAuth, (req, res) => {
 router.patch('/:id/status', requireAuth, (req, res) => {
 	const ticketId = Number(req.params.id);
 	const status = String(req.body.status || 'closed').trim().toLowerCase();
-	const allowed = req.user.role === 'admin' ? ['open', 'answered', 'closed'] : ['open', 'closed'];
+	const isStaff = ['admin', 'support'].includes(req.user.role);
+	const allowed = isStaff ? ['open', 'answered', 'closed'] : ['open', 'closed'];
 	if (!allowed.includes(status)) {
 		return res.status(400).json({ error: 'Trạng thái phiếu hỗ trợ không hợp lệ.' });
 	}
 	const ticket = get('SELECT * FROM tickets WHERE id = ?', [ticketId]);
 	if (!ticket) return res.status(404).json({ error: 'Không tìm thấy phiếu hỗ trợ.' });
-	if (req.user.role !== 'admin' && ticket.user_id !== req.user.id) {
+	if (!isStaff && ticket.user_id !== req.user.id) {
 		return res.status(403).json({ error: 'Không có quyền cập nhật.' });
 	}
 	run(`UPDATE tickets SET status = ?, updated_at = datetime('now') WHERE id = ?`, [

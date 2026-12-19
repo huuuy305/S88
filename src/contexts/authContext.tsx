@@ -18,6 +18,7 @@ export interface IAuthContextProps {
 	token: string | null;
 	isAuthenticated: boolean;
 	isAdmin: boolean;
+	isStaff: boolean;
 	isAuthLoading: boolean;
 	login: (username: string, password: string, totpCode?: string) => Promise<ISmmUser>;
 	register: (payload: {
@@ -158,6 +159,7 @@ export const AuthContextProvider: FC<IAuthContextProviderProps> = ({ children })
 			token,
 			isAuthenticated: Boolean(currentUser && token),
 			isAdmin: currentUser?.role === 'admin',
+			isStaff: currentUser?.role === 'admin' || currentUser?.role === 'support',
 			isAuthLoading,
 			login,
 			register,

@@ -17,10 +17,12 @@ import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import showNotification from '../../components/extras/showNotification';
 import AuthContext from '../../contexts/authContext';
+import SiteConfigContext from '../../contexts/siteConfigContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import { SmmHubTabs } from '../../components/s88/SmmHubTabs';
 import {
 	apiRequest,
+	buildPlatformListFromGroups,
 	formatNumber,
 	formatPerUnitVnd,
 	formatVnd,
@@ -31,12 +33,13 @@ import {
 	ISmmOrder,
 	ISmmService,
 	ISmmUser,
-	PLATFORM_LIST,
 	SEEDING_PRESETS,
 } from '../../services/api';
 
 const NewOrderPage = () => {
 	const { currentUser, setCurrentUser } = useContext(AuthContext);
+	const { smmGroups } = useContext(SiteConfigContext);
+	const dynamicPlatforms = useMemo(() => buildPlatformListFromGroups(smmGroups), [smmGroups]);
 	const { darkModeStatus } = useDarkMode();
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
@@ -535,7 +538,7 @@ const NewOrderPage = () => {
 											{favoriteCount}
 										</span>
 									</Button>
-									{PLATFORM_LIST.map((p) => {
+									{dynamicPlatforms.map((p) => {
 										const count = platformCounts[p.key] || 0;
 										if (p.key !== 'all' && count === 0) return null;
 										const isActive = platform === p.key;

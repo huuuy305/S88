@@ -13,7 +13,7 @@ import showNotification from '../../../components/extras/showNotification';
 import AuthContext from '../../../contexts/authContext';
 
 const AdminLoginPage = () => {
-	const { login, logout, isAuthenticated, isAdmin } = useContext(AuthContext);
+	const { login, logout, isAuthenticated, isStaff } = useContext(AuthContext);
 	const navigate = useNavigate();
 
 	const [username, setUsername] = useState<string>('admin');
@@ -24,10 +24,10 @@ const AdminLoginPage = () => {
 	const [errorMsg, setErrorMsg] = useState<string>('');
 
 	useEffect(() => {
-		if (isAuthenticated && isAdmin) {
+		if (isAuthenticated && isStaff) {
 			navigate('/admin', { replace: true });
 		}
-	}, [isAuthenticated, isAdmin, navigate]);
+	}, [isAuthenticated, isStaff, navigate]);
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -39,14 +39,16 @@ const AdminLoginPage = () => {
 				password,
 				need2fa ? totpCode.trim() : undefined,
 			);
-			if (user.role !== 'admin') {
+			if (!['admin', 'support'].includes(user.role)) {
 				logout();
-				setErrorMsg('Tài khoản này không có quyền Quản trị viên (Admin).');
+				setErrorMsg('Tài khoản này không có quyền Quản trị viên (Admin / CSKH Support).');
 				return;
 			}
 			showNotification(
 				'Đăng nhập Quản trị thành công',
-				'Chào mừng quay lại S88 Admin Studio!',
+				user.role === 'support'
+					? 'Chào mừng Nhân viên CSKH (Support) vào hệ thống S88!'
+					: 'Chào mừng quay lại S88 Admin Studio!',
 				'success',
 			);
 			navigate('/admin', { replace: true });

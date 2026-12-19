@@ -22,6 +22,17 @@ router.get('/public/overview', (_req, res) => {
 		`SELECT platform, COUNT(*) AS service_count, MIN(sell_rate) AS min_rate
 		 FROM services WHERE is_active = 1 GROUP BY platform ORDER BY service_count DESC`,
 	);
+	const smmGroups = all(
+		`SELECT id, slug, name, icon, color, accent_hex, description, sort_order
+		 FROM catalog_groups WHERE scope = 'smm' AND is_active = 1 ORDER BY sort_order ASC, id ASC`,
+	);
+	const resourceGroups = all(
+		`SELECT g.id, g.slug, g.name, g.icon, g.color, g.accent_hex, g.description, g.sort_order,
+		        (SELECT COUNT(*) FROM resource_products p WHERE p.group_slug = g.slug AND p.is_active = 1) AS product_count
+		 FROM catalog_groups g
+		 WHERE g.scope = 'resource' AND g.is_active = 1
+		 ORDER BY g.sort_order ASC, g.id ASC`,
+	);
 
 	return res.json({
 		site: {
@@ -73,8 +84,27 @@ router.get('/public/overview', (_req, res) => {
 		},
 		tiers: Object.values(getTierConfigMap()),
 		platforms,
+		catalog_groups: {
+			smm: smmGroups,
+			resource: resourceGroups,
+		},
 		announcements,
 	});
+});
+
+router.get('/catalog-groups', (_req, res) => {
+	const smm = all(
+		`SELECT id, slug, name, icon, color, accent_hex, description, sort_order
+		 FROM catalog_groups WHERE scope = 'smm' AND is_active = 1 ORDER BY sort_order ASC, id ASC`,
+	);
+	const resource = all(
+		`SELECT g.id, g.slug, g.name, g.icon, g.color, g.accent_hex, g.description, g.sort_order,
+		        (SELECT COUNT(*) FROM resource_products p WHERE p.group_slug = g.slug AND p.is_active = 1) AS product_count
+		 FROM catalog_groups g
+		 WHERE g.scope = 'resource' AND g.is_active = 1
+		 ORDER BY g.sort_order ASC, g.id ASC`,
+	);
+	return res.json({ smm, resource });
 });
 
 router.get('/services', optionalAuth, (req, res) => {

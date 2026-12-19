@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import PageWrapper from '../../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../../layout/SubHeader/SubHeader';
 import Page from '../../../layout/Page/Page';
@@ -19,8 +19,10 @@ import Modal, {
 	ModalTitle,
 } from '../../../components/bootstrap/Modal';
 import showNotification from '../../../components/extras/showNotification';
+import AuthContext from '../../../contexts/authContext';
 import {
 	apiRequest,
+	downloadAdminCsv,
 	formatDateTime,
 	formatNumber,
 	formatVnd,
@@ -32,6 +34,7 @@ import {
 } from '../../../services/api';
 
 const AdminOrdersPage = () => {
+	const { isAdmin } = useContext(AuthContext);
 	const [activeTab, setActiveTab] = useState<'orders' | 'subscriptions'>('orders');
 	const [orders, setOrders] = useState<ISmmOrder[]>([]);
 	const [awaitingSummary, setAwaitingSummary] = useState<IAwaitingFundingGroup[]>([]);
@@ -62,8 +65,12 @@ const AdminOrdersPage = () => {
 				apiRequest<{ orders: ISmmOrder[]; awaiting_summary?: IAwaitingFundingGroup[] }>(
 					`/api/admin/orders?${params.toString()}`,
 				),
-				apiRequest<{ providers: IApiProvider[] }>('/api/admin/providers'),
-				apiRequest<{ subscriptions: IVipSubscription[] }>('/api/admin/subscriptions'),
+				isAdmin
+					? apiRequest<{ providers: IApiProvider[] }>('/api/admin/providers')
+					: Promise.resolve({ providers: [] }),
+				isAdmin
+					? apiRequest<{ subscriptions: IVipSubscription[] }>('/api/admin/subscriptions')
+					: Promise.resolve({ subscriptions: [] }),
 			]);
 			setOrders(ordRes.orders || []);
 			setAwaitingSummary(ordRes.awaiting_summary || []);
@@ -74,7 +81,7 @@ const AdminOrdersPage = () => {
 		} finally {
 			setLoading(false);
 		}
-	}, [statusFilter, providerFilter, search]);
+	}, [isAdmin, statusFilter, providerFilter, search]);
 
 	useEffect(() => {
 		loadOrders();
@@ -213,7 +220,7 @@ const AdminOrdersPage = () => {
 			: 0;
 
 	return (
-		<PageWrapper requireAdmin title='Quản lý Đơn hàng toàn hệ thống'>
+		<PageWrapper requireStaff title='Quản lý Đơn hàng toàn hệ thống'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='Assignment' size='2x' color='primary' className='me-2' />
@@ -226,15 +233,30 @@ const AdminOrdersPage = () => {
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<Button
-						color='warning'
-						isLight
-						icon='Warning'
-						isDisable={simulatingHold}
-						onClick={handleSimulateFundingHold}>
-						{simulatingHold && <Spinner isSmall inButton isGrow />}
-						Test thiếu vốn nguồn
-					</Button>
+					{isAdmin && (
+						<>
+							<Button
+								color='success'
+								isLight
+								icon='Download'
+								onClick={() =>
+									downloadAdminCsv('orders').catch((err) =>
+										showNotification('Lỗi xuất CSV', err.message, 'danger'),
+									)
+								}>
+								Xuất Excel (.csv)
+							</Button>
+							<Button
+								color='warning'
+								isLight
+								icon='Warning'
+								isDisable={simulatingHold}
+								onClick={handleSimulateFundingHold}>
+								{simulatingHold && <Spinner isSmall inButton isGrow />}
+								Test thiếu vốn nguồn
+							</Button>
+						</>
+					)}
 					<Button color='info' icon='Sync' isDisable={syncingAll} onClick={handleSyncAll}>
 						{syncingAll && <Spinner isSmall inButton isGrow />}
 						Đồng bộ tất cả nguồn
@@ -338,15 +360,17 @@ const AdminOrdersPage = () => {
 							<Icon icon='ReceiptLong' size='sm' />
 							<span>Đơn hàng lẻ SMM ({orders.length})</span>
 						</button>
-						<button
-							type='button'
-							className={`s88-hub-tab ${
-								activeTab === 'subscriptions' ? 'is-active' : ''
-							}`}
-							onClick={() => setActiveTab('subscriptions')}>
-							<Icon icon='WorkspacePremium' size='sm' />
-							<span>Gói VIP Tự động tháng ({subscriptions.length})</span>
-						</button>
+						{isAdmin && (
+							<button
+								type='button'
+								className={`s88-hub-tab ${
+									activeTab === 'subscriptions' ? 'is-active' : ''
+								}`}
+								onClick={() => setActiveTab('subscriptions')}>
+								<Icon icon='WorkspacePremium' size='sm' />
+								<span>Gói VIP Tự động tháng ({subscriptions.length})</span>
+							</button>
+						)}
 					</div>
 				</div>
 
@@ -634,74 +658,87 @@ const AdminOrdersPage = () => {
 														</td>
 														<td className='text-end'>
 															<div className='d-flex justify-content-end gap-1 flex-wrap'>
-																{Boolean(o.awaiting_funding) && (
-																	<Button
-																		size='sm'
-																		color='success'
-																		icon='Bolt'
-																		isDisable={
-																			busyRetryOrderId ===
-																			o.id
-																		}
-																		onClick={() =>
-																			handleRetryOrder(o.id)
-																		}>
-																		{busyRetryOrderId ===
-																			o.id && (
-																			<Spinner
-																				isSmall
-																				inButton
-																				isGrow
-																			/>
-																		)}
-																		Đẩy chạy ngay
-																	</Button>
-																)}
-																{![
-																	'Completed',
-																	'Canceled',
-																	'Partial',
-																].includes(o.status) && (
-																	<>
+																{isAdmin &&
+																	Boolean(o.awaiting_funding) && (
 																		<Button
 																			size='sm'
 																			color='success'
+																			icon='Bolt'
+																			isDisable={
+																				busyRetryOrderId ===
+																				o.id
+																			}
+																			onClick={() =>
+																				handleRetryOrder(
+																					o.id,
+																				)
+																			}>
+																			{busyRetryOrderId ===
+																				o.id && (
+																				<Spinner
+																					isSmall
+																					inButton
+																					isGrow
+																				/>
+																			)}
+																			Đẩy chạy ngay
+																		</Button>
+																	)}
+																{isAdmin &&
+																	![
+																		'Completed',
+																		'Canceled',
+																		'Partial',
+																	].includes(o.status) && (
+																		<>
+																			<Button
+																				size='sm'
+																				color='success'
+																				isLight
+																				onClick={() =>
+																					handleChangeStatus(
+																						o.id,
+																						'Completed',
+																					)
+																				}>
+																				Xong
+																			</Button>
+																			<Button
+																				size='sm'
+																				color='warning'
+																				isLight
+																				onClick={() =>
+																					openPartialModal(
+																						o,
+																					)
+																				}>
+																				Hoàn 1 phần
+																			</Button>
+																		</>
+																	)}
+																{isAdmin &&
+																	![
+																		'Canceled',
+																		'Partial',
+																	].includes(o.status) && (
+																		<Button
+																			size='sm'
+																			color='danger'
 																			isLight
 																			onClick={() =>
 																				handleChangeStatus(
 																					o.id,
-																					'Completed',
+																					'Canceled',
+																					true,
 																				)
 																			}>
-																			Xong
+																			Hủy & Hoàn
 																		</Button>
-																		<Button
-																			size='sm'
-																			color='warning'
-																			isLight
-																			onClick={() =>
-																				openPartialModal(o)
-																			}>
-																			Hoàn 1 phần
-																		</Button>
-																	</>
-																)}
-																{!['Canceled', 'Partial'].includes(
-																	o.status,
-																) && (
-																	<Button
-																		size='sm'
-																		color='danger'
-																		isLight
-																		onClick={() =>
-																			handleChangeStatus(
-																				o.id,
-																				'Canceled',
-																				true,
-																			)
-																		}>
-																		Hủy & Hoàn
-																	</Button>
+																	)}
+																{!isAdmin && (
+																	<span className='small text-muted'>
+																		Chỉ xem / Đồng bộ
+																	</span>
 																)}
 															</div>
 														</td>

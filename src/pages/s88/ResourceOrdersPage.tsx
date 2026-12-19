@@ -341,8 +341,28 @@ const ResourceOrdersPage = () => {
 														<div className='fw-semibold'>
 															{o.product_name}
 														</div>
-														<div className='small text-muted'>
-															{o.category}
+														<div className='small text-muted d-flex flex-wrap align-items-center gap-1'>
+															<span>{o.category}</span>
+															<span
+																className={`badge ${
+																	o.status === 'completed'
+																		? 'bg-l10-success text-success'
+																		: o.status === 'refunded'
+																		? 'bg-l10-danger text-danger'
+																		: 'bg-l10-warning text-warning'
+																}`}>
+																{o.status === 'completed'
+																	? 'Hoàn thành'
+																	: o.status === 'refunded'
+																	? 'Đã hoàn tiền'
+																	: 'Đang xử lý'}
+															</span>
+															{o.expires_at ? (
+																<span className='badge bg-l10-info text-info'>
+																	HSD:{' '}
+																	{formatDateTime(o.expires_at)}
+																</span>
+															) : null}
 														</div>
 													</td>
 													<td className='fw-bold'>
@@ -430,12 +450,60 @@ const ResourceOrdersPage = () => {
 					) : (
 						<>
 							<div className='small fw-bold mb-2'>{viewingOrder?.product_name}</div>
-							<textarea
-								readOnly
-								className='form-control font-monospace small mb-3'
-								rows={Math.min(8, Math.max(4, viewingItems.length + 1))}
-								value={joinedText}
-							/>
+							{viewingOrder?.expires_at && (
+								<div className='alert alert-info py-2 px-3 small mb-2'>
+									📅 <strong>Thời hạn sử dụng đến:</strong>{' '}
+									{formatDateTime(viewingOrder.expires_at)}
+								</div>
+							)}
+							{viewingOrder?.delivery_type === 'manual_fulfill' && (
+								<div className='p-3 rounded-3 bg-light border small mb-3'>
+									<div className='mb-1'>
+										<strong>Thông tin bạn đã gửi:</strong>{' '}
+										<code>{viewingOrder.customer_input || '—'}</code>
+									</div>
+									<div className='mb-1'>
+										<strong>Trạng thái:</strong>{' '}
+										<span
+											className={`badge ${
+												viewingOrder.status === 'completed'
+													? 'bg-success'
+													: viewingOrder.status === 'refunded'
+													? 'bg-danger'
+													: 'bg-warning text-dark'
+											}`}>
+											{viewingOrder.status === 'completed'
+												? 'Đã hoàn thành'
+												: viewingOrder.status === 'refunded'
+												? 'Đã hủy & hoàn tiền'
+												: 'Đang xử lý nâng cấp'}
+										</span>
+									</div>
+									{viewingOrder.fulfillment_data && (
+										<div className='mt-2'>
+											<div className='fw-bold text-success mb-1'>
+												Kết quả bàn giao từ S88:
+											</div>
+											<pre className='p-2 rounded bg-white border mb-0 small'>
+												{viewingOrder.fulfillment_data}
+											</pre>
+										</div>
+									)}
+									{viewingOrder.admin_note && (
+										<div className='text-muted mt-1'>
+											Ghi chú: {viewingOrder.admin_note}
+										</div>
+									)}
+								</div>
+							)}
+							{viewingItems.length > 0 && (
+								<textarea
+									readOnly
+									className='form-control font-monospace small mb-3'
+									rows={Math.min(8, Math.max(4, viewingItems.length + 1))}
+									value={joinedText}
+								/>
+							)}
 
 							{/* Individual items with 1-Click Warranty Report */}
 							<div className='small fw-bold mb-2 d-flex align-items-center justify-content-between'>

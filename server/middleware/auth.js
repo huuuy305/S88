@@ -127,6 +127,17 @@ function requireAuth(req, res, next) {
 function requireAdmin(req, res, next) {
 	requireAuth(req, res, () => {
 		if (req.user.role !== 'admin') {
+			return res.status(403).json({
+				error: 'Chức năng này chỉ dành cho Quản trị viên tối cao (Admin).',
+			});
+		}
+		return next();
+	});
+}
+
+function requireStaff(req, res, next) {
+	requireAuth(req, res, () => {
+		if (!['admin', 'support'].includes(req.user.role)) {
 			return res.status(403).json({ error: 'Bạn không có quyền truy cập khu vực quản trị.' });
 		}
 		return next();
@@ -143,4 +154,5 @@ module.exports = {
 	optionalAuth,
 	requireAuth,
 	requireAdmin,
+	requireStaff,
 };

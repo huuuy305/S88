@@ -6,7 +6,7 @@ export interface ISmmUser {
 	username: string;
 	email: string;
 	full_name: string;
-	role: 'user' | 'admin';
+	role: 'user' | 'support' | 'admin';
 	tier: 'member' | 'ctv' | 'agency' | 'npp';
 	tier_label: string;
 	tier_discount: number;
@@ -809,14 +809,34 @@ export interface ITierInfo {
 	color: TColor;
 }
 
+export interface ICatalogGroup {
+	id: number;
+	scope: 'smm' | 'resource';
+	slug: string;
+	name: string;
+	icon: string;
+	color: string;
+	accent_hex: string;
+	description?: string;
+	sort_order: number;
+	is_active: boolean;
+	product_count?: number;
+}
+
 export interface IResourceProduct {
 	id: number;
+	group_slug?: string;
 	category: string;
 	name: string;
 	description: string;
 	country: string;
 	warranty: string;
 	format_hint: string;
+	delivery_type?: 'instant_stock' | 'manual_fulfill';
+	customer_input_label?: string;
+	customer_input_placeholder?: string;
+	cost_price?: number;
+	duration_days?: number;
 	price: number;
 	original_price: number;
 	effective_price?: number;
@@ -830,6 +850,7 @@ export interface IResourceProduct {
 	available_stock?: number;
 	sold_stock?: number;
 	total_revenue?: number;
+	total_cost?: number;
 	created_at?: string;
 }
 
@@ -842,12 +863,21 @@ export interface IResourceOrder {
 	product_id: number;
 	product_name: string;
 	category: string;
+	delivery_type?: 'instant_stock' | 'manual_fulfill';
+	customer_input?: string;
+	fulfillment_data?: string;
 	quantity: number;
 	unit_price: number;
 	total_price: number;
+	cost_price?: number;
+	total_cost?: number;
+	duration_days?: number;
+	expires_at?: string;
+	admin_note?: string;
 	discount_percent: number;
 	status: string;
 	created_at: string;
+	updated_at?: string;
 }
 
 export interface IResourceStockItem {
@@ -917,12 +947,45 @@ export const PLATFORM_LIST: IPlatformMeta[] = [
 	},
 ];
 
-export const getPlatformMeta = (platform: string): IPlatformMeta => {
-	const found = PLATFORM_LIST.find((p) => p.key === (platform || '').toLowerCase());
+export function buildPlatformListFromGroups(smmGroups?: ICatalogGroup[]): IPlatformMeta[] {
+	if (!Array.isArray(smmGroups) || smmGroups.length === 0) {
+		return PLATFORM_LIST;
+	}
+	const mapped: IPlatformMeta[] = smmGroups.map((g) => ({
+		key: g.slug,
+		label: g.name,
+		icon: (g.icon || 'Public') as TIcons,
+		color: (g.color || 'primary') as TColor,
+		accentHex: g.accent_hex || '#0e7490',
+	}));
+	return [
+		{ key: 'all', label: 'Tất cả', icon: 'Public', color: 'dark', accentHex: '#0f172a' },
+		...mapped,
+	];
+}
+
+export const getPlatformMeta = (
+	platform: string,
+	customGroups?: ICatalogGroup[],
+): IPlatformMeta => {
+	const key = (platform || '').toLowerCase();
+	if (Array.isArray(customGroups) && customGroups.length > 0) {
+		const hit = customGroups.find((g) => g.slug.toLowerCase() === key);
+		if (hit) {
+			return {
+				key: hit.slug,
+				label: hit.name,
+				icon: (hit.icon || 'Public') as TIcons,
+				color: (hit.color || 'primary') as TColor,
+				accentHex: hit.accent_hex || '#0e7490',
+			};
+		}
+	}
+	const found = PLATFORM_LIST.find((p) => p.key === key);
 	return (
 		found || {
-			key: 'other',
-			label: 'Dịch vụ khác',
+			key: key || 'other',
+			label: key ? key.toUpperCase() : 'Dịch vụ khác',
 			icon: 'Bolt',
 			color: 'info',
 			accentHex: '#0e7490',
@@ -1150,6 +1213,28 @@ export function downloadTextFile(filename: string, content: string): void {
 	const a = document.createElement('a');
 	a.href = url;
 	a.download = filename;
+	document.body.appendChild(a);
+	a.click();
+	document.body.removeChild(a);
+	URL.revokeObjectURL(url);
+}
+
+export async function downloadAdminCsv(
+	type: 'users' | 'orders' | 'deposits' | 'resource_orders' | 'audit_logs',
+): Promise<void> {
+	const authToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+	const res = await fetch(`/api/admin/export/csv?type=${encodeURIComponent(type)}`, {
+		headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+	});
+	if (!res.ok) {
+		const txt = await res.text();
+		throw new Error(txt || `Không thể xuất báo cáo CSV (HTTP ${res.status})`);
+	}
+	const blob = await res.blob();
+	const url = URL.createObjectURL(blob);
+	const a = document.createElement('a');
+	a.href = url;
+	a.download = `s88-${type}-${new Date().toISOString().slice(0, 10)}.csv`;
 	document.body.appendChild(a);
 	a.click();
 	document.body.removeChild(a);

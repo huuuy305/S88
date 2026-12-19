@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import PageWrapper from '../../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../../layout/SubHeader/SubHeader';
 import Page from '../../../layout/Page/Page';
@@ -19,11 +19,16 @@ import Modal, {
 	ModalTitle,
 } from '../../../components/bootstrap/Modal';
 import showNotification from '../../../components/extras/showNotification';
+import AuthContext from '../../../contexts/authContext';
+import SiteConfigContext from '../../../contexts/siteConfigContext';
+import { AdminCatalogGroupsModal } from '../../../components/s88/AdminCatalogGroupsModal';
 import {
 	apiRequest,
+	downloadAdminCsv,
 	formatDateTime,
 	formatNumber,
 	formatVnd,
+	ICatalogGroup,
 	IResourceOrder,
 	IResourceProduct,
 	IResourceStockItem,
@@ -32,12 +37,18 @@ import {
 
 interface IProductForm {
 	id?: number;
+	group_slug: string;
 	category: string;
 	name: string;
 	description: string;
 	country: string;
 	warranty: string;
 	format_hint: string;
+	delivery_type: 'instant_stock' | 'manual_fulfill';
+	customer_input_label: string;
+	customer_input_placeholder: string;
+	cost_price: number;
+	duration_days: number;
 	price: number;
 	original_price: number;
 	badge: string;
@@ -47,12 +58,18 @@ interface IProductForm {
 }
 
 const EMPTY_PRODUCT: IProductForm = {
+	group_slug: 'marketing',
 	category: 'Tài khoản Facebook / Fanpage',
 	name: '',
 	description: '',
 	country: 'VN',
 	warranty: 'Bảo hành đăng nhập lần đầu 24h',
 	format_hint: 'UID|PASS|2FA|MAIL',
+	delivery_type: 'instant_stock',
+	customer_input_label: '',
+	customer_input_placeholder: '',
+	cost_price: 25000,
+	duration_days: 0,
 	price: 50000,
 	original_price: 70000,
 	badge: 'Mới',
@@ -62,8 +79,14 @@ const EMPTY_PRODUCT: IProductForm = {
 };
 
 const AdminResourcesPage = () => {
-	const [activeTab, setActiveTab] = useState<'products' | 'orders' | 'warranties'>('products');
+	const { isAdmin } = useContext(AuthContext);
+	const { resourceGroups, refreshSiteConfig } = useContext(SiteConfigContext);
+	const [activeTab, setActiveTab] = useState<'products' | 'orders' | 'warranties'>(
+		isAdmin ? 'products' : 'orders',
+	);
 	const [products, setProducts] = useState<IResourceProduct[]>([]);
+	const [catalogGroups, setCatalogGroups] = useState<ICatalogGroup[]>([]);
+	const [groupsModalOpen, setGroupsModalOpen] = useState<boolean>(false);
 	const [orders, setOrders] = useState<IResourceOrder[]>([]);
 	const [warranties, setWarranties] = useState<IResourceWarrantyClaim[]>([]);
 	const [resolvingClaimId, setResolvingClaimId] = useState<number | null>(null);
@@ -82,28 +105,37 @@ const AdminResourcesPage = () => {
 	const [importText, setImportText] = useState<string>('');
 	const [importing, setImporting] = useState<boolean>(false);
 
-	// View Order Delivered Lines Modal
+	// View / Fulfill Resource Order Modal
 	const [orderModalOpen, setOrderModalOpen] = useState<boolean>(false);
 	const [viewOrder, setViewOrder] = useState<IResourceOrder | null>(null);
 	const [viewOrderItems, setViewOrderItems] = useState<IResourceStockItem[]>([]);
+	const [fulfillData, setFulfillData] = useState<string>('');
+	const [fulfillNote, setFulfillNote] = useState<string>('');
+	const [savingFulfill, setSavingFulfill] = useState<boolean>(false);
 
 	const loadAll = useCallback(async () => {
 		setLoading(true);
 		try {
-			const [pRes, oRes, wRes] = await Promise.all([
-				apiRequest<{ products: IResourceProduct[] }>('/api/admin/resources/products'),
+			const [pRes, oRes, wRes, gRes] = await Promise.all([
+				isAdmin
+					? apiRequest<{ products: IResourceProduct[] }>('/api/admin/resources/products')
+					: Promise.resolve({ products: [] }),
 				apiRequest<{ orders: IResourceOrder[] }>('/api/admin/resources/orders'),
 				apiRequest<{ claims: IResourceWarrantyClaim[] }>('/api/admin/resource-warranties'),
+				apiRequest<{ groups: ICatalogGroup[] }>(
+					'/api/admin/catalog-groups?scope=resource',
+				).catch(() => ({ groups: [] })),
 			]);
 			setProducts(pRes.products || []);
 			setOrders(oRes.orders || []);
 			setWarranties(wRes.claims || []);
+			setCatalogGroups(gRes.groups || []);
 		} catch (err: any) {
 			showNotification('Lỗi tải kho tài nguyên', err.message, 'danger');
 		} finally {
 			setLoading(false);
 		}
-	}, []);
+	}, [isAdmin]);
 
 	const handleResolveWarranty = async (
 		claimId: number,
@@ -140,12 +172,19 @@ const AdminResourcesPage = () => {
 	const openEditProduct = (p: IResourceProduct) => {
 		setProdForm({
 			id: p.id,
+			group_slug: p.group_slug || 'marketing',
 			category: p.category,
 			name: p.name,
 			description: p.description || '',
 			country: p.country || 'VN',
 			warranty: p.warranty || '',
 			format_hint: p.format_hint || '',
+			delivery_type:
+				p.delivery_type === 'manual_fulfill' ? 'manual_fulfill' : 'instant_stock',
+			customer_input_label: p.customer_input_label || '',
+			customer_input_placeholder: p.customer_input_placeholder || '',
+			cost_price: Number(p.cost_price || 0),
+			duration_days: Number(p.duration_days || 0),
 			price: Number(p.price || 0),
 			original_price: Number(p.original_price || 0),
 			badge: p.badge || '',
@@ -284,6 +323,8 @@ const AdminResourcesPage = () => {
 	const handleViewOrder = async (o: IResourceOrder) => {
 		setViewOrder(o);
 		setViewOrderItems([]);
+		setFulfillData(o.fulfillment_data || '');
+		setFulfillNote(o.admin_note || '');
 		setOrderModalOpen(true);
 		try {
 			const res = await apiRequest<{ items: IResourceStockItem[] }>(
@@ -295,54 +336,112 @@ const AdminResourcesPage = () => {
 		}
 	};
 
+	const handleFulfillOrder = async (action: 'complete' | 'processing' | 'refund') => {
+		if (!viewOrder) return;
+		setSavingFulfill(true);
+		try {
+			const res = await apiRequest<{ order: IResourceOrder; message: string }>(
+				`/api/admin/resources/orders/${viewOrder.id}/fulfill`,
+				{
+					method: 'POST',
+					body: {
+						action,
+						fulfillment_data: fulfillData.trim(),
+						admin_note: fulfillNote.trim(),
+					},
+				},
+			);
+			showNotification(
+				'Xử lý đơn tài nguyên',
+				res.message,
+				action === 'refund' ? 'warning' : 'success',
+			);
+			setViewOrder(res.order);
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi xử lý đơn', err.message, 'danger');
+		} finally {
+			setSavingFulfill(false);
+		}
+	};
+
+	const allVerticalOptions = catalogGroups.length > 0 ? catalogGroups : resourceGroups;
+	const pendingManualCount = orders.filter(
+		(o) => o.status === 'pending' || o.status === 'processing',
+	).length;
 	const totalAvailableStock = products.reduce(
 		(acc, p) => acc + Number(p.available_stock || 0),
 		0,
 	);
 	const totalResRevenue = products.reduce((acc, p) => acc + Number(p.total_revenue || 0), 0);
+	const totalResProfit = products.reduce(
+		(acc, p) => acc + Math.max(0, Number(p.total_revenue || 0) - Number(p.total_cost || 0)),
+		0,
+	);
 
 	return (
-		<PageWrapper requireAdmin title='Quản lý Kho Tài Nguyên Số (Admin)'>
+		<PageWrapper requireStaff title='Quản lý Kho Tài Nguyên Số (Admin)'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='Storefront' size='2x' color='primary' className='me-2' />
 					<div>
 						<div className='fw-bold fs-5'>
-							Quản lý Kho Tài Nguyên Số & Nhập Kho Tự Động
+							Cửa hàng Số: Marketing, Proxy, Premium &amp; Phần mềm
 						</div>
 						<div className='small text-muted'>
-							Tồn kho sẵn bán:{' '}
+							Tồn kho:{' '}
 							<strong className='text-success'>
 								{formatNumber(totalAvailableStock)}
 							</strong>{' '}
-							tài nguyên • Doanh thu kho:{' '}
-							<strong className='text-primary'>{formatVnd(totalResRevenue)}</strong>
+							• Doanh thu:{' '}
+							<strong className='text-primary'>{formatVnd(totalResRevenue)}</strong> •
+							Lãi ròng kho:{' '}
+							<strong className='text-success'>{formatVnd(totalResProfit)}</strong>
 						</div>
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<Button color='primary' icon='Add' onClick={openCreateProduct}>
-						Thêm sản phẩm tài nguyên
-					</Button>
+					{isAdmin && (
+						<>
+							<Button
+								color='info'
+								isLight
+								icon='Category'
+								onClick={() => setGroupsModalOpen(true)}>
+								Quản lý Nhóm ngành
+							</Button>
+							<Button color='primary' icon='Add' onClick={openCreateProduct}>
+								Thêm sản phẩm mới
+							</Button>
+						</>
+					)}
 				</SubHeaderRight>
 			</SubHeader>
 
 			<Page>
 				<div className='mb-4'>
 					<div className='s88-hub-bar'>
-						<button
-							type='button'
-							className={`s88-hub-tab ${activeTab === 'products' ? 'is-active' : ''}`}
-							onClick={() => setActiveTab('products')}>
-							<Icon icon='Storefront' size='sm' />
-							<span>Sản phẩm &amp; Tồn kho ({products.length})</span>
-						</button>
+						{isAdmin && (
+							<button
+								type='button'
+								className={`s88-hub-tab ${
+									activeTab === 'products' ? 'is-active' : ''
+								}`}
+								onClick={() => setActiveTab('products')}>
+								<Icon icon='Storefront' size='sm' />
+								<span>Sản phẩm &amp; Tồn kho ({products.length})</span>
+							</button>
+						)}
 						<button
 							type='button'
 							className={`s88-hub-tab ${activeTab === 'orders' ? 'is-active' : ''}`}
 							onClick={() => setActiveTab('orders')}>
 							<Icon icon='ReceiptLong' size='sm' />
-							<span>Đơn mua tài nguyên ({orders.length})</span>
+							<span>
+								Đơn mua / Nâng cấp (
+								{pendingManualCount > 0 ? `${pendingManualCount} chờ / ` : ''}
+								{orders.length})
+							</span>
 						</button>
 						<button
 							type='button'
@@ -646,8 +745,24 @@ const AdminResourcesPage = () => {
 					<Card className='border-0 shadow-sm'>
 						<CardHeader borderSize={1}>
 							<CardLabel icon='ReceiptLong' iconColor='info'>
-								<CardTitle>Toàn bộ đơn mua tài nguyên ({orders.length})</CardTitle>
+								<CardTitle>
+									Toàn bộ đơn mua &amp; nâng cấp tài nguyên ({orders.length})
+								</CardTitle>
 							</CardLabel>
+							{isAdmin && (
+								<Button
+									size='sm'
+									color='success'
+									isLight
+									icon='Download'
+									onClick={() =>
+										downloadAdminCsv('resource_orders').catch((err) =>
+											showNotification('Lỗi xuất CSV', err.message, 'danger'),
+										)
+									}>
+									Xuất Excel (.csv)
+								</Button>
+							)}
 						</CardHeader>
 						<CardBody>
 							<div className='table-responsive'>
@@ -656,11 +771,11 @@ const AdminResourcesPage = () => {
 										<tr>
 											<th>Mã đơn</th>
 											<th>Khách hàng</th>
-											<th>Sản phẩm</th>
+											<th>Sản phẩm &amp; Trạng thái</th>
 											<th>SL</th>
-											<th>Tổng tiền</th>
+											<th>Doanh thu / Lãi</th>
 											<th>Thời gian</th>
-											<th className='text-end'>Chi tiết</th>
+											<th className='text-end'>Xử lý</th>
 										</tr>
 									</thead>
 									<tbody>
@@ -673,41 +788,101 @@ const AdminResourcesPage = () => {
 												</td>
 											</tr>
 										) : (
-											orders.map((o) => (
-												<tr key={o.id}>
-													<td>
-														<code>{o.order_code}</code>
-													</td>
-													<td className='fw-semibold'>@{o.username}</td>
-													<td>
-														<div className='small fw-semibold'>
-															{o.product_name}
-														</div>
-														<div className='small text-muted'>
-															{o.category}
-														</div>
-													</td>
-													<td className='fw-bold'>
-														{formatNumber(o.quantity)}
-													</td>
-													<td className='fw-bold text-primary'>
-														{formatVnd(o.total_price)}
-													</td>
-													<td className='small text-muted'>
-														{formatDateTime(o.created_at)}
-													</td>
-													<td className='text-end'>
-														<Button
-															size='sm'
-															color='info'
-															isLight
-															icon='Visibility'
-															onClick={() => handleViewOrder(o)}>
-															Xem dữ liệu
-														</Button>
-													</td>
-												</tr>
-											))
+											orders.map((o) => {
+												const profit = Math.max(
+													0,
+													Number(o.total_price || 0) -
+														Number(o.total_cost || 0),
+												);
+												const isPendingManual =
+													o.status === 'pending' ||
+													o.status === 'processing';
+												return (
+													<tr key={o.id}>
+														<td>
+															<code>{o.order_code}</code>
+														</td>
+														<td className='fw-semibold'>
+															@{o.username}
+														</td>
+														<td>
+															<div className='small fw-semibold d-flex align-items-center gap-1 flex-wrap'>
+																<span>{o.product_name}</span>
+																<span
+																	className={`badge ${
+																		o.status === 'completed'
+																			? 'bg-l10-success text-success'
+																			: o.status ===
+																			  'refunded'
+																			? 'bg-l10-danger text-danger'
+																			: 'bg-warning text-dark'
+																	}`}>
+																	{o.status === 'completed'
+																		? 'Hoàn thành'
+																		: o.status === 'refunded'
+																		? 'Đã hoàn tiền'
+																		: '⏳ Chờ xử lý'}
+																</span>
+															</div>
+															<div className='small text-muted'>
+																{o.category}
+																{o.customer_input ? (
+																	<span className='ms-2 text-primary'>
+																		• Input:{' '}
+																		<code>
+																			{o.customer_input}
+																		</code>
+																	</span>
+																) : null}
+															</div>
+														</td>
+														<td className='fw-bold'>
+															{formatNumber(o.quantity)}
+														</td>
+														<td className='small'>
+															<div className='fw-bold text-primary'>
+																{formatVnd(o.total_price)}
+															</div>
+															{Number(o.total_cost || 0) > 0 && (
+																<div className='text-success'>
+																	Lãi: +{formatVnd(profit)}
+																</div>
+															)}
+														</td>
+														<td className='small text-muted'>
+															<div>
+																{formatDateTime(o.created_at)}
+															</div>
+															{o.expires_at ? (
+																<div className='text-info'>
+																	HSD:{' '}
+																	{formatDateTime(o.expires_at)}
+																</div>
+															) : null}
+														</td>
+														<td className='text-end'>
+															<Button
+																size='sm'
+																color={
+																	isPendingManual
+																		? 'warning'
+																		: 'info'
+																}
+																isLight={!isPendingManual}
+																icon={
+																	isPendingManual
+																		? 'Build'
+																		: 'Visibility'
+																}
+																onClick={() => handleViewOrder(o)}>
+																{isPendingManual
+																	? 'Xử lý giao đơn'
+																	: 'Xem dữ liệu'}
+															</Button>
+														</td>
+													</tr>
+												);
+											})
 										)}
 									</tbody>
 								</table>
@@ -734,11 +909,54 @@ const AdminResourcesPage = () => {
 				<form onSubmit={handleSaveProduct}>
 					<ModalBody className='row g-3'>
 						<div className='col-sm-6'>
+							<label htmlFor='rp-group' className='form-label small fw-bold'>
+								Nhóm ngành lớn (Marketing / Proxy / Premium / Phần mềm)
+							</label>
+							<select
+								id='rp-group'
+								className='form-select'
+								value={prodForm.group_slug}
+								onChange={(e) =>
+									setProdForm((f) => ({ ...f, group_slug: e.target.value }))
+								}>
+								{allVerticalOptions.map((g) => (
+									<option key={g.slug} value={g.slug}>
+										{g.name}
+									</option>
+								))}
+							</select>
+						</div>
+						<div className='col-sm-6'>
+							<label htmlFor='rp-delivery' className='form-label small fw-bold'>
+								Chế độ giao hàng
+							</label>
+							<select
+								id='rp-delivery'
+								className='form-select'
+								value={prodForm.delivery_type}
+								onChange={(e) =>
+									setProdForm((f) => ({
+										...f,
+										delivery_type: e.target.value as
+											| 'instant_stock'
+											| 'manual_fulfill',
+									}))
+								}>
+								<option value='instant_stock'>
+									⚡ Giao kho tức thì (Via, Clone, Proxy tĩnh, Netflix cấp sẵn)
+								</option>
+								<option value='manual_fulfill'>
+									🛠️ Nâng cấp chính chủ / Cấp thủ công (Khách nhập Email/Link)
+								</option>
+							</select>
+						</div>
+						<div className='col-sm-6'>
 							<label htmlFor='rp-cat' className='form-label small fw-bold'>
-								Danh mục tài nguyên
+								Danh mục con (tự đặt mới thoải mái)
 							</label>
 							<Input
 								id='rp-cat'
+								placeholder='VD: Proxy IPv4 VN, Netflix 4K, Canva Pro...'
 								value={prodForm.category}
 								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
 									setProdForm((f) => ({ ...f, category: e.target.value }))
@@ -784,7 +1002,62 @@ const AdminResourcesPage = () => {
 								required
 							/>
 						</div>
-						<div className='col-sm-4'>
+						{prodForm.delivery_type === 'manual_fulfill' && (
+							<>
+								<div className='col-sm-6'>
+									<label
+										htmlFor='rp-cin-lbl'
+										className='form-label small fw-bold'>
+										Nhãn ô thông tin khách cần nhập
+									</label>
+									<Input
+										id='rp-cin-lbl'
+										placeholder='VD: Nhập Gmail cần nâng cấp Canva Pro / YouTube'
+										value={prodForm.customer_input_label}
+										onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+											setProdForm((f) => ({
+												...f,
+												customer_input_label: e.target.value,
+											}))
+										}
+									/>
+								</div>
+								<div className='col-sm-6'>
+									<label htmlFor='rp-cin-ph' className='form-label small fw-bold'>
+										Gợi ý trong ô nhập (Placeholder)
+									</label>
+									<Input
+										id='rp-cin-ph'
+										placeholder='VD: tenban@gmail.com'
+										value={prodForm.customer_input_placeholder}
+										onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+											setProdForm((f) => ({
+												...f,
+												customer_input_placeholder: e.target.value,
+											}))
+										}
+									/>
+								</div>
+							</>
+						)}
+						<div className='col-sm-3'>
+							<label htmlFor='rp-cost' className='form-label small fw-bold'>
+								Giá nhập gốc (VNĐ)
+							</label>
+							<Input
+								id='rp-cost'
+								type='number'
+								min={0}
+								value={prodForm.cost_price}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProdForm((f) => ({
+										...f,
+										cost_price: Number(e.target.value),
+									}))
+								}
+							/>
+						</div>
+						<div className='col-sm-3'>
 							<label htmlFor='rp-price' className='form-label small fw-bold'>
 								Giá bán (VNĐ / cái)
 							</label>
@@ -797,10 +1070,16 @@ const AdminResourcesPage = () => {
 								}
 								required
 							/>
+							<div className='form-text text-success fw-semibold'>
+								Lãi:{' '}
+								{formatVnd(
+									Math.max(0, (prodForm.price || 0) - (prodForm.cost_price || 0)),
+								)}
+							</div>
 						</div>
-						<div className='col-sm-4'>
+						<div className='col-sm-3'>
 							<label htmlFor='rp-orig' className='form-label small fw-bold'>
-								Giá gạch ngang (tùy chọn)
+								Giá gạch ngang
 							</label>
 							<Input
 								id='rp-orig'
@@ -814,9 +1093,27 @@ const AdminResourcesPage = () => {
 								}
 							/>
 						</div>
-						<div className='col-sm-4'>
+						<div className='col-sm-3'>
+							<label htmlFor='rp-dur' className='form-label small fw-bold'>
+								Thời hạn (ngày, 0=VV)
+							</label>
+							<Input
+								id='rp-dur'
+								type='number'
+								min={0}
+								placeholder='0 / 30 / 365'
+								value={prodForm.duration_days}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setProdForm((f) => ({
+										...f,
+										duration_days: Number(e.target.value),
+									}))
+								}
+							/>
+						</div>
+						<div className='col-12'>
 							<label htmlFor='rp-fmt' className='form-label small fw-bold'>
-								Định dạng bàn giao
+								Định dạng bàn giao (VD: IP:PORT:USER:PASS hoặc MAIL|PASS|PROFILE)
 							</label>
 							<Input
 								id='rp-fmt'
@@ -1068,12 +1365,82 @@ const AdminResourcesPage = () => {
 				</ModalHeader>
 				<ModalBody>
 					<div className='small fw-bold mb-2'>{viewOrder?.product_name}</div>
-					<textarea
-						readOnly
-						className='form-control font-monospace small'
-						rows={8}
-						value={viewOrderItems.map((i) => i.content).join('\n')}
-					/>
+					{viewOrder?.delivery_type === 'manual_fulfill' && (
+						<div className='p-3 rounded-3 bg-light border mb-3'>
+							<div className='small mb-2'>
+								<strong>Thông tin khách gửi:</strong>{' '}
+								<code className='fs-6 text-primary'>
+									{viewOrder.customer_input || '—'}
+								</code>
+							</div>
+							<div className='mb-2'>
+								<label htmlFor='fulfill-data' className='form-label small fw-bold'>
+									Kết quả bàn giao / Thông tin tài khoản gửi khách
+								</label>
+								<textarea
+									id='fulfill-data'
+									className='form-control font-monospace small'
+									rows={4}
+									placeholder='VD: Đã kích hoạt YouTube Premium thành công cho Gmail của bạn (HSD 365 ngày)...'
+									value={fulfillData}
+									onChange={(e) => setFulfillData(e.target.value)}
+								/>
+							</div>
+							<div className='mb-2'>
+								<label htmlFor='fulfill-note' className='form-label small fw-bold'>
+									Ghi chú xử lý (tùy chọn)
+								</label>
+								<Input
+									id='fulfill-note'
+									size='sm'
+									value={fulfillNote}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setFulfillNote(e.target.value)
+									}
+								/>
+							</div>
+							<div className='d-flex flex-wrap gap-2 mt-3'>
+								<Button
+									size='sm'
+									color='success'
+									icon='CheckCircle'
+									isDisable={savingFulfill}
+									onClick={() => handleFulfillOrder('complete')}>
+									{savingFulfill && <Spinner isSmall inButton isGrow />}
+									Hoàn thành &amp; Bàn giao khách
+								</Button>
+								{viewOrder.status === 'pending' && (
+									<Button
+										size='sm'
+										color='info'
+										isLight
+										isDisable={savingFulfill}
+										onClick={() => handleFulfillOrder('processing')}>
+										Đánh dấu Đang xử lý
+									</Button>
+								)}
+								{viewOrder.status !== 'refunded' && (
+									<Button
+										size='sm'
+										color='danger'
+										isLight
+										icon='Replay'
+										isDisable={savingFulfill}
+										onClick={() => handleFulfillOrder('refund')}>
+										Hủy &amp; Hoàn tiền 100%
+									</Button>
+								)}
+							</div>
+						</div>
+					)}
+					{viewOrderItems.length > 0 && (
+						<textarea
+							readOnly
+							className='form-control font-monospace small'
+							rows={8}
+							value={viewOrderItems.map((i) => i.content).join('\n')}
+						/>
+					)}
 				</ModalBody>
 				<ModalFooter>
 					<Button color='light' onClick={() => setOrderModalOpen(false)}>
@@ -1081,6 +1448,17 @@ const AdminResourcesPage = () => {
 					</Button>
 				</ModalFooter>
 			</Modal>
+
+			{/* Dynamic Resource Verticals Manager Modal */}
+			<AdminCatalogGroupsModal
+				isOpen={groupsModalOpen}
+				setIsOpen={setGroupsModalOpen}
+				scope='resource'
+				onChanged={() => {
+					loadAll();
+					refreshSiteConfig();
+				}}
+			/>
 		</PageWrapper>
 	);
 };

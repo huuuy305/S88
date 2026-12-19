@@ -11,6 +11,7 @@ import Spinner from '../../components/bootstrap/Spinner';
 interface IPageWrapperProps {
 	isProtected?: boolean;
 	requireAdmin?: boolean;
+	requireStaff?: boolean;
 	title?: string;
 	description?: string;
 	children:
@@ -22,7 +23,7 @@ interface IPageWrapperProps {
 }
 
 const PageWrapper = forwardRef<HTMLDivElement, IPageWrapperProps>(
-	({ isProtected, requireAdmin, title, description, className, children }, ref) => {
+	({ isProtected, requireAdmin, requireStaff, title, description, className, children }, ref) => {
 		useLayoutEffect(() => {
 			const siteName = process.env.REACT_APP_SITE_NAME || 'S88 Social Media';
 			document.title = `${title ? `${title} | ` : ''}${siteName}`;
@@ -37,14 +38,14 @@ const PageWrapper = forwardRef<HTMLDivElement, IPageWrapperProps>(
 			}
 		}, [title, description]);
 
-		const { isAuthenticated, isAdmin, isAuthLoading } = useContext(AuthContext);
+		const { isAuthenticated, isAdmin, isStaff, isAuthLoading } = useContext(AuthContext);
 		const navigate = useNavigate();
 
 		useEffect(() => {
 			if (isAuthLoading) return;
 			if (isProtected && !isAuthenticated) {
 				navigate(
-					requireAdmin
+					requireAdmin || requireStaff
 						? `/${demoPagesMenu.adminLogin.path}`
 						: `/${demoPagesMenu.login.path}`,
 					{
@@ -52,9 +53,20 @@ const PageWrapper = forwardRef<HTMLDivElement, IPageWrapperProps>(
 					},
 				);
 			} else if (requireAdmin && isAuthenticated && !isAdmin) {
+				navigate(isStaff ? '/admin' : '/dashboard', { replace: true });
+			} else if (requireStaff && isAuthenticated && !isStaff) {
 				navigate('/dashboard', { replace: true });
 			}
-		}, [isProtected, requireAdmin, isAuthenticated, isAdmin, isAuthLoading, navigate]);
+		}, [
+			isProtected,
+			requireAdmin,
+			requireStaff,
+			isAuthenticated,
+			isAdmin,
+			isStaff,
+			isAuthLoading,
+			navigate,
+		]);
 
 		if (isProtected && isAuthLoading) {
 			return (
@@ -81,6 +93,9 @@ const PageWrapper = forwardRef<HTMLDivElement, IPageWrapperProps>(
 		if (requireAdmin && !isAdmin) {
 			return null;
 		}
+		if (requireStaff && !isStaff) {
+			return null;
+		}
 
 		return (
 			<div ref={ref} className={classNames('page-wrapper', 'container-fluid', className)}>
@@ -94,6 +109,7 @@ PageWrapper.displayName = 'PageWrapper';
 PageWrapper.propTypes = {
 	isProtected: PropTypes.bool,
 	requireAdmin: PropTypes.bool,
+	requireStaff: PropTypes.bool,
 	title: PropTypes.string,
 	description: PropTypes.string,
 	// @ts-ignore
@@ -103,6 +119,7 @@ PageWrapper.propTypes = {
 PageWrapper.defaultProps = {
 	isProtected: true,
 	requireAdmin: false,
+	requireStaff: false,
 	title: undefined,
 	description: undefined,
 	className: undefined,

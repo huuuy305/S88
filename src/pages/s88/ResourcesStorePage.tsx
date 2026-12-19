@@ -25,6 +25,7 @@ import {
 	formatNumber,
 	formatVnd,
 	getServiceOpStatusMeta,
+	ICatalogGroup,
 	IResourceOrder,
 	IResourceProduct,
 	ISmmUser,
@@ -36,7 +37,11 @@ const ResourcesStorePage = () => {
 	const navigate = useNavigate();
 
 	const [products, setProducts] = useState<IResourceProduct[]>([]);
-	const [categories, setCategories] = useState<{ category: string; product_count: number }[]>([]);
+	const [groups, setGroups] = useState<ICatalogGroup[]>([]);
+	const [categories, setCategories] = useState<
+		{ category: string; group_slug?: string; product_count: number }[]
+	>([]);
+	const [selectedGroup, setSelectedGroup] = useState<string>('all');
 	const [selectedCategory, setSelectedCategory] = useState<string>('all');
 	const [search, setSearch] = useState<string>('');
 	const [loading, setLoading] = useState<boolean>(true);
@@ -45,6 +50,7 @@ const ResourcesStorePage = () => {
 	const [buyModalOpen, setBuyModalOpen] = useState<boolean>(false);
 	const [selectedProduct, setSelectedProduct] = useState<IResourceProduct | null>(null);
 	const [buyQty, setBuyQty] = useState<number>(1);
+	const [customerInput, setCustomerInput] = useState<string>('');
 	const [buying, setBuying] = useState<boolean>(false);
 
 	// Delivered result state
@@ -56,9 +62,11 @@ const ResourcesStorePage = () => {
 		try {
 			const res = await apiRequest<{
 				products: IResourceProduct[];
-				categories: { category: string; product_count: number }[];
+				groups?: ICatalogGroup[];
+				categories: { category: string; group_slug?: string; product_count: number }[];
 			}>('/api/resources/products');
 			setProducts(res.products || []);
+			setGroups(res.groups || []);
 			setCategories(res.categories || []);
 		} catch (err: any) {
 			showNotification('Lỗi tải kho tài nguyên', err.message, 'danger');
@@ -71,9 +79,17 @@ const ResourcesStorePage = () => {
 		loadProducts();
 	}, [loadProducts]);
 
+	const visibleCategories = useMemo(() => {
+		if (selectedGroup === 'all') return categories;
+		return categories.filter((c) => (c.group_slug || 'marketing') === selectedGroup);
+	}, [categories, selectedGroup]);
+
 	const filtered = useMemo(() => {
 		const q = search.trim().toLowerCase();
 		return products.filter((p) => {
+			if (selectedGroup !== 'all' && (p.group_slug || 'marketing') !== selectedGroup) {
+				return false;
+			}
 			if (selectedCategory !== 'all' && p.category !== selectedCategory) return false;
 			if (
 				q &&
@@ -85,30 +101,42 @@ const ResourcesStorePage = () => {
 			}
 			return true;
 		});
-	}, [products, selectedCategory, search]);
+	}, [products, selectedGroup, selectedCategory, search]);
 
 	const openBuyModal = (product: IResourceProduct) => {
 		setSelectedProduct(product);
 		setBuyQty(1);
+		setCustomerInput('');
 		setDeliveredOrder(null);
 		setDeliveredItems([]);
 		setBuyModalOpen(true);
 	};
 
+	const isManualProduct = selectedProduct?.delivery_type === 'manual_fulfill';
 	const unitPrice = selectedProduct
 		? selectedProduct.effective_price || selectedProduct.price
 		: 0;
 	const totalPrice = unitPrice * Math.max(0, buyQty);
-	const maxStock = selectedProduct?.stock_count || 0;
+	const maxStock = isManualProduct ? 20 : selectedProduct?.stock_count || 0;
 	const remainingBalance = (currentUser?.balance || 0) - totalPrice;
 
 	const handleConfirmBuy = async (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!selectedProduct) return;
-		if (buyQty < 1 || buyQty > maxStock) {
+		if (!isManualProduct && (buyQty < 1 || buyQty > maxStock)) {
 			showNotification(
 				'Số lượng không hợp lệ',
 				`Kho hiện chỉ còn ${maxStock} sản phẩm.`,
+				'warning',
+			);
+			return;
+		}
+		if (isManualProduct && customerInput.trim().length < 3) {
+			showNotification(
+				'Thiếu thông tin nâng cấp',
+				`Vui lòng điền ${
+					selectedProduct.customer_input_label || 'Email / Tài khoản cần xử lý'
+				}.`,
 				'warning',
 			);
 			return;
@@ -126,7 +154,11 @@ const ResourcesStorePage = () => {
 				message: string;
 			}>('/api/resources/buy', {
 				method: 'POST',
-				body: { product_id: selectedProduct.id, quantity: buyQty },
+				body: {
+					product_id: selectedProduct.id,
+					quantity: buyQty,
+					customer_input: isManualProduct ? customerInput.trim() : undefined,
+				},
 			});
 			if (res.user) setCurrentUser(res.user);
 			setDeliveredOrder(res.order);
@@ -174,7 +206,44 @@ const ResourcesStorePage = () => {
 			</SubHeader>
 
 			<Page>
-				{/* Filter Bar */}
+				{/* Level 1: Dynamic Vertical Group Tabs (Auto-hidden when only 1 vertical has active products) */}
+				{groups.length > 1 && (
+					<div className='mb-3'>
+						<div className='s88-hub-bar'>
+							<button
+								type='button'
+								className={`s88-hub-tab ${
+									selectedGroup === 'all' ? 'is-active' : ''
+								}`}
+								onClick={() => {
+									setSelectedGroup('all');
+									setSelectedCategory('all');
+								}}>
+								<Icon icon='Apps' size='sm' />
+								<span>Tất cả ngành ({products.length})</span>
+							</button>
+							{groups.map((g) => (
+								<button
+									key={g.slug}
+									type='button'
+									className={`s88-hub-tab ${
+										selectedGroup === g.slug ? 'is-active' : ''
+									}`}
+									onClick={() => {
+										setSelectedGroup(g.slug);
+										setSelectedCategory('all');
+									}}>
+									<Icon icon={(g.icon || 'Category') as any} size='sm' />
+									<span>
+										{g.name} ({g.product_count || 0})
+									</span>
+								</button>
+							))}
+						</div>
+					</div>
+				)}
+
+				{/* Level 2: Category & Search Filter Bar */}
 				<Card className='border-0 shadow-sm mb-4'>
 					<CardBody className='py-3'>
 						<div className='row g-3 align-items-center'>
@@ -187,11 +256,18 @@ const ResourcesStorePage = () => {
 										'text-white': selectedCategory === 'all',
 									})}
 									onClick={() => setSelectedCategory('all')}>
-									Tất cả ({products.length})
+									Tất cả danh mục (
+									{selectedGroup === 'all'
+										? products.length
+										: products.filter(
+												(p) =>
+													(p.group_slug || 'marketing') === selectedGroup,
+										  ).length}
+									)
 								</Button>
-								{categories.map((c) => (
+								{visibleCategories.map((c) => (
 									<Button
-										key={c.category}
+										key={`${c.group_slug || 'm'}-${c.category}`}
 										size='sm'
 										color={selectedCategory === c.category ? 'dark' : 'light'}
 										className={classNames({
@@ -205,7 +281,7 @@ const ResourcesStorePage = () => {
 							</div>
 							<div className='col-lg-4'>
 								<Input
-									placeholder='Tìm tài nguyên (Facebook, TikTok, Proxy, Gmail...)'
+									placeholder='Tìm sản phẩm (Via, Proxy, Netflix, ChatGPT, Canva...)'
 									value={search}
 									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
 										setSearch(e.target.value)
@@ -230,7 +306,8 @@ const ResourcesStorePage = () => {
 				) : (
 					<div className='row g-4'>
 						{filtered.map((p) => {
-							const inStock = (p.stock_count || 0) > 0;
+							const isManual = p.delivery_type === 'manual_fulfill';
+							const inStock = isManual || (p.stock_count || 0) > 0;
 							const op = getServiceOpStatusMeta(p.service_status);
 							const isMaint = op.key === 'maintenance';
 							const canBuy = inStock && !isMaint;
@@ -295,12 +372,30 @@ const ResourcesStorePage = () => {
 													)}>
 													<div className='d-flex justify-content-between mb-1'>
 														<span className='text-muted'>
-															Định dạng giao:
+															Hình thức giao:
 														</span>
-														<code className='fw-semibold'>
-															{p.format_hint}
-														</code>
+														<span className='fw-semibold'>
+															{isManual ? (
+																<span className='text-info'>
+																	🛠️ Nâng cấp / Cấp thủ công
+																</span>
+															) : (
+																<code className='fw-semibold'>
+																	{p.format_hint}
+																</code>
+															)}
+														</span>
 													</div>
+													{Number(p.duration_days || 0) > 0 && (
+														<div className='d-flex justify-content-between mb-1'>
+															<span className='text-muted'>
+																Thời hạn sử dụng:
+															</span>
+															<span className='fw-bold text-primary'>
+																{p.duration_days} ngày
+															</span>
+														</div>
+													)}
 													<div className='d-flex justify-content-between mb-1'>
 														<span className='text-muted'>
 															Bảo hành:
@@ -311,17 +406,26 @@ const ResourcesStorePage = () => {
 													</div>
 													<div className='d-flex justify-content-between'>
 														<span className='text-muted'>
-															Tồn kho / Đã bán:
+															{isManual
+																? 'Trạng thái / Đã bán:'
+																: 'Tồn kho / Đã bán:'}
 														</span>
 														<span>
-															<strong
-																className={
-																	inStock
-																		? 'text-success'
-																		: 'text-danger'
-																}>
-																Còn {formatNumber(p.stock_count)}
-															</strong>{' '}
+															{isManual ? (
+																<strong className='text-success'>
+																	Nhận đơn 24/7
+																</strong>
+															) : (
+																<strong
+																	className={
+																		inStock
+																			? 'text-success'
+																			: 'text-danger'
+																	}>
+																	Còn{' '}
+																	{formatNumber(p.stock_count)}
+																</strong>
+															)}{' '}
 															• Đã bán {formatNumber(p.sold_count)}
 														</span>
 													</div>
@@ -354,6 +458,8 @@ const ResourcesStorePage = () => {
 													onClick={() => openBuyModal(p)}>
 													{isMaint
 														? 'Đang bảo trì'
+														: isManual
+														? 'Đặt nâng cấp'
 														: inStock
 														? 'Mua ngay'
 														: 'Tạm hết hàng'}
@@ -391,47 +497,72 @@ const ResourcesStorePage = () => {
 								<div>
 									Đã thanh toán{' '}
 									<strong>{formatVnd(deliveredOrder.total_price)}</strong> cho{' '}
-									<strong>{deliveredOrder.quantity}</strong> tài nguyên. Dữ liệu
-									dưới đây đã được lưu vào mục <strong>Tài nguyên đã mua</strong>.
+									<strong>{deliveredOrder.quantity}</strong>{' '}
+									{deliveredOrder.delivery_type === 'manual_fulfill'
+										? 'gói nâng cấp / dịch vụ.'
+										: 'tài nguyên.'}{' '}
+									Đơn hàng đã được lưu vào mục <strong>Tài nguyên đã mua</strong>.
 								</div>
 							</div>
-							<div className='small fw-bold mb-1'>
-								Dữ liệu bàn giao ({deliveredItems.length} dòng) — Định dạng:{' '}
-								<code>{selectedProduct?.format_hint}</code>
-							</div>
-							<textarea
-								readOnly
-								className='form-control font-monospace small'
-								rows={Math.min(10, Math.max(4, deliveredItems.length + 1))}
-								value={deliveredItems.join('\n')}
-							/>
+							{deliveredOrder.delivery_type === 'manual_fulfill' ? (
+								<div className='p-3 rounded-3 bg-light border small'>
+									<div className='fw-bold text-primary mb-1'>
+										⏳ Đơn hàng đang được đội ngũ S88 xử lý!
+									</div>
+									<div>
+										Thông tin bạn đã gửi:{' '}
+										<code>{deliveredOrder.customer_input}</code>
+									</div>
+									<div className='text-muted mt-1'>
+										Kết quả kích hoạt / bàn giao và ngày hết hạn sẽ tự động cập
+										nhật trong mục <strong>Tài nguyên đã mua</strong>.
+									</div>
+								</div>
+							) : (
+								<>
+									<div className='small fw-bold mb-1'>
+										Dữ liệu bàn giao ({deliveredItems.length} dòng) — Định dạng:{' '}
+										<code>{selectedProduct?.format_hint}</code>
+									</div>
+									<textarea
+										readOnly
+										className='form-control font-monospace small'
+										rows={Math.min(10, Math.max(4, deliveredItems.length + 1))}
+										value={deliveredItems.join('\n')}
+									/>
+								</>
+							)}
 						</ModalBody>
 						<ModalFooter>
-							<Button
-								color='info'
-								isLight
-								icon='ContentCopy'
-								onClick={async () => {
-									await copyTextToClipboard(deliveredItems.join('\n'));
-									showNotification(
-										'Đã sao chép',
-										`Đã copy ${deliveredItems.length} dòng tài nguyên!`,
-										'success',
-									);
-								}}>
-								Copy toàn bộ
-							</Button>
-							<Button
-								color='success'
-								icon='ReceiptLong'
-								onClick={() =>
-									downloadTextFile(
-										`${deliveredOrder.order_code}.txt`,
-										deliveredItems.join('\n'),
-									)
-								}>
-								Tải file .TXT
-							</Button>
+							{deliveredItems.length > 0 && (
+								<>
+									<Button
+										color='info'
+										isLight
+										icon='ContentCopy'
+										onClick={async () => {
+											await copyTextToClipboard(deliveredItems.join('\n'));
+											showNotification(
+												'Đã sao chép',
+												`Đã copy ${deliveredItems.length} dòng tài nguyên!`,
+												'success',
+											);
+										}}>
+										Copy toàn bộ
+									</Button>
+									<Button
+										color='success'
+										icon='ReceiptLong'
+										onClick={() =>
+											downloadTextFile(
+												`${deliveredOrder.order_code}.txt`,
+												deliveredItems.join('\n'),
+											)
+										}>
+										Tải file .TXT
+									</Button>
+								</>
+							)}
 							<Button color='primary' onClick={() => setBuyModalOpen(false)}>
 								Đóng
 							</Button>
@@ -445,11 +576,53 @@ const ResourcesStorePage = () => {
 									<div className='p-3 rounded-3 bg-l10-info small mb-3'>
 										<div className='fw-bold mb-1'>{selectedProduct.name}</div>
 										<div className='text-muted'>
-											Định dạng: <code>{selectedProduct.format_hint}</code> •
-											Tồn kho hiện tại:{' '}
-											<strong className='text-success'>{maxStock}</strong>
+											{isManualProduct ? (
+												<span>
+													🛠️ <strong>Dịch vụ nâng cấp chính chủ</strong>
+													{Number(selectedProduct.duration_days || 0) > 0
+														? ` • Thời hạn ${selectedProduct.duration_days} ngày`
+														: ''}
+												</span>
+											) : (
+												<>
+													Định dạng:{' '}
+													<code>{selectedProduct.format_hint}</code> • Tồn
+													kho hiện tại:{' '}
+													<strong className='text-success'>
+														{maxStock}
+													</strong>
+													{Number(selectedProduct.duration_days || 0) > 0
+														? ` • Hạn dùng ${selectedProduct.duration_days} ngày`
+														: ''}
+												</>
+											)}
 										</div>
 									</div>
+
+									{isManualProduct && (
+										<div className='mb-3'>
+											<label
+												htmlFor='res-cust-input'
+												className='form-label fw-bold'>
+												{selectedProduct.customer_input_label ||
+													'Thông tin tài khoản / Email cần nâng cấp'}{' '}
+												<span className='text-danger'>*</span>
+											</label>
+											<Input
+												id='res-cust-input'
+												size='lg'
+												placeholder={
+													selectedProduct.customer_input_placeholder ||
+													'Nhập chính xác Email / Tài khoản cần xử lý...'
+												}
+												value={customerInput}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => setCustomerInput(e.target.value)}
+												required
+											/>
+										</div>
+									)}
 
 									<div className='mb-3'>
 										<label htmlFor='res-buy-qty' className='form-label fw-bold'>

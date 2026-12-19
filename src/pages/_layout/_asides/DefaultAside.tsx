@@ -13,7 +13,7 @@ import { formatVnd } from '../../../services/api';
 
 const DefaultAside = () => {
 	const { asideStatus, setAsideStatus } = useContext(ThemeContext);
-	const { currentUser, isAdmin } = useContext(AuthContext);
+	const { currentUser, isStaff } = useContext(AuthContext);
 	const { modules } = useContext(SiteConfigContext);
 	const navigate = useNavigate();
 
@@ -103,7 +103,7 @@ const DefaultAside = () => {
 				</nav>
 				<Navigation menu={financeNavMenu} id='aside-finance' />
 
-				{isAdmin && (
+				{isStaff && (
 					<>
 						<NavigationLine />
 						<nav aria-label='aside-admin-portal-btn'>

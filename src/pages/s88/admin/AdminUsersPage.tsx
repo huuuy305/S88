@@ -16,6 +16,7 @@ import showNotification from '../../../components/extras/showNotification';
 import { AdminUser360Modal } from '../../../components/s88/AdminUser360Modal';
 import {
 	apiRequest,
+	downloadAdminCsv,
 	formatDateTime,
 	formatNumber,
 	formatVnd,
@@ -183,6 +184,23 @@ const AdminUsersPage = () => {
 			await loadAll();
 		} catch (err: any) {
 			showNotification('Lỗi đổi cấp bậc', err.message, 'danger');
+		}
+	};
+
+	const handleChangeRole = async (userId: number, role: 'user' | 'support' | 'admin') => {
+		try {
+			await apiRequest(`/api/admin/users/${userId}`, {
+				method: 'PATCH',
+				body: { role },
+			});
+			showNotification(
+				'Đã cập nhật phân quyền',
+				`Vai trò mới: ${role.toUpperCase()}`,
+				'success',
+			);
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi đổi vai trò', err.message, 'danger');
 		}
 	};
 
@@ -708,6 +726,22 @@ const AdminUsersPage = () => {
 														Chi tiêu nhiều nhất
 													</option>
 												</select>
+												<Button
+													size='sm'
+													color='success'
+													isLight
+													icon='Download'
+													onClick={() =>
+														downloadAdminCsv('users').catch((err) =>
+															showNotification(
+																'Lỗi xuất CSV',
+																err.message,
+																'danger',
+															),
+														)
+													}>
+													Xuất Excel
+												</Button>
 											</div>
 										</CardHeader>
 										<CardBody>
@@ -744,6 +778,12 @@ const AdminUsersPage = () => {
 																			{u.role === 'admin' && (
 																				<span className='badge bg-l10-warning text-warning ms-1'>
 																					Admin
+																				</span>
+																			)}
+																			{u.role ===
+																				'support' && (
+																				<span className='badge bg-l10-info text-info ms-1'>
+																					CSKH Support
 																				</span>
 																			)}
 																			{u.totp_enabled && (
@@ -819,6 +859,31 @@ const AdminUsersPage = () => {
 																			</option>
 																			<option value='npp'>
 																				Nhà phân phối (-10%)
+																			</option>
+																		</select>
+																		<select
+																			aria-label={`Vai trò của ${u.username}`}
+																			className='form-select form-select-sm mt-1'
+																			style={{ width: 145 }}
+																			value={u.role}
+																			onChange={(e) =>
+																				handleChangeRole(
+																					u.id,
+																					e.target
+																						.value as
+																						| 'user'
+																						| 'support'
+																						| 'admin',
+																				)
+																			}>
+																			<option value='user'>
+																				Khách hàng
+																			</option>
+																			<option value='support'>
+																				Nhân viên CSKH
+																			</option>
+																			<option value='admin'>
+																				Quản trị Admin
 																			</option>
 																		</select>
 																	</td>
@@ -949,6 +1014,22 @@ const AdminUsersPage = () => {
 									<CardLabel icon='QrCode2' iconColor='success'>
 										<CardTitle>Danh sách phiếu nạp VietQR</CardTitle>
 									</CardLabel>
+									<Button
+										size='sm'
+										color='success'
+										isLight
+										icon='Download'
+										onClick={() =>
+											downloadAdminCsv('deposits').catch((err) =>
+												showNotification(
+													'Lỗi xuất CSV',
+													err.message,
+													'danger',
+												),
+											)
+										}>
+										Xuất Excel (.csv)
+									</Button>
 								</CardHeader>
 								<CardBody>
 									<div className='table-responsive'>
@@ -1728,31 +1809,56 @@ const AdminUsersPage = () => {
 											Nhật ký Bảo mật &amp; Biến động Tiền (Bất biến)
 										</CardTitle>
 									</CardLabel>
-									<select
-										aria-label='Lọc loại nhật ký'
-										className='form-select form-select-sm'
-										style={{ width: 210 }}
-										value={auditActionFilter}
-										onChange={(e) => {
-											setAuditActionFilter(e.target.value);
-											setAuditPage(1);
-										}}>
-										<option value='all'>Mọi sự kiện</option>
-										<option value='balance_credit'>Cộng tiền tay</option>
-										<option value='balance_debit'>Trừ tiền tay</option>
-										<option value='grant_exclusive_voucher'>
-											Tặng mã độc quyền
-										</option>
-										<option value='deposit_approve'>Duyệt nạp tiền</option>
-										<option value='deposit_reject'>Từ chối nạp tiền</option>
-										<option value='admin_reset_password'>
-											Admin đổi mật khẩu
-										</option>
-										<option value='user_lock'>Khóa tài khoản</option>
-										<option value='security_lockout'>
-											Cảnh báo dò mật khẩu
-										</option>
-									</select>
+									<div className='d-flex gap-2 align-items-center'>
+										<select
+											aria-label='Lọc loại nhật ký'
+											className='form-select form-select-sm'
+											style={{ width: 210 }}
+											value={auditActionFilter}
+											onChange={(e) => {
+												setAuditActionFilter(e.target.value);
+												setAuditPage(1);
+											}}>
+											<option value='all'>Mọi sự kiện</option>
+											<option value='balance_credit'>Cộng tiền tay</option>
+											<option value='balance_debit'>Trừ tiền tay</option>
+											<option value='grant_exclusive_voucher'>
+												Tặng mã độc quyền
+											</option>
+											<option value='deposit_approve'>Duyệt nạp tiền</option>
+											<option value='deposit_reject'>Từ chối nạp tiền</option>
+											<option value='resource_order_complete'>
+												Giao đơn nâng cấp
+											</option>
+											<option value='resource_order_refund'>
+												Hoàn tiền tài nguyên
+											</option>
+											<option value='export_csv'>Xuất báo cáo CSV</option>
+											<option value='admin_reset_password'>
+												Admin đổi mật khẩu
+											</option>
+											<option value='user_lock'>Khóa tài khoản</option>
+											<option value='security_lockout'>
+												Cảnh báo dò mật khẩu
+											</option>
+										</select>
+										<Button
+											size='sm'
+											color='success'
+											isLight
+											icon='Download'
+											onClick={() =>
+												downloadAdminCsv('audit_logs').catch((err) =>
+													showNotification(
+														'Lỗi xuất CSV',
+														err.message,
+														'danger',
+													),
+												)
+											}>
+											Xuất CSV
+										</Button>
+									</div>
 								</CardHeader>
 								<CardBody>
 									<div className='table-responsive'>

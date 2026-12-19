@@ -1,16 +1,34 @@
-import React, { useContext } from 'react';
+import React, { useContext, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Brand from '../../../layout/Brand/Brand';
 import Navigation, { NavigationLine, NavigationTitle } from '../../../layout/Navigation/Navigation';
 import User from '../../../layout/User/User';
 import { adminCoreMenu, adminOperationsMenu } from '../../../menu';
 import ThemeContext from '../../../contexts/themeContext';
+import AuthContext from '../../../contexts/authContext';
 import Aside, { AsideBody, AsideFoot, AsideHead } from '../../../layout/Aside/Aside';
 import Icon from '../../../components/icon/Icon';
 
 const AdminAside = () => {
 	const { asideStatus, setAsideStatus } = useContext(ThemeContext);
+	const { isAdmin } = useContext(AuthContext);
 	const navigate = useNavigate();
+
+	const coreMenu = useMemo(
+		() => (isAdmin ? adminCoreMenu : { adminDashboard: adminCoreMenu.adminDashboard }),
+		[isAdmin],
+	);
+	const opsMenu = useMemo(
+		() =>
+			isAdmin
+				? adminOperationsMenu
+				: {
+						adminOrders: adminOperationsMenu.adminOrders,
+						adminResources: adminOperationsMenu.adminResources,
+						adminTickets: adminOperationsMenu.adminTickets,
+				  },
+		[isAdmin],
+	);
 
 	return (
 		<Aside>
@@ -25,12 +43,14 @@ const AdminAside = () => {
 								className='d-flex align-items-center gap-2 fw-bold mb-1'
 								style={{ color: '#fbbf24', fontSize: '0.82rem' }}>
 								<Icon icon='AdminPanelSettings' size='lg' color='warning' />
-								<span>S88 ADMIN STUDIO</span>
+								<span>{isAdmin ? 'S88 ADMIN STUDIO' : 'S88 CSKH SUPPORT'}</span>
 							</div>
 							<div
 								className='text-white-50'
 								style={{ fontSize: '0.74rem', lineHeight: 1.45 }}>
-								Quản trị tập trung nguồn API, giá bán, đơn hàng &amp; giao diện web.
+								{isAdmin
+									? 'Quản trị tập trung nguồn API, giá bán, đơn hàng & giao diện web.'
+									: 'Khu vực Nhân viên CSKH — xử lý đơn nâng cấp, bảo hành & hỗ trợ khách.'}
 							</div>
 						</div>
 					</div>
@@ -38,10 +58,12 @@ const AdminAside = () => {
 
 				<nav aria-label='admin-core-nav'>
 					<ul className='navigation'>
-						<NavigationTitle>Hệ thống & Nội dung Web</NavigationTitle>
+						<NavigationTitle>
+							{isAdmin ? 'Hệ thống & Nội dung Web' : 'Tổng quan CSKH'}
+						</NavigationTitle>
 					</ul>
 				</nav>
-				<Navigation menu={adminCoreMenu} id='aside-admin-core' />
+				<Navigation menu={coreMenu} id='aside-admin-core' />
 				<NavigationLine />
 
 				<nav aria-label='admin-ops-nav'>
@@ -49,7 +71,7 @@ const AdminAside = () => {
 						<NavigationTitle>Kinh doanh & Vận hành</NavigationTitle>
 					</ul>
 				</nav>
-				<Navigation menu={adminOperationsMenu} id='aside-admin-ops' />
+				<Navigation menu={opsMenu} id='aside-admin-ops' />
 			</AsideBody>
 
 			<AsideFoot>

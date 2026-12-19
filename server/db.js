@@ -2711,6 +2711,132 @@ function migrateEnterpriseBackbone() {
 	);
 }
 
+function migrateCatalogAndSovereignty() {
+	// 1. Unified dynamic catalog groups for BOTH SMM Platforms ('smm') and Digital Store Verticals ('resource')
+	execSql(`
+		CREATE TABLE IF NOT EXISTS catalog_groups (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			scope TEXT NOT NULL,
+			slug TEXT NOT NULL,
+			name TEXT NOT NULL,
+			icon TEXT NOT NULL DEFAULT 'Category',
+			color TEXT NOT NULL DEFAULT 'primary',
+			accent_hex TEXT NOT NULL DEFAULT '#0e7490',
+			description TEXT DEFAULT '',
+			sort_order INTEGER NOT NULL DEFAULT 0,
+			is_active INTEGER NOT NULL DEFAULT 1,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			UNIQUE(scope, slug)
+		);
+		CREATE INDEX IF NOT EXISTS idx_catalog_groups_scope ON catalog_groups(scope, sort_order, id);
+	`);
+
+	const defaultSmmGroups = [
+		{ slug: 'facebook', name: 'Facebook', icon: 'CustomFacebook', color: 'info', accent_hex: '#1877f2', sort_order: 1 },
+		{ slug: 'tiktok', name: 'TikTok', icon: 'MusicNote', color: 'dark', accent_hex: '#fe2c55', sort_order: 2 },
+		{ slug: 'instagram', name: 'Instagram', icon: 'PhotoCamera', color: 'secondary', accent_hex: '#e1306c', sort_order: 3 },
+		{ slug: 'youtube', name: 'YouTube', icon: 'SmartDisplay', color: 'danger', accent_hex: '#ff0000', sort_order: 4 },
+		{ slug: 'telegram', name: 'Telegram', icon: 'Send', color: 'info', accent_hex: '#229ed9', sort_order: 5 },
+		{ slug: 'shopee', name: 'Shopee', icon: 'Storefront', color: 'warning', accent_hex: '#ee4d2d', sort_order: 6 },
+		{ slug: 'threads', name: 'Threads', icon: 'AlternateEmail', color: 'dark', accent_hex: '#1e293b', sort_order: 7 },
+		{ slug: 'twitter', name: 'X (Twitter)', icon: 'Tag', color: 'primary', accent_hex: '#1da1f2', sort_order: 8 },
+		{ slug: 'spotify', name: 'Spotify', icon: 'Headphones', color: 'success', accent_hex: '#1db954', sort_order: 9 },
+		{ slug: 'discord', name: 'Discord / Twitch', icon: 'Forum', color: 'primary', accent_hex: '#5865f2', sort_order: 10 },
+	];
+	defaultSmmGroups.forEach((g) => {
+		run(
+			`INSERT OR IGNORE INTO catalog_groups (scope, slug, name, icon, color, accent_hex, sort_order, is_active)
+			 VALUES ('smm', ?, ?, ?, ?, ?, ?, 1)`,
+			[g.slug, g.name, g.icon, g.color, g.accent_hex, g.sort_order],
+			{ skipSave: true },
+		);
+	});
+
+	const defaultResourceGroups = [
+		{
+			slug: 'marketing',
+			name: 'Tài nguyên Marketing & MXH',
+			icon: 'Campaign',
+			color: 'primary',
+			accent_hex: '#0e7490',
+			description: 'Via Facebook, Clone, BM Ads, Fanpage, Gmail, Hotmail, TikTok Shop...',
+			sort_order: 1,
+		},
+		{
+			slug: 'proxy',
+			name: 'Proxy & VPN Tốc độ cao',
+			icon: 'VpnLock',
+			color: 'info',
+			accent_hex: '#0284c7',
+			description: 'Proxy IPv4 tĩnh, IPv6, Proxy xoay 4G/Dân cư, VPN riêng tư',
+			sort_order: 2,
+		},
+		{
+			slug: 'premium',
+			name: 'Tài khoản Premium & AI',
+			icon: 'WorkspacePremium',
+			color: 'warning',
+			accent_hex: '#d97706',
+			description: 'Netflix 4K, ChatGPT Plus, Canva Pro, YouTube Premium, CapCut Pro, Spotify...',
+			sort_order: 3,
+		},
+		{
+			slug: 'software',
+			name: 'Key Bản quyền & Phần mềm',
+			icon: 'Key',
+			color: 'success',
+			accent_hex: '#059669',
+			description: 'Key Windows, Office 365, Adobe Creative Cloud, Tool hỗ trợ MMO',
+			sort_order: 4,
+		},
+	];
+	defaultResourceGroups.forEach((g) => {
+		run(
+			`INSERT OR IGNORE INTO catalog_groups (scope, slug, name, icon, color, accent_hex, description, sort_order, is_active)
+			 VALUES ('resource', ?, ?, ?, ?, ?, ?, ?, 1)`,
+			[g.slug, g.name, g.icon, g.color, g.accent_hex, g.description, g.sort_order],
+			{ skipSave: true },
+		);
+	});
+
+	// 2. Extend resource_products for Multi-Verticals, Proxy/Netflix Expiry, Cost Accounting & Manual Upgrade Fulfillment
+	ensureColumn('resource_products', 'group_slug', "TEXT NOT NULL DEFAULT 'marketing'");
+	ensureColumn('resource_products', 'delivery_type', "TEXT NOT NULL DEFAULT 'instant_stock'");
+	ensureColumn('resource_products', 'customer_input_label', "TEXT DEFAULT ''");
+	ensureColumn('resource_products', 'customer_input_placeholder', "TEXT DEFAULT ''");
+	ensureColumn('resource_products', 'cost_price', 'REAL NOT NULL DEFAULT 0');
+	ensureColumn('resource_products', 'duration_days', 'INTEGER NOT NULL DEFAULT 0');
+
+	// Backfill group_slug cleanly for existing products based on category/name keywords
+	const existingProds = all("SELECT id, category, name, group_slug FROM resource_products WHERE group_slug = 'marketing'");
+	existingProds.forEach((p) => {
+		const txt = `${p.category || ''} ${p.name || ''}`.toLowerCase();
+		let nextSlug = 'marketing';
+		if (/proxy|vpn|ipv4|ipv6|sock5|socks5/.test(txt)) nextSlug = 'proxy';
+		else if (/netflix|canva|chatgpt|openai|youtube premium|spotify|capcut|adobe|claude/.test(txt)) nextSlug = 'premium';
+		else if (/windows|office|license|key bản quyền|phần mềm/.test(txt)) nextSlug = 'software';
+		if (nextSlug !== 'marketing') {
+			run('UPDATE resource_products SET group_slug = ? WHERE id = ?', [nextSlug, p.id], { skipSave: true });
+		}
+	});
+
+	// 3. Extend resource_orders for Manual Upgrade Fulfillment, Cost/Profit Snapshot & Expiry Date Tracking
+	ensureColumn('resource_orders', 'delivery_type', "TEXT NOT NULL DEFAULT 'instant_stock'");
+	ensureColumn('resource_orders', 'customer_input', "TEXT DEFAULT ''");
+	ensureColumn('resource_orders', 'fulfillment_data', "TEXT DEFAULT ''");
+	ensureColumn('resource_orders', 'cost_price', 'REAL NOT NULL DEFAULT 0');
+	ensureColumn('resource_orders', 'total_cost', 'REAL NOT NULL DEFAULT 0');
+	ensureColumn('resource_orders', 'duration_days', 'INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('resource_orders', 'expires_at', "TEXT DEFAULT ''");
+	ensureColumn('resource_orders', 'admin_note', "TEXT DEFAULT ''");
+	ensureColumn('resource_orders', 'updated_at', "TEXT DEFAULT ''");
+
+	execSql(`
+		CREATE INDEX IF NOT EXISTS idx_res_prod_group ON resource_products(group_slug, is_active, sort_order);
+		CREATE INDEX IF NOT EXISTS idx_res_orders_status ON resource_orders(status, id DESC);
+	`);
+}
+
 async function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
@@ -2748,6 +2874,7 @@ async function initDb() {
 		migrateGlobalProvidersAndCatalog();
 		migrateSecurityAndProtection();
 		migrateEnterpriseBackbone();
+		migrateCatalogAndSovereignty();
 		saveDb();
 		return db;
 	})();

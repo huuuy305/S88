@@ -7,11 +7,13 @@ import React, {
 	useMemo,
 	useState,
 } from 'react';
-import { apiRequest, DEFAULT_SITE_MODULES, ISiteModules } from '../services/api';
+import { apiRequest, DEFAULT_SITE_MODULES, ICatalogGroup, ISiteModules } from '../services/api';
 
 export interface ISiteConfigContextProps {
 	modules: ISiteModules;
 	siteName: string;
+	smmGroups: ICatalogGroup[];
+	resourceGroups: ICatalogGroup[];
 	loaded: boolean;
 	refreshSiteConfig: () => Promise<void>;
 }
@@ -19,6 +21,8 @@ export interface ISiteConfigContextProps {
 const SiteConfigContext = createContext<ISiteConfigContextProps>({
 	modules: DEFAULT_SITE_MODULES,
 	siteName: 'S88 Social Media',
+	smmGroups: [],
+	resourceGroups: [],
 	loaded: false,
 	refreshSiteConfig: async () => {},
 });
@@ -30,6 +34,8 @@ interface ISiteConfigProviderProps {
 export const SiteConfigProvider: FC<ISiteConfigProviderProps> = ({ children }) => {
 	const [modules, setModules] = useState<ISiteModules>(DEFAULT_SITE_MODULES);
 	const [siteName, setSiteName] = useState<string>('S88 Social Media');
+	const [smmGroups, setSmmGroups] = useState<ICatalogGroup[]>([]);
+	const [resourceGroups, setResourceGroups] = useState<ICatalogGroup[]>([]);
 	const [loaded, setLoaded] = useState<boolean>(false);
 
 	const refreshSiteConfig = useCallback(async () => {
@@ -37,12 +43,22 @@ export const SiteConfigProvider: FC<ISiteConfigProviderProps> = ({ children }) =
 			const res = await apiRequest<{
 				site?: { name?: string };
 				modules?: Partial<ISiteModules>;
+				catalog_groups?: {
+					smm?: ICatalogGroup[];
+					resource?: ICatalogGroup[];
+				};
 			}>('/api/public/overview', { token: null });
 			if (res?.modules) {
 				setModules({ ...DEFAULT_SITE_MODULES, ...res.modules });
 			}
 			if (res?.site?.name) {
 				setSiteName(res.site.name);
+			}
+			if (res?.catalog_groups?.smm) {
+				setSmmGroups(res.catalog_groups.smm);
+			}
+			if (res?.catalog_groups?.resource) {
+				setResourceGroups(res.catalog_groups.resource);
 			}
 		} catch (_err) {
 			// keep safe defaults if offline
@@ -59,10 +75,12 @@ export const SiteConfigProvider: FC<ISiteConfigProviderProps> = ({ children }) =
 		() => ({
 			modules,
 			siteName,
+			smmGroups,
+			resourceGroups,
 			loaded,
 			refreshSiteConfig,
 		}),
-		[modules, siteName, loaded, refreshSiteConfig],
+		[modules, siteName, smmGroups, resourceGroups, loaded, refreshSiteConfig],
 	);
 
 	return <SiteConfigContext.Provider value={value}>{children}</SiteConfigContext.Provider>;

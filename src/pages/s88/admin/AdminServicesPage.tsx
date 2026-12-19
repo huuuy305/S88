@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageWrapper from '../../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../../layout/SubHeader/SubHeader';
@@ -20,8 +20,11 @@ import Modal, {
 	ModalTitle,
 } from '../../../components/bootstrap/Modal';
 import showNotification from '../../../components/extras/showNotification';
+import SiteConfigContext from '../../../contexts/siteConfigContext';
+import { AdminCatalogGroupsModal } from '../../../components/s88/AdminCatalogGroupsModal';
 import {
 	apiRequest,
+	buildPlatformListFromGroups,
 	formatDateTime,
 	formatNumber,
 	formatVnd,
@@ -31,7 +34,6 @@ import {
 	IFreeTrialClaim,
 	IServiceCombo,
 	ISmmService,
-	PLATFORM_LIST,
 } from '../../../services/api';
 
 interface IComboFormItem {
@@ -101,6 +103,9 @@ const EMPTY_FORM: IServiceForm = {
 
 const AdminServicesPage = () => {
 	const navigate = useNavigate();
+	const { smmGroups } = useContext(SiteConfigContext);
+	const [groupsModalOpen, setGroupsModalOpen] = useState<boolean>(false);
+	const dynamicPlatforms = useMemo(() => buildPlatformListFromGroups(smmGroups), [smmGroups]);
 	const [activeTab, setActiveTab] = useState<'services' | 'combos' | 'trial'>('services');
 	const [services, setServices] = useState<ISmmService[]>([]);
 	const [allServicesForCombo, setAllServicesForCombo] = useState<ISmmService[]>([]);
@@ -446,6 +451,13 @@ const AdminServicesPage = () => {
 				</SubHeaderLeft>
 				<SubHeaderRight>
 					<div className='d-flex align-items-center gap-2 flex-wrap'>
+						<Button
+							color='info'
+							isLight
+							icon='Category'
+							onClick={() => setGroupsModalOpen(true)}>
+							Nền tảng MXH
+						</Button>
 						<Button
 							color='success'
 							isLight
@@ -944,7 +956,7 @@ const AdminServicesPage = () => {
 						</CardHeader>
 						<CardBody>
 							<div className='s88-scroll-x mb-4'>
-								{PLATFORM_LIST.map((p) => (
+								{dynamicPlatforms.map((p) => (
 									<Button
 										key={p.key}
 										size='sm'
@@ -977,7 +989,7 @@ const AdminServicesPage = () => {
 										</thead>
 										<tbody>
 											{sortedServices.map((s) => {
-												const pm = getPlatformMeta(s.platform);
+												const pm = getPlatformMeta(s.platform, smmGroups);
 												return (
 													<tr key={s.id}>
 														<td>
@@ -1152,11 +1164,13 @@ const AdminServicesPage = () => {
 								onChange={(e) =>
 									setComboForm((f) => ({ ...f, platform: e.target.value }))
 								}>
-								{PLATFORM_LIST.filter((p) => p.key !== 'all').map((p) => (
-									<option key={p.key} value={p.key}>
-										{p.label}
-									</option>
-								))}
+								{dynamicPlatforms
+									.filter((p) => p.key !== 'all')
+									.map((p) => (
+										<option key={p.key} value={p.key}>
+											{p.label}
+										</option>
+									))}
 							</select>
 						</div>
 						<div className='col-sm-5'>
@@ -1446,11 +1460,13 @@ const AdminServicesPage = () => {
 								onChange={(e) =>
 									setForm((f) => ({ ...f, platform: e.target.value }))
 								}>
-								{PLATFORM_LIST.filter((p) => p.key !== 'all').map((p) => (
-									<option key={p.key} value={p.key}>
-										{p.label}
-									</option>
-								))}
+								{dynamicPlatforms
+									.filter((p) => p.key !== 'all')
+									.map((p) => (
+										<option key={p.key} value={p.key}>
+											{p.label}
+										</option>
+									))}
 								<option value='other'>Dịch vụ khác</option>
 							</select>
 						</div>
@@ -1760,6 +1776,13 @@ const AdminServicesPage = () => {
 					</ModalFooter>
 				</form>
 			</Modal>
+
+			<AdminCatalogGroupsModal
+				isOpen={groupsModalOpen}
+				setIsOpen={setGroupsModalOpen}
+				scope='smm'
+				onChanged={loadServices}
+			/>
 		</PageWrapper>
 	);
 };

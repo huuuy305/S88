@@ -100,7 +100,7 @@ const AdminTicketsPage = () => {
 	const openCount = tickets.filter((t) => t.status === 'open').length;
 
 	return (
-		<PageWrapper requireAdmin title='Quản lý Hỗ trợ & Bảo hành (Admin)'>
+		<PageWrapper requireStaff title='Quản lý Hỗ trợ & Bảo hành (Admin)'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='SupportAgent' size='2x' color='primary' className='me-2' />

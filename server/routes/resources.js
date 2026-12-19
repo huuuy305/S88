@@ -6,13 +6,18 @@ const telegramService = require('../services/telegramService');
 
 const router = express.Router();
 
-// Public / Customer: List active digital resource products with live available stock count
+// Public / Customer: List active digital resource products grouped by dynamic vertical & category
 router.get('/products', optionalAuth, (req, res) => {
+	const group = String(req.query.group || '').trim().toLowerCase();
 	const category = String(req.query.category || '').trim();
 	const search = String(req.query.q || '').trim().toLowerCase();
 
 	const clauses = ['p.is_active = 1'];
 	const params = [];
+	if (group && group !== 'all') {
+		clauses.push('p.group_slug = ?');
+		params.push(group);
+	}
 	if (category && category !== 'all') {
 		clauses.push('p.category = ?');
 		params.push(category);
@@ -37,32 +42,57 @@ router.get('/products', optionalAuth, (req, res) => {
 	const discountPercent = (tierMap[userTier] || tierMap.member).discountPercent;
 
 	const products = rows.map((p) => ({
-		...p,
+		id: p.id,
+		group_slug: p.group_slug || 'marketing',
+		category: p.category,
+		name: p.name,
+		description: p.description,
+		country: p.country,
+		warranty: p.warranty,
+		format_hint: p.format_hint,
+		delivery_type: p.delivery_type || 'instant_stock',
+		customer_input_label: p.customer_input_label || '',
+		customer_input_placeholder: p.customer_input_placeholder || '',
+		duration_days: Number(p.duration_days || 0),
+		price: Number(p.price || 0),
+		original_price: Number(p.original_price || 0),
+		effective_price: getEffectiveRate(p.price, userTier),
+		discount_percent: discountPercent,
+		badge: p.badge || '',
 		is_active: !!p.is_active,
 		service_status: p.service_status || 'active',
 		status_note: p.status_note || '',
 		stock_count: Number(p.stock_count || 0),
 		sold_count: Number(p.sold_count || 0),
-		price: Number(p.price || 0),
-		original_price: Number(p.original_price || 0),
-		effective_price: getEffectiveRate(p.price, userTier),
-		discount_percent: discountPercent,
+		created_at: p.created_at,
 	}));
 
 	const categories = all(
-		`SELECT category, COUNT(*) AS product_count
+		`SELECT category, group_slug, COUNT(*) AS product_count
 		 FROM resource_products WHERE is_active = 1
-		 GROUP BY category ORDER BY MIN(sort_order) ASC`,
+		 GROUP BY category, group_slug ORDER BY MIN(sort_order) ASC`,
 	);
 
-	return res.json({ products, categories, tier: userTier, discount_percent: discountPercent });
+	// Only expose active resource verticals that currently have >= 1 active product (auto-hide empty verticals!)
+	const groups = all(
+		`SELECT g.id, g.slug, g.name, g.icon, g.color, g.accent_hex, g.description, g.sort_order,
+		        COUNT(p.id) AS product_count
+		 FROM catalog_groups g
+		 JOIN resource_products p ON p.group_slug = g.slug AND p.is_active = 1
+		 WHERE g.scope = 'resource' AND g.is_active = 1
+		 GROUP BY g.id
+		 ORDER BY g.sort_order ASC, g.id ASC`,
+	);
+
+	return res.json({ products, categories, groups, tier: userTier, discount_percent: discountPercent });
 });
 
-// Customer: Purchase digital resource items with atomic stock reservation & instant delivery
+// Customer: Purchase digital resource items (supports BOTH Instant Stock AND Manual Upgrade/Service Fulfillment)
 router.post('/buy', requireAuth, (req, res) => {
 	try {
 		const productId = Number(req.body.product_id);
 		const quantity = Number(req.body.quantity);
+		const customerInput = String(req.body.customer_input || '').trim();
 
 		if (!Number.isInteger(productId) || productId <= 0) {
 			return res.status(400).json({ error: 'Sản phẩm không hợp lệ.' });
@@ -85,41 +115,69 @@ router.post('/buy', requireAuth, (req, res) => {
 			});
 		}
 
+		const deliveryType = product.delivery_type === 'manual_fulfill' ? 'manual_fulfill' : 'instant_stock';
+		if (deliveryType === 'manual_fulfill') {
+			if (quantity > 20) {
+				return res.status(400).json({ error: 'Đơn dịch vụ nâng cấp / cấp thủ công tối đa 20 gói mỗi lần.' });
+			}
+			if (!customerInput || customerInput.length < 3) {
+				return res.status(400).json({
+					error: `Vui lòng nhập đầy đủ: ${product.customer_input_label || 'Thông tin tài khoản / Email cần xử lý'}.`,
+				});
+			}
+		}
+
 		const tierMap = getTierConfigMap();
 		const discountPercent = (tierMap[req.user.tier] || tierMap.member).discountPercent;
 		const unitPrice = getEffectiveRate(product.price, req.user.tier);
 		const totalPrice = unitPrice * quantity;
+		const costPrice = Math.max(0, Math.round(Number(product.cost_price || 0)));
+		const totalCost = costPrice * quantity;
+		const durationDays = Math.max(0, Math.round(Number(product.duration_days || 0)));
+		const expiresAt =
+			durationDays > 0 && deliveryType === 'instant_stock'
+				? new Date(Date.now() + durationDays * 86400000).toISOString().slice(0, 19).replace('T', ' ')
+				: '';
 
 		const purchaseResult = execTransaction(() => {
-			const stockRows = all(
-				`SELECT id, content FROM resource_stock_items
-				 WHERE product_id = ? AND status = 'available'
-				 ORDER BY id ASC LIMIT ?`,
-				[productId, quantity],
-			);
-			if (stockRows.length < quantity) {
-				throw Object.assign(
-					new Error(
-						`Kho hiện chỉ còn ${stockRows.length} sản phẩm, không đủ số lượng ${quantity} bạn chọn.`,
-					),
-					{ status: 400 },
+			let stockRows = [];
+			if (deliveryType === 'instant_stock') {
+				stockRows = all(
+					`SELECT id, content FROM resource_stock_items
+					 WHERE product_id = ? AND status = 'available'
+					 ORDER BY id ASC LIMIT ?`,
+					[productId, quantity],
 				);
+				if (stockRows.length < quantity) {
+					throw Object.assign(
+						new Error(
+							`Kho hiện chỉ còn ${stockRows.length} sản phẩm, không đủ số lượng ${quantity} bạn chọn.`,
+						),
+						{ status: 400 },
+					);
+				}
 			}
 
 			const orderCode = `RES-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 899)}`;
+			const initialStatus = deliveryType === 'manual_fulfill' ? 'pending' : 'completed';
+
 			applyWalletDelta({
 				userId: req.user.id,
 				type: 'resource',
 				delta: -totalPrice,
 				spentDelta: totalPrice,
-				description: `Mua tài nguyên ${orderCode} - ${product.name} (SL: ${quantity})`,
+				description: `Mua ${deliveryType === 'manual_fulfill' ? 'gói nâng cấp' : 'tài nguyên'} ${orderCode} - ${
+					product.name
+				} (SL: ${quantity})`,
 				refId: orderCode,
 				inTransaction: true,
 			});
 
 			const orderRes = run(
-				`INSERT INTO resource_orders (order_code, user_id, product_id, product_name, category, quantity, unit_price, total_price, discount_percent, status)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed')`,
+				`INSERT INTO resource_orders
+				 (order_code, user_id, product_id, product_name, category, quantity, unit_price, total_price, discount_percent,
+				  status, delivery_type, customer_input, cost_price, total_cost, duration_days, expires_at, updated_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
 				[
 					orderCode,
 					req.user.id,
@@ -130,18 +188,27 @@ router.post('/buy', requireAuth, (req, res) => {
 					unitPrice,
 					totalPrice,
 					discountPercent,
+					initialStatus,
+					deliveryType,
+					customerInput,
+					costPrice,
+					totalCost,
+					durationDays,
+					expiresAt,
 				],
 				{ skipSave: true },
 			);
 			const orderId = orderRes.lastInsertRowid;
 
-			stockRows.forEach((row) => {
-				run(
-					`UPDATE resource_stock_items SET status = 'sold', order_id = ?, sold_at = datetime('now') WHERE id = ?`,
-					[orderId, row.id],
-					{ skipSave: true },
-				);
-			});
+			if (deliveryType === 'instant_stock') {
+				stockRows.forEach((row) => {
+					run(
+						`UPDATE resource_stock_items SET status = 'sold', order_id = ?, sold_at = datetime('now') WHERE id = ?`,
+						[orderId, row.id],
+						{ skipSave: true },
+					);
+				});
+			}
 
 			run(
 				`UPDATE resource_products SET sold_count = sold_count + ?, updated_at = datetime('now') WHERE id = ?`,
@@ -151,6 +218,7 @@ router.post('/buy', requireAuth, (req, res) => {
 
 			return {
 				orderId,
+				orderCode,
 				items: stockRows.map((r) => r.content),
 			};
 		});
@@ -158,11 +226,26 @@ router.post('/buy', requireAuth, (req, res) => {
 		const order = get('SELECT * FROM resource_orders WHERE id = ?', [purchaseResult.orderId]);
 		const updatedUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
 
+		if (deliveryType === 'manual_fulfill') {
+			telegramService.notifyManualResourceOrder({
+				orderCode: purchaseResult.orderCode,
+				username: req.user.username,
+				productName: product.name,
+				quantity,
+				totalPrice,
+				customerInput,
+				durationDays,
+			});
+		}
+
 		return res.status(201).json({
 			order,
 			items: purchaseResult.items,
 			user: sanitizeUser(updatedUser),
-			message: `Mua thành công ${quantity} tài nguyên (${order.order_code})!`,
+			message:
+				deliveryType === 'manual_fulfill'
+					? `Đã tiếp nhận đơn nâng cấp ${order.order_code}! Đội ngũ S88 sẽ xử lý và giao kết quả ngay trong mục "Tài nguyên đã mua".`
+					: `Mua thành công ${quantity} tài nguyên (${order.order_code})!`,
 		});
 	} catch (err) {
 		return res.status(err.status || 500).json({ error: err.message || 'Lỗi mua tài nguyên.' });
@@ -183,7 +266,7 @@ router.get('/orders/:id', requireAuth, (req, res) => {
 	const id = Number(req.params.id);
 	const order = get('SELECT * FROM resource_orders WHERE id = ?', [id]);
 	if (!order) return res.status(404).json({ error: 'Không tìm thấy đơn mua tài nguyên.' });
-	if (req.user.role !== 'admin' && order.user_id !== req.user.id) {
+	if (!['admin', 'support'].includes(req.user.role) && order.user_id !== req.user.id) {
 		return res.status(403).json({ error: 'Bạn không có quyền xem dữ liệu đơn này.' });
 	}
 	const items = all(

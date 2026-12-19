@@ -10,7 +10,7 @@ const {
 	setSetting,
 	getDbHealthStats,
 } = require('../db');
-const { requireAdmin, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
+const { requireStaff, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
 const { getClientIp } = require('../middleware/rateLimit');
 const { encryptSecret, decryptSecret } = require('../services/cryptoVault');
 const { recordAuditLog, listAuditLogs } = require('../services/auditService');
@@ -50,7 +50,42 @@ const { recordServiceChange, getProfitAnalytics } = require('../services/healthM
 const { hydrateCombo } = require('./combos');
 
 const router = express.Router();
-router.use(requireAdmin);
+router.use(requireStaff);
+
+/**
+ * Deny-by-default RBAC Guard for 'support' staff accounts:
+ * - 'admin' has 100% sovereignty over every route.
+ * - 'support' is strictly limited to operational CSKH routes (view dashboard, view/sync orders,
+ *   fulfill manual resource orders, resolve warranties, read-only customer 360° lookup).
+ *   Zero access to money adjustments, deposit approvals, API keys, bank settings, backups, or exports!
+ */
+const SUPPORT_ALLOWLIST = [
+	{ method: 'GET', pattern: /^\/stats$/ },
+	{ method: 'GET', pattern: /^\/orders$/ },
+	{ method: 'POST', pattern: /^\/orders\/sync-all$/ },
+	{ method: 'POST', pattern: /^\/orders\/\d+\/sync$/ },
+	{ method: 'GET', pattern: /^\/resources\/orders$/ },
+	{ method: 'POST', pattern: /^\/resources\/orders\/\d+\/fulfill$/ },
+	{ method: 'GET', pattern: /^\/resource-warranties$/ },
+	{ method: 'POST', pattern: /^\/resource-warranties\/\d+\/resolve$/ },
+	{ method: 'GET', pattern: /^\/users$/ },
+	{ method: 'GET', pattern: /^\/users\/\d+\/profile$/ },
+	{ method: 'GET', pattern: /^\/users\/\d+\/transactions$/ },
+	{ method: 'GET', pattern: /^\/catalog-groups$/ },
+];
+
+router.use((req, res, next) => {
+	if (req.user.role === 'admin') return next();
+	const allowed = SUPPORT_ALLOWLIST.some(
+		(rule) => rule.method === req.method && rule.pattern.test(req.path),
+	);
+	if (!allowed) {
+		return res.status(403).json({
+			error: 'Quyền này chỉ dành cho Quản trị viên tối cao (Admin). Tài khoản Nhân viên Hỗ trợ (Support) không được thao tác.',
+		});
+	}
+	return next();
+});
 
 function maskSecret(key) {
 	if (!key) return '';
@@ -87,7 +122,9 @@ router.get('/stats', (_req, res) => {
 			(SELECT COUNT(*) FROM resource_products WHERE is_active = 1) AS active_products,
 			(SELECT COUNT(*) FROM resource_stock_items WHERE status = 'available') AS available_stock,
 			(SELECT COUNT(*) FROM resource_orders) AS total_orders,
-			(SELECT COALESCE(SUM(total_price), 0) FROM resource_orders WHERE status = 'completed') AS total_revenue`,
+			(SELECT COUNT(*) FROM resource_orders WHERE status IN ('pending', 'processing')) AS pending_manual_orders,
+			(SELECT COALESCE(SUM(total_price), 0) FROM resource_orders WHERE status = 'completed') AS total_revenue,
+			(SELECT COALESCE(SUM(total_cost), 0) FROM resource_orders WHERE status = 'completed') AS total_cost`,
 	);
 
 	// 7-day revenue & profit chart
@@ -141,9 +178,11 @@ router.get('/stats', (_req, res) => {
 
 	const settings = getAllSettings();
 	const smmRevenue = Number(orderTotals?.total_revenue || 0);
+	const smmCost = Number(orderTotals?.total_cost || 0);
 	const resRevenue = Number(resourceStats?.total_revenue || 0);
+	const resCost = Number(resourceStats?.total_cost || 0);
 	const revenue = smmRevenue + resRevenue;
-	const cost = Number(orderTotals?.total_cost || 0);
+	const cost = smmCost + resCost;
 
 	const awaitingFundingSummary = getAwaitingFundingSummary();
 	const awaitingFundingOrders = awaitingFundingSummary.reduce((sum, g) => sum + g.order_count, 0);
@@ -157,6 +196,9 @@ router.get('/stats', (_req, res) => {
 			resource_products: Number(resourceStats?.active_products || 0),
 			resource_stock: Number(resourceStats?.available_stock || 0),
 			resource_revenue: resRevenue,
+			resource_cost: resCost,
+			resource_profit: Math.max(0, resRevenue - resCost),
+			pending_manual_resources: Number(resourceStats?.pending_manual_orders || 0),
 			active_orders: Number(orderTotals?.active_orders || 0),
 			awaiting_funding_orders: awaitingFundingOrders,
 			completed_orders: Number(orderTotals?.completed_orders || 0),
@@ -2165,7 +2207,7 @@ router.patch('/users/:id', (req, res) => {
 	if (!user) return res.status(404).json({ error: 'Không tìm thấy thành viên.' });
 
 	const allowedTiers = ['member', 'ctv', 'agency', 'npp'];
-	const allowedRoles = ['user', 'admin'];
+	const allowedRoles = ['user', 'support', 'admin'];
 	const tier = req.body.tier !== undefined ? String(req.body.tier) : user.tier;
 	const role = req.body.role !== undefined ? String(req.body.role) : user.role;
 	const isActive = req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : user.is_active;
@@ -2328,7 +2370,8 @@ router.get('/resources/products', (_req, res) => {
 		`SELECT p.*,
 		        (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = p.id AND s.status = 'available') AS available_stock,
 		        (SELECT COUNT(*) FROM resource_stock_items s WHERE s.product_id = p.id AND s.status = 'sold') AS sold_stock,
-		        (SELECT COALESCE(SUM(o.total_price), 0) FROM resource_orders o WHERE o.product_id = p.id AND o.status = 'completed') AS total_revenue
+		        (SELECT COALESCE(SUM(o.total_price), 0) FROM resource_orders o WHERE o.product_id = p.id AND o.status = 'completed') AS total_revenue,
+		        (SELECT COALESCE(SUM(o.total_cost), 0) FROM resource_orders o WHERE o.product_id = p.id AND o.status = 'completed') AS total_cost
 		 FROM resource_products p
 		 ORDER BY p.sort_order ASC, p.id DESC`,
 	);
@@ -2338,12 +2381,18 @@ router.get('/resources/products', (_req, res) => {
 router.post('/resources/products', (req, res) => {
 	try {
 		const {
+			group_slug,
 			category,
 			name,
 			description,
 			country,
 			warranty,
 			format_hint,
+			delivery_type,
+			customer_input_label,
+			customer_input_placeholder,
+			cost_price,
+			duration_days,
 			price,
 			original_price,
 			badge,
@@ -2355,22 +2404,42 @@ router.post('/resources/products', (req, res) => {
 			return res.status(400).json({ error: 'Vui lòng nhập danh mục và tên sản phẩm tài nguyên.' });
 		}
 		const safePrice = Number.isFinite(Number(price)) ? Math.max(0, Math.round(Number(price))) : 0;
+		const safeCost = Number.isFinite(Number(cost_price)) ? Math.max(0, Math.round(Number(cost_price))) : 0;
+		const safeDuration = Number.isFinite(Number(duration_days))
+			? Math.max(0, Math.round(Number(duration_days)))
+			: 0;
 		const safeOriginal = Number.isFinite(Number(original_price))
 			? Math.max(0, Math.round(Number(original_price)))
 			: 0;
 		const safeOpStatus = ['active', 'slow', 'maintenance'].includes(String(service_status))
 			? String(service_status)
 			: 'active';
+		const safeDelivery = String(delivery_type) === 'manual_fulfill' ? 'manual_fulfill' : 'instant_stock';
+		const safeGroupSlug =
+			String(group_slug || 'marketing')
+				.trim()
+				.toLowerCase()
+				.replace(/[^a-z0-9_-]/g, '') || 'marketing';
+
 		const r = run(
-			`INSERT INTO resource_products (category, name, description, country, warranty, format_hint, price, original_price, badge, is_active, service_status, status_note)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO resource_products
+			 (group_slug, category, name, description, country, warranty, format_hint, delivery_type,
+			  customer_input_label, customer_input_placeholder, cost_price, duration_days,
+			  price, original_price, badge, is_active, service_status, status_note)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			[
+				safeGroupSlug,
 				String(category).trim(),
 				String(name).trim(),
 				String(description || '').trim(),
 				String(country || 'VN').trim(),
 				String(warranty || 'Bảo hành đăng nhập lần đầu 24h').trim(),
-				String(format_hint || 'UID|PASS|2FA|MAIL').trim(),
+				String(format_hint || (safeDelivery === 'manual_fulfill' ? 'Nâng cấp trực tiếp' : 'UID|PASS|2FA|MAIL')).trim(),
+				safeDelivery,
+				String(customer_input_label || (safeDelivery === 'manual_fulfill' ? 'Nhập Email / Tài khoản cần xử lý' : '')).trim(),
+				String(customer_input_placeholder || '').trim(),
+				safeCost,
+				safeDuration,
 				safePrice,
 				safeOriginal,
 				String(badge || '').trim(),
@@ -2401,19 +2470,47 @@ router.put('/resources/products/:id', (req, res) => {
 		req.body.status_note !== undefined
 			? String(req.body.status_note).trim()
 			: existing.status_note || '';
+	const nextDelivery =
+		req.body.delivery_type !== undefined
+			? String(req.body.delivery_type) === 'manual_fulfill'
+				? 'manual_fulfill'
+				: 'instant_stock'
+			: existing.delivery_type || 'instant_stock';
+	const nextGroupSlug =
+		req.body.group_slug !== undefined
+			? String(req.body.group_slug)
+					.trim()
+					.toLowerCase()
+					.replace(/[^a-z0-9_-]/g, '') || 'marketing'
+			: existing.group_slug || 'marketing';
 
 	run(
 		`UPDATE resource_products
-		 SET category = ?, name = ?, description = ?, country = ?, warranty = ?, format_hint = ?,
+		 SET group_slug = ?, category = ?, name = ?, description = ?, country = ?, warranty = ?, format_hint = ?,
+		     delivery_type = ?, customer_input_label = ?, customer_input_placeholder = ?, cost_price = ?, duration_days = ?,
 		     price = ?, original_price = ?, badge = ?, is_active = ?, service_status = ?, status_note = ?, updated_at = datetime('now')
 		 WHERE id = ?`,
 		[
+			nextGroupSlug,
 			req.body.category ?? existing.category,
 			req.body.name ?? existing.name,
 			req.body.description ?? existing.description,
 			req.body.country ?? existing.country,
 			req.body.warranty ?? existing.warranty,
 			req.body.format_hint ?? existing.format_hint,
+			nextDelivery,
+			req.body.customer_input_label !== undefined
+				? String(req.body.customer_input_label).trim()
+				: existing.customer_input_label || '',
+			req.body.customer_input_placeholder !== undefined
+				? String(req.body.customer_input_placeholder).trim()
+				: existing.customer_input_placeholder || '',
+			req.body.cost_price !== undefined && Number.isFinite(Number(req.body.cost_price))
+				? Math.max(0, Math.round(Number(req.body.cost_price)))
+				: Number(existing.cost_price || 0),
+			req.body.duration_days !== undefined && Number.isFinite(Number(req.body.duration_days))
+				? Math.max(0, Math.round(Number(req.body.duration_days)))
+				: Number(existing.duration_days || 0),
 			req.body.price !== undefined && Number.isFinite(Number(req.body.price))
 				? Math.max(0, Math.round(Number(req.body.price)))
 				: existing.price,
@@ -2544,10 +2641,321 @@ router.get('/resources/orders', (_req, res) => {
 		`SELECT o.*, u.username, u.full_name
 		 FROM resource_orders o
 		 JOIN users u ON u.id = o.user_id
-		 ORDER BY o.id DESC
-		 LIMIT 200`,
+		 ORDER BY CASE WHEN o.status IN ('pending', 'processing') THEN 0 ELSE 1 END, o.id DESC
+		 LIMIT 250`,
 	);
 	return res.json({ orders });
+});
+
+// Fulfill / Complete / Refund Manual Upgrade Digital Orders (Netflix, Canva Pro, ChatGPT, Proxy renewal...)
+router.post('/resources/orders/:id/fulfill', (req, res) => {
+	try {
+		const id = Number(req.params.id);
+		const action = String(req.body.action || 'complete').toLowerCase();
+		const fulfillmentData = String(req.body.fulfillment_data || '').trim();
+		const adminNote = String(req.body.admin_note || '').trim();
+
+		const order = get('SELECT * FROM resource_orders WHERE id = ?', [id]);
+		if (!order) return res.status(404).json({ error: 'Không tìm thấy đơn mua tài nguyên.' });
+
+		if (action === 'refund') {
+			if (order.status === 'refunded') {
+				return res.status(400).json({ error: 'Đơn này đã được hoàn tiền trước đó rồi.' });
+			}
+			const refundAmt = Math.max(0, Math.round(Number(order.total_price || 0)));
+			execTransaction(() => {
+				if (refundAmt > 0) {
+					applyWalletDelta({
+						userId: order.user_id,
+						type: 'refund',
+						delta: refundAmt,
+						spentDelta: -refundAmt,
+						description: `Hoàn tiền hủy đơn tài nguyên ${order.order_code}${
+							adminNote ? ` (${adminNote})` : ''
+						}`,
+						refId: `RES-REF-${order.id}`,
+						inTransaction: true,
+					});
+				}
+				run(
+					`UPDATE resource_orders
+					 SET status = 'refunded', admin_note = ?, updated_at = datetime('now')
+					 WHERE id = ?`,
+					[adminNote || 'Đã hủy & hoàn tiền 100% về ví khách', id],
+					{ skipSave: true },
+				);
+			});
+			recordAuditLog({
+				actorId: req.user.id,
+				actorUsername: req.user.username,
+				action: 'resource_order_refund',
+				targetType: 'resource_order',
+				targetId: String(id),
+				summary: `Hoàn tiền ${refundAmt.toLocaleString('vi-VN')} đ đơn tài nguyên ${order.order_code}`,
+				ip: getClientIp(req),
+			});
+			return res.json({
+				order: get('SELECT * FROM resource_orders WHERE id = ?', [id]),
+				message: `Đã hủy đơn ${order.order_code} và hoàn ${refundAmt.toLocaleString('vi-VN')} đ vào ví khách!`,
+			});
+		}
+
+		if (action === 'processing') {
+			run(
+				`UPDATE resource_orders
+				 SET status = 'processing', admin_note = ?, updated_at = datetime('now')
+				 WHERE id = ?`,
+				[adminNote || 'Đang xử lý nâng cấp', id],
+			);
+			return res.json({
+				order: get('SELECT * FROM resource_orders WHERE id = ?', [id]),
+				message: `Đã chuyển đơn ${order.order_code} sang Đang xử lý.`,
+			});
+		}
+
+		const durationDays = Number(order.duration_days || 0);
+		const expiresAt =
+			order.expires_at ||
+			(durationDays > 0
+				? new Date(Date.now() + durationDays * 86400000).toISOString().slice(0, 19).replace('T', ' ')
+				: '');
+		run(
+			`UPDATE resource_orders
+			 SET status = 'completed', fulfillment_data = ?, admin_note = ?, expires_at = ?, updated_at = datetime('now')
+			 WHERE id = ?`,
+			[
+				fulfillmentData || order.fulfillment_data || 'Đã kích hoạt / bàn giao thành công.',
+				adminNote || order.admin_note || '',
+				expiresAt,
+				id,
+			],
+		);
+		recordAuditLog({
+			actorId: req.user.id,
+			actorUsername: req.user.username,
+			action: 'resource_order_complete',
+			targetType: 'resource_order',
+			targetId: String(id),
+			summary: `Hoàn thành & bàn giao đơn tài nguyên ${order.order_code}`,
+			ip: getClientIp(req),
+		});
+		return res.json({
+			order: get('SELECT * FROM resource_orders WHERE id = ?', [id]),
+			message: `Đã hoàn thành và bàn giao kết quả đơn ${order.order_code} cho khách!`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
+// ==================== DYNAMIC CATALOG GROUPS (SMM PLATFORMS & STORE VERTICALS) ====================
+router.get('/catalog-groups', (req, res) => {
+	const scope = String(req.query.scope || '').trim().toLowerCase();
+	const rows =
+		scope === 'smm' || scope === 'resource'
+			? all('SELECT * FROM catalog_groups WHERE scope = ? ORDER BY sort_order ASC, id ASC', [scope])
+			: all('SELECT * FROM catalog_groups ORDER BY scope ASC, sort_order ASC, id ASC');
+	return res.json({
+		groups: rows.map((g) => ({ ...g, is_active: !!g.is_active })),
+	});
+});
+
+router.post('/catalog-groups', (req, res) => {
+	try {
+		const scope = String(req.body.scope || 'resource').toLowerCase() === 'smm' ? 'smm' : 'resource';
+		const name = String(req.body.name || '').trim();
+		const rawSlug = String(req.body.slug || name)
+			.normalize('NFD')
+			.replace(/[\u0300-\u036f]/g, '')
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, '_')
+			.replace(/^_+|_+$/g, '')
+			.slice(0, 32);
+		if (!name || !rawSlug) {
+			return res.status(400).json({ error: 'Vui lòng nhập tên nhóm ngành / nền tảng hợp lệ.' });
+		}
+		const icon = String(req.body.icon || (scope === 'smm' ? 'Public' : 'Category')).trim();
+		const color = String(req.body.color || 'primary').trim();
+		const accentHex = String(req.body.accent_hex || '#0e7490').trim();
+		const description = String(req.body.description || '').trim();
+		const sortOrder = Number.isFinite(Number(req.body.sort_order)) ? Number(req.body.sort_order) : 50;
+
+		const r = run(
+			`INSERT INTO catalog_groups (scope, slug, name, icon, color, accent_hex, description, sort_order, is_active)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+			[scope, rawSlug, name, icon, color, accentHex, description, sortOrder],
+		);
+		const created = get('SELECT * FROM catalog_groups WHERE id = ?', [r.lastInsertRowid]);
+		return res.status(201).json({
+			group: { ...created, is_active: !!created.is_active },
+			message: `Đã thêm "${name}" vào hệ thống (mã: ${rawSlug})!`,
+		});
+	} catch (err) {
+		return res.status(400).json({ error: err.message });
+	}
+});
+
+router.put('/catalog-groups/:id', (req, res) => {
+	const id = Number(req.params.id);
+	const existing = get('SELECT * FROM catalog_groups WHERE id = ?', [id]);
+	if (!existing) return res.status(404).json({ error: 'Không tìm thấy nhóm ngành / nền tảng.' });
+
+	run(
+		`UPDATE catalog_groups
+		 SET name = ?, icon = ?, color = ?, accent_hex = ?, description = ?, sort_order = ?, is_active = ?
+		 WHERE id = ?`,
+		[
+			req.body.name !== undefined ? String(req.body.name).trim() : existing.name,
+			req.body.icon !== undefined ? String(req.body.icon).trim() : existing.icon,
+			req.body.color !== undefined ? String(req.body.color).trim() : existing.color,
+			req.body.accent_hex !== undefined ? String(req.body.accent_hex).trim() : existing.accent_hex,
+			req.body.description !== undefined ? String(req.body.description).trim() : existing.description,
+			req.body.sort_order !== undefined && Number.isFinite(Number(req.body.sort_order))
+				? Number(req.body.sort_order)
+				: existing.sort_order,
+			req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,
+			id,
+		],
+	);
+	const updated = get('SELECT * FROM catalog_groups WHERE id = ?', [id]);
+	return res.json({
+		group: { ...updated, is_active: !!updated.is_active },
+		message: `Đã cập nhật "${updated.name}"!`,
+	});
+});
+
+router.delete('/catalog-groups/:id', (req, res) => {
+	const id = Number(req.params.id);
+	const existing = get('SELECT * FROM catalog_groups WHERE id = ?', [id]);
+	if (!existing) return res.status(404).json({ error: 'Không tìm thấy nhóm ngành / nền tảng.' });
+
+	const inUse =
+		existing.scope === 'smm'
+			? get('SELECT COUNT(*) AS cnt FROM services WHERE platform = ?', [existing.slug])?.cnt
+			: get('SELECT COUNT(*) AS cnt FROM resource_products WHERE group_slug = ?', [existing.slug])?.cnt;
+	if (Number(inUse || 0) > 0) {
+		run('UPDATE catalog_groups SET is_active = 0 WHERE id = ?', [id]);
+		return res.json({
+			archived: true,
+			message: `Nhóm đang chứa ${inUse} sản phẩm/dịch vụ nên đã chuyển sang tạm ẩn thay vì xóa.`,
+		});
+	}
+	run('DELETE FROM catalog_groups WHERE id = ?', [id]);
+	return res.json({ archived: false, message: `Đã xóa "${existing.name}" thành công!` });
+});
+
+// ==================== 1-CLICK UTF-8 EXCEL CSV REPORT EXPORT (ADMIN ONLY) ====================
+function csvCell(val) {
+	const str = String(val ?? '');
+	if (/[",\r\n]/.test(str)) {
+		return `"${str.replace(/"/g, '""')}"`;
+	}
+	return str;
+}
+
+router.get('/export/csv', (req, res) => {
+	const type = String(req.query.type || 'orders').toLowerCase();
+	let headers = [];
+	let rows = [];
+
+	if (type === 'users') {
+		headers = ['ID', 'Username', 'Họ tên', 'Email', 'SĐT', 'Vai trò', 'Cấp bậc', 'Số dư (VNĐ)', 'Tổng nạp', 'Tổng tiêu', 'Trạng thái', 'Ngày tạo'];
+		rows = all('SELECT * FROM users ORDER BY id DESC LIMIT 10000').map((u) => [
+			u.id,
+			u.username,
+			u.full_name,
+			u.email,
+			u.phone,
+			u.role,
+			u.tier,
+			Math.round(Number(u.balance || 0)),
+			Math.round(Number(u.total_deposited || 0)),
+			Math.round(Number(u.total_spent || 0)),
+			u.is_active ? 'Hoạt động' : 'Đã khóa',
+			u.created_at,
+		]);
+	} else if (type === 'deposits') {
+		headers = ['ID', 'Username', 'Số tiền (VNĐ)', 'Thưởng KM', 'Phương thức', 'Ngân hàng', 'Nội dung CK', 'Mã GD ngoài', 'Trạng thái', 'Thời gian'];
+		rows = all(
+			`SELECT d.*, u.username FROM deposits d JOIN users u ON u.id = d.user_id ORDER BY d.id DESC LIMIT 10000`,
+		).map((d) => [
+			d.id,
+			d.username,
+			Math.round(Number(d.amount || 0)),
+			Math.round(Number(d.bonus || 0)),
+			d.method,
+			d.bank_name,
+			d.transfer_code,
+			d.external_tx_id || '',
+			d.status,
+			d.created_at,
+		]);
+	} else if (type === 'resource_orders') {
+		headers = ['Mã đơn', 'Username', 'Sản phẩm', 'Danh mục', 'Kiểu giao', 'SL', 'Doanh thu', 'Giá vốn', 'Lãi ròng', 'Trạng thái', 'Hết hạn', 'Thời gian'];
+		rows = all(
+			`SELECT o.*, u.username FROM resource_orders o JOIN users u ON u.id = o.user_id ORDER BY o.id DESC LIMIT 10000`,
+		).map((o) => [
+			o.order_code,
+			o.username,
+			o.product_name,
+			o.category,
+			o.delivery_type || 'instant_stock',
+			o.quantity,
+			Math.round(Number(o.total_price || 0)),
+			Math.round(Number(o.total_cost || 0)),
+			Math.round(Number(o.total_price || 0) - Number(o.total_cost || 0)),
+			o.status,
+			o.expires_at || '',
+			o.created_at,
+		]);
+	} else if (type === 'audit_logs') {
+		headers = ['ID', 'Người thực hiện', 'Hành động', 'Đối tượng', 'Tóm tắt', 'IP', 'Thời gian'];
+		rows = all('SELECT * FROM admin_audit_logs ORDER BY id DESC LIMIT 10000').map((l) => [
+			l.id,
+			l.actor_username,
+			l.action,
+			`${l.target_type}#${l.target_id}`,
+			l.summary,
+			l.ip,
+			l.created_at,
+		]);
+	} else {
+		headers = ['Mã đơn', 'Username', 'Nền tảng', 'Dịch vụ', 'Link', 'Số lượng', 'Còn lại', 'Doanh thu', 'Giá vốn', 'Lãi ròng', 'Nguồn API', 'Trạng thái', 'Thời gian'];
+		rows = all(
+			`SELECT o.*, u.username FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.id DESC LIMIT 10000`,
+		).map((o) => [
+			o.id,
+			o.username,
+			o.platform,
+			o.service_name,
+			o.link,
+			o.quantity,
+			o.remains,
+			Math.round(Number(o.charge || 0)),
+			Math.round(Number(o.provider_cost || 0)),
+			Math.round(Number(o.charge || 0) - Number(o.provider_cost || 0)),
+			o.provider_name || '',
+			o.status,
+			o.created_at,
+		]);
+	}
+
+	recordAuditLog({
+		actorId: req.user.id,
+		actorUsername: req.user.username,
+		action: 'export_csv',
+		targetType: 'report',
+		targetId: type,
+		summary: `Xuất báo cáo Excel CSV (${type}, ${rows.length} dòng)`,
+		ip: getClientIp(req),
+	});
+
+	const csvLines = [headers.map(csvCell).join(','), ...rows.map((r) => r.map(csvCell).join(','))];
+	const csvContent = `\uFEFF${csvLines.join('\r\n')}`;
+	const stamp = new Date().toISOString().slice(0, 10);
+	res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+	res.setHeader('Content-Disposition', `attachment; filename="s88-${type}-${stamp}.csv"`);
+	return res.send(csvContent);
 });
 
 // ==================== PHASE 2 COMPETITIVE ADMIN ROUTES ====================

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageWrapper from '../../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../../layout/SubHeader/SubHeader';
@@ -16,6 +16,7 @@ import Icon from '../../../components/icon/Icon';
 import Chart from '../../../components/extras/Chart';
 import Spinner from '../../../components/bootstrap/Spinner';
 import showNotification from '../../../components/extras/showNotification';
+import AuthContext from '../../../contexts/authContext';
 import useDarkMode from '../../../hooks/useDarkMode';
 import {
 	apiRequest,
@@ -37,6 +38,9 @@ interface IAdminStatsResponse {
 		smm_revenue?: number;
 		resource_orders?: number;
 		resource_revenue?: number;
+		resource_cost?: number;
+		resource_profit?: number;
+		pending_manual_resources?: number;
 		resource_stock?: number;
 		active_orders: number;
 		awaiting_funding_orders?: number;
@@ -84,6 +88,7 @@ interface IAdminStatsResponse {
 
 const AdminDashboardPage = () => {
 	const { darkModeStatus } = useDarkMode();
+	const { isAdmin } = useContext(AuthContext);
 	const navigate = useNavigate();
 
 	const [data, setData] = useState<IAdminStatsResponse | null>(null);
@@ -93,18 +98,24 @@ const AdminDashboardPage = () => {
 
 	const loadStats = useCallback(async () => {
 		try {
-			const [res, profRes] = await Promise.all([
-				apiRequest<IAdminStatsResponse>('/api/admin/stats'),
-				apiRequest<{ analytics: IProfitAnalytics }>('/api/admin/analytics/profit?days=14'),
-			]);
+			const res = await apiRequest<IAdminStatsResponse>('/api/admin/stats');
 			setData(res);
-			setProfitData(profRes.analytics || null);
+			if (isAdmin) {
+				try {
+					const profRes = await apiRequest<{ analytics: IProfitAnalytics }>(
+						'/api/admin/analytics/profit?days=14',
+					);
+					setProfitData(profRes.analytics || null);
+				} catch {
+					setProfitData(null);
+				}
+			}
 		} catch (err: any) {
 			showNotification('Lỗi tải thống kê Admin', err.message, 'danger');
 		} finally {
 			setLoading(false);
 		}
-	}, []);
+	}, [isAdmin]);
 
 	useEffect(() => {
 		loadStats();
@@ -131,7 +142,7 @@ const AdminDashboardPage = () => {
 	const st = data?.stats;
 
 	return (
-		<PageWrapper requireAdmin title='Quản trị tổng quan (Admin)'>
+		<PageWrapper requireStaff title='Quản trị tổng quan (Admin)'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='AdminPanelSettings' size='2x' color='primary' className='me-2' />
@@ -146,13 +157,15 @@ const AdminDashboardPage = () => {
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<Button
-						color='primary'
-						icon='SyncAlt'
-						className='fw-semibold'
-						onClick={() => navigate('/admin/provider')}>
-						Quản lý Đa Nguồn API
-					</Button>
+					{isAdmin && (
+						<Button
+							color='primary'
+							icon='SyncAlt'
+							className='fw-semibold'
+							onClick={() => navigate('/admin/provider')}>
+							Quản lý Đa Nguồn API
+						</Button>
+					)}
 					<Button
 						color='light'
 						icon='Refresh'
@@ -204,6 +217,32 @@ const AdminDashboardPage = () => {
 							</Card>
 						)}
 
+						{Number(st?.pending_manual_resources || 0) > 0 && (
+							<Card className='border-warning border-opacity-50 shadow-sm mb-4 bg-l10-warning'>
+								<CardBody className='py-3 d-flex flex-wrap justify-content-between align-items-center gap-3'>
+									<div className='d-flex align-items-center gap-3'>
+										<Icon icon='PendingActions' size='2x' color='warning' />
+										<div>
+											<div className='fw-bold text-warning'>
+												📦 Có {st?.pending_manual_resources} đơn Nâng cấp
+												chính chủ / Proxy đang chờ xử lý giao hàng!
+											</div>
+											<div className='small text-muted'>
+												Vào Kho Tài Nguyên → tab Đơn hàng đã bán để giao
+												thông tin cho khách hoặc hoàn tiền.
+											</div>
+										</div>
+									</div>
+									<Button
+										color='warning'
+										icon='ArrowForward'
+										onClick={() => navigate('/admin/resources')}>
+										Vào giao đơn ngay
+									</Button>
+								</CardBody>
+							</Card>
+						)}
+
 						{/* Admin KPI Row */}
 						<div className='row g-4 mb-4'>
 							<div className='col-sm-6 col-xl-3'>
@@ -239,8 +278,8 @@ const AdminDashboardPage = () => {
 												{formatVnd(st?.estimated_profit)}
 											</div>
 											<div className='small text-muted'>
-												Tổng nạp duyệt:{' '}
-												{formatVnd(st?.total_approved_deposits)}
+												Lãi Kho: {formatVnd(st?.resource_profit || 0)} • Nạp
+												duyệt: {formatVnd(st?.total_approved_deposits)}
 											</div>
 										</div>
 										<div className='s88-kpi-icon'>
@@ -281,12 +320,14 @@ const AdminDashboardPage = () => {
 											</div>
 											<div className='h3 fw-bold text-warning mb-1'>
 												{(st?.pending_deposits || 0) +
-													(st?.open_tickets || 0)}{' '}
+													(st?.open_tickets || 0) +
+													(st?.pending_manual_resources || 0)}{' '}
 												mục
 											</div>
 											<div className='small text-muted'>
-												{st?.pending_deposits} nạp chờ duyệt •{' '}
-												{st?.open_tickets} ticket mở
+												{st?.pending_deposits} nạp •{' '}
+												{st?.pending_manual_resources || 0} đơn kho •{' '}
+												{st?.open_tickets} ticket
 											</div>
 										</div>
 										<div className='s88-kpi-icon'>
@@ -377,15 +418,17 @@ const AdminDashboardPage = () => {
 												{data?.pending_deposits.length || 0})
 											</CardTitle>
 										</CardLabel>
-										<CardActions>
-											<Button
-												size='sm'
-												color='primary'
-												isLight
-												onClick={() => navigate('/admin/users')}>
-												Xem tất cả
-											</Button>
-										</CardActions>
+										{isAdmin && (
+											<CardActions>
+												<Button
+													size='sm'
+													color='primary'
+													isLight
+													onClick={() => navigate('/admin/users')}>
+													Xem tất cả
+												</Button>
+											</CardActions>
+										)}
 									</CardHeader>
 									<CardBody style={{ maxHeight: 340, overflowY: 'auto' }}>
 										{!data?.pending_deposits ||
@@ -411,16 +454,22 @@ const AdminDashboardPage = () => {
 																{formatDateTime(d.created_at)}
 															</div>
 														</div>
-														<Button
-															size='sm'
-															color='success'
-															icon='Check'
-															isDisable={busyDepId === d.id}
-															onClick={() =>
-																handleQuickApprove(d.id)
-															}>
-															Duyệt
-														</Button>
+														{isAdmin ? (
+															<Button
+																size='sm'
+																color='success'
+																icon='Check'
+																isDisable={busyDepId === d.id}
+																onClick={() =>
+																	handleQuickApprove(d.id)
+																}>
+																Duyệt
+															</Button>
+														) : (
+															<span className='badge bg-l10-warning text-warning'>
+																Chờ Admin duyệt
+															</span>
+														)}
 													</div>
 												))}
 											</div>
@@ -441,16 +490,18 @@ const AdminDashboardPage = () => {
 												{data?.providers_summary?.length || 0})
 											</CardTitle>
 										</CardLabel>
-										<CardActions>
-											<Button
-												size='sm'
-												color='primary'
-												isLight
-												icon='Add'
-												onClick={() => navigate('/admin/provider')}>
-												Quản lý / Thêm nguồn
-											</Button>
-										</CardActions>
+										{isAdmin && (
+											<CardActions>
+												<Button
+													size='sm'
+													color='primary'
+													isLight
+													icon='Add'
+													onClick={() => navigate('/admin/provider')}>
+													Quản lý / Thêm nguồn
+												</Button>
+											</CardActions>
+										)}
 									</CardHeader>
 									<CardBody>
 										<div className='table-responsive'>
