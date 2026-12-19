@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
@@ -8,7 +8,6 @@ import Card, {
 	CardBody,
 	CardHeader,
 	CardLabel,
-	CardSubTitle,
 	CardTitle,
 } from '../../components/bootstrap/Card';
 import Button from '../../components/bootstrap/Button';
@@ -19,6 +18,7 @@ import AuthContext from '../../contexts/authContext';
 import SiteConfigContext from '../../contexts/siteConfigContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import showNotification from '../../components/extras/showNotification';
+import { HomePromoModal } from '../../components/s88/HomePromoModal';
 import {
 	apiRequest,
 	formatDateTime,
@@ -28,6 +28,7 @@ import {
 	getPlatformMeta,
 	IAnnouncement,
 	ICheckinStatus,
+	IDepositBonusPromo,
 	IServiceUpdate,
 	ISmmOrder,
 	ISmmUser,
@@ -48,15 +49,19 @@ interface IWalletSummary {
 	};
 	bank: {
 		provider_mode: 'demo' | 'live';
+		bonus_percent?: number;
+		bonus_promo?: IDepositBonusPromo;
 	};
 	next_tier: ITierInfo | null;
 	recent_orders: ISmmOrder[];
 	announcements: IAnnouncement[];
 }
 
+const HOME_PROMO_COLLAPSED_KEY = 's88_home_promo_collapsed';
+
 const UserDashboardPage = () => {
 	const { currentUser, setCurrentUser } = useContext(AuthContext);
-	const { modules } = useContext(SiteConfigContext);
+	const { modules, smmGroups } = useContext(SiteConfigContext);
 	const { darkModeStatus } = useDarkMode();
 	const navigate = useNavigate();
 
@@ -65,6 +70,17 @@ const UserDashboardPage = () => {
 	const [serviceUpdates, setServiceUpdates] = useState<IServiceUpdate[]>([]);
 	const [claimingCheckin, setClaimingCheckin] = useState<boolean>(false);
 	const [loading, setLoading] = useState<boolean>(true);
+
+	// Promo Spotlight & Login Modal controls
+	const [promoModalOpen, setPromoModalOpen] = useState<boolean>(false);
+	const [activePromoIdx, setActivePromoIdx] = useState<number>(0);
+	const [promoCollapsed, setPromoCollapsed] = useState<boolean>(
+		() => localStorage.getItem(HOME_PROMO_COLLAPSED_KEY) === '1',
+	);
+
+	// Compact collapsible controls for secondary widgets
+	const [showCheckinDays, setShowCheckinDays] = useState<boolean>(false);
+	const [showSpendingChart, setShowSpendingChart] = useState<boolean>(false);
 
 	const loadSummary = useCallback(async () => {
 		try {
@@ -77,12 +93,16 @@ const UserDashboardPage = () => {
 			setCheckin(chkRes.checkin || null);
 			setServiceUpdates(updRes.updates || []);
 			if (res.user) setCurrentUser(res.user);
-		} catch (err) {
+		} catch {
 			// ignore silently
 		} finally {
 			setLoading(false);
 		}
 	}, [setCurrentUser]);
+
+	useEffect(() => {
+		loadSummary();
+	}, [loadSummary]);
 
 	const handleDailyCheckin = async () => {
 		setClaimingCheckin(true);
@@ -101,9 +121,18 @@ const UserDashboardPage = () => {
 		}
 	};
 
-	useEffect(() => {
-		loadSummary();
-	}, [loadSummary]);
+	const togglePromoCollapsed = () => {
+		setPromoCollapsed((prev) => {
+			const next = !prev;
+			localStorage.setItem(HOME_PROMO_COLLAPSED_KEY, next ? '1' : '0');
+			return next;
+		});
+	};
+
+	const handleCopyPromoCode = (code: string) => {
+		navigator.clipboard?.writeText(code).catch(() => {});
+		showNotification('Đã sao chép mã ưu đãi', `Mã ${code} đã sẵn sàng để sử dụng!`, 'success');
+	};
 
 	const user = data?.user || currentUser;
 	const nextTier = data?.next_tier;
@@ -111,46 +140,81 @@ const UserDashboardPage = () => {
 		? Math.min(100, Math.round(((user?.total_deposited || 0) / nextTier.minDeposit) * 100))
 		: 100;
 
+	const announcements = useMemo(() => data?.announcements || [], [data?.announcements]);
+	const homePromos = useMemo(
+		() => announcements.filter((a) => Number(a.show_on_home ?? 1) === 1),
+		[announcements],
+	);
+	const bonusPromo = data?.bank?.bonus_promo || null;
+	const hasDepositPromo = Boolean(bonusPromo && bonusPromo.effective_percent > 0);
+	const totalWeeklySpent = useMemo(
+		() => (data?.chart?.spent || []).reduce((acc, v) => acc + Number(v || 0), 0),
+		[data?.chart?.spent],
+	);
+
+	const featuredPromo = homePromos[activePromoIdx] || homePromos[0] || null;
+
+	const openCta = (url: string) => {
+		if (/^https?:\/\//i.test(url)) {
+			window.open(url, '_blank', 'noopener,noreferrer');
+		} else {
+			navigate(url);
+		}
+	};
+
 	return (
-		<PageWrapper title='Tổng quan hệ thống'>
+		<PageWrapper title='Trang chủ hệ thống'>
 			<SubHeader>
 				<SubHeaderLeft>
-					<div className='d-flex align-items-center' data-tour='s88-welcome'>
-						<Icon icon='Dashboard' size='2x' color='primary' className='me-2' />
-						<div>
-							<div className='fw-bold fs-5'>
+					<div className='d-flex align-items-center gap-2' data-tour='s88-welcome'>
+						<Icon icon='Dashboard' size='lg' color='primary' />
+						<div className='lh-sm'>
+							<div className='fw-bold fs-6'>
 								Xin chào, {user?.full_name || user?.username}!
 							</div>
 							<div className='small text-muted'>
-								Cấp bậc:{' '}
-								<strong className='text-primary'>{user?.tier_label}</strong> (Chiết
-								khấu {user?.tier_discount || 0}% mọi dịch vụ)
+								Cấp <strong className='text-primary'>{user?.tier_label}</strong>
+								{Number(user?.tier_discount || 0) > 0
+									? ` • Giảm ${user?.tier_discount}%`
+									: ''}{' '}
+								•{' '}
+								<span
+									className={
+										data?.bank?.provider_mode === 'live'
+											? 'text-success fw-semibold'
+											: 'text-warning fw-semibold'
+									}>
+									{data?.bank?.provider_mode === 'live'
+										? 'Hệ thống 24/7'
+										: 'Trải nghiệm'}
+								</span>
 							</div>
 						</div>
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<span
-						className={`badge px-3 py-2 rounded-pill border ${
-							data?.bank?.provider_mode === 'live'
-								? 'bg-l10-success text-success border-success'
-								: 'bg-l10-warning text-warning border-warning'
-						}`}>
-						<Icon icon='Verified' size='sm' className='me-1' />
-						{data?.bank?.provider_mode === 'live'
-							? 'Hệ thống S88: Hoạt động 24/7'
-							: 'Chế độ Trải nghiệm'}
-					</span>
-					{modules.combos && (
+					{(announcements.length > 0 || hasDepositPromo) && (
 						<Button
-							color='light'
-							icon='AutoAwesome'
-							className='border fw-semibold'
-							onClick={() => navigate('/combos')}>
-							Combo 1 chạm &amp; 0đ
+							size='sm'
+							color='warning'
+							isLight
+							icon='Campaign'
+							className='fw-semibold'
+							onClick={() => setPromoModalOpen(true)}>
+							Thông báo ({announcements.length + (hasDepositPromo ? 1 : 0)})
 						</Button>
 					)}
 					<Button
+						size='sm'
+						color='success'
+						isLight
+						icon='QrCode2'
+						className='fw-semibold'
+						onClick={() => navigate('/deposit')}>
+						Nạp tiền
+					</Button>
+					<Button
+						size='sm'
 						color='primary'
 						icon='AddShoppingCart'
 						className='fw-semibold'
@@ -167,679 +231,883 @@ const UserDashboardPage = () => {
 					</div>
 				) : (
 					<>
-						{/* Quick Action Shortcuts (1-tap on Mobile & Desktop) */}
-						<div className='row g-3 mb-4'>
-							{[
-								{
-									title: 'Tạo đơn MXH',
-									sub: 'Like, Follow, View, Live...',
-									icon: 'AddShoppingCart' as const,
-									color: 'primary' as const,
-									path: '/new-order',
-									tourKey: 's88-tile-order',
-									show: true,
-								},
-								{
-									title: 'Mua Tài Nguyên',
-									sub: 'Via, Kênh, Proxy, AI...',
-									icon: 'Storefront' as const,
-									color: 'info' as const,
-									path: '/resources',
-									tourKey: 's88-tile-resources',
-									show: modules.resources,
-								},
-								{
-									title: 'Nạp tiền VietQR',
-									sub: 'Quét QR cộng ví nhanh',
-									icon: 'QrCode2' as const,
-									color: 'success' as const,
-									path: '/deposit',
-									tourKey: 's88-tile-deposit',
-									show: true,
-								},
-								{
-									title: 'Hỗ trợ & Bảo hành',
-									sub: 'Gửi ticket & Refill đơn',
-									icon: 'SupportAgent' as const,
-									color: 'secondary' as const,
-									path: '/tickets',
-									tourKey: 's88-tile-support',
-									show: true,
-								},
-							]
-								.filter((q) => q.show)
-								.map((q) => (
-									<div
-										className='col-6 col-xl-3'
-										key={q.path}
-										data-tour={q.tourKey}>
-										<Card
-											stretch
-											className='mb-0 s88-quick-tile s88-kpi-card'
-											onClick={() => navigate(q.path)}>
-											<CardBody className='p-3 d-flex align-items-center gap-3'>
-												<div className='s88-kpi-icon flex-shrink-0'>
-													<Icon icon={q.icon} size='lg' color={q.color} />
-												</div>
-												<div className='min-w-0'>
-													<div className='fw-bold small text-truncate'>
-														{q.title}
-													</div>
-													<div className='small text-muted text-truncate d-none d-sm-block'>
-														{q.sub}
-													</div>
-												</div>
-											</CardBody>
-										</Card>
-									</div>
-								))}
-						</div>
-
-						{/* 7-Day Daily Check-in Streak Widget */}
-						{checkin?.enabled && (
-							<Card className='mb-4'>
-								<CardBody className='p-3 p-sm-4'>
-									<div className='d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3'>
-										<div className='d-flex align-items-center gap-3'>
-											<div className='s88-kpi-icon flex-shrink-0'>
+						{/* ============================================================
+						 * 1. COMPACT WALLET, METRICS & QUICK ACTIONS STRIP (1 ROW)
+						 * ============================================================ */}
+						<div className='s88-compact-strip p-3 mb-3'>
+							<div className='row g-3 align-items-center'>
+								{/* Wallet Balance + Quick Shortcuts */}
+								<div className='col-lg-7'>
+									<div className='d-flex flex-wrap align-items-center justify-content-between justify-content-sm-start gap-3'>
+										<div className='d-flex align-items-center gap-2 pe-sm-3 border-sm-end'>
+											<div
+												className='s88-kpi-icon flex-shrink-0'
+												style={{ width: 40, height: 40 }}>
 												<Icon
-													icon='CardGiftcard'
-													color='warning'
+													icon='AccountBalanceWallet'
 													size='lg'
+													color='primary'
 												/>
 											</div>
-											<div>
-												<div className='fw-bold d-flex align-items-center gap-2 flex-wrap'>
-													<span>
-														Điểm danh hằng ngày — Nhận thưởng liên tục
-														mỗi ngày!
-													</span>
-													<span className='badge bg-dark text-white rounded-pill px-2'>
-														Tuần #{checkin.week_number || 1}
-													</span>
+											<div className='lh-sm'>
+												<div
+													className='text-muted fw-semibold'
+													style={{ fontSize: '0.75rem' }}>
+													Số dư khả dụng
 												</div>
-												<div className='small text-muted'>
-													Tiến độ tuần này:{' '}
-													<strong className='text-primary'>
-														{checkin.current_streak}/7 ngày
-													</strong>
-													{Number(checkin.total_checkins || 0) > 0 && (
-														<>
-															{' '}
-															(Tổng đã điểm danh:{' '}
-															<strong>
-																{checkin.total_checkins} ngày
-															</strong>
-															)
-														</>
-													)}{' '}
-													•{' '}
-													{checkin.checked_today
-														? checkin.current_streak === 7
-															? `Chúc mừng hoàn thành Tuần #${
-																	checkin.week_number || 1
-															  }! Ngày mai tự động mở Tuần #${
-																	(checkin.week_number || 1) + 1
-															  }.`
-															: 'Hôm nay bạn đã nhận thưởng, quay lại ngày mai để tiếp tục nhận quà!'
-														: `Bấm điểm danh ngay hôm nay để nhận +${formatVnd(
-																checkin.next_reward,
-														  )} (hết 7 ngày tự động reset tuần mới).`}
+												<div className='h4 fw-bold text-primary mb-0'>
+													{formatVnd(user?.balance)}
 												</div>
 											</div>
 										</div>
-										<Button
-											color={checkin.checked_today ? 'success' : 'primary'}
-											isLight={checkin.checked_today}
-											icon={
-												checkin.checked_today
-													? 'CheckCircle'
-													: 'CardGiftcard'
-											}
-											className='fw-bold'
-											isDisable={checkin.checked_today || claimingCheckin}
-											onClick={handleDailyCheckin}>
-											{claimingCheckin && <Spinner isSmall inButton isGrow />}
-											{checkin.checked_today
-												? 'Đã điểm danh hôm nay'
-												: `Điểm danh nhận +${formatVnd(
-														checkin.next_reward,
-												  )}`}
-										</Button>
-									</div>
-									<div className='row g-2'>
-										{checkin.rewards.map((amt, idx) => {
-											const dayNum = idx + 1;
-											const isDone = dayNum <= checkin.current_streak;
-											const isTodayTarget =
-												!checkin.checked_today &&
-												dayNum === checkin.next_day;
-											return (
-												<div className='col' key={dayNum}>
-													<div
-														className={`p-2 rounded-3 text-center border ${
-															isDone
-																? 'bg-l10-success border-success'
-																: isTodayTarget
-																? 'bg-l10-primary border-primary'
-																: darkModeStatus
-																? 'bg-dark border-secondary'
-																: 'bg-light'
-														}`}>
-														<div className='small text-muted'>
-															Ngày {dayNum}
-														</div>
-														<div
-															className={`fw-bold small ${
-																isDone
-																	? 'text-success'
-																	: isTodayTarget
-																	? 'text-primary'
-																	: 'text-secondary'
-															}`}>
-															+{formatVnd(amt)}
-														</div>
-													</div>
-												</div>
-											);
-										})}
-									</div>
-								</CardBody>
-							</Card>
-						)}
 
-						{/* Top 4 KPI Cards */}
-						<div className='row g-4 mb-4'>
-							<div className='col-sm-6 col-xl-3'>
-								<Card stretch className='mb-0 s88-kpi-card'>
-									<CardBody className='d-flex align-items-center justify-content-between'>
-										<div>
-											<div className='text-muted small fw-semibold mb-1'>
-												Số dư khả dụng
-											</div>
-											<div className='h3 fw-bold text-primary mb-2'>
-												{formatVnd(user?.balance)}
-											</div>
+										<div className='d-flex flex-wrap gap-2'>
 											<Button
 												size='sm'
-												color='light'
+												color='primary'
+												icon='AddShoppingCart'
+												data-tour='s88-tile-order'
+												onClick={() => navigate('/new-order')}>
+												Đơn MXH
+											</Button>
+											{modules.resources && (
+												<Button
+													size='sm'
+													color='info'
+													isLight
+													icon='Storefront'
+													data-tour='s88-tile-resources'
+													onClick={() => navigate('/resources')}>
+													Kho Tài Nguyên
+												</Button>
+											)}
+											<Button
+												size='sm'
+												color='success'
+												isLight
 												icon='QrCode2'
-												className='border fw-semibold'
+												data-tour='s88-tile-deposit'
 												onClick={() => navigate('/deposit')}>
 												Nạp VietQR
 											</Button>
+											{modules.combos && (
+												<Button
+													size='sm'
+													color='warning'
+													isLight
+													icon='AutoAwesome'
+													onClick={() => navigate('/combos')}>
+													Combo &amp; 0đ
+												</Button>
+											)}
+											<Button
+												size='sm'
+												color='light'
+												icon='SupportAgent'
+												className='border'
+												data-tour='s88-tile-support'
+												onClick={() => navigate('/tickets')}>
+												Hỗ trợ
+											</Button>
 										</div>
-										<div className='s88-kpi-icon'>
-											<Icon
-												icon='AccountBalanceWallet'
-												size='lg'
-												color='primary'
-											/>
-										</div>
-									</CardBody>
-								</Card>
-							</div>
+									</div>
+								</div>
 
-							<div className='col-sm-6 col-xl-3'>
-								<Card stretch className='mb-0 s88-kpi-card'>
-									<CardBody className='d-flex align-items-center justify-content-between'>
-										<div>
-											<div className='text-muted small fw-semibold mb-1'>
-												Tổng tiền đã nạp
-											</div>
-											<div className='h3 fw-bold text-success mb-1'>
-												{formatVnd(user?.total_deposited)}
-											</div>
-											<div className='small text-muted'>
-												Cấp hiện tại: <strong>{user?.tier_label}</strong>
-											</div>
-										</div>
-										<div className='s88-kpi-icon'>
-											<Icon icon='Payments' size='lg' color='success' />
-										</div>
-									</CardBody>
-								</Card>
-							</div>
-
-							<div className='col-sm-6 col-xl-3'>
-								<Card stretch className='mb-0 s88-kpi-card'>
-									<CardBody className='d-flex align-items-center justify-content-between'>
-										<div>
-											<div className='text-muted small fw-semibold mb-1'>
-												Tổng đã chi tiêu
-											</div>
-											<div className='h3 fw-bold mb-1'>
-												{formatVnd(user?.total_spent)}
-											</div>
-											<div className='small text-muted'>
-												Chiết khấu tự động:{' '}
-												<strong>{user?.tier_discount || 0}%</strong>
+								{/* Compact 3 Mini Numbers (Replaces 3 giant KPI cards) */}
+								<div className='col-lg-5'>
+									<div className='row g-2'>
+										<div className='col-4'>
+											<div className='s88-mini-metric text-center text-sm-start'>
+												<div
+													className='text-muted'
+													style={{ fontSize: '0.72rem' }}>
+													Tổng nạp
+												</div>
+												<div className='fw-bold text-success small text-truncate'>
+													{formatVnd(user?.total_deposited)}
+												</div>
 											</div>
 										</div>
-										<div className='s88-kpi-icon'>
-											<Icon icon='TrendingUp' size='lg' color='info' />
-										</div>
-									</CardBody>
-								</Card>
-							</div>
-
-							<div className='col-sm-6 col-xl-3'>
-								<Card stretch className='mb-0 s88-kpi-card'>
-									<CardBody className='d-flex align-items-center justify-content-between'>
-										<div>
-											<div className='text-muted small fw-semibold mb-1'>
-												Đơn hàng của bạn
-											</div>
-											<div className='h3 fw-bold mb-1'>
-												{formatNumber(data?.order_stats.total_orders || 0)}
-											</div>
-											<div className='small text-muted'>
-												<span className='text-info fw-semibold'>
-													{data?.order_stats.active_orders || 0} đang chạy
-												</span>{' '}
-												•{' '}
-												<span className='text-success fw-semibold'>
-													{data?.order_stats.completed_orders || 0} hoàn
-													thành
-												</span>
+										<div className='col-4'>
+											<div className='s88-mini-metric text-center text-sm-start'>
+												<div
+													className='text-muted'
+													style={{ fontSize: '0.72rem' }}>
+													Tổng chi tiêu
+												</div>
+												<div className='fw-bold small text-truncate'>
+													{formatVnd(user?.total_spent)}
+												</div>
 											</div>
 										</div>
-										<div className='s88-kpi-icon'>
-											<Icon icon='ReceiptLong' size='lg' color='secondary' />
+										<div className='col-4'>
+											<div className='s88-mini-metric text-center text-sm-start'>
+												<div
+													className='text-muted'
+													style={{ fontSize: '0.72rem' }}>
+													Đơn hàng
+												</div>
+												<div className='fw-bold small text-truncate'>
+													{formatNumber(
+														data?.order_stats.total_orders || 0,
+													)}{' '}
+													<span className='text-info fw-normal'>
+														({data?.order_stats.active_orders || 0}{' '}
+														chạy)
+													</span>
+												</div>
+											</div>
 										</div>
-									</CardBody>
-								</Card>
+									</div>
+								</div>
 							</div>
 						</div>
 
-						{/* Chart + Tier & Announcements */}
-						<div className='row g-4 mb-4'>
-							<div className='col-xl-7'>
-								<Card stretch className='mb-0 border-0 shadow-sm'>
-									<CardHeader borderSize={1}>
-										<CardLabel icon='TrendingUp' iconColor='primary'>
-											<CardTitle>Chi tiêu 7 ngày gần nhất</CardTitle>
-											<CardSubTitle>Thống kê theo ngày (VNĐ)</CardSubTitle>
+						{/* ============================================================
+						 * 2. PROMO & SERVICE ANNOUNCEMENT STAGE (HOME SPOTLIGHT)
+						 * ============================================================ */}
+						{(homePromos.length > 0 || hasDepositPromo) && (
+							<div className='s88-promo-stage p-3 p-sm-4 mb-3'>
+								<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2'>
+									<div className='d-flex align-items-center gap-2 flex-wrap'>
+										<Icon icon='Campaign' color='warning' size='lg' />
+										<span className='fw-bold text-white'>
+											Thông báo Dịch vụ &amp; Khuyến mãi
+										</span>
+										{hasDepositPromo && bonusPromo && (
+											<span className='badge bg-success text-white rounded-pill px-2'>
+												🎁 Thưởng nạp +{bonusPromo.effective_percent}%
+											</span>
+										)}
+										{promoCollapsed && featuredPromo && (
+											<span
+												className='small text-white-50 text-truncate d-none d-md-inline'
+												style={{ maxWidth: 420 }}>
+												— {featuredPromo.title}
+											</span>
+										)}
+									</div>
+									<div className='d-flex align-items-center gap-2'>
+										<button
+											type='button'
+											className='btn btn-sm btn-outline-light py-1 px-2'
+											style={{ fontSize: '0.76rem' }}
+											onClick={() => setPromoModalOpen(true)}>
+											Xem dạng Popup
+										</button>
+										<button
+											type='button'
+											className='btn btn-sm btn-outline-light py-1 px-2'
+											style={{ fontSize: '0.76rem' }}
+											onClick={togglePromoCollapsed}>
+											{promoCollapsed ? 'Mở rộng ▾' : 'Thu gọn ▴'}
+										</button>
+									</div>
+								</div>
+
+								{!promoCollapsed && (
+									<div className='row g-3 mt-1 align-items-stretch'>
+										{/* Left: Featured Promo Spotlight */}
+										<div
+											className={
+												homePromos.length > 1 ? 'col-lg-7' : 'col-12'
+											}>
+											<div className='s88-promo-spotlight p-3 h-100 d-flex flex-column justify-content-between gap-2'>
+												{featuredPromo ? (
+													<>
+														<div>
+															<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2'>
+																<div className='d-flex align-items-center gap-2 flex-wrap'>
+																	<span className='badge bg-warning text-dark fw-bold'>
+																		{featuredPromo.badge_text ||
+																			(featuredPromo.category ===
+																			'promo'
+																				? 'KHUYẾN MÃI HOT'
+																				: featuredPromo.category ===
+																				  'system'
+																				? 'LƯU Ý HỆ THỐNG'
+																				: 'CẬP NHẬT DỊCH VỤ')}
+																	</span>
+																	{Boolean(
+																		featuredPromo.is_pinned,
+																	) && (
+																		<span className='badge bg-danger text-white'>
+																			Nổi bật
+																		</span>
+																	)}
+																</div>
+																<span
+																	className='text-white-50'
+																	style={{ fontSize: '0.75rem' }}>
+																	{
+																		formatDateTime(
+																			featuredPromo.updated_at ||
+																				featuredPromo.created_at,
+																		).split(' ')[0]
+																	}
+																</span>
+															</div>
+															<div className='fw-bold fs-6 text-white mb-1'>
+																{featuredPromo.title}
+															</div>
+															<div
+																className='small text-white-50'
+																style={{
+																	whiteSpace: 'pre-line',
+																	lineHeight: 1.55,
+																}}>
+																{featuredPromo.content}
+															</div>
+														</div>
+
+														<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top border-white border-opacity-10'>
+															<div className='d-flex align-items-center gap-2 flex-wrap'>
+																{featuredPromo.promo_code && (
+																	<button
+																		type='button'
+																		className='s88-promo-code-chip'
+																		onClick={() =>
+																			handleCopyPromoCode(
+																				featuredPromo.promo_code ||
+																					'',
+																			)
+																		}>
+																		<span>
+																			{
+																				featuredPromo.promo_code
+																			}
+																		</span>
+																		<Icon
+																			icon='ContentCopy'
+																			size='sm'
+																		/>
+																	</button>
+																)}
+																{hasDepositPromo && bonusPromo && (
+																	<button
+																		type='button'
+																		className='btn btn-sm btn-success fw-semibold'
+																		onClick={() =>
+																			navigate('/deposit')
+																		}>
+																		Nạp nhận +
+																		{
+																			bonusPromo.effective_percent
+																		}
+																		%
+																	</button>
+																)}
+															</div>
+
+															{featuredPromo.cta_url && (
+																<Button
+																	size='sm'
+																	color='danger'
+																	icon='ArrowForward'
+																	className='s88-hero-btn-primary fw-bold'
+																	onClick={() =>
+																		openCta(
+																			featuredPromo.cta_url ||
+																				'/new-order',
+																		)
+																	}>
+																	{featuredPromo.cta_label ||
+																		'Khám phá ngay'}
+																</Button>
+															)}
+														</div>
+													</>
+												) : (
+													hasDepositPromo &&
+													bonusPromo && (
+														<div className='d-flex flex-wrap justify-content-between align-items-center gap-3'>
+															<div>
+																<span className='badge bg-success mb-1'>
+																	KHUYẾN MÃI NẠP TIỀN
+																</span>
+																<div className='fw-bold fs-6 text-white'>
+																	{bonusPromo.label ||
+																		`Tặng ngay +${bonusPromo.effective_percent}% khi nạp tiền VietQR!`}
+																</div>
+																{bonusPromo.end_at && (
+																	<div className='small text-white-50'>
+																		Áp dụng đến{' '}
+																		{formatDateTime(
+																			bonusPromo.end_at,
+																		)}
+																	</div>
+																)}
+															</div>
+															<Button
+																size='sm'
+																color='warning'
+																icon='QrCode2'
+																className='fw-bold'
+																onClick={() =>
+																	navigate('/deposit')
+																}>
+																Nạp nhận thưởng ngay
+															</Button>
+														</div>
+													)
+												)}
+											</div>
+										</div>
+
+										{/* Right: Compact List of Other Announcements/Promos */}
+										{homePromos.length > 1 && (
+											<div className='col-lg-5'>
+												<div
+													className='d-flex flex-column gap-2 h-100'
+													style={{ maxHeight: 205, overflowY: 'auto' }}>
+													{homePromos.map((a, idx) => (
+														<button
+															key={a.id}
+															type='button'
+															className={`s88-promo-item-btn ${
+																idx === activePromoIdx
+																	? 'is-active'
+																	: ''
+															}`}
+															onClick={() => setActivePromoIdx(idx)}>
+															<div className='d-flex align-items-center justify-content-between gap-2'>
+																<span className='fw-semibold small text-truncate'>
+																	{a.title}
+																</span>
+																{a.promo_code ? (
+																	<span className='badge bg-warning text-dark font-monospace flex-shrink-0'>
+																		{a.promo_code}
+																	</span>
+																) : (
+																	<span
+																		className='text-white-50 flex-shrink-0'
+																		style={{
+																			fontSize: '0.7rem',
+																		}}>
+																		{
+																			formatDateTime(
+																				a.created_at,
+																			).split(' ')[0]
+																		}
+																	</span>
+																)}
+															</div>
+															<div
+																className='text-white-50 text-truncate mt-1'
+																style={{ fontSize: '0.75rem' }}>
+																{a.content}
+															</div>
+														</button>
+													))}
+												</div>
+											</div>
+										)}
+									</div>
+								)}
+							</div>
+						)}
+
+						{/* ============================================================
+						 * 3. MAIN WORKSPACE: RECENT ORDERS (8 cols) + COMPACT RAIL (4 cols)
+						 * ============================================================ */}
+						<div className='row g-3 align-items-start'>
+							{/* Primary Content: Recent Orders Table */}
+							<div className='col-xl-8'>
+								<Card className='border-0 shadow-sm mb-0'>
+									<CardHeader borderSize={1} className='py-3'>
+										<CardLabel icon='ReceiptLong' iconColor='primary'>
+											<CardTitle className='fs-6'>Đơn hàng gần đây</CardTitle>
 										</CardLabel>
 										<CardActions>
-											<Button
-												color='primary'
-												isLight
-												size='sm'
-												icon='Refresh'
-												onClick={loadSummary}>
-												Làm mới
-											</Button>
+											<div className='d-flex gap-2'>
+												<Button
+													color='light'
+													size='sm'
+													icon='Refresh'
+													className='border'
+													onClick={loadSummary}
+													aria-label='Làm mới'
+												/>
+												<Button
+													color='primary'
+													isLight
+													size='sm'
+													icon='ArrowForward'
+													onClick={() => navigate('/orders')}>
+													Tất cả đơn
+												</Button>
+											</div>
 										</CardActions>
 									</CardHeader>
-									<CardBody>
-										<Chart
-											type='area'
-											height={270}
-											series={[
-												{
-													name: 'Chi tiêu (VNĐ)',
-													data: data?.chart.spent || [
-														0, 0, 0, 0, 0, 0, 0,
-													],
-												},
-											]}
-											options={{
-												colors: ['#d92d20'],
-												chart: {
-													toolbar: { show: false },
-													background: 'transparent',
-													fontFamily: "'Inter', sans-serif",
-												},
-												theme: { mode: darkModeStatus ? 'dark' : 'light' },
-												stroke: { curve: 'smooth', width: 2.5 },
-												dataLabels: { enabled: false },
-												grid: {
-													borderColor: darkModeStatus
-														? 'rgba(255,255,255,0.08)'
-														: '#e2e8f0',
-													strokeDashArray: 4,
-												},
-												xaxis: {
-													categories: data?.chart.categories || [],
-												},
-												yaxis: {
-													labels: {
-														formatter: (val: number) =>
-															`${Math.round(val).toLocaleString(
-																'vi-VN',
-															)} đ`,
-													},
-												},
-												fill: {
-													type: 'gradient',
-													gradient: {
-														opacityFrom: 0.35,
-														opacityTo: 0.03,
-													},
-												},
-											}}
-										/>
+									<CardBody className='p-3'>
+										<div className='table-responsive d-none d-md-block'>
+											<table className='table table-modern table-sm table-hover align-middle mb-0'>
+												<thead>
+													<tr>
+														<th>#ID</th>
+														<th>Dịch vụ</th>
+														<th>Link / UID</th>
+														<th>SL</th>
+														<th>Thành tiền</th>
+														<th>Trạng thái</th>
+													</tr>
+												</thead>
+												<tbody>
+													{!data?.recent_orders ||
+													data.recent_orders.length === 0 ? (
+														<tr>
+															<td
+																colSpan={6}
+																className='text-center py-4 text-muted small'>
+																Bạn chưa có đơn hàng nào.{' '}
+																<Button
+																	size='sm'
+																	color='primary'
+																	isLink
+																	onClick={() =>
+																		navigate('/new-order')
+																	}>
+																	Tạo đơn đầu tiên ngay!
+																</Button>
+															</td>
+														</tr>
+													) : (
+														data.recent_orders.map((o) => {
+															const pm = getPlatformMeta(
+																o.platform,
+																smmGroups,
+															);
+															const sm = getOrderStatusMeta(o.status);
+															return (
+																<tr key={o.id}>
+																	<td className='fw-bold small'>
+																		#{o.id}
+																	</td>
+																	<td>
+																		<div className='d-flex align-items-center gap-2'>
+																			<Icon
+																				icon={pm.icon}
+																				color={pm.color}
+																				size='sm'
+																			/>
+																			<div className='min-w-0'>
+																				<div
+																					className='fw-semibold small text-truncate'
+																					style={{
+																						maxWidth: 210,
+																					}}>
+																					{o.service_name}
+																				</div>
+																				<div
+																					className='text-muted'
+																					style={{
+																						fontSize:
+																							'0.72rem',
+																					}}>
+																					{formatDateTime(
+																						o.created_at,
+																					)}
+																				</div>
+																			</div>
+																		</div>
+																	</td>
+																	<td>
+																		<span
+																			className='d-inline-block text-truncate small text-muted'
+																			style={{
+																				maxWidth: 160,
+																			}}
+																			title={o.link}>
+																			{o.link}
+																		</span>
+																	</td>
+																	<td className='fw-semibold small'>
+																		{formatNumber(o.quantity)}
+																	</td>
+																	<td className='fw-bold text-primary small'>
+																		{formatVnd(o.charge)}
+																	</td>
+																	<td>
+																		<span
+																			className={`badge bg-l10-${sm.color} text-${sm.color} px-2 py-1`}>
+																			{sm.label}
+																		</span>
+																	</td>
+																</tr>
+															);
+														})
+													)}
+												</tbody>
+											</table>
+										</div>
+
+										{/* Mobile Card View */}
+										<div className='d-md-none d-flex flex-column gap-2'>
+											{!data?.recent_orders ||
+											data.recent_orders.length === 0 ? (
+												<div className='text-center py-4 text-muted small'>
+													Bạn chưa có đơn hàng nào.{' '}
+													<Button
+														size='sm'
+														color='primary'
+														isLink
+														onClick={() => navigate('/new-order')}>
+														Tạo đơn ngay!
+													</Button>
+												</div>
+											) : (
+												data.recent_orders.map((o) => {
+													const pm = getPlatformMeta(
+														o.platform,
+														smmGroups,
+													);
+													const sm = getOrderStatusMeta(o.status);
+													return (
+														<div
+															key={o.id}
+															className='p-2 px-3 rounded-3 border d-flex flex-column gap-1'>
+															<div className='d-flex justify-content-between align-items-center'>
+																<span className='fw-bold small'>
+																	#{o.id}
+																</span>
+																<span
+																	className={`badge bg-l10-${sm.color} text-${sm.color}`}>
+																	{sm.label}
+																</span>
+															</div>
+															<div className='d-flex align-items-center gap-1 small fw-semibold'>
+																<Icon
+																	icon={pm.icon}
+																	color={pm.color}
+																	size='sm'
+																/>
+																<span className='text-truncate'>
+																	{o.service_name}
+																</span>
+															</div>
+															<div className='d-flex justify-content-between align-items-center small text-muted'>
+																<span>
+																	SL: {formatNumber(o.quantity)}
+																</span>
+																<strong className='text-primary'>
+																	{formatVnd(o.charge)}
+																</strong>
+															</div>
+														</div>
+													);
+												})
+											)}
+										</div>
 									</CardBody>
 								</Card>
 							</div>
 
-							<div className='col-xl-5'>
-								<div className='row g-4 h-100'>
-									<div className='col-12'>
-										<Card className='mb-0 border-0 shadow-sm'>
-											<CardHeader borderSize={1}>
-												<CardLabel icon='Star' iconColor='warning'>
-													<CardTitle>Tiến độ nâng cấp bậc</CardTitle>
-												</CardLabel>
-											</CardHeader>
-											<CardBody>
-												{nextTier ? (
-													<>
-														<div className='d-flex justify-content-between small mb-2'>
-															<span>
-																Hiện tại:{' '}
-																<strong>{user?.tier_label}</strong>
-															</span>
-															<span>
-																Mục tiêu:{' '}
-																<strong className='text-primary'>
-																	{nextTier.label} (-
-																	{nextTier.discountPercent}%)
-																</strong>
-															</span>
+							{/* Right Compact Rail: Secondary / Non-Essential Items Shrunk Down Cleanly */}
+							<div className='col-xl-4 d-flex flex-column gap-3'>
+								{/* Mini Daily Check-in Card (Collapsed 1-row by default) */}
+								{checkin?.enabled && (
+									<Card className='border-0 shadow-sm mb-0'>
+										<CardBody className='p-3'>
+											<div className='d-flex align-items-center justify-content-between gap-2'>
+												<div className='d-flex align-items-center gap-2 min-w-0'>
+													<Icon
+														icon='CardGiftcard'
+														color='warning'
+														size='lg'
+													/>
+													<div className='min-w-0 lh-sm'>
+														<div className='fw-bold small text-truncate'>
+															Điểm danh Tuần #
+															{checkin.week_number || 1} (
+															{checkin.current_streak}/7)
 														</div>
-														<div
-															className='progress'
-															style={{ height: 10 }}>
-															<div
-																className='progress-bar bg-primary'
-																role='progressbar'
-																style={{
-																	width: `${tierProgress}%`,
-																}}
-																aria-valuenow={tierProgress}
-																aria-valuemin={0}
-																aria-valuemax={100}
-															/>
-														</div>
-														<div className='small text-muted mt-2'>
-															Còn thiếu{' '}
-															<strong className='text-primary'>
-																{formatVnd(
-																	Math.max(
-																		0,
-																		nextTier.minDeposit -
-																			(user?.total_deposited ||
-																				0),
-																	),
-																)}
-															</strong>{' '}
-															tổng nạp để tự động lên cấp{' '}
-															<strong>{nextTier.label}</strong>.
-														</div>
-													</>
-												) : (
-													<div className='d-flex align-items-center text-success fw-semibold'>
-														<Icon icon='Verified' className='me-2' />
-														Bạn đã đạt cấp bậc cao nhất (Nhà phân phối —
-														giảm 10% mọi dịch vụ)!
+														<button
+															type='button'
+															className='btn btn-link p-0 text-muted text-decoration-none'
+															style={{ fontSize: '0.74rem' }}
+															onClick={() =>
+																setShowCheckinDays((v) => !v)
+															}>
+															{showCheckinDays
+																? 'Ẩn chi tiết 7 ngày ▴'
+																: 'Xem chi tiết 7 ngày ▾'}
+														</button>
 													</div>
-												)}
-											</CardBody>
-										</Card>
-									</div>
-
-									<div className='col-12'>
-										<Card stretch className='mb-0 border-0 shadow-sm'>
-											<CardHeader borderSize={1}>
-												<CardLabel icon='Campaign' iconColor='info'>
-													<CardTitle>
-														Thông báo &amp; Biến động dịch vụ
-													</CardTitle>
-												</CardLabel>
+												</div>
 												<Button
 													size='sm'
-													color='primary'
-													isLight
-													onClick={() => navigate('/updates')}>
-													Nhật ký giá →
+													color={
+														checkin.checked_today
+															? 'success'
+															: 'primary'
+													}
+													isLight={checkin.checked_today}
+													icon={
+														checkin.checked_today
+															? 'CheckCircle'
+															: 'CardGiftcard'
+													}
+													isDisable={
+														checkin.checked_today || claimingCheckin
+													}
+													onClick={handleDailyCheckin}>
+													{claimingCheckin && (
+														<Spinner isSmall inButton isGrow />
+													)}
+													{checkin.checked_today
+														? 'Đã nhận'
+														: `+${formatVnd(checkin.next_reward)}`}
 												</Button>
-											</CardHeader>
-											<CardBody style={{ maxHeight: 260, overflowY: 'auto' }}>
-												{serviceUpdates.slice(0, 2).map((u) => (
+											</div>
+
+											{showCheckinDays && (
+												<div className='row g-1 mt-2 pt-2 border-top'>
+													{checkin.rewards.map((amt, idx) => {
+														const dayNum = idx + 1;
+														const isDone =
+															dayNum <= checkin.current_streak;
+														const isToday =
+															!checkin.checked_today &&
+															dayNum === checkin.next_day;
+														return (
+															<div
+																className='col text-center'
+																key={dayNum}>
+																<div
+																	className={`py-1 rounded-2 border ${
+																		isDone
+																			? 'bg-l10-success border-success text-success fw-bold'
+																			: isToday
+																			? 'bg-l10-primary border-primary text-primary fw-bold'
+																			: 'text-muted'
+																	}`}
+																	style={{ fontSize: '0.68rem' }}>
+																	<div>N{dayNum}</div>
+																	<div>+{amt}đ</div>
+																</div>
+															</div>
+														);
+													})}
+												</div>
+											)}
+										</CardBody>
+									</Card>
+								)}
+
+								{/* Compact Tier Progress Strip */}
+								<Card className='border-0 shadow-sm mb-0'>
+									<CardBody className='p-3'>
+										<div className='d-flex justify-content-between align-items-center mb-2'>
+											<div className='d-flex align-items-center gap-1 fw-bold small'>
+												<Icon icon='Star' color='warning' size='sm' />
+												<span>Cấp bậc: {user?.tier_label}</span>
+											</div>
+											{nextTier ? (
+												<span
+													className='badge bg-l10-primary text-primary'
+													style={{ fontSize: '0.72rem' }}>
+													{tierProgress}% → {nextTier.label} (-
+													{nextTier.discountPercent}%)
+												</span>
+											) : (
+												<span className='badge bg-l10-success text-success'>
+													Cấp cao nhất
+												</span>
+											)}
+										</div>
+										<div className='progress' style={{ height: 6 }}>
+											<div
+												className='progress-bar bg-primary'
+												role='progressbar'
+												style={{ width: `${tierProgress}%` }}
+												aria-valuenow={tierProgress}
+												aria-valuemin={0}
+												aria-valuemax={100}
+											/>
+										</div>
+										{nextTier && (
+											<div
+												className='text-muted mt-1'
+												style={{ fontSize: '0.75rem' }}>
+												Nạp thêm{' '}
+												<strong className='text-primary'>
+													{formatVnd(
+														Math.max(
+															0,
+															nextTier.minDeposit -
+																(user?.total_deposited || 0),
+														),
+													)}
+												</strong>{' '}
+												để giảm <strong>{nextTier.discountPercent}%</strong>{' '}
+												mọi dịch vụ.
+											</div>
+										)}
+									</CardBody>
+								</Card>
+
+								{/* Compact Service Price/Status Updates Feed */}
+								{modules.updates && serviceUpdates.length > 0 && (
+									<Card className='border-0 shadow-sm mb-0'>
+										<CardBody className='p-3'>
+											<div className='d-flex justify-content-between align-items-center mb-2'>
+												<div className='d-flex align-items-center gap-1 fw-bold small'>
+													<Icon icon='History' color='info' size='sm' />
+													<span>Biến động Server mới</span>
+												</div>
+												<button
+													type='button'
+													className='btn btn-link p-0 small text-decoration-none fw-semibold'
+													onClick={() => navigate('/updates')}>
+													Xem thêm →
+												</button>
+											</div>
+											<div className='d-flex flex-column gap-2'>
+												{serviceUpdates.slice(0, 3).map((u) => (
 													<div
 														key={`upd-${u.id}`}
 														role='presentation'
 														onClick={() => navigate('/updates')}
-														className='p-2 px-3 rounded-3 mb-2 border cursor-pointer d-flex justify-content-between align-items-center gap-2'>
-														<div className='min-w-0'>
-															<div className='d-flex align-items-center gap-1'>
-																<span
-																	className={`badge ${
-																		u.change_type ===
-																		'price_down'
-																			? 'bg-l10-success text-success'
-																			: u.change_type ===
-																			  'disabled'
-																			? 'bg-l10-danger text-danger'
-																			: 'bg-l10-primary text-primary'
-																	}`}>
-																	{u.change_type === 'price_down'
-																		? 'Giảm giá'
-																		: u.change_type === 'new'
-																		? 'Mới mở'
+														className='p-2 rounded-2 border cursor-pointer d-flex align-items-center justify-content-between gap-2'>
+														<div className='d-flex align-items-center gap-2 min-w-0'>
+															<span
+																className={`badge flex-shrink-0 ${
+																	u.change_type === 'price_down'
+																		? 'bg-l10-success text-success'
 																		: u.change_type ===
 																		  'disabled'
-																		? 'Bảo trì'
-																		: 'Cập nhật'}
-																</span>
-																<span className='fw-semibold small text-truncate'>
-																	{u.service_name}
-																</span>
-															</div>
-															{u.new_value && (
-																<div className='small text-muted'>
-																	{u.old_value
-																		? `${u.old_value} → `
-																		: ''}
-																	<strong className='text-primary'>
-																		{u.new_value}
-																	</strong>
-																</div>
-															)}
-														</div>
-													</div>
-												))}
-												{(data?.announcements || []).map((a) => (
-													<div
-														key={a.id}
-														className={`p-3 rounded-3 mb-2 border border-start border-3 ${
-															a.level === 'danger'
-																? 'border-danger'
-																: a.level === 'warning'
-																? 'border-warning'
-																: a.level === 'success'
-																? 'border-success'
-																: 'border-info'
-														}`}>
-														<div className='d-flex justify-content-between align-items-start gap-2 mb-1'>
-															<div className='fw-bold small'>
-																{a.title}
-															</div>
-															<span className='small text-muted text-nowrap'>
-																{
-																	formatDateTime(
-																		a.created_at,
-																	).split(' ')[0]
-																}
+																		? 'bg-l10-danger text-danger'
+																		: 'bg-l10-primary text-primary'
+																}`}
+																style={{ fontSize: '0.68rem' }}>
+																{u.change_type === 'price_down'
+																	? 'Giảm giá'
+																	: u.change_type === 'new'
+																	? 'Mới'
+																	: u.change_type === 'disabled'
+																	? 'Bảo trì'
+																	: 'Cập nhật'}
+															</span>
+															<span
+																className='small text-truncate fw-semibold'
+																style={{ fontSize: '0.78rem' }}>
+																{u.service_name}
 															</span>
 														</div>
-														<div className='small text-muted'>
-															{a.content}
-														</div>
+														{u.new_value && (
+															<span
+																className='text-primary fw-bold flex-shrink-0'
+																style={{ fontSize: '0.74rem' }}>
+																{u.new_value}
+															</span>
+														)}
 													</div>
 												))}
-											</CardBody>
-										</Card>
-									</div>
-								</div>
-							</div>
-						</div>
+											</div>
+										</CardBody>
+									</Card>
+								)}
 
-						{/* Recent Orders Table */}
-						<Card className='border-0 shadow-sm'>
-							<CardHeader borderSize={1}>
-								<CardLabel icon='ReceiptLong' iconColor='primary'>
-									<CardTitle>Đơn hàng gần đây</CardTitle>
-								</CardLabel>
-								<CardActions>
-									<Button
-										color='primary'
-										isLight
-										size='sm'
-										icon='ArrowForward'
-										onClick={() => navigate('/orders')}>
-										Xem tất cả đơn hàng
-									</Button>
-								</CardActions>
-							</CardHeader>
-							<CardBody>
-								<div className='table-responsive d-none d-md-block'>
-									<table className='table table-modern table-hover align-middle mb-0'>
-										<thead>
-											<tr>
-												<th>Mã đơn</th>
-												<th>Dịch vụ</th>
-												<th>Link / UID</th>
-												<th>Số lượng</th>
-												<th>Thành tiền</th>
-												<th>Trạng thái</th>
-												<th>Thời gian</th>
-											</tr>
-										</thead>
-										<tbody>
-											{!data?.recent_orders ||
-											data.recent_orders.length === 0 ? (
-												<tr>
-													<td
-														colSpan={7}
-														className='text-center py-4 text-muted'>
-														Bạn chưa có đơn hàng nào.{' '}
-														<Button
-															size='sm'
-															color='primary'
-															isLink
-															onClick={() => navigate('/new-order')}>
-															Tạo đơn đầu tiên ngay!
-														</Button>
-													</td>
-												</tr>
-											) : (
-												data.recent_orders.map((o) => {
-													const pm = getPlatformMeta(o.platform);
-													const sm = getOrderStatusMeta(o.status);
-													return (
-														<tr key={o.id}>
-															<td className='fw-bold'>#{o.id}</td>
-															<td>
-																<div className='d-flex align-items-center gap-2'>
-																	<Icon
-																		icon={pm.icon}
-																		color={pm.color}
-																	/>
-																	<span className='fw-semibold small'>
-																		{o.service_name}
-																	</span>
-																</div>
-															</td>
-															<td>
-																<span
-																	className='d-inline-block text-truncate small text-muted'
-																	style={{ maxWidth: 220 }}
-																	title={o.link}>
-																	{o.link}
-																</span>
-															</td>
-															<td className='fw-semibold'>
-																{formatNumber(o.quantity)}
-															</td>
-															<td className='fw-bold text-primary'>
-																{formatVnd(o.charge)}
-															</td>
-															<td>
-																<span
-																	className={`badge bg-l10-${sm.color} text-${sm.color} px-3 py-2`}>
-																	{sm.label}
-																</span>
-															</td>
-															<td className='small text-muted'>
-																{formatDateTime(o.created_at)}
-															</td>
-														</tr>
-													);
-												})
-											)}
-										</tbody>
-									</table>
-								</div>
-
-								{/* Mobile Card View for Recent Orders */}
-								<div className='d-md-none d-flex flex-column gap-2'>
-									{!data?.recent_orders || data.recent_orders.length === 0 ? (
-										<div className='text-center py-4 text-muted small'>
-											Bạn chưa có đơn hàng nào.{' '}
-											<Button
-												size='sm'
-												color='primary'
-												isLink
-												onClick={() => navigate('/new-order')}>
-												Tạo đơn ngay!
-											</Button>
-										</div>
-									) : (
-										data.recent_orders.map((o) => {
-											const pm = getPlatformMeta(o.platform);
-											const sm = getOrderStatusMeta(o.status);
-											return (
-												<div
-													key={o.id}
-													role='presentation'
-													className='p-3 rounded-3 border cursor-pointer'
-													onClick={() => navigate('/orders')}>
-													<div className='d-flex justify-content-between align-items-center mb-1'>
-														<span className='fw-bold small d-flex align-items-center gap-1'>
-															<Icon
-																icon={pm.icon}
-																color={pm.color}
-																size='sm'
-															/>
-															#{o.id}
-														</span>
-														<span
-															className={`badge bg-l10-${sm.color} text-${sm.color}`}>
-															{sm.label}
-														</span>
+								{/* Compact Collapsible 7-Day Spending Chart */}
+								<Card className='border-0 shadow-sm mb-0'>
+									<CardBody className='p-3'>
+										<div className='d-flex justify-content-between align-items-center'>
+											<div className='d-flex align-items-center gap-2'>
+												<Icon icon='TrendingUp' color='primary' size='sm' />
+												<div className='lh-sm'>
+													<div className='fw-bold small'>
+														Chi tiêu 7 ngày gần nhất
 													</div>
-													<div className='fw-semibold small text-truncate mb-1'>
-														{o.service_name}
-													</div>
-													<div className='d-flex justify-content-between small text-muted'>
-														<span>SL: {formatNumber(o.quantity)}</span>
+													<div
+														className='text-muted'
+														style={{ fontSize: '0.74rem' }}>
+														Tổng:{' '}
 														<strong className='text-primary'>
-															{formatVnd(o.charge)}
+															{formatVnd(totalWeeklySpent)}
 														</strong>
 													</div>
 												</div>
-											);
-										})
-									)}
-								</div>
-							</CardBody>
-						</Card>
+											</div>
+											<Button
+												size='sm'
+												color='light'
+												className='border py-1 px-2'
+												onClick={() => setShowSpendingChart((v) => !v)}>
+												{showSpendingChart ? 'Thu gọn ▴' : 'Biểu đồ ▾'}
+											</Button>
+										</div>
+
+										{showSpendingChart && (
+											<div className='mt-2 pt-2 border-top'>
+												<Chart
+													type='area'
+													height={155}
+													series={[
+														{
+															name: 'Chi tiêu (VNĐ)',
+															data: data?.chart.spent || [
+																0, 0, 0, 0, 0, 0, 0,
+															],
+														},
+													]}
+													options={{
+														colors: ['#d92d20'],
+														chart: {
+															toolbar: { show: false },
+															background: 'transparent',
+															fontFamily: "'Inter', sans-serif",
+														},
+														theme: {
+															mode: darkModeStatus ? 'dark' : 'light',
+														},
+														stroke: { curve: 'smooth', width: 2 },
+														dataLabels: { enabled: false },
+														grid: {
+															borderColor: darkModeStatus
+																? 'rgba(255,255,255,0.08)'
+																: '#e2e8f0',
+															strokeDashArray: 4,
+														},
+														xaxis: {
+															categories:
+																data?.chart.categories || [],
+															labels: {
+																style: { fontSize: '10px' },
+															},
+														},
+														yaxis: {
+															labels: {
+																style: { fontSize: '10px' },
+																formatter: (val: number) =>
+																	`${Math.round(val / 1000)}k`,
+															},
+														},
+														fill: {
+															type: 'gradient',
+															gradient: {
+																opacityFrom: 0.3,
+																opacityTo: 0.02,
+															},
+														},
+													}}
+												/>
+											</div>
+										)}
+									</CardBody>
+								</Card>
+							</div>
+						</div>
 					</>
 				)}
 			</Page>
+
+			{/* Auto Login Promo / Service Announcement Modal (with "Không hiện lại / Tắt luôn") */}
+			<HomePromoModal
+				announcements={announcements}
+				bonusPromo={bonusPromo}
+				manualOpen={promoModalOpen}
+				setManualOpen={setPromoModalOpen}
+			/>
 		</PageWrapper>
 	);
 };

@@ -2339,7 +2339,7 @@ router.post('/deposits/:id/reject', (req, res) => {
 	}
 });
 
-// 6. Announcements Management
+// 6. Announcements & Home Promo Management
 router.get('/announcements', (_req, res) => {
 	return res.json({
 		announcements: all('SELECT * FROM announcements ORDER BY is_pinned DESC, id DESC'),
@@ -2349,18 +2349,128 @@ router.get('/announcements', (_req, res) => {
 router.post('/announcements', (req, res) => {
 	const title = String(req.body.title || '').trim();
 	const content = String(req.body.content || '').trim();
-	const level = String(req.body.level || 'info');
-	const isPinned = req.body.is_pinned ? 1 : 0;
+	const level = String(req.body.level || 'primary');
+	const category = String(req.body.category || 'promo').trim().toLowerCase();
+	const badgeText = String(req.body.badge_text || '').trim();
+	const promoCode = String(req.body.promo_code || '').trim().toUpperCase();
+	const ctaLabel = String(req.body.cta_label || '').trim();
+	const ctaUrl = String(req.body.cta_url || '').trim();
+	const expiresAt = String(req.body.expires_at || '').trim();
+	const isPinned = req.body.is_pinned === false || req.body.is_pinned === 0 ? 0 : 1;
+	const showPopup = req.body.show_popup === false || req.body.show_popup === 0 ? 0 : 1;
+	const showOnHome = req.body.show_on_home === false || req.body.show_on_home === 0 ? 0 : 1;
+	const isActive = req.body.is_active === false || req.body.is_active === 0 ? 0 : 1;
 	if (!title || !content) return res.status(400).json({ error: 'Nhập tiêu đề và nội dung thông báo.' });
 	const r = run(
-		'INSERT INTO announcements (title, content, level, is_pinned) VALUES (?, ?, ?, ?)',
-		[title, content, level, isPinned],
+		`INSERT INTO announcements
+		 (title, content, level, category, badge_text, promo_code, cta_label, cta_url,
+		  is_pinned, show_popup, show_on_home, is_active, expires_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
+		[
+			title,
+			content,
+			level,
+			category,
+			badgeText,
+			promoCode,
+			ctaLabel,
+			ctaUrl,
+			isPinned,
+			showPopup,
+			showOnHome,
+			isActive,
+			expiresAt,
+		],
 	);
-	return res.status(201).json({ announcement: get('SELECT * FROM announcements WHERE id = ?', [r.lastInsertRowid]) });
+	const created = get('SELECT * FROM announcements WHERE id = ?', [r.lastInsertRowid]);
+	recordAuditLog({
+		adminUser: req.user,
+		action: 'announcement_create',
+		targetType: 'announcement',
+		targetId: created.id,
+		summary: `Đăng thông báo "${title}" (Popup: ${showPopup ? 'Bật' : 'Tắt'}, Trang chủ: ${showOnHome ? 'Bật' : 'Tắt'})`,
+		ipAddress: getClientIp(req),
+	});
+	return res.status(201).json({ announcement: created });
+});
+
+router.put('/announcements/:id', (req, res) => {
+	const id = Number(req.params.id);
+	const existing = get('SELECT * FROM announcements WHERE id = ?', [id]);
+	if (!existing) return res.status(404).json({ error: 'Không tìm thấy thông báo.' });
+
+	const title = req.body.title !== undefined ? String(req.body.title).trim() : existing.title;
+	const content = req.body.content !== undefined ? String(req.body.content).trim() : existing.content;
+	if (!title || !content) return res.status(400).json({ error: 'Tiêu đề và nội dung không được để trống.' });
+
+	const level = req.body.level !== undefined ? String(req.body.level) : existing.level;
+	const category =
+		req.body.category !== undefined
+			? String(req.body.category).trim().toLowerCase()
+			: existing.category || 'promo';
+	const badgeText = req.body.badge_text !== undefined ? String(req.body.badge_text).trim() : existing.badge_text || '';
+	const promoCode =
+		req.body.promo_code !== undefined
+			? String(req.body.promo_code).trim().toUpperCase()
+			: existing.promo_code || '';
+	const ctaLabel = req.body.cta_label !== undefined ? String(req.body.cta_label).trim() : existing.cta_label || '';
+	const ctaUrl = req.body.cta_url !== undefined ? String(req.body.cta_url).trim() : existing.cta_url || '';
+	const expiresAt = req.body.expires_at !== undefined ? String(req.body.expires_at).trim() : existing.expires_at || '';
+	const isPinned =
+		req.body.is_pinned !== undefined ? (req.body.is_pinned ? 1 : 0) : Number(existing.is_pinned || 0);
+	const showPopup =
+		req.body.show_popup !== undefined ? (req.body.show_popup ? 1 : 0) : Number(existing.show_popup ?? 1);
+	const showOnHome =
+		req.body.show_on_home !== undefined ? (req.body.show_on_home ? 1 : 0) : Number(existing.show_on_home ?? 1);
+	const isActive =
+		req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : Number(existing.is_active ?? 1);
+
+	run(
+		`UPDATE announcements
+		 SET title = ?, content = ?, level = ?, category = ?, badge_text = ?, promo_code = ?,
+		     cta_label = ?, cta_url = ?, is_pinned = ?, show_popup = ?, show_on_home = ?,
+		     is_active = ?, expires_at = ?, updated_at = datetime('now')
+		 WHERE id = ?`,
+		[
+			title,
+			content,
+			level,
+			category,
+			badgeText,
+			promoCode,
+			ctaLabel,
+			ctaUrl,
+			isPinned,
+			showPopup,
+			showOnHome,
+			isActive,
+			expiresAt,
+			id,
+		],
+	);
+	const updated = get('SELECT * FROM announcements WHERE id = ?', [id]);
+	recordAuditLog({
+		adminUser: req.user,
+		action: 'announcement_update',
+		targetType: 'announcement',
+		targetId: id,
+		summary: `Cập nhật thông báo #${id} "${title}" (Active: ${isActive}, Popup: ${showPopup}, Home: ${showOnHome})`,
+		ipAddress: getClientIp(req),
+	});
+	return res.json({ announcement: updated, message: 'Đã cập nhật thông báo!' });
 });
 
 router.delete('/announcements/:id', (req, res) => {
-	run('DELETE FROM announcements WHERE id = ?', [Number(req.params.id)]);
+	const id = Number(req.params.id);
+	run('DELETE FROM announcements WHERE id = ?', [id]);
+	recordAuditLog({
+		adminUser: req.user,
+		action: 'announcement_delete',
+		targetType: 'announcement',
+		targetId: id,
+		summary: `Xóa thông báo #${id}`,
+		ipAddress: getClientIp(req),
+	});
 	return res.json({ message: 'Đã xóa thông báo.' });
 });
 

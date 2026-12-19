@@ -76,10 +76,21 @@ const AdminUsersPage = () => {
 		'actions' | 'orders' | 'deposits' | 'ledger' | 'tickets'
 	>('actions');
 
-	// New announcement form
+	// New / Edit announcement & Home Promo form
+	const [editingAnnId, setEditingAnnId] = useState<number | null>(null);
 	const [annTitle, setAnnTitle] = useState<string>('');
 	const [annContent, setAnnContent] = useState<string>('');
-	const [annLevel, setAnnLevel] = useState<string>('info');
+	const [annLevel, setAnnLevel] = useState<string>('primary');
+	const [annCategory, setAnnCategory] = useState<string>('promo');
+	const [annBadgeText, setAnnBadgeText] = useState<string>('KHUYẾN MÃI HOT');
+	const [annPromoCode, setAnnPromoCode] = useState<string>('');
+	const [annCtaLabel, setAnnCtaLabel] = useState<string>('');
+	const [annCtaUrl, setAnnCtaUrl] = useState<string>('');
+	const [annExpiresAt, setAnnExpiresAt] = useState<string>('');
+	const [annIsPinned, setAnnIsPinned] = useState<boolean>(true);
+	const [annShowPopup, setAnnShowPopup] = useState<boolean>(true);
+	const [annShowOnHome, setAnnShowOnHome] = useState<boolean>(true);
+	const [savingAnn, setSavingAnn] = useState<boolean>(false);
 
 	// New voucher / giftcode form
 	const [vCode, setVCode] = useState<string>('');
@@ -273,23 +284,102 @@ const AdminUsersPage = () => {
 		}
 	};
 
-	const handleCreateAnnouncement = async (e: React.FormEvent) => {
+	const resetAnnForm = () => {
+		setEditingAnnId(null);
+		setAnnTitle('');
+		setAnnContent('');
+		setAnnLevel('primary');
+		setAnnCategory('promo');
+		setAnnBadgeText('KHUYẾN MÃI HOT');
+		setAnnPromoCode('');
+		setAnnCtaLabel('');
+		setAnnCtaUrl('');
+		setAnnExpiresAt('');
+		setAnnIsPinned(true);
+		setAnnShowPopup(true);
+		setAnnShowOnHome(true);
+	};
+
+	const startEditAnnouncement = (a: IAnnouncement) => {
+		setEditingAnnId(a.id);
+		setAnnTitle(a.title || '');
+		setAnnContent(a.content || '');
+		setAnnLevel(a.level || 'primary');
+		setAnnCategory(a.category || 'promo');
+		setAnnBadgeText(a.badge_text || '');
+		setAnnPromoCode(a.promo_code || '');
+		setAnnCtaLabel(a.cta_label || '');
+		setAnnCtaUrl(a.cta_url || '');
+		setAnnExpiresAt(a.expires_at ? a.expires_at.replace(' ', 'T').slice(0, 16) : '');
+		setAnnIsPinned(Boolean(a.is_pinned));
+		setAnnShowPopup(Number(a.show_popup ?? 1) === 1);
+		setAnnShowOnHome(Number(a.show_on_home ?? 1) === 1);
+	};
+
+	const handleSaveAnnouncement = async (e: React.FormEvent) => {
 		e.preventDefault();
+		setSavingAnn(true);
 		try {
-			await apiRequest('/api/admin/announcements', {
-				method: 'POST',
-				body: { title: annTitle, content: annContent, level: annLevel, is_pinned: 1 },
-			});
-			showNotification(
-				'Đã đăng thông báo',
-				'Thông báo đã hiển thị trên Dashboard khách hàng.',
-				'success',
-			);
-			setAnnTitle('');
-			setAnnContent('');
+			const payload = {
+				title: annTitle,
+				content: annContent,
+				level: annLevel,
+				category: annCategory,
+				badge_text: annBadgeText,
+				promo_code: annPromoCode.trim().toUpperCase(),
+				cta_label: annCtaLabel,
+				cta_url: annCtaUrl,
+				expires_at: annExpiresAt ? annExpiresAt.replace('T', ' ') : '',
+				is_pinned: annIsPinned ? 1 : 0,
+				show_popup: annShowPopup ? 1 : 0,
+				show_on_home: annShowOnHome ? 1 : 0,
+				is_active: 1,
+			};
+			if (editingAnnId) {
+				await apiRequest(`/api/admin/announcements/${editingAnnId}`, {
+					method: 'PUT',
+					body: payload,
+				});
+				showNotification(
+					'Đã cập nhật thông báo',
+					'Mọi thay đổi đã áp dụng ngay lên Trang chủ & Popup khách hàng.',
+					'success',
+				);
+			} else {
+				await apiRequest('/api/admin/announcements', {
+					method: 'POST',
+					body: payload,
+				});
+				showNotification(
+					'Đã đăng thông báo khuyến mãi',
+					annShowPopup
+						? 'Đã hiển thị trên Trang chủ và tự bật Popup khi khách đăng nhập!'
+						: 'Thông báo đã hiển thị trên Trang chủ khách hàng.',
+					'success',
+				);
+			}
+			resetAnnForm();
 			await loadAll();
 		} catch (err: any) {
-			showNotification('Lỗi đăng thông báo', err.message, 'danger');
+			showNotification('Lỗi lưu thông báo', err.message, 'danger');
+		} finally {
+			setSavingAnn(false);
+		}
+	};
+
+	const handleToggleAnnouncementFlag = async (
+		a: IAnnouncement,
+		field: 'show_popup' | 'show_on_home' | 'is_active',
+	) => {
+		try {
+			const current = Number(a[field] ?? 1) === 1;
+			await apiRequest(`/api/admin/announcements/${a.id}`, {
+				method: 'PUT',
+				body: { [field]: current ? 0 : 1 },
+			});
+			await loadAll();
+		} catch (err: any) {
+			showNotification('Lỗi cập nhật trạng thái', err.message, 'danger');
 		}
 	};
 
@@ -1129,22 +1219,34 @@ const AdminUsersPage = () => {
 									<Card className='border-0 shadow-sm'>
 										<CardHeader borderSize={1}>
 											<CardLabel icon='Campaign' iconColor='info'>
-												<CardTitle>Đăng thông báo mới</CardTitle>
+												<CardTitle>
+													{editingAnnId
+														? `Chỉnh sửa thông báo #${editingAnnId}`
+														: 'Đăng Thông báo & Khuyến mãi mới'}
+												</CardTitle>
 											</CardLabel>
+											{editingAnnId && (
+												<Button
+													size='sm'
+													color='light'
+													onClick={resetAnnForm}>
+													Hủy sửa
+												</Button>
+											)}
 										</CardHeader>
 										<CardBody>
 											<form
-												onSubmit={handleCreateAnnouncement}
+												onSubmit={handleSaveAnnouncement}
 												className='row g-3'>
 												<div className='col-12'>
 													<label
 														htmlFor='ann-title'
 														className='form-label small fw-bold'>
-														Tiêu đề
+														Tiêu đề thông báo / khuyến mãi
 													</label>
 													<Input
 														id='ann-title'
-														placeholder='Ví dụ: Khuyến mãi nạp tiền +10% đầu tháng...'
+														placeholder='VD: Giảm 20% dịch vụ TikTok & Tặng +10% nạp VietQR!'
 														value={annTitle}
 														onChange={(
 															e: React.ChangeEvent<HTMLInputElement>,
@@ -1152,11 +1254,38 @@ const AdminUsersPage = () => {
 														required
 													/>
 												</div>
-												<div className='col-12'>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='ann-cat'
+														className='form-label small fw-bold'>
+														Loại thông báo
+													</label>
+													<select
+														id='ann-cat'
+														className='form-select'
+														value={annCategory}
+														onChange={(e) =>
+															setAnnCategory(e.target.value)
+														}>
+														<option value='promo'>
+															🎁 Khuyến mãi / Ưu đãi
+														</option>
+														<option value='service'>
+															⚡ Dịch vụ mới / Giảm giá
+														</option>
+														<option value='system'>
+															⚠️ Lưu ý / Bảo trì hệ thống
+														</option>
+														<option value='general'>
+															📢 Thông báo chung
+														</option>
+													</select>
+												</div>
+												<div className='col-sm-6'>
 													<label
 														htmlFor='ann-level'
 														className='form-label small fw-bold'>
-														Mức độ hiển thị
+														Màu sắc nổi bật
 													</label>
 													<select
 														id='ann-level'
@@ -1166,32 +1295,130 @@ const AdminUsersPage = () => {
 															setAnnLevel(e.target.value)
 														}>
 														<option value='primary'>
-															Nổi bật (Tím Primary)
+															Đỏ S88 / Nổi bật
 														</option>
 														<option value='success'>
-															Tin vui / Cập nhật (Xanh lá)
+															Xanh lá (Tin vui / Giảm giá)
 														</option>
 														<option value='info'>
-															Thông tin (Xanh dương)
+															Xanh dương (Thông tin)
 														</option>
 														<option value='warning'>
-															Lưu ý quan trọng (Vàng)
+															Vàng (Khuyến mãi / Lưu ý)
 														</option>
 														<option value='danger'>
-															Bảo trì / Cảnh báo (Đỏ)
+															Đỏ cảnh báo (Bảo trì)
+														</option>
+													</select>
+												</div>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='ann-badge'
+														className='form-label small fw-bold'>
+														Nhãn Badge (hiển thị góc trên)
+													</label>
+													<Input
+														id='ann-badge'
+														placeholder='VD: KHUYẾN MÃI HOT'
+														value={annBadgeText}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setAnnBadgeText(e.target.value)}
+													/>
+												</div>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='ann-code'
+														className='form-label small fw-bold'>
+														Mã giảm giá đi kèm (nếu có)
+													</label>
+													<Input
+														id='ann-code'
+														placeholder='VD: S88GIFT20K'
+														value={annPromoCode}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setAnnPromoCode(e.target.value)}
+													/>
+												</div>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='ann-cta-label'
+														className='form-label small fw-bold'>
+														Tên nút bấm hành động
+													</label>
+													<Input
+														id='ann-cta-label'
+														placeholder='VD: Nạp nhận ưu đãi →'
+														value={annCtaLabel}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setAnnCtaLabel(e.target.value)}
+													/>
+												</div>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='ann-cta-url'
+														className='form-label small fw-bold'>
+														Đích đến khi bấm nút
+													</label>
+													<select
+														id='ann-cta-url'
+														className='form-select'
+														value={annCtaUrl}
+														onChange={(e) =>
+															setAnnCtaUrl(e.target.value)
+														}>
+														<option value=''>
+															-- Không gắn nút --
+														</option>
+														<option value='/new-order'>
+															Trang Đặt đơn MXH (/new-order)
+														</option>
+														<option value='/deposit'>
+															Trang Nạp tiền VietQR (/deposit)
+														</option>
+														<option value='/resources'>
+															Kho Tài Nguyên &amp; Proxy (/resources)
+														</option>
+														<option value='/combos'>
+															Combo 1 chạm &amp; 0đ (/combos)
+														</option>
+														<option value='/vip'>
+															Gói VIP tháng (/vip)
+														</option>
+														<option value='/tickets'>
+															Hỗ trợ &amp; Ticket (/tickets)
 														</option>
 													</select>
 												</div>
 												<div className='col-12'>
 													<label
+														htmlFor='ann-expires'
+														className='form-label small fw-bold'>
+														Tự động ẩn sau ngày giờ (bỏ trống = hiện
+														mãi)
+													</label>
+													<Input
+														id='ann-expires'
+														type='datetime-local'
+														value={annExpiresAt}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setAnnExpiresAt(e.target.value)}
+													/>
+												</div>
+												<div className='col-12'>
+													<label
 														htmlFor='ann-content'
 														className='form-label small fw-bold'>
-														Nội dung
+														Nội dung chi tiết
 													</label>
 													<textarea
 														id='ann-content'
 														className='form-control'
 														rows={4}
+														placeholder='Nhập chi tiết ưu đãi, dịch vụ giảm giá, lưu ý cho khách hàng...'
 														value={annContent}
 														onChange={(e) =>
 															setAnnContent(e.target.value)
@@ -1199,13 +1426,71 @@ const AdminUsersPage = () => {
 														required
 													/>
 												</div>
+												<div className='col-12 d-flex flex-column gap-2 p-3 rounded-3 bg-light border'>
+													<div className='form-check form-switch mb-0'>
+														<input
+															id='ann-popup'
+															type='checkbox'
+															className='form-check-input'
+															checked={annShowPopup}
+															onChange={(e) =>
+																setAnnShowPopup(e.target.checked)
+															}
+														/>
+														<label
+															htmlFor='ann-popup'
+															className='form-check-label small fw-bold'>
+															Tự động bật Popup khi khách đăng nhập
+															vào Trang chủ
+														</label>
+													</div>
+													<div className='form-check form-switch mb-0'>
+														<input
+															id='ann-home'
+															type='checkbox'
+															className='form-check-input'
+															checked={annShowOnHome}
+															onChange={(e) =>
+																setAnnShowOnHome(e.target.checked)
+															}
+														/>
+														<label
+															htmlFor='ann-home'
+															className='form-check-label small fw-bold'>
+															Hiển thị trên Màn hình Khuyến mãi Trang
+															chủ
+														</label>
+													</div>
+													<div className='form-check form-switch mb-0'>
+														<input
+															id='ann-pin'
+															type='checkbox'
+															className='form-check-input'
+															checked={annIsPinned}
+															onChange={(e) =>
+																setAnnIsPinned(e.target.checked)
+															}
+														/>
+														<label
+															htmlFor='ann-pin'
+															className='form-check-label small fw-semibold'>
+															Ghim lên vị trí đầu tiên
+														</label>
+													</div>
+												</div>
 												<div className='col-12'>
 													<Button
 														type='submit'
 														color='primary'
-														icon='Send'
-														className='w-100'>
-														Đăng thông báo
+														icon={editingAnnId ? 'Save' : 'Send'}
+														isDisable={savingAnn}
+														className='w-100 fw-bold'>
+														{savingAnn && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														{editingAnnId
+															? 'Lưu cập nhật thông báo'
+															: 'Đăng thông báo ngay'}
 													</Button>
 												</div>
 											</form>
@@ -1217,53 +1502,186 @@ const AdminUsersPage = () => {
 									<Card className='border-0 shadow-sm'>
 										<CardHeader borderSize={1}>
 											<CardLabel icon='Notifications' iconColor='primary'>
-												<CardTitle>Thông báo đang hiển thị</CardTitle>
+												<CardTitle>
+													Danh sách Thông báo &amp; Khuyến mãi (
+													{announcements.length})
+												</CardTitle>
 											</CardLabel>
 										</CardHeader>
 										<CardBody className='d-flex flex-column gap-3'>
-											{announcements.map((a) => (
-												<div
-													key={a.id}
-													className={`p-3 rounded-3 bg-l10-${
-														a.level || 'info'
-													} d-flex justify-content-between align-items-start gap-3`}>
-													<div>
-														<div className='fw-bold'>{a.title}</div>
-														<div className='small text-muted mt-1'>
-															{a.content}
-														</div>
-														<div className='small text-muted mt-1'>
-															{formatDateTime(a.created_at)}
-														</div>
-													</div>
-													<div className='d-flex gap-1 flex-shrink-0'>
-														<Button
-															size='sm'
-															color='info'
-															isLight
-															icon='Send'
-															title='Đăng thông báo này lên Kênh Telegram Khách hàng'
-															onClick={() =>
-																handleBroadcastToChannel({
-																	badge: 'THÔNG BÁO S88',
-																	title: a.title,
-																	content: a.content,
-																})
-															}>
-															Kênh Tele
-														</Button>
-														<Button
-															size='sm'
-															color='danger'
-															isLight
-															icon='Delete'
-															onClick={() =>
-																handleDeleteAnnouncement(a.id)
-															}
-														/>
-													</div>
+											{announcements.length === 0 && (
+												<div className='text-center py-4 text-muted small'>
+													Chưa có thông báo nào. Tạo thông báo đầu tiên
+													bên trái để hiện trên Trang chủ &amp; Popup đăng
+													nhập!
 												</div>
-											))}
+											)}
+											{announcements.map((a) => {
+												const isActive = Number(a.is_active ?? 1) === 1;
+												const isPopup = Number(a.show_popup ?? 1) === 1;
+												const isHome = Number(a.show_on_home ?? 1) === 1;
+												return (
+													<div
+														key={a.id}
+														className={`p-3 rounded-3 border ${
+															isActive
+																? `bg-l10-${a.level || 'info'}`
+																: 'bg-light opacity-75'
+														}`}>
+														<div className='d-flex justify-content-between align-items-start gap-3'>
+															<div className='min-w-0'>
+																<div className='d-flex align-items-center gap-1 flex-wrap mb-1'>
+																	{a.badge_text && (
+																		<span className='badge bg-warning text-dark'>
+																			{a.badge_text}
+																		</span>
+																	)}
+																	{a.promo_code && (
+																		<span className='badge bg-dark text-warning font-monospace'>
+																			Mã: {a.promo_code}
+																		</span>
+																	)}
+																	{!isActive && (
+																		<span className='badge bg-secondary'>
+																			Đang ẩn
+																		</span>
+																	)}
+																</div>
+																<div className='fw-bold'>
+																	{a.title}
+																</div>
+																<div
+																	className='small text-muted mt-1'
+																	style={{
+																		whiteSpace: 'pre-line',
+																	}}>
+																	{a.content}
+																</div>
+																<div className='small text-muted mt-1'>
+																	{formatDateTime(
+																		a.updated_at ||
+																			a.created_at,
+																	)}
+																	{a.cta_url
+																		? ` • Nút: "${
+																				a.cta_label ||
+																				'Xem ngay'
+																		  }" → ${a.cta_url}`
+																		: ''}
+																	{a.expires_at
+																		? ` • Hết hạn: ${formatDateTime(
+																				a.expires_at,
+																		  )}`
+																		: ''}
+																</div>
+															</div>
+															<div className='d-flex gap-1 flex-shrink-0 flex-wrap justify-content-end'>
+																<Button
+																	size='sm'
+																	color='primary'
+																	isLight
+																	icon='Edit'
+																	title='Chỉnh sửa'
+																	onClick={() =>
+																		startEditAnnouncement(a)
+																	}
+																/>
+																<Button
+																	size='sm'
+																	color='info'
+																	isLight
+																	icon='Send'
+																	title='Đăng thông báo này lên Kênh Telegram Khách hàng'
+																	onClick={() =>
+																		handleBroadcastToChannel({
+																			badge:
+																				a.badge_text ||
+																				'THÔNG BÁO S88',
+																			title: a.title,
+																			content: a.content,
+																			promo_code:
+																				a.promo_code ||
+																				undefined,
+																		})
+																	}>
+																	Tele
+																</Button>
+																<Button
+																	size='sm'
+																	color='danger'
+																	isLight
+																	icon='Delete'
+																	onClick={() =>
+																		handleDeleteAnnouncement(
+																			a.id,
+																		)
+																	}
+																/>
+															</div>
+														</div>
+														<div className='d-flex flex-wrap gap-2 mt-2 pt-2 border-top'>
+															<Button
+																size='sm'
+																color={
+																	isPopup
+																		? 'warning'
+																		: 'secondary'
+																}
+																isLight
+																icon={
+																	isPopup
+																		? 'NotificationsActive'
+																		: 'NotificationsOff'
+																}
+																onClick={() =>
+																	handleToggleAnnouncementFlag(
+																		a,
+																		'show_popup',
+																	)
+																}>
+																Popup đăng nhập:{' '}
+																{isPopup ? 'BẬT' : 'TẮT'}
+															</Button>
+															<Button
+																size='sm'
+																color={
+																	isHome ? 'info' : 'secondary'
+																}
+																isLight
+																icon='Home'
+																onClick={() =>
+																	handleToggleAnnouncementFlag(
+																		a,
+																		'show_on_home',
+																	)
+																}>
+																Trang chủ: {isHome ? 'BẬT' : 'TẮT'}
+															</Button>
+															<Button
+																size='sm'
+																color={
+																	isActive
+																		? 'success'
+																		: 'secondary'
+																}
+																isLight
+																icon={
+																	isActive
+																		? 'Visibility'
+																		: 'VisibilityOff'
+																}
+																onClick={() =>
+																	handleToggleAnnouncementFlag(
+																		a,
+																		'is_active',
+																	)
+																}>
+																{isActive ? 'Đang hiện' : 'Đang ẩn'}
+															</Button>
+														</div>
+													</div>
+												);
+											})}
 										</CardBody>
 									</Card>
 								</div>

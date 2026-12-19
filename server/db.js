@@ -2837,6 +2837,52 @@ function migrateCatalogAndSovereignty() {
 	`);
 }
 
+function migratePromoAnnouncements() {
+	ensureColumn('announcements', 'category', "TEXT NOT NULL DEFAULT 'promo'");
+	ensureColumn('announcements', 'badge_text', "TEXT DEFAULT ''");
+	ensureColumn('announcements', 'promo_code', "TEXT DEFAULT ''");
+	ensureColumn('announcements', 'cta_label', "TEXT DEFAULT ''");
+	ensureColumn('announcements', 'cta_url', "TEXT DEFAULT ''");
+	ensureColumn('announcements', 'show_popup', 'INTEGER NOT NULL DEFAULT 1');
+	ensureColumn('announcements', 'show_on_home', 'INTEGER NOT NULL DEFAULT 1');
+	ensureColumn('announcements', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
+	ensureColumn('announcements', 'expires_at', "TEXT DEFAULT ''");
+	ensureColumn('announcements', 'updated_at', "TEXT DEFAULT ''");
+
+	// Smart backfill for existing announcements so Home Promo & Login Popup look sharp immediately
+	const rows = all('SELECT id, title, content, level, badge_text, cta_label, updated_at FROM announcements');
+	rows.forEach((a) => {
+		const txt = `${a.title || ''} ${a.content || ''}`.toLowerCase();
+		const patch = {};
+		if (!a.badge_text) {
+			if (/khuyến mãi|ưu đãi|giảm|tặng|voucher|nạp/.test(txt)) {
+				patch.category = 'promo';
+				patch.badge_text = 'KHUYẾN MÃI HOT';
+				patch.cta_label = a.cta_label || 'Nạp nhận ưu đãi';
+				patch.cta_url = '/deposit';
+			} else if (/bảo trì|lỗi|cảnh báo|chú ý/.test(txt) || a.level === 'danger') {
+				patch.category = 'system';
+				patch.badge_text = 'LƯU Ý QUAN TRỌNG';
+			} else {
+				patch.category = 'service';
+				patch.badge_text = 'CẬP NHẬT DỊCH VỤ';
+				patch.cta_label = a.cta_label || 'Đặt đơn ngay';
+				patch.cta_url = '/new-order';
+			}
+		}
+		if (!a.updated_at) {
+			patch.updated_at = new Date().toISOString().slice(0, 19).replace('T', ' ');
+		}
+		const keys = Object.keys(patch);
+		if (keys.length > 0) {
+			const sets = keys.map((k) => `${k} = ?`).join(', ');
+			run(`UPDATE announcements SET ${sets} WHERE id = ?`, [...keys.map((k) => patch[k]), a.id], {
+				skipSave: true,
+			});
+		}
+	});
+}
+
 async function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
@@ -2875,6 +2921,7 @@ async function initDb() {
 		migrateSecurityAndProtection();
 		migrateEnterpriseBackbone();
 		migrateCatalogAndSovereignty();
+		migratePromoAnnouncements();
 		saveDb();
 		return db;
 	})();

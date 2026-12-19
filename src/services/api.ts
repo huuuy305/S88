@@ -797,8 +797,18 @@ export interface IAnnouncement {
 	title: string;
 	content: string;
 	level: TColor;
+	category?: 'promo' | 'service' | 'system' | 'general' | string;
+	badge_text?: string;
+	promo_code?: string;
+	cta_label?: string;
+	cta_url?: string;
 	is_pinned: number;
+	show_popup?: number;
+	show_on_home?: number;
+	is_active?: number;
+	expires_at?: string;
 	created_at: string;
+	updated_at?: string;
 }
 
 export interface ITierInfo {

@@ -70,7 +70,12 @@ router.get('/summary', requireAuth, (req, res) => {
 		[req.user.id],
 	).map(sanitizeOrderForCustomer);
 	const announcements = all(
-		'SELECT * FROM announcements ORDER BY is_pinned DESC, id DESC LIMIT 6',
+		`SELECT id, title, content, level, category, badge_text, promo_code, cta_label, cta_url,
+		        is_pinned, show_popup, show_on_home, is_active, expires_at, created_at, updated_at
+		 FROM announcements
+		 WHERE is_active = 1
+		   AND (expires_at IS NULL OR expires_at = '' OR datetime(REPLACE(expires_at, 'T', ' ')) > datetime('now'))
+		 ORDER BY is_pinned DESC, id DESC LIMIT 12`,
 	);
 
 	const visibleChannels = getVisiblePaymentChannels(settings);

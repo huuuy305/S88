@@ -16,11 +16,14 @@ import {
 	formatPerUnitVnd,
 	formatVnd,
 	getPlatformMeta,
+	IAnnouncement,
+	IDepositBonusPromo,
 	IResourceProduct,
 	ISmmService,
 	ITierInfo,
 	PLATFORM_LIST,
 } from '../../services/api';
+import showNotification from '../../components/extras/showNotification';
 
 interface IPublicOverview {
 	site: {
@@ -48,6 +51,8 @@ interface IPublicOverview {
 	};
 	tiers: ITierInfo[];
 	platforms: { platform: string; service_count: number; min_rate: number }[];
+	promo_bonus?: IDepositBonusPromo;
+	announcements?: IAnnouncement[];
 }
 
 const DEMO_REVIEWS = [
@@ -117,6 +122,10 @@ const LandingPage = () => {
 	const [refillOnly, setRefillOnly] = useState<boolean>(false);
 	const [showAllServices, setShowAllServices] = useState<boolean>(false);
 	const [openFaqIdx, setOpenFaqIdx] = useState<number>(0);
+	const [promoBarDismissed, setPromoBarDismissed] = useState<boolean>(
+		() => sessionStorage.getItem('s88_landing_promo_closed') === '1',
+	);
+	const [landingPromoIdx, setLandingPromoIdx] = useState<number>(0);
 
 	// Compact Inline Cost Estimator
 	const [calcServiceId, setCalcServiceId] = useState<number>(0);
@@ -194,6 +203,14 @@ const LandingPage = () => {
 
 	const brandName = overview?.site.name || 'S88 Social Media';
 	const publicBase = process.env.PUBLIC_URL || '';
+	const homeAnnouncements = useMemo(
+		() => (overview?.announcements || []).filter((a) => Number(a.show_on_home ?? 1) === 1),
+		[overview?.announcements],
+	);
+	const activeLandingPromo = homeAnnouncements[landingPromoIdx] || homeAnnouncements[0] || null;
+	const hasLandingDepositBonus = Boolean(
+		overview?.promo_bonus && overview.promo_bonus.effective_percent > 0,
+	);
 
 	return (
 		<PageWrapper
@@ -323,6 +340,93 @@ const LandingPage = () => {
 					)}
 				</div>
 			</nav>
+
+			{/* Compact Dismissible Promo & Service Announcement Strip */}
+			{!promoBarDismissed && (activeLandingPromo || hasLandingDepositBonus) && (
+				<div
+					className='s88-landing-promo-strip py-2'
+					style={{ marginLeft: '-13px', marginRight: '-13px' }}>
+					<div className='container'>
+						<div className='d-flex flex-wrap align-items-center justify-content-between gap-2'>
+							<div className='d-flex align-items-center gap-2 flex-wrap min-w-0 flex-grow-1'>
+								<span className='badge bg-warning text-dark fw-bold flex-shrink-0'>
+									{activeLandingPromo?.badge_text ||
+										(hasLandingDepositBonus
+											? `THƯỞNG NẠP +${overview?.promo_bonus?.effective_percent}%`
+											: 'KHUYẾN MÃI S88')}
+								</span>
+								<span className='small fw-semibold text-white text-truncate'>
+									{activeLandingPromo?.title ||
+										overview?.promo_bonus?.label ||
+										'Khuyến mãi dịch vụ mạng xã hội mới nhất!'}
+								</span>
+								{activeLandingPromo?.promo_code && (
+									<button
+										type='button'
+										className='s88-promo-code-chip py-0 px-2'
+										style={{ fontSize: '0.74rem' }}
+										onClick={() => {
+											navigator.clipboard
+												?.writeText(activeLandingPromo.promo_code || '')
+												.catch(() => {});
+											showNotification(
+												'Đã sao chép mã ưu đãi',
+												`Mã ${activeLandingPromo.promo_code} đã được sao chép!`,
+												'success',
+											);
+										}}>
+										<span>{activeLandingPromo.promo_code}</span>
+										<Icon icon='ContentCopy' size='sm' />
+									</button>
+								)}
+							</div>
+							<div className='d-flex align-items-center gap-2 flex-shrink-0'>
+								{homeAnnouncements.length > 1 && (
+									<button
+										type='button'
+										className='btn btn-sm btn-outline-light py-0 px-2'
+										style={{ fontSize: '0.72rem' }}
+										onClick={() =>
+											setLandingPromoIdx(
+												(idx) => (idx + 1) % homeAnnouncements.length,
+											)
+										}>
+										Tin tiếp ({landingPromoIdx + 1}/{homeAnnouncements.length})
+									</button>
+								)}
+								<Button
+									size='sm'
+									color='warning'
+									className='py-0 px-2 fw-bold'
+									onClick={() => {
+										const target =
+											activeLandingPromo?.cta_url ||
+											(hasLandingDepositBonus ? '/deposit' : '/new-order');
+										if (!isAuthenticated && target.startsWith('/')) {
+											navigate('/auth-pages/login');
+										} else if (/^https?:\/\//i.test(target)) {
+											window.open(target, '_blank', 'noopener,noreferrer');
+										} else {
+											navigate(target);
+										}
+									}}>
+									{activeLandingPromo?.cta_label || 'Nhận ưu đãi →'}
+								</Button>
+								<button
+									type='button'
+									className='btn-close btn-close-white'
+									style={{ fontSize: '0.68rem' }}
+									aria-label='Tắt thanh khuyến mãi'
+									onClick={() => {
+										sessionStorage.setItem('s88_landing_promo_closed', '1');
+										setPromoBarDismissed(true);
+									}}
+								/>
+							</div>
+						</div>
+					</div>
+				</div>
+			)}
 
 			{/* ================================================================
 			 * 1. VISUAL-FIRST HERO SECTION (3D STUDIO SHOWCASE + MINIMAL COPY)

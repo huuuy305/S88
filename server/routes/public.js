@@ -2,6 +2,7 @@ const express = require('express');
 const { all, get, getAllSettings, hasActiveLiveProvider } = require('../db');
 const { optionalAuth, getEffectiveRate, getTierConfigMap } = require('../middleware/auth');
 const { getServiceHealthMap, getDefaultHealth } = require('../services/healthMetricsService');
+const { getEffectiveDepositBonus } = require('../services/walletService');
 
 const router = express.Router();
 
@@ -16,8 +17,14 @@ router.get('/public/overview', (_req, res) => {
 	const resourceOrderCount = get('SELECT COUNT(*) AS count FROM resource_orders')?.count || 0;
 	const userCount = get('SELECT COUNT(*) AS count FROM users')?.count || 0;
 	const announcements = all(
-		'SELECT id, title, content, level, is_pinned, created_at FROM announcements ORDER BY is_pinned DESC, id DESC LIMIT 10',
+		`SELECT id, title, content, level, category, badge_text, promo_code, cta_label, cta_url,
+		        is_pinned, show_popup, show_on_home, is_active, expires_at, created_at, updated_at
+		 FROM announcements
+		 WHERE is_active = 1
+		   AND (expires_at IS NULL OR expires_at = '' OR datetime(REPLACE(expires_at, 'T', ' ')) > datetime('now'))
+		 ORDER BY is_pinned DESC, id DESC LIMIT 12`,
 	);
+	const promoBonus = getEffectiveDepositBonus(settings);
 	const platforms = all(
 		`SELECT platform, COUNT(*) AS service_count, MIN(sell_rate) AS min_rate
 		 FROM services WHERE is_active = 1 GROUP BY platform ORDER BY service_count DESC`,
@@ -88,6 +95,7 @@ router.get('/public/overview', (_req, res) => {
 			smm: smmGroups,
 			resource: resourceGroups,
 		},
+		promo_bonus: promoBonus,
 		announcements,
 	});
 });
