@@ -340,105 +340,126 @@ const UserDashboardPage = () => {
 				) : (
 					<>
 						{/* ============================================================
-						 * 1. CLEAN BALANCED 4 KPI CARDS
+						 * 1. UPGRADED BALANCED 4 KPI STAT CARDS
 						 * ============================================================ */}
 						<div className='row g-3 mb-4'>
+							{/* KPI 1: Available Balance */}
 							<div className='col-6 col-xl-3'>
-								<Card stretch className='mb-0 s88-kpi-card'>
-									<CardBody className='p-3 d-flex align-items-center justify-content-between gap-2'>
+								<div className='s88-stat-card'>
+									<div className='d-flex align-items-start justify-content-between gap-2'>
 										<div className='min-w-0'>
-											<div className='text-muted small fw-semibold mb-1'>
+											<div
+												className='text-muted fw-semibold mb-1'
+												style={{ fontSize: '0.78rem' }}>
 												Số dư khả dụng
 											</div>
-											<div className='h4 fw-bold text-primary mb-1 text-truncate'>
+											<div className='s88-stat-value text-primary text-truncate'>
 												{formatVnd(user?.balance)}
 											</div>
-											<button
-												type='button'
-												className='btn btn-link p-0 small fw-semibold text-decoration-none'
-												onClick={() => navigate('/deposit')}>
-												Nạp VietQR →
-											</button>
 										</div>
-										<div className='s88-kpi-icon flex-shrink-0 d-none d-sm-flex'>
-											<Icon
-												icon='AccountBalanceWallet'
-												size='lg'
-												color='primary'
-											/>
+										<div className='s88-stat-icon is-crimson d-none d-sm-inline-flex'>
+											<Icon icon='AccountBalanceWallet' size='lg' />
 										</div>
-									</CardBody>
-								</Card>
+									</div>
+									<div className='s88-stat-foot'>
+										<span className='text-muted text-truncate'>
+											Ví chính S88
+										</span>
+										<button
+											type='button'
+											className='s88-stat-pill is-action flex-shrink-0'
+											onClick={() => navigate('/deposit')}>
+											Nạp VietQR →
+										</button>
+									</div>
+								</div>
 							</div>
 
+							{/* KPI 2: Total Deposited */}
 							<div className='col-6 col-xl-3'>
-								<Card stretch className='mb-0 s88-kpi-card'>
-									<CardBody className='p-3 d-flex align-items-center justify-content-between gap-2'>
+								<div className='s88-stat-card'>
+									<div className='d-flex align-items-start justify-content-between gap-2'>
 										<div className='min-w-0'>
-											<div className='text-muted small fw-semibold mb-1'>
+											<div
+												className='text-muted fw-semibold mb-1'
+												style={{ fontSize: '0.78rem' }}>
 												Tổng tiền đã nạp
 											</div>
-											<div className='h4 fw-bold text-success mb-1 text-truncate'>
+											<div className='s88-stat-value text-success text-truncate'>
 												{formatVnd(user?.total_deposited)}
 											</div>
-											<div className='small text-muted text-truncate'>
-												Cấp: <strong>{user?.tier_label}</strong>
-											</div>
 										</div>
-										<div className='s88-kpi-icon flex-shrink-0 d-none d-sm-flex'>
-											<Icon icon='Payments' size='lg' color='success' />
+										<div className='s88-stat-icon is-emerald d-none d-sm-inline-flex'>
+											<Icon icon='Payments' size='lg' />
 										</div>
-									</CardBody>
-								</Card>
+									</div>
+									<div className='s88-stat-foot'>
+										<span className='text-muted text-truncate'>
+											Hạng hiện tại
+										</span>
+										<span className='s88-stat-pill is-emerald flex-shrink-0'>
+											{user?.tier_label || 'Thành viên'}
+										</span>
+									</div>
+								</div>
 							</div>
 
+							{/* KPI 3: Total Spent */}
 							<div className='col-6 col-xl-3'>
-								<Card stretch className='mb-0 s88-kpi-card'>
-									<CardBody className='p-3 d-flex align-items-center justify-content-between gap-2'>
+								<div className='s88-stat-card'>
+									<div className='d-flex align-items-start justify-content-between gap-2'>
 										<div className='min-w-0'>
-											<div className='text-muted small fw-semibold mb-1'>
+											<div
+												className='text-muted fw-semibold mb-1'
+												style={{ fontSize: '0.78rem' }}>
 												Tổng đã chi tiêu
 											</div>
-											<div className='h4 fw-bold mb-1 text-truncate'>
+											<div className='s88-stat-value text-truncate'>
 												{formatVnd(user?.total_spent)}
 											</div>
-											<div className='small text-muted text-truncate'>
-												Giảm giá tự động:{' '}
-												<strong>{user?.tier_discount || 0}%</strong>
-											</div>
 										</div>
-										<div className='s88-kpi-icon flex-shrink-0 d-none d-sm-flex'>
-											<Icon icon='TrendingUp' size='lg' color='info' />
+										<div className='s88-stat-icon is-teal d-none d-sm-inline-flex'>
+											<Icon icon='TrendingUp' size='lg' />
 										</div>
-									</CardBody>
-								</Card>
+									</div>
+									<div className='s88-stat-foot'>
+										<span className='text-muted text-truncate'>
+											Ưu đãi tự động
+										</span>
+										<span className='s88-stat-pill is-teal flex-shrink-0'>
+											Giảm {user?.tier_discount || 0}%
+										</span>
+									</div>
+								</div>
 							</div>
 
+							{/* KPI 4: Total Orders */}
 							<div className='col-6 col-xl-3'>
-								<Card stretch className='mb-0 s88-kpi-card'>
-									<CardBody className='p-3 d-flex align-items-center justify-content-between gap-2'>
+								<div className='s88-stat-card'>
+									<div className='d-flex align-items-start justify-content-between gap-2'>
 										<div className='min-w-0'>
-											<div className='text-muted small fw-semibold mb-1'>
+											<div
+												className='text-muted fw-semibold mb-1'
+												style={{ fontSize: '0.78rem' }}>
 												Đơn hàng của bạn
 											</div>
-											<div className='h4 fw-bold mb-1'>
+											<div className='s88-stat-value'>
 												{formatNumber(data?.order_stats.total_orders || 0)}
 											</div>
-											<div className='small text-muted text-truncate'>
-												<span className='text-info fw-semibold'>
-													{data?.order_stats.active_orders || 0} đang chạy
-												</span>{' '}
-												•{' '}
-												<span className='text-success fw-semibold'>
-													{data?.order_stats.completed_orders || 0} xong
-												</span>
-											</div>
 										</div>
-										<div className='s88-kpi-icon flex-shrink-0 d-none d-sm-flex'>
-											<Icon icon='ReceiptLong' size='lg' color='secondary' />
+										<div className='s88-stat-icon is-slate d-none d-sm-inline-flex'>
+											<Icon icon='ReceiptLong' size='lg' />
 										</div>
-									</CardBody>
-								</Card>
+									</div>
+									<div className='s88-stat-foot'>
+										<span className='text-info fw-semibold text-truncate'>
+											● {data?.order_stats.active_orders || 0} đang chạy
+										</span>
+										<span className='text-success fw-semibold flex-shrink-0'>
+											{data?.order_stats.completed_orders || 0} xong
+										</span>
+									</div>
+								</div>
 							</div>
 						</div>
 
@@ -647,7 +668,7 @@ const UserDashboardPage = () => {
 												<button
 													type='button'
 													onClick={() => navigate('/orders')}
-													className='s88-server-filter-chip'>
+													className='s88-server-filter-chip is-accent'>
 													Tất cả →
 												</button>
 											</div>
@@ -923,98 +944,121 @@ const UserDashboardPage = () => {
 
 							{/* Right Column (4 cols): Check-in + 4 Shortcuts ABOVE Mini Leaderboard! */}
 							<div className='col-xl-4 d-flex flex-column gap-3'>
-								{/* 1. Clean Compact Weekly Check-in Card */}
+								{/* 1. Upgraded Compact Weekly Check-in Card (plain "Đã nhận" text) */}
 								{checkin?.enabled && (
-									<Card className='mb-0'>
-										<CardBody className='p-3'>
-											<div className='d-flex align-items-center justify-content-between gap-2'>
-												<div className='d-flex align-items-center gap-2 min-w-0'>
-													<Icon
-														icon='CardGiftcard'
-														color='warning'
-														size='lg'
-													/>
-													<div className='min-w-0 lh-sm'>
-														<div className='fw-bold small text-truncate'>
+									<div className='s88-checkin-card'>
+										<div className='d-flex align-items-center justify-content-between gap-2'>
+											<div className='d-flex align-items-center gap-2 min-w-0'>
+												<div className='s88-stat-icon is-amber'>
+													<Icon icon='CardGiftcard' size='lg' />
+												</div>
+												<div className='min-w-0'>
+													<div className='d-flex align-items-center gap-2 flex-wrap'>
+														<span className='fw-bold small text-truncate'>
 															Điểm danh Tuần #
-															{checkin.week_number || 1} (
-															{checkin.current_streak}/7)
+															{checkin.week_number || 1}
+														</span>
+														<span
+															className='badge bg-l10-warning text-warning fw-bold'
+															style={{ fontSize: '0.68rem' }}>
+															{checkin.current_streak}/7 ngày
+														</span>
+													</div>
+													<div className='d-flex align-items-center gap-2 mt-1'>
+														<div
+															className='s88-streak-dots'
+															title={`Đã điểm danh ${checkin.current_streak}/7 ngày`}>
+															{checkin.rewards.map((_, idx) => {
+																const dayNum = idx + 1;
+																const isDone =
+																	dayNum <=
+																	checkin.current_streak;
+																const isToday =
+																	!checkin.checked_today &&
+																	dayNum === checkin.next_day;
+																return (
+																	<span
+																		key={dayNum}
+																		className={`s88-streak-dot ${
+																			isDone
+																				? 'is-done'
+																				: isToday
+																				? 'is-today'
+																				: ''
+																		}`}
+																	/>
+																);
+															})}
 														</div>
 														<button
 															type='button'
-															className='btn btn-link p-0 text-muted text-decoration-none'
-															style={{ fontSize: '0.73rem' }}
+															className='btn btn-link p-0 text-muted text-decoration-none fw-medium'
+															style={{ fontSize: '0.72rem' }}
 															onClick={() =>
 																setShowCheckinDays((v) => !v)
 															}>
-															{showCheckinDays
-																? 'Ẩn lịch 7 ngày ▴'
-																: 'Xem lịch 7 ngày ▾'}
+															{showCheckinDays ? 'Ẩn ▴' : 'Lịch ▾'}
 														</button>
 													</div>
 												</div>
-												<Button
-													size='sm'
-													color={
-														checkin.checked_today
-															? 'success'
-															: 'primary'
-													}
-													isLight={checkin.checked_today}
-													isDisable={
-														checkin.checked_today || claimingCheckin
-													}
-													onClick={handleDailyCheckin}>
-													{claimingCheckin && (
-														<Spinner isSmall inButton isGrow />
-													)}
-													{checkin.checked_today
-														? 'Đã nhận'
-														: `+${formatVnd(checkin.next_reward)}`}
-												</Button>
 											</div>
+											<Button
+												size='sm'
+												color={
+													checkin.checked_today ? 'success' : 'primary'
+												}
+												isLight={checkin.checked_today}
+												className='fw-semibold flex-shrink-0 px-3'
+												isDisable={checkin.checked_today || claimingCheckin}
+												onClick={handleDailyCheckin}>
+												{claimingCheckin && (
+													<Spinner isSmall inButton isGrow />
+												)}
+												{checkin.checked_today
+													? 'Đã nhận'
+													: `+${formatVnd(checkin.next_reward)}`}
+											</Button>
+										</div>
 
-											{showCheckinDays && (
-												<div className='row g-1 mt-2 pt-2 border-top'>
-													{checkin.rewards.map((amt, idx) => {
-														const dayNum = idx + 1;
-														const isDone =
-															dayNum <= checkin.current_streak;
-														const isToday =
-															!checkin.checked_today &&
-															dayNum === checkin.next_day;
-														return (
+										{showCheckinDays && (
+											<div className='row g-1 mt-2 pt-2 border-top'>
+												{checkin.rewards.map((amt, idx) => {
+													const dayNum = idx + 1;
+													const isDone = dayNum <= checkin.current_streak;
+													const isToday =
+														!checkin.checked_today &&
+														dayNum === checkin.next_day;
+													return (
+														<div
+															className='col text-center'
+															key={dayNum}>
 															<div
-																className='col text-center'
-																key={dayNum}>
-																<div
-																	className={`py-1 rounded-2 border ${
-																		isDone
-																			? 'bg-l10-success border-success text-success fw-bold'
-																			: isToday
-																			? 'bg-l10-primary border-primary text-primary fw-bold'
-																			: 'text-muted'
-																	}`}
-																	style={{ fontSize: '0.68rem' }}>
-																	<div>N{dayNum}</div>
-																	<div>+{amt}đ</div>
-																</div>
+																className={`py-1 rounded-2 border ${
+																	isDone
+																		? 'bg-l10-success border-success text-success fw-bold'
+																		: isToday
+																		? 'bg-l10-warning border-warning text-warning fw-bold'
+																		: 'text-muted'
+																}`}
+																style={{ fontSize: '0.68rem' }}>
+																<div>N{dayNum}</div>
+																<div>+{amt}đ</div>
 															</div>
-														);
-													})}
-												</div>
-											)}
-										</CardBody>
-									</Card>
+														</div>
+													);
+												})}
+											</div>
+										)}
+									</div>
 								)}
 
-								{/* 2. Clean 2x2 Quick Shortcuts */}
+								{/* 2. Harmonized 2x2 Quick Shortcuts */}
 								<div className='row g-2'>
 									{[
 										{
 											title: 'Tạo đơn MXH',
 											icon: 'AddShoppingCart' as const,
-											color: 'primary' as const,
+											tone: 'is-crimson',
 											path: '/new-order',
 											tourKey: 's88-tile-order',
 											show: true,
@@ -1022,7 +1066,7 @@ const UserDashboardPage = () => {
 										{
 											title: 'Kho Tài Nguyên',
 											icon: 'Storefront' as const,
-											color: 'info' as const,
+											tone: 'is-teal',
 											path: '/resources',
 											tourKey: 's88-tile-resources',
 											show: modules.resources,
@@ -1030,7 +1074,7 @@ const UserDashboardPage = () => {
 										{
 											title: 'Combo & 0đ',
 											icon: 'AutoAwesome' as const,
-											color: 'warning' as const,
+											tone: 'is-amber',
 											path: '/combos',
 											tourKey: 's88-tile-deposit',
 											show: modules.combos,
@@ -1038,7 +1082,7 @@ const UserDashboardPage = () => {
 										{
 											title: 'Hỗ trợ & Refill',
 											icon: 'SupportAgent' as const,
-											color: 'secondary' as const,
+											tone: 'is-slate',
 											path: '/tickets',
 											tourKey: 's88-tile-support',
 											show: true,
@@ -1054,7 +1098,10 @@ const UserDashboardPage = () => {
 													type='button'
 													className='s88-shortcut-mini'
 													onClick={() => navigate(q.path)}>
-													<Icon icon={q.icon} color={q.color} size='lg' />
+													<span
+														className={`s88-shortcut-icon s88-stat-icon ${q.tone}`}>
+														<Icon icon={q.icon} size='md' />
+													</span>
 													<span className='fw-semibold small text-truncate'>
 														{q.title}
 													</span>
@@ -1079,7 +1126,7 @@ const UserDashboardPage = () => {
 												</span>
 												<button
 													type='button'
-													className='s88-server-filter-chip'
+													className='s88-server-filter-chip is-accent'
 													style={{
 														fontSize: '0.72rem',
 														padding: '0.18rem 0.55rem',

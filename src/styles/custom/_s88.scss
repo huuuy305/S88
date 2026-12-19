@@ -867,6 +867,18 @@ pre,
 		border-color: #0f172a;
 		color: #ffffff;
 	}
+
+	&.is-accent {
+		background-color: rgba(217, 45, 32, 0.1);
+		border-color: rgba(217, 45, 32, 0.24);
+		color: #d92d20;
+
+		&:hover {
+			background-color: #d92d20;
+			border-color: #d92d20;
+			color: #ffffff;
+		}
+	}
 }
 
 [theme='dark'] .s88-server-filter-chip {
@@ -883,6 +895,18 @@ pre,
 		background-color: #d92d20;
 		border-color: #d92d20;
 		color: #ffffff;
+	}
+
+	&.is-accent {
+		background-color: rgba(239, 68, 68, 0.16);
+		border-color: rgba(248, 113, 113, 0.32);
+		color: #fca5a5;
+
+		&:hover {
+			background-color: #ef4444;
+			border-color: #ef4444;
+			color: #ffffff;
+		}
 	}
 }
 
