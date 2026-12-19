@@ -2886,72 +2886,375 @@ function migratePromoAnnouncements() {
 function migrateMonthlyLeaderboard() {
 	ensureColumn('users', 'leaderboard_excluded', 'INTEGER NOT NULL DEFAULT 0');
 
-	execSql(`
-		CREATE TABLE IF NOT EXISTS leaderboard_payouts (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			month_key TEXT NOT NULL,
-			rank_pos INTEGER NOT NULL,
-			user_id INTEGER NOT NULL,
-			username TEXT NOT NULL,
-			net_spend REAL NOT NULL DEFAULT 0,
-			net_cost REAL NOT NULL DEFAULT 0,
-			reward_amount REAL NOT NULL DEFAULT 0,
-			reward_note TEXT DEFAULT '',
-			status TEXT NOT NULL DEFAULT 'awarded',
-			awarded_by INTEGER,
-			awarded_at TEXT NOT NULL DEFAULT (datetime('now')),
-			UNIQUE(month_key, user_id),
-			FOREIGN KEY (user_id) REFERENCES users(id)
-		);
-		CREATE INDEX IF NOT EXISTS idx_lb_payouts_month ON leaderboard_payouts(month_key, rank_pos);
-	`);
+	// Upgrade leaderboard_payouts to support multi-category races (spend, orders, referral) + gift_item
+	const hasLbTable = get(
+		"SELECT name FROM sqlite_master WHERE type='table' AND name='leaderboard_payouts'",
+	);
+	if (hasLbTable) {
+		const cols = all('PRAGMA table_info(leaderboard_payouts)').map((c) => c.name);
+		if (!cols.includes('category')) {
+			// Rebuild table preserving any existing rows with UNIQUE(month_key, category, user_id)
+			execSql(`
+				CREATE TABLE IF NOT EXISTS leaderboard_payouts_v2 (
+					id INTEGER PRIMARY KEY AUTOINCREMENT,
+					month_key TEXT NOT NULL,
+					category TEXT NOT NULL DEFAULT 'spend',
+					rank_pos INTEGER NOT NULL,
+					user_id INTEGER NOT NULL,
+					username TEXT NOT NULL,
+					metric_value REAL NOT NULL DEFAULT 0,
+					net_spend REAL NOT NULL DEFAULT 0,
+					net_cost REAL NOT NULL DEFAULT 0,
+					reward_amount REAL NOT NULL DEFAULT 0,
+					gift_item TEXT DEFAULT '',
+					reward_note TEXT DEFAULT '',
+					status TEXT NOT NULL DEFAULT 'awarded',
+					awarded_by INTEGER,
+					awarded_at TEXT NOT NULL DEFAULT (datetime('now')),
+					UNIQUE(month_key, category, user_id),
+					FOREIGN KEY (user_id) REFERENCES users(id)
+				);
+				INSERT OR IGNORE INTO leaderboard_payouts_v2
+					(id, month_key, category, rank_pos, user_id, username, metric_value, net_spend, net_cost, reward_amount, reward_note, status, awarded_by, awarded_at)
+				SELECT id, month_key, 'spend', rank_pos, user_id, username, net_spend, net_spend, net_cost, reward_amount, reward_note, status, awarded_by, awarded_at
+				FROM leaderboard_payouts;
+				DROP TABLE leaderboard_payouts;
+				ALTER TABLE leaderboard_payouts_v2 RENAME TO leaderboard_payouts;
+				CREATE INDEX IF NOT EXISTS idx_lb_payouts_month ON leaderboard_payouts(month_key, category, rank_pos);
+			`);
+		} else {
+			ensureColumn('leaderboard_payouts', 'metric_value', 'REAL NOT NULL DEFAULT 0');
+			ensureColumn('leaderboard_payouts', 'gift_item', "TEXT DEFAULT ''");
+		}
+	} else {
+		execSql(`
+			CREATE TABLE IF NOT EXISTS leaderboard_payouts (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				month_key TEXT NOT NULL,
+				category TEXT NOT NULL DEFAULT 'spend',
+				rank_pos INTEGER NOT NULL,
+				user_id INTEGER NOT NULL,
+				username TEXT NOT NULL,
+				metric_value REAL NOT NULL DEFAULT 0,
+				net_spend REAL NOT NULL DEFAULT 0,
+				net_cost REAL NOT NULL DEFAULT 0,
+				reward_amount REAL NOT NULL DEFAULT 0,
+				gift_item TEXT DEFAULT '',
+				reward_note TEXT DEFAULT '',
+				status TEXT NOT NULL DEFAULT 'awarded',
+				awarded_by INTEGER,
+				awarded_at TEXT NOT NULL DEFAULT (datetime('now')),
+				UNIQUE(month_key, category, user_id),
+				FOREIGN KEY (user_id) REFERENCES users(id)
+			);
+			CREATE INDEX IF NOT EXISTS idx_lb_payouts_month ON leaderboard_payouts(month_key, category, rank_pos);
+		`);
+	}
 
-	const defaultTiers = [
-		{
-			rank_from: 1,
-			rank_to: 1,
-			reward: 300000,
-			min_spend: 5000000,
-			badge: '🥇 Quán Quân Tháng',
-			bonus_note: 'Cộng 300.000đ ví S88 + Huy hiệu Quán Quân',
+	const defaultCategories = {
+		spend: {
+			key: 'spend',
+			label: 'Top Chi Tiêu Tổng',
+			short_label: 'Top Chi Tiêu',
+			unit: 'đ',
+			description: 'Tổng chi tiêu thực tế từ đơn hoàn thành (SMM + Kho Tài Nguyên + VIP)',
+			tiers: [
+				{
+					rank_from: 1,
+					rank_to: 1,
+					reward: 300000,
+					gift_item: 'Tặng 1 tháng Netflix 4K / ChatGPT Plus',
+					min_spend: 5000000,
+					badge: '👑 Quán Quân Chi Tiêu',
+					bonus_note: 'Cộng 300.000đ tiền mặt/ví + 1 tháng Netflix 4K hoặc ChatGPT Plus',
+				},
+				{
+					rank_from: 2,
+					rank_to: 2,
+					reward: 150000,
+					gift_item: 'Tặng 10 Proxy IPv4 Tĩnh 30 ngày',
+					min_spend: 3000000,
+					badge: '🥈 Á Quân Chi Tiêu',
+					bonus_note: 'Cộng 150.000đ ví S88 + 10 Proxy IPv4 Tĩnh 30 ngày',
+				},
+				{
+					rank_from: 3,
+					rank_to: 3,
+					reward: 80000,
+					gift_item: 'Voucher giảm 10% toàn sàn',
+					min_spend: 1500000,
+					badge: '🥉 Hạng Ba Chi Tiêu',
+					bonus_note: 'Cộng 80.000đ ví S88 + Voucher giảm 10%',
+				},
+				{
+					rank_from: 4,
+					rank_to: 5,
+					reward: 30000,
+					gift_item: 'Huy hiệu Top 5 Tháng',
+					min_spend: 700000,
+					badge: '🎖️ Top 5 Xuất Sắc',
+					bonus_note: 'Cộng 30.000đ ví S88 khuyến khích',
+				},
+			],
 		},
-		{
-			rank_from: 2,
-			rank_to: 2,
-			reward: 150000,
-			min_spend: 3000000,
-			badge: '🥈 Á Quân Tháng',
-			bonus_note: 'Cộng 150.000đ ví S88 + Huy hiệu Á Quân',
+		orders: {
+			key: 'orders',
+			label: 'Top Cày Đơn Chăm Chỉ',
+			short_label: 'Top Cày Đơn',
+			unit: 'đơn',
+			min_order_value: 5000,
+			description: 'Số lượng đơn hoàn thành hợp lệ (mỗi đơn ≥ 5.000đ để chống spam đơn nhỏ)',
+			tiers: [
+				{
+					rank_from: 1,
+					rank_to: 1,
+					reward: 150000,
+					gift_item: 'Tặng Canva Pro 3 tháng chính chủ',
+					min_spend: 50,
+					badge: '⚡ Vua Cày Đơn',
+					bonus_note: 'Cộng 150.000đ ví S88 + Canva Pro 3 tháng',
+				},
+				{
+					rank_from: 2,
+					rank_to: 2,
+					reward: 80000,
+					gift_item: 'Tặng 5 Proxy IPv4 Tĩnh 30 ngày',
+					min_spend: 30,
+					badge: '🔥 Á Quân Cày Đơn',
+					bonus_note: 'Cộng 80.000đ ví S88 + 5 Proxy IPv4',
+				},
+				{
+					rank_from: 3,
+					rank_to: 3,
+					reward: 50000,
+					gift_item: 'Tặng YouTube Premium 1 tháng',
+					min_spend: 15,
+					badge: '✨ Top 3 Chăm Chỉ',
+					bonus_note: 'Cộng 50.000đ ví S88 + YouTube Premium',
+				},
+				{
+					rank_from: 4,
+					rank_to: 5,
+					reward: 20000,
+					gift_item: 'Voucher giảm 5%',
+					min_spend: 8,
+					badge: '🎖️ Top 5 Chăm Chỉ',
+					bonus_note: 'Cộng 20.000đ ví S88 khuyến khích',
+				},
+			],
 		},
-		{
-			rank_from: 3,
-			rank_to: 3,
-			reward: 80000,
-			min_spend: 1500000,
-			badge: '🥉 Hạng Ba Tháng',
-			bonus_note: 'Cộng 80.000đ ví S88 + Huy hiệu Top 3',
+		referral: {
+			key: 'referral',
+			label: 'Top Đại Sứ Giới Thiệu',
+			short_label: 'Top Giới Thiệu',
+			unit: 'đ',
+			description: 'Tổng tiền nạp thật đã duyệt từ khách hàng bạn giới thiệu (F1) trong tháng',
+			tiers: [
+				{
+					rank_from: 1,
+					rank_to: 1,
+					reward: 200000,
+					gift_item: 'Tiền mặt CK + Nâng cấp Đại Lý (-6%)',
+					min_spend: 3000000,
+					badge: '🤝 Đại Sứ Quán Quân',
+					bonus_note: '200.000đ tiền mặt/ví + Đặc quyền Cấp Đại Lý',
+				},
+				{
+					rank_from: 2,
+					rank_to: 2,
+					reward: 100000,
+					gift_item: 'Tặng YouTube Premium 1 tháng',
+					min_spend: 1500000,
+					badge: '🌟 Đại Sứ Á Quân',
+					bonus_note: '100.000đ ví S88 + YouTube Premium 1 tháng',
+				},
+				{
+					rank_from: 3,
+					rank_to: 3,
+					reward: 50000,
+					gift_item: 'Tặng 3 Proxy IPv4 30 ngày',
+					min_spend: 800000,
+					badge: '🏅 Đại Sứ Top 3',
+					bonus_note: '50.000đ ví S88 + 3 Proxy IPv4',
+				},
+			],
 		},
-		{
-			rank_from: 4,
-			rank_to: 5,
-			reward: 30000,
-			min_spend: 700000,
-			badge: '🎖️ Top 5 Xuất Sắc',
-			bonus_note: 'Cộng 30.000đ ví S88 khuyến khích',
-		},
-	];
+	};
 
 	const defaults = {
 		module_leaderboard: '1',
-		leaderboard_title: 'Đua Top Chi Tiêu Tháng — Thưởng Nóng Về Ví S88',
+		leaderboard_title: 'Đua Top Tháng S88 — Săn Tiền Mặt & Quà Tặng Độc Quyền',
 		leaderboard_subtitle:
-			'Chỉ tính đơn hàng hoàn thành thực tế trong tháng (loại trừ đơn hủy/hoàn). Quà tặng cộng trực tiếp vào ví S88 đầu tháng sau!',
+			'3 đường đua riêng biệt mỗi tháng (Chi Tiêu • Cày Đơn • Giới Thiệu). Chỉ tính đơn hoàn thành thật & nạp duyệt thật — chống gian lận 100%!',
 		leaderboard_exclude_demo: '0',
-		leaderboard_rules_json: JSON.stringify(defaultTiers),
+		leaderboard_rules_json: JSON.stringify(defaultCategories.spend.tiers),
+		leaderboard_categories_json: JSON.stringify(defaultCategories),
 	};
 	Object.entries(defaults).forEach(([k, v]) => {
 		run('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', [k, v], { skipSave: true });
 	});
+
+	// One-time sample racers seed so Admin & User can immediately test a lively Top 6-7 multi-race leaderboard
+	// (Admin can wipe all @demo.s88.vn test racers with 1 click when launching for real!)
+	const alreadySeeded = get("SELECT value FROM settings WHERE key = 'leaderboard_demo_seeded'");
+	if (!alreadySeeded) {
+		const sampleRacers = [
+			{
+				username: 'agency_huy88',
+				full_name: 'Trần Quang Huy',
+				email: 'huy88@demo.s88.vn',
+				tier: 'agency',
+				balance: 1850000,
+				orders_count: 58,
+				avg_charge: 118000,
+				avg_cost: 84000,
+				ref_f1_deposit: 3850000,
+			},
+			{
+				username: 'shop_thaovy',
+				full_name: 'Nguyễn Thảo Vy',
+				email: 'thaovy@demo.s88.vn',
+				tier: 'agency',
+				balance: 920000,
+				orders_count: 42,
+				avg_charge: 102000,
+				avg_cost: 73000,
+				ref_f1_deposit: 2200000,
+			},
+			{
+				username: 'tiktok_minhquan',
+				full_name: 'Lê Minh Quân',
+				email: 'minhquan@demo.s88.vn',
+				tier: 'ctv',
+				balance: 640000,
+				orders_count: 34,
+				avg_charge: 74000,
+				avg_cost: 53000,
+				ref_f1_deposit: 1250000,
+			},
+			{
+				username: 'mmo_hoangnam',
+				full_name: 'Phạm Hoàng Nam',
+				email: 'hoangnam@demo.s88.vn',
+				tier: 'ctv',
+				balance: 410000,
+				orders_count: 21,
+				avg_charge: 63000,
+				avg_cost: 45000,
+				ref_f1_deposit: 680000,
+			},
+			{
+				username: 'media_khanhlinh',
+				full_name: 'Vũ Khánh Linh',
+				email: 'khanhlinh@demo.s88.vn',
+				tier: 'member',
+				balance: 280000,
+				orders_count: 15,
+				avg_charge: 59000,
+				avg_cost: 42000,
+				ref_f1_deposit: 350000,
+			},
+			{
+				username: 'store_tuankiet',
+				full_name: 'Đỗ Tuấn Kiệt',
+				email: 'tuankiet@demo.s88.vn',
+				tier: 'member',
+				balance: 150000,
+				orders_count: 10,
+				avg_charge: 54000,
+				avg_cost: 38000,
+				ref_f1_deposit: 0,
+			},
+		];
+
+		const svc = get('SELECT id, provider_service_id, platform, name FROM services WHERE is_active = 1 LIMIT 1');
+		const passHash = bcrypt.hashSync('S88Demo#2026', 8);
+
+		if (svc) {
+			const racerIds = [];
+			sampleRacers.forEach((r, idx) => {
+				let userRow = get('SELECT id FROM users WHERE username = ?', [r.username]);
+				const totalSpend = r.orders_count * r.avg_charge;
+				if (!userRow) {
+					const ins = run(
+						`INSERT INTO users (username, email, password_hash, full_name, phone, role, tier, balance, total_deposited, total_spent, api_key, is_active)
+						 VALUES (?, ?, ?, ?, ?, 'user', ?, ?, ?, ?, ?, 1)`,
+						[
+							r.username,
+							r.email,
+							passHash,
+							r.full_name,
+							`098800010${idx}`,
+							r.tier,
+							r.balance,
+							totalSpend + r.balance,
+							totalSpend,
+							generateApiKey(),
+						],
+						{ skipSave: true },
+					);
+					userRow = { id: ins.lastInsertRowid };
+				}
+				racerIds.push({ ...r, id: userRow.id });
+
+				// Insert completed orders inside current month (spread over recent days)
+				for (let k = 0; k < r.orders_count; k += 1) {
+					const daysBack = k % 12;
+					const tsExpr = `datetime('now', '-${daysBack} days')`;
+					run(
+						`INSERT INTO orders
+						 (user_id, service_id, provider_service_id, provider_order_id, platform, service_name, link, quantity, unit_rate, provider_cost, charge, start_count, remains, status, mode, created_at, updated_at)
+						 VALUES (?, ?, ?, ?, ?, ?, ?, 1000, ?, ?, ?, 200, 0, 'Completed', 'demo', ${tsExpr}, ${tsExpr})`,
+						[
+							userRow.id,
+							svc.id,
+							svc.provider_service_id,
+							`S88-TOP-${idx + 1}-${k + 1}`,
+							svc.platform,
+							svc.name,
+							`https://tiktok.com/@${r.username}/video/${730000 + k}`,
+							r.avg_charge,
+							r.avg_cost,
+							r.avg_charge,
+						],
+						{ skipSave: true },
+					);
+				}
+			});
+
+			// Wire F1 referrals & approved F1 deposits so the Referral Race also has a full lively Top 5!
+			racerIds.forEach((r, idx) => {
+				if (r.ref_f1_deposit <= 0) return;
+				const f1Username = `ref_f1_${idx + 1}_s88`;
+				let f1Row = get('SELECT id FROM users WHERE username = ?', [f1Username]);
+				if (!f1Row) {
+					const insF1 = run(
+						`INSERT INTO users (username, email, password_hash, full_name, role, tier, balance, total_deposited, total_spent, referred_by, api_key, is_active)
+						 VALUES (?, ?, ?, ?, 'user', 'member', 200000, ?, 0, ?, ?, 1)`,
+						[
+							f1Username,
+							`${f1Username}@demo.s88.vn`,
+							passHash,
+							`Khách F1 #${idx + 1}`,
+							r.ref_f1_deposit,
+							r.id,
+							generateApiKey(),
+						],
+						{ skipSave: true },
+					);
+					f1Row = { id: insF1.lastInsertRowid };
+				}
+				run(
+					`INSERT INTO deposits (user_id, amount, bonus, method, bank_name, transfer_code, status, note, created_at, updated_at)
+					 VALUES (?, ?, 0, 'vietqr', 'Vietcombank', ?, 'approved', 'Nạp VietQR mẫu Đua Top Giới Thiệu', datetime('now', '-2 days'), datetime('now', '-2 days'))`,
+					[f1Row.id, r.ref_f1_deposit, f1Username.toUpperCase()],
+					{ skipSave: true },
+				);
+			});
+		}
+
+		setSetting('leaderboard_demo_seeded', '1', { skipSave: true });
+	}
 }
 
 async function initDb() {

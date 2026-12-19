@@ -821,13 +821,26 @@ export interface ITierInfo {
 	color: TColor;
 }
 
+export type TLeaderboardCategory = 'spend' | 'orders' | 'referral';
+
 export interface ILeaderboardTier {
 	rank_from: number;
 	rank_to: number;
 	reward: number;
+	gift_item?: string;
 	min_spend: number;
 	badge: string;
 	bonus_note: string;
+}
+
+export interface ILeaderboardCategoryConfig {
+	key: TLeaderboardCategory;
+	label: string;
+	short_label: string;
+	unit: 'đ' | 'đơn' | string;
+	min_order_value?: number;
+	description: string;
+	tiers: ILeaderboardTier[];
 }
 
 export interface ILeaderboardConfig {
@@ -835,6 +848,7 @@ export interface ILeaderboardConfig {
 	title: string;
 	subtitle: string;
 	exclude_demo: boolean;
+	categories?: Record<TLeaderboardCategory, ILeaderboardCategoryConfig>;
 	tiers: ILeaderboardTier[];
 }
 
@@ -844,8 +858,10 @@ export interface ILeaderboardEntry {
 	display_name: string;
 	username?: string;
 	full_name?: string;
+	is_demo_sample?: boolean;
 	tier: string;
 	is_me: boolean;
+	metric_value: number;
 	net_spend: number;
 	net_cost?: number;
 	gross_profit?: number;
@@ -853,8 +869,12 @@ export interface ILeaderboardEntry {
 	resource_spend: number;
 	vip_spend: number;
 	completed_orders: number;
+	qualifying_orders?: number;
+	f1_count?: number;
+	f1_deposit_total?: number;
 	prize_badge: string;
 	projected_reward: number;
+	gift_item?: string;
 	min_spend: number;
 	qualified: boolean;
 	shortfall_to_qualify: number;
@@ -881,6 +901,17 @@ export interface ILeaderboardProfitGuard {
 
 export interface ILeaderboardResponse {
 	config: ILeaderboardConfig;
+	category: TLeaderboardCategory;
+	category_meta: ILeaderboardCategoryConfig;
+	categories_list: {
+		key: TLeaderboardCategory;
+		label: string;
+		short_label: string;
+		unit: string;
+		description: string;
+		top_reward: number;
+		top_gift: string;
+	}[];
 	month_key: string;
 	is_current_month: boolean;
 	available_months: string[];
@@ -891,10 +922,15 @@ export interface ILeaderboardResponse {
 	my_status: {
 		rank: number | null;
 		is_me: boolean;
+		metric_value: number;
 		net_spend: number;
 		completed_orders: number;
+		qualifying_orders?: number;
+		f1_count?: number;
+		f1_deposit_total?: number;
 		qualified: boolean;
 		projected_reward: number;
+		gift_item?: string;
 		min_spend: number;
 		shortfall_to_qualify: number;
 		gap_to_above?: number;
@@ -903,11 +939,14 @@ export interface ILeaderboardResponse {
 	} | null;
 	hall_of_fame: {
 		month_key: string;
+		category?: string;
 		rank_pos: number;
 		display_name: string;
 		username?: string;
+		metric_value?: number;
 		net_spend: number;
 		reward_amount: number;
+		gift_item?: string;
 		reward_note: string;
 		awarded_at: string;
 	}[];
@@ -917,10 +956,12 @@ export interface ILeaderboardResponse {
 		username: string;
 		full_name: string;
 		tier: string;
+		metric_value?: number;
 		net_spend: number;
 		net_cost: number;
 		completed_orders: number;
 	}[];
+	demo_sample_count?: number;
 }
 
 export interface ICatalogGroup {

@@ -3567,11 +3567,13 @@ router.post('/users/:id/reset-password', (req, res) => {
 	});
 });
 
-// ==================== MONTHLY LEADERBOARD (ĐUA TOP THÁNG — ADMIN PROFIT GUARD) ====================
+// ==================== MONTHLY LEADERBOARD (ĐUA TOP THÁNG ĐA HẠNG MỤC — ADMIN PROFIT GUARD) ====================
 router.get('/leaderboard', (req, res) => {
 	const monthKey = String(req.query.month || '').trim();
+	const category = String(req.query.category || 'spend').trim().toLowerCase();
 	const board = leaderboardService.computeMonthlyLeaderboard({
 		monthKey,
+		category,
 		includeAdminData: true,
 		limit: 50,
 	});
@@ -3586,13 +3588,13 @@ router.put('/leaderboard/config', (req, res) => {
 			actorUsername: req.user.username,
 			action: 'leaderboard_config',
 			targetType: 'leaderboard',
-			targetId: 'config',
-			summary: `Cập nhật cấu hình Đua Top Tháng (${config.tiers.length} hạng giải, bật: ${config.enabled ? 'Có' : 'Tắt'})`,
+			targetId: String(req.body?.category || 'all'),
+			summary: `Cập nhật cấu hình Đua Top Tháng (${req.body?.category || 'tất cả'}, bật: ${config.enabled ? 'Có' : 'Tắt'})`,
 			ip: getClientIp(req),
 		});
 		return res.json({
 			config,
-			message: 'Đã lưu cấu hình Đua Top Chi Tiêu Tháng thành công!',
+			message: 'Đã lưu cấu hình giải thưởng & quà tặng Đua Top Tháng thành công!',
 		});
 	} catch (err) {
 		return res.status(400).json({ error: err.message });
@@ -3602,29 +3604,49 @@ router.put('/leaderboard/config', (req, res) => {
 router.post('/leaderboard/award', async (req, res) => {
 	try {
 		const monthKey = String(req.body?.month_key || '').trim();
-		const userId = req.body?.user_id !== undefined && req.body?.user_id !== null ? Number(req.body.user_id) : null;
+		const category = String(req.body?.category || 'spend').trim().toLowerCase();
+		const userId =
+			req.body?.user_id !== undefined && req.body?.user_id !== null
+				? Number(req.body.user_id)
+				: null;
 		const result = leaderboardService.awardLeaderboardWinners({
 			monthKey,
+			category,
 			userId,
 			adminUser: req.user,
 			ipAddress: getClientIp(req),
 		});
 
 		const lines = result.awarded.map(
-			(w) => `• Top #${w.rank} (@${w.username}): +${w.reward_amount.toLocaleString('vi-VN')} đ`,
+			(w) =>
+				`• Top #${w.rank} (@${w.username}): +${w.reward_amount.toLocaleString('vi-VN')} đ${
+					w.gift_item ? ` + 🎁 ${w.gift_item}` : ''
+				}`,
 		);
 		telegramService.sendTelegramMessage(
-			`🏆 <b>ĐÃ TRAO THƯỞNG ĐUA TOP THÁNG ${result.month_key}</b>\n${lines.join('\n')}\n💰 Tổng phát: <b>${result.total_paid.toLocaleString(
+			`🏆 <b>ĐÃ TRAO THƯỞNG ${result.category_label.toUpperCase()} — THÁNG ${result.month_key}</b>\n${lines.join('\n')}\n💰 Tổng ví đã cộng: <b>${result.total_paid.toLocaleString(
 				'vi-VN',
-			)} đ</b> (cộng vào ví S88)`,
+			)} đ</b>`,
 		);
 
 		return res.json({
 			...result,
-			message: `Đã trao thưởng thành công cho ${result.awarded.length} khách hàng (Tổng ${result.total_paid.toLocaleString('vi-VN')} đ vào ví S88)!`,
+			message: `Đã trao thưởng ${result.category_label} cho ${result.awarded.length} khách hàng (Tổng +${result.total_paid.toLocaleString('vi-VN')} đ vào ví S88)!`,
 		});
 	} catch (err) {
 		return res.status(err.status || 400).json({ error: err.message });
+	}
+});
+
+router.post('/leaderboard/clear-demo', (req, res) => {
+	try {
+		const resClean = leaderboardService.clearDemoSampleData({
+			adminUser: req.user,
+			ipAddress: getClientIp(req),
+		});
+		return res.json(resClean);
+	} catch (err) {
+		return res.status(400).json({ error: err.message });
 	}
 });
 
@@ -3655,38 +3677,49 @@ router.post('/leaderboard/exclude-user', (req, res) => {
 router.post('/leaderboard/broadcast', async (req, res) => {
 	try {
 		const monthKey = String(req.body?.month_key || '').trim();
+		const category = String(req.body?.category || 'spend').trim().toLowerCase();
 		const board = leaderboardService.computeMonthlyLeaderboard({
 			monthKey,
+			category,
 			includeAdminData: false,
 			limit: 5,
 		});
+		const fmtVal = (v) =>
+			board.category_meta.unit === 'đơn'
+				? `${Number(v).toLocaleString('vi-VN')} đơn`
+				: `${Number(v).toLocaleString('vi-VN')} đ`;
+
 		const topLines =
 			board.rankings.length > 0
 				? board.rankings
 						.map(
 							(r) =>
-								`${r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : '🎖️'} <b>Top ${r.rank}</b> — <code>${r.display_name}</code>: <b>${r.net_spend.toLocaleString('vi-VN')} đ</b>${r.qualified ? ' ✅' : ''}`,
+								`${r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : '🎖️'} <b>Top ${r.rank}</b> — <code>${r.display_name}</code>: <b>${fmtVal(r.metric_value)}</b>${r.qualified ? ' ✅' : ''}`,
 						)
 						.join('\n')
 				: 'Đường đua tháng mới vừa khởi động — Ai sẽ là Quán Quân đầu tiên?';
 
-		const prizeLines = board.config.tiers
+		const prizeLines = board.category_meta.tiers
 			.slice(0, 3)
 			.map(
 				(t) =>
-					`• ${t.badge}: Thưởng <b>${t.reward.toLocaleString('vi-VN')} đ</b> (mốc ≥ ${t.min_spend.toLocaleString('vi-VN')} đ)`,
+					`• ${t.badge}: <b>+${t.reward.toLocaleString('vi-VN')} đ</b>${
+						t.gift_item ? ` + 🎁 <b>${t.gift_item}</b>` : ''
+					} (mốc ≥ ${fmtVal(t.min_spend)})`,
 			)
 			.join('\n');
 
 		const sent = await telegramService.broadcastPromoToChannel({
-			badge: `🏆 ĐUA TOP THÁNG ${board.month_key}`,
+			badge: `🏆 ${board.category_meta.label.toUpperCase()} — ${board.month_key}`,
 			title: board.config.title,
-			content: `📊 Bảng xếp hạng tạm tính (chỉ tính đơn hoàn thành):\n${topLines}\n\n🎁 Cơ cấu giải thưởng:\n${prizeLines}`,
+			content: `📊 Bảng xếp hạng tạm tính:\n${topLines}\n\n🎁 Cơ cấu tiền thưởng & quà tặng:\n${prizeLines}`,
 		});
 		if (!sent?.ok) {
 			return res.status(400).json({ error: sent?.error || 'Chưa cấu hình Kênh Telegram khách hàng.' });
 		}
-		return res.json({ message: `Đã đăng BXH Đua Top Tháng ${board.month_key} lên Kênh Telegram khách hàng!` });
+		return res.json({
+			message: `Đã đăng BXH ${board.category_meta.label} Tháng ${board.month_key} lên Kênh Telegram khách hàng!`,
+		});
 	} catch (err) {
 		return res.status(400).json({ error: err.message });
 	}

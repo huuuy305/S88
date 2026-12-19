@@ -438,11 +438,13 @@ router.post('/child-panels', requireAuth, (req, res) => {
 	}
 });
 
-// ==================== 5. MONTHLY SPEND LEADERBOARD (ĐUA TOP THÁNG CHỐNG GIAN LẬN) ====================
+// ==================== 5. MONTHLY MULTI-CATEGORY LEADERBOARD (ĐUA TOP THÁNG CHỐNG GIAN LẬN) ====================
 router.get('/leaderboard', requireAuth, (req, res) => {
 	const monthKey = String(req.query.month || '').trim();
+	const category = String(req.query.category || 'spend').trim().toLowerCase();
 	const board = leaderboardService.computeMonthlyLeaderboard({
 		monthKey,
+		category,
 		includeAdminData: false,
 		viewerUserId: req.user.id,
 		limit: 20,

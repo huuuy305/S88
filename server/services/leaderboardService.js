@@ -3,51 +3,147 @@ const { applyWalletDelta } = require('./walletService');
 const { recordAuditLog } = require('./auditService');
 
 const VN_OFFSET_MS = 7 * 3600 * 1000;
+const VALID_CATEGORIES = ['spend', 'orders', 'referral'];
 
-const DEFAULT_PRIZE_TIERS = [
-	{
-		rank_from: 1,
-		rank_to: 1,
-		reward: 300000,
-		min_spend: 5000000,
-		badge: '🥇 Quán Quân Tháng',
-		bonus_note: 'Cộng 300.000đ ví S88 + Huy hiệu Quán Quân',
+const DEFAULT_CATEGORIES = {
+	spend: {
+		key: 'spend',
+		label: 'Top Chi Tiêu Tổng',
+		short_label: 'Top Chi Tiêu',
+		unit: 'đ',
+		description: 'Tổng chi tiêu thực tế từ đơn hoàn thành (SMM + Kho Tài Nguyên + VIP)',
+		tiers: [
+			{
+				rank_from: 1,
+				rank_to: 1,
+				reward: 300000,
+				gift_item: 'Tặng 1 tháng Netflix 4K / ChatGPT Plus',
+				min_spend: 5000000,
+				badge: '👑 Quán Quân Chi Tiêu',
+				bonus_note: 'Cộng 300.000đ tiền mặt/ví + 1 tháng Netflix 4K hoặc ChatGPT Plus',
+			},
+			{
+				rank_from: 2,
+				rank_to: 2,
+				reward: 150000,
+				gift_item: 'Tặng 10 Proxy IPv4 Tĩnh 30 ngày',
+				min_spend: 3000000,
+				badge: '🥈 Á Quân Chi Tiêu',
+				bonus_note: 'Cộng 150.000đ ví S88 + 10 Proxy IPv4 Tĩnh 30 ngày',
+			},
+			{
+				rank_from: 3,
+				rank_to: 3,
+				reward: 80000,
+				gift_item: 'Voucher giảm 10% toàn sàn',
+				min_spend: 1500000,
+				badge: '🥉 Hạng Ba Chi Tiêu',
+				bonus_note: 'Cộng 80.000đ ví S88 + Voucher giảm 10%',
+			},
+			{
+				rank_from: 4,
+				rank_to: 5,
+				reward: 30000,
+				gift_item: 'Huy hiệu Top 5 Tháng',
+				min_spend: 700000,
+				badge: '🎖️ Top 5 Xuất Sắc',
+				bonus_note: 'Cộng 30.000đ ví S88 khuyến khích',
+			},
+		],
 	},
-	{
-		rank_from: 2,
-		rank_to: 2,
-		reward: 150000,
-		min_spend: 3000000,
-		badge: '🥈 Á Quân Tháng',
-		bonus_note: 'Cộng 150.000đ ví S88 + Huy hiệu Á Quân',
+	orders: {
+		key: 'orders',
+		label: 'Top Cày Đơn Chăm Chỉ',
+		short_label: 'Top Cày Đơn',
+		unit: 'đơn',
+		min_order_value: 5000,
+		description: 'Số lượng đơn hoàn thành hợp lệ (mỗi đơn ≥ 5.000đ để chống spam đơn nhỏ)',
+		tiers: [
+			{
+				rank_from: 1,
+				rank_to: 1,
+				reward: 150000,
+				gift_item: 'Tặng Canva Pro 3 tháng chính chủ',
+				min_spend: 50,
+				badge: '⚡ Vua Cày Đơn',
+				bonus_note: 'Cộng 150.000đ ví S88 + Canva Pro 3 tháng',
+			},
+			{
+				rank_from: 2,
+				rank_to: 2,
+				reward: 80000,
+				gift_item: 'Tặng 5 Proxy IPv4 Tĩnh 30 ngày',
+				min_spend: 30,
+				badge: '🔥 Á Quân Cày Đơn',
+				bonus_note: 'Cộng 80.000đ ví S88 + 5 Proxy IPv4',
+			},
+			{
+				rank_from: 3,
+				rank_to: 3,
+				reward: 50000,
+				gift_item: 'Tặng YouTube Premium 1 tháng',
+				min_spend: 15,
+				badge: '✨ Top 3 Chăm Chỉ',
+				bonus_note: 'Cộng 50.000đ ví S88 + YouTube Premium',
+			},
+			{
+				rank_from: 4,
+				rank_to: 5,
+				reward: 20000,
+				gift_item: 'Voucher giảm 5%',
+				min_spend: 8,
+				badge: '🎖️ Top 5 Chăm Chỉ',
+				bonus_note: 'Cộng 20.000đ ví S88 khuyến khích',
+			},
+		],
 	},
-	{
-		rank_from: 3,
-		rank_to: 3,
-		reward: 80000,
-		min_spend: 1500000,
-		badge: '🥉 Hạng Ba Tháng',
-		bonus_note: 'Cộng 80.000đ ví S88 + Huy hiệu Top 3',
+	referral: {
+		key: 'referral',
+		label: 'Top Đại Sứ Giới Thiệu',
+		short_label: 'Top Giới Thiệu',
+		unit: 'đ',
+		description: 'Tổng tiền nạp thật đã duyệt từ khách hàng bạn giới thiệu (F1) trong tháng',
+		tiers: [
+			{
+				rank_from: 1,
+				rank_to: 1,
+				reward: 200000,
+				gift_item: 'Tiền mặt CK + Nâng cấp Đại Lý (-6%)',
+				min_spend: 3000000,
+				badge: '🤝 Đại Sứ Quán Quân',
+				bonus_note: '200.000đ tiền mặt/ví + Đặc quyền Cấp Đại Lý',
+			},
+			{
+				rank_from: 2,
+				rank_to: 2,
+				reward: 100000,
+				gift_item: 'Tặng YouTube Premium 1 tháng',
+				min_spend: 1500000,
+				badge: '🌟 Đại Sứ Á Quân',
+				bonus_note: '100.000đ ví S88 + YouTube Premium 1 tháng',
+			},
+			{
+				rank_from: 3,
+				rank_to: 3,
+				reward: 50000,
+				gift_item: 'Tặng 3 Proxy IPv4 30 ngày',
+				min_spend: 800000,
+				badge: '🏅 Đại Sứ Top 3',
+				bonus_note: '50.000đ ví S88 + 3 Proxy IPv4',
+			},
+		],
 	},
-	{
-		rank_from: 4,
-		rank_to: 5,
-		reward: 30000,
-		min_spend: 700000,
-		badge: '🎖️ Top 5 Xuất Sắc',
-		bonus_note: 'Cộng 30.000đ ví S88 khuyến khích',
-	},
-];
+};
 
 function getCurrentVnMonthKey() {
 	const vn = new Date(Date.now() + VN_OFFSET_MS);
-	return vn.toISOString().slice(0, 7); // YYYY-MM
+	return vn.toISOString().slice(0, 7);
 }
 
-function getPreviousVnMonthKeys(count = 3) {
+function getPreviousVnMonthKeys(count = 4) {
 	const vn = new Date(Date.now() + VN_OFFSET_MS);
 	const y = vn.getUTCFullYear();
-	const m = vn.getUTCMonth(); // 0-based
+	const m = vn.getUTCMonth();
 	const list = [];
 	for (let i = 0; i < count; i += 1) {
 		const d = new Date(Date.UTC(y, m - i, 1));
@@ -62,8 +158,7 @@ function parseMonthRangeUtc(monthKey) {
 		: getCurrentVnMonthKey();
 	const [yearStr, monStr] = clean.split('-');
 	const year = Number(yearStr);
-	const mon = Number(monStr); // 1-12
-	// Start of VN month: YYYY-MM-01 00:00:00+07:00 => UTC = minus 7 hours
+	const mon = Number(monStr);
 	const startUtcMs = Date.UTC(year, mon - 1, 1, 0, 0, 0) - VN_OFFSET_MS;
 	const endUtcMs = Date.UTC(year, mon, 1, 0, 0, 0) - VN_OFFSET_MS;
 	const fmt = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
@@ -77,11 +172,12 @@ function parseMonthRangeUtc(monthKey) {
 	};
 }
 
-function parsePrizeTiers(raw) {
-	if (!raw) return DEFAULT_PRIZE_TIERS;
+function normalizeTiers(raw, fallback) {
+	const base = Array.isArray(fallback) ? fallback : DEFAULT_CATEGORIES.spend.tiers;
+	if (!raw) return base;
 	try {
 		const arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
-		if (!Array.isArray(arr) || arr.length === 0) return DEFAULT_PRIZE_TIERS;
+		if (!Array.isArray(arr) || arr.length === 0) return base;
 		return arr
 			.map((t, idx) => ({
 				rank_from: Math.max(1, Math.round(Number(t.rank_from || idx + 1))),
@@ -90,30 +186,61 @@ function parsePrizeTiers(raw) {
 					Math.round(Number(t.rank_to || t.rank_from || idx + 1)),
 				),
 				reward: Math.max(0, Math.round(Number(t.reward || 0))),
+				gift_item: String(t.gift_item || '').trim(),
 				min_spend: Math.max(0, Math.round(Number(t.min_spend || 0))),
 				badge: String(t.badge || `Top ${idx + 1}`).trim(),
 				bonus_note: String(t.bonus_note || '').trim(),
 			}))
 			.sort((a, b) => a.rank_from - b.rank_from);
 	} catch {
-		return DEFAULT_PRIZE_TIERS;
+		return base;
 	}
+}
+
+function parseCategoriesMap(raw) {
+	let parsed = {};
+	try {
+		parsed = typeof raw === 'string' ? JSON.parse(raw) : raw || {};
+	} catch {
+		parsed = {};
+	}
+	const out = {};
+	VALID_CATEGORIES.forEach((key) => {
+		const def = DEFAULT_CATEGORIES[key];
+		const cur = parsed[key] || {};
+		out[key] = {
+			key,
+			label: String(cur.label || def.label).trim(),
+			short_label: String(cur.short_label || def.short_label).trim(),
+			unit: def.unit,
+			min_order_value:
+				key === 'orders'
+					? Math.max(1000, Math.round(Number(cur.min_order_value || def.min_order_value || 5000)))
+					: undefined,
+			description: String(cur.description || def.description).trim(),
+			tiers: normalizeTiers(cur.tiers, def.tiers),
+		};
+	});
+	return out;
 }
 
 function getLeaderboardConfig() {
 	const s = getAllSettings();
+	const categories = parseCategoriesMap(s.leaderboard_categories_json);
 	return {
 		enabled: s.module_leaderboard !== '0',
-		title: s.leaderboard_title || 'Đua Top Chi Tiêu Tháng — Thưởng Nóng Về Ví S88',
+		title: s.leaderboard_title || 'Đua Top Tháng S88 — Săn Tiền Mặt & Quà Tặng Độc Quyền',
 		subtitle:
 			s.leaderboard_subtitle ||
-			'Chỉ tính đơn hàng hoàn thành thực tế trong tháng (loại trừ đơn hủy/hoàn). Quà tặng cộng trực tiếp vào ví S88 đầu tháng sau!',
+			'3 đường đua riêng biệt mỗi tháng (Chi Tiêu • Cày Đơn • Giới Thiệu). Chỉ tính đơn hoàn thành thật & nạp duyệt thật — chống gian lận 100%!',
 		exclude_demo: s.leaderboard_exclude_demo === '1',
-		tiers: parsePrizeTiers(s.leaderboard_rules_json),
+		categories,
+		tiers: categories.spend.tiers,
 	};
 }
 
-function saveLeaderboardConfig({ enabled, title, subtitle, exclude_demo, tiers }) {
+function saveLeaderboardConfig({ enabled, title, subtitle, exclude_demo, category, tiers, categories }) {
+	const current = getLeaderboardConfig();
 	execTransaction(() => {
 		if (enabled !== undefined) {
 			setSetting('module_leaderboard', enabled ? '1' : '0', { skipSave: true });
@@ -127,10 +254,30 @@ function saveLeaderboardConfig({ enabled, title, subtitle, exclude_demo, tiers }
 		if (exclude_demo !== undefined) {
 			setSetting('leaderboard_exclude_demo', exclude_demo ? '1' : '0', { skipSave: true });
 		}
-		if (Array.isArray(tiers) && tiers.length > 0) {
-			const clean = parsePrizeTiers(tiers);
-			setSetting('leaderboard_rules_json', JSON.stringify(clean), { skipSave: true });
+
+		const nextCategories = { ...current.categories };
+		if (categories && typeof categories === 'object') {
+			VALID_CATEGORIES.forEach((k) => {
+				if (categories[k]) {
+					nextCategories[k] = {
+						...nextCategories[k],
+						...categories[k],
+						key: k,
+						unit: DEFAULT_CATEGORIES[k].unit,
+						tiers: normalizeTiers(categories[k].tiers, nextCategories[k].tiers),
+					};
+				}
+			});
+		} else if (Array.isArray(tiers) && tiers.length > 0) {
+			const targetCat = VALID_CATEGORIES.includes(category) ? category : 'spend';
+			nextCategories[targetCat] = {
+				...nextCategories[targetCat],
+				tiers: normalizeTiers(tiers, nextCategories[targetCat].tiers),
+			};
 		}
+
+		setSetting('leaderboard_categories_json', JSON.stringify(nextCategories), { skipSave: true });
+		setSetting('leaderboard_rules_json', JSON.stringify(nextCategories.spend.tiers), { skipSave: true });
 	});
 	return getLeaderboardConfig();
 }
@@ -146,21 +293,79 @@ function maskUsername(username) {
 	return `${u.slice(0, 2)}***${u.slice(-2)}`;
 }
 
+function countDemoSampleUsers() {
+	return Number(get("SELECT COUNT(*) AS c FROM users WHERE email LIKE '%@demo.s88.vn'")?.c || 0);
+}
+
+function clearDemoSampleData({ adminUser, ipAddress = '' }) {
+	const demoUsers = all("SELECT id, username FROM users WHERE email LIKE '%@demo.s88.vn'");
+	if (demoUsers.length === 0) {
+		return { deleted_users: 0, message: 'Không có tài khoản test mẫu nào trong hệ thống.' };
+	}
+	const ids = demoUsers.map((u) => u.id);
+	const placeholders = ids.map(() => '?').join(',');
+
+	execTransaction(() => {
+		run(`DELETE FROM leaderboard_payouts WHERE user_id IN (${placeholders})`, ids, { skipSave: true });
+		run(`DELETE FROM orders WHERE user_id IN (${placeholders})`, ids, { skipSave: true });
+		run(`DELETE FROM resource_orders WHERE user_id IN (${placeholders})`, ids, { skipSave: true });
+		run(`DELETE FROM deposits WHERE user_id IN (${placeholders})`, ids, { skipSave: true });
+		run(`DELETE FROM transactions WHERE user_id IN (${placeholders})`, ids, { skipSave: true });
+		run(`DELETE FROM users WHERE id IN (${placeholders})`, ids, { skipSave: true });
+	});
+
+	recordAuditLog({
+		actorId: adminUser?.id || null,
+		actorUsername: adminUser?.username || 'admin',
+		action: 'leaderboard_clear_demo',
+		targetType: 'leaderboard',
+		targetId: 'demo_cleanup',
+		summary: `Đã dọn sạch ${ids.length} tài khoản test mẫu BXH (@demo.s88.vn) trước khi chạy thật`,
+		ip: ipAddress,
+	});
+
+	return {
+		deleted_users: ids.length,
+		message: `Đã dọn sạch ${ids.length} tài khoản test mẫu Đua Top — hệ thống sẵn sàng chạy dữ liệu khách thật 100%!`,
+	};
+}
+
 /**
- * Computes exact anti-fraud Net Completed Spend & Real Wholesale Cost for every eligible user in a VN calendar month.
- * - SMM orders: ONLY 'Completed' & 'Partial' (delivered ratio = (qty - remains)/qty). Pending/Canceled/Awaiting Funding = 0!
- * - Resource orders: ONLY 'completed', minus any refunded warranty claims in that order!
- * - VIP monthly subscriptions: ONLY 'active' or 'completed' (canceled = 0)!
- * - Automatically excludes admin/support staff, locked accounts, and manually flagged leaderboard_excluded accounts.
+ * Computes Anti-Fraud Monthly Leaderboard for any of the 3 race categories:
+ * - 'spend': Net completed spend (SMM Completed/Partial + Resource completed minus warranty refunds + VIP active/completed)
+ * - 'orders': Qualifying completed orders count (only orders with net value >= min_order_value to block tiny-order spam!)
+ * - 'referral': Approved F1 deposits in the month from referred users (excludes self-ref & small < 50k spam)
  */
-function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerUserId = null, limit = 20 } = {}) {
+function computeMonthlyLeaderboard({
+	monthKey,
+	category = 'spend',
+	includeAdminData = false,
+	viewerUserId = null,
+	limit = 20,
+} = {}) {
+	const activeCat = VALID_CATEGORIES.includes(String(category || '').toLowerCase())
+		? String(category).toLowerCase()
+		: 'spend';
 	const config = getLeaderboardConfig();
+	const catConfig = config.categories[activeCat] || config.categories.spend;
+	const tiers = catConfig.tiers;
+	const minOrderVal = Number(config.categories.orders?.min_order_value || 5000);
 	const range = parseMonthRangeUtc(monthKey);
 
-	// 1. Aggregate SMM net completed spend & cost
+	// 1. Aggregate SMM net completed spend, cost, and qualifying order count (>= minOrderVal)
 	const smmRows = all(
 		`SELECT o.user_id,
 		        COUNT(*) AS order_count,
+		        SUM(
+		            CASE
+		                WHEN (CASE
+		                    WHEN o.status = 'Completed' THEN o.charge
+		                    WHEN o.status = 'Partial' AND o.quantity > 0
+		                        THEN ROUND(o.charge * MAX(0, o.quantity - o.remains) * 1.0 / o.quantity)
+		                    ELSE 0
+		                END) >= ? THEN 1 ELSE 0
+		            END
+		        ) AS qualifying_orders,
 		        SUM(
 		            CASE
 		                WHEN o.status = 'Completed' THEN o.charge
@@ -182,13 +387,14 @@ function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerU
 		   AND COALESCE(o.awaiting_funding, 0) = 0
 		   AND o.created_at >= ? AND o.created_at < ?
 		 GROUP BY o.user_id`,
-		[range.startUtc, range.endUtc],
+		[minOrderVal, range.startUtc, range.endUtc],
 	);
 
-	// 2. Aggregate Resource Store completed spend & cost (minus warranty refunds!)
+	// 2. Aggregate Resource Store completed spend & cost (minus refunded warranty claims)
 	const resRows = all(
 		`SELECT ro.user_id,
 		        COUNT(*) AS order_count,
+		        SUM(CASE WHEN ro.total_price >= ? THEN 1 ELSE 0 END) AS qualifying_orders,
 		        SUM(
 		            MAX(0, ro.total_price - COALESCE((
 		                SELECT SUM(w.refund_amount) FROM resource_warranty_claims w
@@ -200,29 +406,43 @@ function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerU
 		 WHERE ro.status = 'completed'
 		   AND ro.created_at >= ? AND ro.created_at < ?
 		 GROUP BY ro.user_id`,
-		[range.startUtc, range.endUtc],
+		[minOrderVal, range.startUtc, range.endUtc],
 	);
 
-	// 3. Aggregate VIP monthly subscriptions (active / completed)
+	// 3. Aggregate VIP monthly subscriptions
 	const vipRows = all(
 		`SELECT vs.user_id,
 		        COUNT(*) AS order_count,
+		        SUM(CASE WHEN vs.total_charge >= ? THEN 1 ELSE 0 END) AS qualifying_orders,
 		        SUM(vs.total_charge) AS net_spend,
 		        SUM(COALESCE(vs.provider_cost, 0)) AS net_cost
 		 FROM vip_subscriptions vs
 		 WHERE vs.status IN ('active', 'completed')
 		   AND vs.created_at >= ? AND vs.created_at < ?
 		 GROUP BY vs.user_id`,
+		[minOrderVal, range.startUtc, range.endUtc],
+	);
+
+	// 4. Aggregate Referral F1 approved deposits (chống clone: chỉ tính nạp duyệt thực >= 50.000đ từ người khác)
+	const refRows = all(
+		`SELECT u.referred_by AS referrer_id,
+		        COUNT(DISTINCT u.id) AS f1_count,
+		        COUNT(d.id) AS deposit_count,
+		        SUM(d.amount) AS f1_deposit_total
+		 FROM deposits d
+		 JOIN users u ON u.id = d.user_id
+		 WHERE d.status = 'approved'
+		   AND d.amount >= 50000
+		   AND u.referred_by IS NOT NULL
+		   AND u.referred_by != u.id
+		   AND u.is_active = 1
+		   AND d.created_at >= ? AND d.created_at < ?
+		 GROUP BY u.referred_by`,
 		[range.startUtc, range.endUtc],
 	);
 
 	const byUser = new Map();
-	const mergeRow = (row, bucketKey) => {
-		const uid = Number(row.user_id);
-		const spend = Math.max(0, Math.round(Number(row.net_spend || 0)));
-		const cost = Math.max(0, Math.round(Number(row.net_cost || 0)));
-		const cnt = Number(row.order_count || 0);
-		if (spend <= 0 && cnt <= 0) return;
+	const ensureAcc = (uid) => {
 		if (!byUser.has(uid)) {
 			byUser.set(uid, {
 				user_id: uid,
@@ -232,29 +452,50 @@ function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerU
 				resource_spend: 0,
 				vip_spend: 0,
 				completed_orders: 0,
+				qualifying_orders: 0,
+				f1_count: 0,
+				f1_deposit_total: 0,
 			});
 		}
-		const acc = byUser.get(uid);
+		return byUser.get(uid);
+	};
+
+	const mergeSpendRow = (row, bucketKey) => {
+		const uid = Number(row.user_id);
+		const spend = Math.max(0, Math.round(Number(row.net_spend || 0)));
+		const cost = Math.max(0, Math.round(Number(row.net_cost || 0)));
+		const cnt = Number(row.order_count || 0);
+		const qCnt = Number(row.qualifying_orders || 0);
+		if (spend <= 0 && cnt <= 0) return;
+		const acc = ensureAcc(uid);
 		acc.net_spend += spend;
 		acc.net_cost += cost;
 		acc.completed_orders += cnt;
+		acc.qualifying_orders += qCnt;
 		acc[bucketKey] += spend;
 	};
 
-	smmRows.forEach((r) => mergeRow(r, 'smm_spend'));
-	resRows.forEach((r) => mergeRow(r, 'resource_spend'));
-	vipRows.forEach((r) => mergeRow(r, 'vip_spend'));
+	smmRows.forEach((r) => mergeSpendRow(r, 'smm_spend'));
+	resRows.forEach((r) => mergeSpendRow(r, 'resource_spend'));
+	vipRows.forEach((r) => mergeSpendRow(r, 'vip_spend'));
+	refRows.forEach((r) => {
+		const uid = Number(r.referrer_id);
+		const total = Math.max(0, Math.round(Number(r.f1_deposit_total || 0)));
+		if (total <= 0) return;
+		const acc = ensureAcc(uid);
+		acc.f1_count += Number(r.f1_count || 0);
+		acc.f1_deposit_total += total;
+	});
 
-	// Fetch existing payouts for this month
-	const payoutRows = all('SELECT * FROM leaderboard_payouts WHERE month_key = ? ORDER BY rank_pos ASC', [
-		range.monthKey,
-	]);
+	const payoutRows = all(
+		'SELECT * FROM leaderboard_payouts WHERE month_key = ? AND category = ? ORDER BY rank_pos ASC',
+		[range.monthKey, activeCat],
+	);
 	const payoutMap = new Map();
 	payoutRows.forEach((p) => payoutMap.set(Number(p.user_id), p));
 
-	// Hydrate user info & enforce anti-fraud eligibility
 	const eligibleUsers = all(
-		`SELECT id, username, full_name, tier, role, is_active, COALESCE(leaderboard_excluded, 0) AS leaderboard_excluded
+		`SELECT id, username, full_name, email, tier, role, is_active, COALESCE(leaderboard_excluded, 0) AS leaderboard_excluded
 		 FROM users
 		 WHERE role = 'user'`,
 	);
@@ -266,9 +507,17 @@ function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerU
 
 	byUser.forEach((stats, uid) => {
 		const u = userMap.get(uid);
-		if (!u) return; // Admin/support excluded automatically
-		if (!u.is_active) return; // Locked accounts excluded
+		if (!u || !u.is_active) return;
 		if (config.exclude_demo && u.username === 'demo') return;
+
+		const metricValue =
+			activeCat === 'orders'
+				? stats.qualifying_orders
+				: activeCat === 'referral'
+				? stats.f1_deposit_total
+				: stats.net_spend;
+
+		if (metricValue <= 0) return;
 
 		if (Number(u.leaderboard_excluded) === 1) {
 			if (includeAdminData) {
@@ -277,6 +526,7 @@ function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerU
 					username: u.username,
 					full_name: u.full_name,
 					tier: u.tier,
+					metric_value: metricValue,
 					net_spend: stats.net_spend,
 					net_cost: stats.net_cost,
 					completed_orders: stats.completed_orders,
@@ -284,28 +534,37 @@ function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerU
 			}
 			return;
 		}
-		if (stats.net_spend <= 0) return;
+
+		// Economic revenue/profit attribution for Profit Guard
+		// For referral race, estimated platform gross profit on F1 deposits is conservatively ~18%
+		const effectiveRevenue = activeCat === 'referral' ? stats.f1_deposit_total : stats.net_spend;
+		const effectiveCost =
+			activeCat === 'referral'
+				? Math.round(stats.f1_deposit_total * 0.8)
+				: stats.net_cost;
 
 		rankedRaw.push({
 			user_id: uid,
 			username: u.username,
 			full_name: u.full_name,
+			is_demo_sample: String(u.email || '').endsWith('@demo.s88.vn'),
 			tier: u.tier,
 			...stats,
-			gross_profit: Math.max(0, stats.net_spend - stats.net_cost),
+			metric_value: metricValue,
+			effective_revenue: effectiveRevenue,
+			effective_cost: effectiveCost,
+			gross_profit: Math.max(0, effectiveRevenue - effectiveCost),
 		});
 	});
 
-	// Deterministic sort: highest net_spend DESC, then highest completed_orders DESC, then user_id ASC
 	rankedRaw.sort((a, b) => {
+		if (b.metric_value !== a.metric_value) return b.metric_value - a.metric_value;
 		if (b.net_spend !== a.net_spend) return b.net_spend - a.net_spend;
-		if (b.completed_orders !== a.completed_orders) return b.completed_orders - a.completed_orders;
 		return a.user_id - b.user_id;
 	});
 
-	const maxPrizeRank = config.tiers.reduce((m, t) => Math.max(m, t.rank_to), 0);
+	const maxPrizeRank = tiers.reduce((m, t) => Math.max(m, t.rank_to), 0);
 
-	// Profit Guard Totals (computed strictly across prize-zone ranks)
 	let prizeZoneRevenue = 0;
 	let prizeZoneCost = 0;
 	let prizeZoneGrossProfit = 0;
@@ -314,20 +573,25 @@ function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerU
 	let qualifiedCount = 0;
 	let pendingAwardCount = 0;
 
+	const stepIncrement = activeCat === 'orders' ? 1 : 1000;
+
 	const fullRankings = rankedRaw.map((entry, idx) => {
 		const rank = idx + 1;
-		const prizeTier = findPrizeForRank(rank, config.tiers);
+		const prizeTier = findPrizeForRank(rank, tiers);
 		const payout = payoutMap.get(entry.user_id) || null;
-		const minSpend = prizeTier ? prizeTier.min_spend : 0;
+		const minThreshold = prizeTier ? prizeTier.min_spend : 0;
 		const projectedReward = prizeTier ? prizeTier.reward : 0;
-		const qualified = Boolean(prizeTier && entry.net_spend >= minSpend);
-		const shortfallToQualify = prizeTier ? Math.max(0, minSpend - entry.net_spend) : 0;
+		const giftItem = prizeTier ? prizeTier.gift_item || '' : '';
+		const qualified = Boolean(prizeTier && entry.metric_value >= minThreshold);
+		const shortfallToQualify = prizeTier ? Math.max(0, minThreshold - entry.metric_value) : 0;
 		const prevEntry = idx > 0 ? rankedRaw[idx - 1] : null;
-		const gapToAbove = prevEntry ? Math.max(1, prevEntry.net_spend - entry.net_spend + 1000) : 0;
+		const gapToAbove = prevEntry
+			? Math.max(stepIncrement, prevEntry.metric_value - entry.metric_value + stepIncrement)
+			: 0;
 
 		if (prizeTier && rank <= maxPrizeRank) {
-			prizeZoneRevenue += entry.net_spend;
-			prizeZoneCost += entry.net_cost;
+			prizeZoneRevenue += entry.effective_revenue;
+			prizeZoneCost += entry.effective_cost;
 			prizeZoneGrossProfit += entry.gross_profit;
 			if (qualified) {
 				qualifiedCount += 1;
@@ -351,16 +615,22 @@ function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerU
 				: maskUsername(entry.username),
 			username: includeAdminData ? entry.username : undefined,
 			full_name: includeAdminData ? entry.full_name : undefined,
+			is_demo_sample: includeAdminData ? entry.is_demo_sample : undefined,
 			tier: entry.tier,
 			is_me: Boolean(isSelf),
+			metric_value: entry.metric_value,
 			net_spend: entry.net_spend,
 			smm_spend: entry.smm_spend,
 			resource_spend: entry.resource_spend,
 			vip_spend: entry.vip_spend,
 			completed_orders: entry.completed_orders,
+			qualifying_orders: entry.qualifying_orders,
+			f1_count: entry.f1_count,
+			f1_deposit_total: entry.f1_deposit_total,
 			prize_badge: prizeTier?.badge || '',
 			projected_reward: projectedReward,
-			min_spend: minSpend,
+			gift_item: giftItem,
+			min_spend: minThreshold,
 			qualified,
 			shortfall_to_qualify: shortfallToQualify,
 			gap_to_above: gapToAbove,
@@ -372,11 +642,11 @@ function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerU
 		if (includeAdminData) {
 			return {
 				...baseItem,
-				net_cost: entry.net_cost,
+				net_cost: entry.effective_cost,
 				gross_profit: entry.gross_profit,
 				reward_ratio_percent:
-					entry.net_spend > 0
-						? Number(((projectedReward / entry.net_spend) * 100).toFixed(1))
+					entry.effective_revenue > 0
+						? Number(((projectedReward / entry.effective_revenue) * 100).toFixed(1))
 						: 0,
 				net_profit_after_reward: entry.gross_profit - (qualified ? projectedReward : 0),
 			};
@@ -384,14 +654,13 @@ function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerU
 		return baseItem;
 	});
 
-	// Viewer's own summary even if outside top N or 0 spend
 	let myStatus = null;
 	if (viewerUserId) {
 		const found = fullRankings.find((r) => r.is_me);
 		if (found) {
 			myStatus = found;
 		} else {
-			const lowestPrizeTier = config.tiers[config.tiers.length - 1] || null;
+			const lowestPrizeTier = tiers[tiers.length - 1] || null;
 			const cutoffEntry =
 				maxPrizeRank > 0 && rankedRaw.length >= maxPrizeRank
 					? rankedRaw[maxPrizeRank - 1]
@@ -399,25 +668,29 @@ function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerU
 			myStatus = {
 				rank: null,
 				is_me: true,
+				metric_value: 0,
 				net_spend: 0,
 				completed_orders: 0,
+				qualifying_orders: 0,
+				f1_count: 0,
+				f1_deposit_total: 0,
 				qualified: false,
 				projected_reward: 0,
+				gift_item: '',
 				min_spend: lowestPrizeTier ? lowestPrizeTier.min_spend : 0,
 				shortfall_to_qualify: lowestPrizeTier ? lowestPrizeTier.min_spend : 0,
 				gap_to_top_prize_zone: cutoffEntry
-					? cutoffEntry.net_spend + 1000
+					? cutoffEntry.metric_value + stepIncrement
 					: lowestPrizeTier?.min_spend || 0,
 			};
 		}
 	}
 
-	// Past months Hall of Fame (awarded winners)
 	const hallOfFame = all(
-		`SELECT month_key, rank_pos, username, net_spend, reward_amount, reward_note, awarded_at
+		`SELECT month_key, category, rank_pos, username, metric_value, net_spend, reward_amount, gift_item, reward_note, awarded_at
 		 FROM leaderboard_payouts
 		 ORDER BY month_key DESC, rank_pos ASC
-		 LIMIT 15`,
+		 LIMIT 18`,
 	).map((w) => ({
 		...w,
 		display_name: includeAdminData ? `@${w.username}` : maskUsername(w.username),
@@ -426,6 +699,17 @@ function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerU
 
 	const result = {
 		config,
+		category: activeCat,
+		category_meta: catConfig,
+		categories_list: VALID_CATEGORIES.map((k) => ({
+			key: k,
+			label: config.categories[k].label,
+			short_label: config.categories[k].short_label,
+			unit: config.categories[k].unit,
+			description: config.categories[k].description,
+			top_reward: config.categories[k].tiers[0]?.reward || 0,
+			top_gift: config.categories[k].tiers[0]?.gift_item || '',
+		})),
 		month_key: range.monthKey,
 		is_current_month: range.isCurrentMonth,
 		available_months: getPreviousVnMonthKeys(4),
@@ -459,21 +743,32 @@ function computeMonthlyLeaderboard({ monthKey, includeAdminData = false, viewerU
 		};
 		result.excluded_users = excludedList;
 		result.payouts_this_month = payoutRows;
+		result.demo_sample_count = countDemoSampleUsers();
 	}
 
 	return result;
 }
 
-function awardLeaderboardWinners({ monthKey, userId = null, adminUser, ipAddress = '' }) {
+function awardLeaderboardWinners({
+	monthKey,
+	category = 'spend',
+	userId = null,
+	adminUser,
+	ipAddress = '',
+}) {
+	const activeCat = VALID_CATEGORIES.includes(String(category || '').toLowerCase())
+		? String(category).toLowerCase()
+		: 'spend';
 	const board = computeMonthlyLeaderboard({
 		monthKey,
+		category: activeCat,
 		includeAdminData: true,
 		limit: 50,
 	});
 
 	const targets = board.rankings.filter((r) => {
 		if (r.awarded) return false;
-		if (!r.qualified || r.projected_reward <= 0) return false;
+		if (!r.qualified || (r.projected_reward <= 0 && !r.gift_item)) return false;
 		if (userId !== null && Number(r.user_id) !== Number(userId)) return false;
 		return true;
 	});
@@ -482,8 +777,8 @@ function awardLeaderboardWinners({ monthKey, userId = null, adminUser, ipAddress
 		throw Object.assign(
 			new Error(
 				userId
-					? 'Tài khoản này chưa đạt ngưỡng chi tiêu tối thiểu hoặc đã được trao thưởng tháng này rồi.'
-					: `Không có khách hàng nào đủ mốc chi tiêu (chưa trao) trong tháng ${board.month_key}.`,
+					? 'Tài khoản này chưa đạt mốc tối thiểu hoặc đã được trao thưởng ở hạng mục này rồi.'
+					: `Không có khách hàng nào đủ mốc (chưa trao) ở hạng mục ${board.category_meta.label} tháng ${board.month_key}.`,
 			),
 			{ status: 400 },
 		);
@@ -492,35 +787,42 @@ function awardLeaderboardWinners({ monthKey, userId = null, adminUser, ipAddress
 	const awarded = [];
 	execTransaction(() => {
 		targets.forEach((t) => {
-			// Double-check idempotency inside transaction
-			const dup = get('SELECT id FROM leaderboard_payouts WHERE month_key = ? AND user_id = ?', [
-				board.month_key,
-				t.user_id,
-			]);
+			const dup = get(
+				'SELECT id FROM leaderboard_payouts WHERE month_key = ? AND category = ? AND user_id = ?',
+				[board.month_key, activeCat, t.user_id],
+			);
 			if (dup) return;
 
-			const note = `Thưởng ${t.prize_badge || `Top #${t.rank}`} Đua Top Tháng ${board.month_key}`;
-			applyWalletDelta({
-				userId: t.user_id,
-				type: 'promo',
-				delta: t.projected_reward,
-				description: note,
-				refId: `TOP-${board.month_key}-R${t.rank}`,
-				inTransaction: true,
-			});
+			const note = `Thưởng ${t.prize_badge || `Top #${t.rank}`} (${board.category_meta.short_label}) Tháng ${board.month_key}${
+				t.gift_item ? ` + ${t.gift_item}` : ''
+			}`;
+
+			if (t.projected_reward > 0) {
+				applyWalletDelta({
+					userId: t.user_id,
+					type: 'promo',
+					delta: t.projected_reward,
+					description: note,
+					refId: `TOP-${board.month_key}-${activeCat.toUpperCase()}-R${t.rank}`,
+					inTransaction: true,
+				});
+			}
 
 			run(
 				`INSERT INTO leaderboard_payouts
-				 (month_key, rank_pos, user_id, username, net_spend, net_cost, reward_amount, reward_note, status, awarded_by)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'awarded', ?)`,
+				 (month_key, category, rank_pos, user_id, username, metric_value, net_spend, net_cost, reward_amount, gift_item, reward_note, status, awarded_by)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'awarded', ?)`,
 				[
 					board.month_key,
+					activeCat,
 					t.rank,
 					t.user_id,
 					t.username,
+					t.metric_value,
 					t.net_spend,
 					t.net_cost || 0,
 					t.projected_reward,
+					t.gift_item || '',
 					note,
 					adminUser?.id || null,
 				],
@@ -532,6 +834,7 @@ function awardLeaderboardWinners({ monthKey, userId = null, adminUser, ipAddress
 				user_id: t.user_id,
 				username: t.username,
 				reward_amount: t.projected_reward,
+				gift_item: t.gift_item || '',
 				badge: t.prize_badge,
 			});
 		});
@@ -540,29 +843,34 @@ function awardLeaderboardWinners({ monthKey, userId = null, adminUser, ipAddress
 	if (awarded.length > 0) {
 		const totalPaid = awarded.reduce((sum, x) => sum + x.reward_amount, 0);
 		recordAuditLog({
-			adminUser,
+			actorId: adminUser?.id || null,
+			actorUsername: adminUser?.username || 'admin',
 			action: 'leaderboard_award',
 			targetType: 'leaderboard',
-			targetId: board.month_key,
-			summary: `Trao thưởng Đua Top Tháng ${board.month_key} cho ${awarded.length} tài khoản (Tổng: ${totalPaid.toLocaleString('vi-VN')} đ)`,
-			details: { month_key: board.month_key, awarded },
-			ipAddress,
+			targetId: `${board.month_key}:${activeCat}`,
+			summary: `Trao thưởng ${board.category_meta.short_label} Tháng ${board.month_key} cho ${awarded.length} khách (Tổng ví: ${totalPaid.toLocaleString('vi-VN')} đ)`,
+			detail: { month_key: board.month_key, category: activeCat, awarded },
+			ip: ipAddress,
 		});
 	}
 
 	return {
 		month_key: board.month_key,
+		category: activeCat,
+		category_label: board.category_meta.label,
 		awarded,
 		total_paid: awarded.reduce((sum, x) => sum + x.reward_amount, 0),
 	};
 }
 
 module.exports = {
-	DEFAULT_PRIZE_TIERS,
+	VALID_CATEGORIES,
+	DEFAULT_CATEGORIES,
 	getCurrentVnMonthKey,
 	getLeaderboardConfig,
 	saveLeaderboardConfig,
 	computeMonthlyLeaderboard,
 	awardLeaderboardWinners,
+	clearDemoSampleData,
 	maskUsername,
 };
