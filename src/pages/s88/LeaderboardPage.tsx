@@ -498,13 +498,16 @@ const LeaderboardPage = () => {
 											</CardSubTitle>
 										</CardLabel>
 										<CardActions>
-											<div className='d-flex align-items-center gap-1 flex-wrap'>
+											<div
+												className='s88-pill-switch'
+												role='group'
+												aria-label='Chọn số lượng hiển thị bảng xếp hạng'>
 												{([10, 50] as const).map((lim) => (
 													<button
 														key={lim}
 														type='button'
 														onClick={() => setTopLimit(lim)}
-														className={`s88-server-filter-chip ${
+														className={`s88-pill-switch-btn ${
 															topLimit === lim ? 'is-active' : ''
 														}`}>
 														Top {lim}

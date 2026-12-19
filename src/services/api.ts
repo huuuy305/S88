@@ -453,6 +453,19 @@ export interface ISavedTarget {
 	created_at: string;
 }
 
+export interface ICheckinWeekDay {
+	day_number: number;
+	label: string;
+	full_label: string;
+	date: string;
+	short_date: string;
+	reward: number;
+	checked: boolean;
+	is_today: boolean;
+	is_past: boolean;
+	is_future: boolean;
+}
+
 export interface ICheckinStatus {
 	enabled: boolean;
 	today: string;
@@ -463,6 +476,7 @@ export interface ICheckinStatus {
 	next_day: number;
 	next_reward: number;
 	rewards: number[];
+	week_days?: ICheckinWeekDay[];
 }
 
 export interface IChildPanelRequest {

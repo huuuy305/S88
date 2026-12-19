@@ -9,10 +9,51 @@ const { promoLimiter } = require('../middleware/rateLimit');
 
 const router = express.Router();
 
-function getTodayIsoDate() {
-	// Vietnam timezone (UTC+7) YYYY-MM-DD so daily check-in resets at midnight VN time
-	const vn = new Date(Date.now() + 7 * 3600 * 1000);
-	return vn.toISOString().slice(0, 10);
+const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const WEEKDAY_FULL_LABELS = [
+	'Thứ 2',
+	'Thứ 3',
+	'Thứ 4',
+	'Thứ 5',
+	'Thứ 6',
+	'Thứ 7',
+	'Chủ nhật',
+];
+
+function getVnWeekContext() {
+	// Vietnam timezone (UTC+7) Monday (T2) -> Sunday (CN) calendar week
+	const vnNow = new Date(Date.now() + 7 * 3600 * 1000);
+	const todayIso = vnNow.toISOString().slice(0, 10);
+	const jsDay = vnNow.getUTCDay(); // 0=Sun, 1=Mon..6=Sat
+	const todayIndex = jsDay === 0 ? 6 : jsDay - 1; // 0=T2 .. 6=CN
+	const mondayMs = Date.UTC(
+		vnNow.getUTCFullYear(),
+		vnNow.getUTCMonth(),
+		vnNow.getUTCDate() - todayIndex,
+	);
+	const days = WEEKDAY_LABELS.map((label, idx) => {
+		const d = new Date(mondayMs + idx * 86400000);
+		const iso = d.toISOString().slice(0, 10);
+		return {
+			day_number: idx + 1,
+			label,
+			full_label: WEEKDAY_FULL_LABELS[idx],
+			date: iso,
+			short_date: `${String(d.getUTCDate()).padStart(2, '0')}/${String(
+				d.getUTCMonth() + 1,
+			).padStart(2, '0')}`,
+			is_today: idx === todayIndex,
+			is_past: idx < todayIndex,
+			is_future: idx > todayIndex,
+		};
+	});
+	return {
+		todayIso,
+		todayIndex,
+		mondayIso: days[0].date,
+		sundayIso: days[6].date,
+		days,
+	};
 }
 
 function parseCheckinRewards(raw) {
@@ -252,46 +293,48 @@ router.delete('/saved-targets/:id', requireAuth, (req, res) => {
 	return res.json({ message: 'Đã xóa link khỏi danh bạ.' });
 });
 
-// ==================== 3. DAILY CHECK-IN 7-DAY AUTO-RESET WEEKLY CYCLE ====================
+// ==================== 3. DAILY CHECK-IN (T2 - CN AUTO-RESET EVERY MONDAY) ====================
 router.get('/checkin/status', requireAuth, (req, res) => {
 	const settings = getAllSettings();
 	const enabled = settings.checkin_enabled === '1';
 	const rewards = parseCheckinRewards(settings.checkin_rewards);
-	const today = getTodayIsoDate();
+	const week = getVnWeekContext();
 
 	const totalRow = get('SELECT COUNT(*) AS count FROM daily_checkins WHERE user_id = ?', [
 		req.user.id,
 	]);
 	const totalCheckins = Number(totalRow?.count || 0);
-	const recent = all(
-		'SELECT * FROM daily_checkins WHERE user_id = ? ORDER BY checkin_date DESC LIMIT 14',
-		[req.user.id],
+	const weekRows = all(
+		`SELECT checkin_date, reward_amount
+		 FROM daily_checkins
+		 WHERE user_id = ? AND checkin_date >= ? AND checkin_date <= ?
+		 ORDER BY checkin_date ASC`,
+		[req.user.id, week.mondayIso, week.sundayIso],
 	);
-	const todayRow = recent.find((r) => r.checkin_date === today);
-	const checkedToday = Boolean(todayRow);
+	const checkedMap = new Map();
+	weekRows.forEach((r) => checkedMap.set(r.checkin_date, Number(r.reward_amount || 0)));
 
-	// Continuous weekly cycle: every 7 check-ins completes a week and auto-resets to Day 1 of the next week
-	const weekNumber = checkedToday
-		? Math.floor(Math.max(0, totalCheckins - 1) / 7) + 1
-		: Math.floor(totalCheckins / 7) + 1;
-	const currentStreak = checkedToday
-		? ((Math.max(0, totalCheckins - 1) % 7) + 1)
-		: (totalCheckins % 7);
-	const nextDay = checkedToday ? currentStreak : (totalCheckins % 7) + 1;
-	const nextReward = rewards[nextDay - 1] || 200;
+	const checkedToday = checkedMap.has(week.todayIso);
+	const weekDays = week.days.map((d, idx) => ({
+		...d,
+		reward: checkedMap.has(d.date) ? checkedMap.get(d.date) : rewards[idx] || 200,
+		checked: checkedMap.has(d.date),
+	}));
+	const checkedThisWeek = weekDays.filter((d) => d.checked).length;
+	const nextDay = week.todayIndex + 1;
+	const nextReward = rewards[week.todayIndex] || 200;
 
 	return res.json({
 		checkin: {
 			enabled,
-			today,
+			today: week.todayIso,
 			checked_today: checkedToday,
-			current_streak: currentStreak,
-			week_number: weekNumber,
+			current_streak: checkedThisWeek,
 			total_checkins: totalCheckins,
 			next_day: nextDay,
 			next_reward: nextReward,
 			rewards,
-			recent,
+			week_days: weekDays,
 		},
 	});
 });
@@ -303,7 +346,8 @@ router.post('/checkin', requireAuth, promoLimiter, (req, res) => {
 			return res.status(400).json({ error: 'Tính năng điểm danh nhận thưởng hiện đang tạm tắt.' });
 		}
 		const rewards = parseCheckinRewards(settings.checkin_rewards);
-		const today = getTodayIsoDate();
+		const week = getVnWeekContext();
+		const today = week.todayIso;
 
 		const already = get(
 			'SELECT id FROM daily_checkins WHERE user_id = ? AND checkin_date = ?',
@@ -313,13 +357,9 @@ router.post('/checkin', requireAuth, promoLimiter, (req, res) => {
 			return res.status(400).json({ error: 'Hôm nay bạn đã điểm danh nhận thưởng rồi! Hẹn gặp lại ngày mai.' });
 		}
 
-		const totalBefore = Number(
-			get('SELECT COUNT(*) AS count FROM daily_checkins WHERE user_id = ?', [req.user.id])
-				?.count || 0,
-		);
-		const weekNumber = Math.floor(totalBefore / 7) + 1;
-		const streakDay = (totalBefore % 7) + 1;
-		const rewardAmount = rewards[streakDay - 1] || 200;
+		const streakDay = week.todayIndex + 1; // 1 (T2) .. 7 (CN)
+		const todayMeta = week.days[week.todayIndex];
+		const rewardAmount = rewards[week.todayIndex] || 200;
 
 		execTransaction(() => {
 			run(
@@ -331,7 +371,7 @@ router.post('/checkin', requireAuth, promoLimiter, (req, res) => {
 				userId: req.user.id,
 				type: 'checkin',
 				delta: rewardAmount,
-				description: `Điểm danh hàng ngày — Ngày ${streakDay}/7 (${today})`,
+				description: `Điểm danh ${todayMeta.full_label} (${today})`,
 				refId: `CHK-${today}`,
 				inTransaction: true,
 			});
@@ -340,16 +380,14 @@ router.post('/checkin', requireAuth, promoLimiter, (req, res) => {
 		const updatedUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
 		return res.status(201).json({
 			streak_day: streakDay,
-			week_number: weekNumber,
-			total_checkins: totalBefore + 1,
 			reward_amount: rewardAmount,
 			user: sanitizeUser(updatedUser),
 			message:
 				streakDay === 7
-					? `Hoàn thành đủ 7/7 ngày! Đã cộng +${rewardAmount.toLocaleString(
+					? `Điểm danh ${todayMeta.full_label} thành công! Đã cộng +${rewardAmount.toLocaleString(
 							'vi-VN',
-					  )} đ — Ngày mai tự động mở chu kỳ 7 ngày mới!`
-					: `Điểm danh Ngày ${streakDay}/7 thành công! Đã cộng +${rewardAmount.toLocaleString(
+					  )} đ — Thứ 2 tuần tới tự động mở lịch điểm danh mới!`
+					: `Điểm danh ${todayMeta.full_label} thành công! Đã cộng +${rewardAmount.toLocaleString(
 							'vi-VN',
 					  )} đ vào ví S88.`,
 		});

@@ -945,28 +945,62 @@ const UserDashboardPage = () => {
 													<div className='d-flex align-items-center gap-2 mt-1'>
 														<div
 															className='s88-streak-dots'
-															title={`Đã điểm danh ${checkin.current_streak}/7 ngày`}>
-															{checkin.rewards.map((_, idx) => {
-																const dayNum = idx + 1;
-																const isDone =
-																	dayNum <=
-																	checkin.current_streak;
-																const isToday =
-																	!checkin.checked_today &&
-																	dayNum === checkin.next_day;
-																return (
-																	<span
-																		key={dayNum}
-																		className={`s88-streak-dot ${
-																			isDone
-																				? 'is-done'
-																				: isToday
-																				? 'is-today'
-																				: ''
-																		}`}
-																	/>
-																);
-															})}
+															title={`Đã điểm danh ${checkin.current_streak}/7 ngày tuần này (T2 – CN)`}>
+															{(checkin.week_days &&
+															checkin.week_days.length === 7
+																? checkin.week_days
+																: [
+																		'T2',
+																		'T3',
+																		'T4',
+																		'T5',
+																		'T6',
+																		'T7',
+																		'CN',
+																  ].map((lbl, idx) => ({
+																		day_number: idx + 1,
+																		label: lbl,
+																		full_label: lbl,
+																		date: '',
+																		short_date: '',
+																		reward:
+																			checkin.rewards[idx] ||
+																			200,
+																		checked:
+																			idx + 1 <=
+																			checkin.current_streak,
+																		is_today:
+																			!checkin.checked_today &&
+																			idx + 1 ===
+																				checkin.next_day,
+																		is_past: false,
+																		is_future: false,
+																  }))
+															).map((d) => (
+																<span
+																	key={d.day_number}
+																	title={`${d.label}${
+																		d.short_date
+																			? ` (${d.short_date})`
+																			: ''
+																	}: ${
+																		d.checked
+																			? `Đã nhận +${d.reward}đ`
+																			: d.is_today
+																			? `Hôm nay +${d.reward}đ`
+																			: d.is_past
+																			? 'Đã qua'
+																			: `+${d.reward}đ`
+																	}`}
+																	className={`s88-streak-dot ${
+																		d.checked
+																			? 'is-done'
+																			: d.is_today
+																			? 'is-today'
+																			: ''
+																	}`}
+																/>
+															))}
 														</div>
 														<button
 															type='button'
@@ -975,7 +1009,7 @@ const UserDashboardPage = () => {
 															onClick={() =>
 																setShowCheckinDays((v) => !v)
 															}>
-															{showCheckinDays ? 'Ẩn ▴' : 'Lịch ▾'}
+															{showCheckinDays ? 'Ẩn ▴' : 'T2–CN ▾'}
 														</button>
 													</div>
 												</div>
@@ -1001,43 +1035,83 @@ const UserDashboardPage = () => {
 										{showCheckinDays && (
 											<>
 												<div className='s88-checkin-grid'>
-													{checkin.rewards.map((amt, idx) => {
-														const dayNum = idx + 1;
-														const isDone =
-															dayNum <= checkin.current_streak;
-														const isToday =
-															!checkin.checked_today &&
-															dayNum === checkin.next_day;
-														const stateCls = isDone
-															? 'is-done'
-															: isToday
+													{(checkin.week_days &&
+													checkin.week_days.length === 7
+														? checkin.week_days
+														: [
+																'T2',
+																'T3',
+																'T4',
+																'T5',
+																'T6',
+																'T7',
+																'CN',
+														  ].map((lbl, idx) => ({
+																day_number: idx + 1,
+																label: lbl,
+																full_label: lbl,
+																date: '',
+																short_date: '',
+																reward: checkin.rewards[idx] || 200,
+																checked:
+																	idx + 1 <=
+																	checkin.current_streak,
+																is_today:
+																	!checkin.checked_today &&
+																	idx + 1 === checkin.next_day,
+																is_past: false,
+																is_future: false,
+														  }))
+													).map((d) => {
+														const canClaim = d.is_today && !d.checked;
+														const stateCls = d.checked
+															? d.is_today
+																? 'is-done is-today-done'
+																: 'is-done'
+															: canClaim
 															? 'is-today'
+															: d.is_past
+															? 'is-missed'
 															: 'is-upcoming';
 														return (
 															<button
-																key={dayNum}
+																key={d.day_number}
 																type='button'
 																disabled={
-																	!isToday || claimingCheckin
+																	!canClaim || claimingCheckin
 																}
 																onClick={
-																	isToday
+																	canClaim
 																		? handleDailyCheckin
 																		: undefined
 																}
 																title={
-																	isDone
-																		? `Ngày ${dayNum}: Đã nhận +${amt}đ`
-																		: isToday
-																		? `Bấm để nhận ngay +${amt}đ hôm nay`
-																		: `Ngày ${dayNum}: +${amt}đ`
+																	d.checked
+																		? `${d.full_label}${
+																				d.short_date
+																					? ` (${d.short_date})`
+																					: ''
+																		  }: Đã nhận +${d.reward}đ`
+																		: canClaim
+																		? `Hôm nay (${d.full_label}) — Bấm để nhận ngay +${d.reward}đ`
+																		: d.is_past
+																		? `${d.full_label}${
+																				d.short_date
+																					? ` (${d.short_date})`
+																					: ''
+																		  }: Đã qua — chưa điểm danh`
+																		: `${d.full_label}${
+																				d.short_date
+																					? ` (${d.short_date})`
+																					: ''
+																		  }: +${d.reward}đ`
 																}
 																className={`s88-checkin-day ${stateCls}`}>
 																<span className='s88-checkin-day-label'>
-																	N{dayNum}
+																	{d.label}
 																</span>
 																<span className='s88-checkin-day-badge'>
-																	{isDone ? (
+																	{d.checked ? (
 																		<svg
 																			width='10'
 																			height='10'
@@ -1052,14 +1126,16 @@ const UserDashboardPage = () => {
 																				strokeLinejoin='round'
 																			/>
 																		</svg>
-																	) : isToday ? (
+																	) : canClaim ? (
 																		'★'
+																	) : d.is_past ? (
+																		'–'
 																	) : (
 																		'+'
 																	)}
 																</span>
 																<span className='s88-checkin-day-amt'>
-																	+{amt}đ
+																	+{d.reward}đ
 																</span>
 															</button>
 														);
@@ -1068,8 +1144,8 @@ const UserDashboardPage = () => {
 												<div
 													className='text-muted text-center mt-2'
 													style={{ fontSize: '0.7rem' }}>
-													Hoàn thành đủ 7 ngày sẽ tự động mở chu kỳ 7 ngày
-													mới liên tục
+													Lịch T2 – CN tự động làm mới vào 00:00 Thứ 2
+													hàng tuần
 												</div>
 											</>
 										)}
