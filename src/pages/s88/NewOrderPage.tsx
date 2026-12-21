@@ -508,9 +508,9 @@ const NewOrderPage = () => {
 				<SubHeaderLeft>
 					<Icon icon='AddShoppingCart' size='2x' color='primary' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>Tạo đơn dịch vụ mới</div>
+						<div className='fw-bold fs-5'>Tạo đơn dịch vụ</div>
 						<div className='small text-muted'>
-							Chọn nền tảng → Chọn server/gói → Dán link → Đặt đơn tự động
+							Chọn nền tảng, gói dịch vụ và dán link cần tăng
 						</div>
 					</div>
 				</SubHeaderLeft>

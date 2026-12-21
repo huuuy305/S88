@@ -199,10 +199,9 @@ const ResourcesStorePage = () => {
 				<SubHeaderLeft>
 					<Icon icon='Storefront' size='2x' color='primary' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>Kho Tài Nguyên Số Giao Tự Động 24/7</div>
+						<div className='fw-bold fs-5'>Kho Tài Nguyên Số</div>
 						<div className='small text-muted'>
-							Thanh toán xong trả ngay dữ liệu tài nguyên & hỗ trợ tải file{' '}
-							<code>.txt</code> • Tự động giảm{' '}
+							Giao ngay sau khi thanh toán • Giảm{' '}
 							<strong>{currentUser?.tier_discount || 0}%</strong> (
 							{currentUser?.tier_label})
 						</div>

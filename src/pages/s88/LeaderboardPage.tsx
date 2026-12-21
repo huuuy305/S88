@@ -158,8 +158,7 @@ const LeaderboardPage = () => {
 							{data?.config.title || 'Đua Top Tháng S88'}
 						</div>
 						<div className='small text-muted'>
-							3 đường đua song song mỗi tháng • Reset 00:00 ngày 01 • Chống gian lận
-							100%
+							Đua Top theo tháng • Reset 00:00 mùng 1 hàng tháng
 						</div>
 					</div>
 				</SubHeaderLeft>

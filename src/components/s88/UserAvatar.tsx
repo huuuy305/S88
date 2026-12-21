@@ -4,13 +4,93 @@ export interface IAvatarUserLike {
 	full_name?: string;
 	username?: string;
 	avatar_url?: string;
+	role?: string;
+	tier?: string;
+	total_deposited?: number;
 }
+
+export type TAvatarRank = 'admin' | 'support' | 'npp' | 'agency' | 'ctv' | 'member' | 'unfunded';
+
+export interface IAvatarRankMeta {
+	rank: TAvatarRank;
+	label: string;
+	shortTag: string;
+	ringClass: string;
+}
+
+export const resolveAvatarRank = (user?: IAvatarUserLike | null): TAvatarRank => {
+	if (!user) return 'unfunded';
+	if (user.role === 'admin') return 'admin';
+	if (user.role === 'support') return 'support';
+	const tier = String(user.tier || 'member').toLowerCase();
+	if (tier === 'npp') return 'npp';
+	if (tier === 'agency') return 'agency';
+	if (tier === 'ctv') return 'ctv';
+	if (Number(user.total_deposited || 0) > 0) return 'member';
+	return 'unfunded';
+};
+
+export const getAvatarRankMeta = (user?: IAvatarUserLike | null): IAvatarRankMeta => {
+	const rank = resolveAvatarRank(user);
+	switch (rank) {
+		case 'admin':
+			return {
+				rank,
+				label: 'Khung Admin',
+				shortTag: 'ADM',
+				ringClass: 's88-av-ring-admin',
+			};
+		case 'support':
+			return {
+				rank,
+				label: 'Khung CSKH',
+				shortTag: 'CSKH',
+				ringClass: 's88-av-ring-support',
+			};
+		case 'npp':
+			return {
+				rank,
+				label: 'Khung VIP Gold',
+				shortTag: 'NPP',
+				ringClass: 's88-av-ring-npp',
+			};
+		case 'agency':
+			return {
+				rank,
+				label: 'Khung Đại lý',
+				shortTag: 'ĐL',
+				ringClass: 's88-av-ring-agency',
+			};
+		case 'ctv':
+			return {
+				rank,
+				label: 'Khung CTV',
+				shortTag: 'CTV',
+				ringClass: 's88-av-ring-ctv',
+			};
+		case 'member':
+			return {
+				rank,
+				label: 'Khung Thành viên',
+				shortTag: '',
+				ringClass: 's88-av-ring-member',
+			};
+		default:
+			return {
+				rank: 'unfunded',
+				label: 'Mặc định',
+				shortTag: '',
+				ringClass: 's88-av-ring-unfunded',
+			};
+	}
+};
 
 interface IUserAvatarProps {
 	user?: IAvatarUserLike | null;
 	size?: number;
 	className?: string;
-	borderRing?: boolean;
+	showTierRing?: boolean;
+	showRankPill?: boolean;
 }
 
 const AVATAR_GRADIENTS = [
@@ -44,16 +124,16 @@ export const compressAvatarFile = (file: File): Promise<string> =>
 	new Promise((resolve, reject) => {
 		const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
 		if (!allowed.includes(file.type)) {
-			reject(new Error('Vui lòng chọn ảnh định dạng PNG, JPG hoặc WEBP.'));
+			reject(new Error('Chỉ hỗ trợ ảnh PNG, JPG hoặc WEBP.'));
 			return;
 		}
 		if (file.size > 8 * 1024 * 1024) {
-			reject(new Error('Ảnh gốc quá lớn (tối đa 8MB). Vui lòng chọn ảnh nhẹ hơn.'));
+			reject(new Error('Ảnh gốc tối đa 8MB.'));
 			return;
 		}
 
 		const reader = new FileReader();
-		reader.onerror = () => reject(new Error('Không thể đọc file ảnh đã chọn.'));
+		reader.onerror = () => reject(new Error('Không thể đọc file ảnh.'));
 		reader.onload = () => {
 			const img = new Image();
 			img.onerror = () => reject(new Error('File không phải ảnh hợp lệ.'));
@@ -84,7 +164,7 @@ export const compressAvatarFile = (file: File): Promise<string> =>
 						dataUrl = canvas.toDataURL('image/jpeg', 0.72);
 					}
 					if (dataUrl.length > 235000) {
-						reject(new Error('Ảnh sau nén vẫn vượt dung lượng cho phép.'));
+						reject(new Error('Ảnh sau nén vẫn quá dung lượng cho phép.'));
 						return;
 					}
 					resolve(dataUrl);
@@ -101,7 +181,8 @@ const UserAvatar: React.FC<IUserAvatarProps> = ({
 	user,
 	size = 42,
 	className = '',
-	borderRing = false,
+	showTierRing = true,
+	showRankPill = false,
 }) => {
 	const [imgError, setImgError] = useState<boolean>(false);
 	const avatarUrl = (user?.avatar_url || '').trim();
@@ -110,52 +191,45 @@ const UserAvatar: React.FC<IUserAvatarProps> = ({
 		setImgError(false);
 	}, [avatarUrl]);
 
+	const meta = getAvatarRankMeta(user);
 	const initials = getUserInitials(user);
-	const fontSize = Math.max(11, Math.round(size * 0.36));
-
-	const baseStyle: React.CSSProperties = {
-		width: size,
-		height: size,
-		minWidth: size,
-		minHeight: size,
-		borderRadius: '999px',
-		overflow: 'hidden',
-		boxShadow: borderRing
-			? '0 0 0 3px rgba(255, 255, 255, 0.9), 0 6px 16px rgba(15, 23, 42, 0.14)'
-			: undefined,
-	};
-
-	if (avatarUrl && !imgError) {
-		return (
-			<div
-				className={`d-inline-flex align-items-center justify-content-center flex-shrink-0 ${className}`}
-				style={baseStyle}>
-				<img
-					src={avatarUrl}
-					alt={user?.full_name || user?.username || 'Avatar'}
-					onError={() => setImgError(true)}
-					style={{
-						width: '100%',
-						height: '100%',
-						objectFit: 'cover',
-						display: 'block',
-					}}
-				/>
-			</div>
-		);
-	}
+	const ringPad = showTierRing ? (size >= 72 ? 4 : 3) : 0;
+	const innerSize = Math.max(24, size - ringPad * 2);
+	const fontSize = Math.max(11, Math.round(innerSize * 0.37));
 
 	return (
 		<div
-			className={`d-inline-flex align-items-center justify-content-center flex-shrink-0 fw-bold text-white select-none ${className}`}
+			className={`s88-av-frame ${showTierRing ? meta.ringClass : ''} ${className}`}
 			style={{
-				...baseStyle,
-				background: getGradientForUser(user),
-				fontSize: `${fontSize}px`,
-				letterSpacing: '0.02em',
-				lineHeight: 1,
-			}}>
-			{initials}
+				width: size,
+				height: size,
+				minWidth: size,
+				minHeight: size,
+				padding: ringPad,
+			}}
+			title={showTierRing ? meta.label : undefined}>
+			<div
+				className='s88-av-core'
+				style={{
+					width: innerSize,
+					height: innerSize,
+					background: avatarUrl && !imgError ? '#0f172a' : getGradientForUser(user),
+					fontSize: `${fontSize}px`,
+				}}>
+				{avatarUrl && !imgError ? (
+					<img
+						src={avatarUrl}
+						alt={user?.full_name || user?.username || 'Avatar'}
+						onError={() => setImgError(true)}
+					/>
+				) : (
+					<span>{initials}</span>
+				)}
+			</div>
+
+			{showRankPill && meta.shortTag && (
+				<span className={`s88-av-rank-pill is-${meta.rank}`}>{meta.shortTag}</span>
+			)}
 		</div>
 	);
 };

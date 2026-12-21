@@ -1,7 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
-const { get, run, generateApiKey } = require('../db');
+const { get, all, run, generateApiKey } = require('../db');
 const { signToken, sanitizeUser, requireAuth } = require('../middleware/auth');
 const { loginLimiter, registerLimiter, otpLimiter, getClientIp } = require('../middleware/rateLimit');
 const totpService = require('../services/totpService');
@@ -20,6 +20,117 @@ function maskEmail(email = '') {
 	if (!local || !domain) return '***';
 	const visible = local.length <= 2 ? local[0] : local.slice(0, 2);
 	return `${visible}***@${domain}`;
+}
+
+function parseUserAgentLabel(uaRaw = '') {
+	const ua = String(uaRaw || '');
+	if (!ua) return 'Trình duyệt không xác định';
+	let browser = 'Trình duyệt';
+	if (/Edg\//i.test(ua)) browser = 'Microsoft Edge';
+	else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+	else if (/CocCoc/i.test(ua)) browser = 'Cốc Cốc';
+	else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = 'Chrome';
+	else if (/Safari\//i.test(ua) && !/Chrome/i.test(ua)) browser = 'Safari';
+	else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+
+	let os = 'Thiết bị khác';
+	if (/Windows/i.test(ua)) os = 'Windows';
+	else if (/iPhone/i.test(ua)) os = 'iPhone';
+	else if (/iPad/i.test(ua)) os = 'iPad';
+	else if (/Android/i.test(ua)) os = 'Android';
+	else if (/Macintosh|Mac OS/i.test(ua)) os = 'macOS';
+	else if (/Linux/i.test(ua)) os = 'Linux';
+
+	return `${browser} trên ${os}`;
+}
+
+function trackDeviceAndAlertLogin(user, req, clientIp) {
+	try {
+		const ua = String(req.headers['user-agent'] || '').slice(0, 260);
+		const deviceLabel = parseUserAgentLabel(ua);
+		const deviceHash = crypto
+			.createHash('sha256')
+			.update(`${deviceLabel}|${clientIp}`)
+			.digest('hex')
+			.slice(0, 32);
+
+		const knownRows = all(
+			'SELECT id, device_hash, last_seen_at FROM user_known_devices WHERE user_id = ? ORDER BY last_seen_at DESC',
+			[user.id],
+		);
+		const matched = knownRows.find((r) => r.device_hash === deviceHash);
+
+		let alertReason = '';
+		if (knownRows.length === 0) {
+			// First tracked device for this account: register silently
+			run(
+				`INSERT OR IGNORE INTO user_known_devices (user_id, device_hash, device_label, ip, user_agent)
+				 VALUES (?, ?, ?, ?, ?)`,
+				[user.id, deviceHash, deviceLabel, clientIp, ua],
+			);
+		} else if (matched) {
+			const lastSeenMs = new Date(
+				String(matched.last_seen_at || '').includes('T')
+					? matched.last_seen_at
+					: `${String(matched.last_seen_at || '').replace(' ', 'T')}Z`,
+			).getTime();
+			const daysSince = Number.isNaN(lastSeenMs)
+				? 0
+				: (Date.now() - lastSeenMs) / (1000 * 60 * 60 * 24);
+			if (daysSince >= 30) {
+				alertReason = 'thiết bị lâu ngày không sử dụng';
+			}
+			run(
+				`UPDATE user_known_devices SET last_seen_at = datetime('now'), user_agent = ? WHERE id = ?`,
+				[ua, matched.id],
+			);
+		} else {
+			alertReason = 'thiết bị hoặc địa chỉ IP lạ';
+			run(
+				`INSERT OR REPLACE INTO user_known_devices (user_id, device_hash, device_label, ip, user_agent, first_seen_at, last_seen_at)
+				 VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
+				[user.id, deviceHash, deviceLabel, clientIp, ua],
+			);
+			// Keep at most 25 recent devices per user
+			if (knownRows.length >= 25) {
+				const staleIds = knownRows.slice(24).map((r) => r.id);
+				staleIds.forEach((sid) => run('DELETE FROM user_known_devices WHERE id = ?', [sid]));
+			}
+		}
+
+		const shouldSend =
+			Boolean(alertReason) &&
+			Number(user.login_alert_email ?? 1) === 1 &&
+			Boolean(user.email) &&
+			!String(user.email).endsWith('.local') &&
+			!String(user.email).endsWith('@demo.s88.vn') &&
+			mailService.isMailConfigured();
+
+		if (shouldSend) {
+			const timeLabel = new Intl.DateTimeFormat('vi-VN', {
+				timeZone: 'Asia/Ho_Chi_Minh',
+				hour: '2-digit',
+				minute: '2-digit',
+				day: '2-digit',
+				month: '2-digit',
+				year: 'numeric',
+			}).format(new Date());
+			mailService
+				.sendNewDeviceLoginAlertEmail({
+					to: user.email,
+					username: user.username,
+					deviceLabel,
+					ip: clientIp,
+					timeLabel: `${timeLabel} (GMT+7)`,
+					reason: alertReason,
+				})
+				.catch(() => {});
+		}
+
+		return { device_label: deviceLabel, is_new_device: Boolean(alertReason) };
+	} catch (_err) {
+		return { device_label: '', is_new_device: false };
+	}
 }
 
 router.post('/register', registerLimiter, (req, res) => {
@@ -177,8 +288,13 @@ router.post('/login', loginLimiter, (req, res) => {
 			[clientIp, user.id],
 		);
 		const freshLoggedIn = get('SELECT * FROM users WHERE id = ?', [user.id]) || user;
+		const deviceInfo = trackDeviceAndAlertLogin(freshLoggedIn, req, clientIp);
 		const token = signToken(freshLoggedIn);
-		return res.json({ token, user: sanitizeUser(freshLoggedIn) });
+		return res.json({
+			token,
+			user: sanitizeUser(freshLoggedIn),
+			new_device_alert: deviceInfo.is_new_device,
+		});
 	} catch (err) {
 		return res.status(500).json({ error: err.message || 'Lỗi đăng nhập.' });
 	}
@@ -453,13 +569,17 @@ router.put('/profile', requireAuth, (req, res) => {
 			isAdminUser && req.body.phone !== undefined
 				? String(req.body.phone || '').trim()
 				: req.user.phone || '';
+		const nextLoginAlert =
+			req.body.login_alert_email !== undefined
+				? req.body.login_alert_email
+					? 1
+					: 0
+				: Number(req.user.login_alert_email ?? 1);
 
-		run('UPDATE users SET full_name = ?, phone = ?, avatar_url = ? WHERE id = ?', [
-			fullName,
-			nextPhone,
-			nextAvatar,
-			req.user.id,
-		]);
+		run(
+			'UPDATE users SET full_name = ?, phone = ?, avatar_url = ?, login_alert_email = ? WHERE id = ?',
+			[fullName, nextPhone, nextAvatar, nextLoginAlert, req.user.id],
+		);
 		const updated = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
 		return res.json({
 			user: sanitizeUser(updated),
@@ -492,6 +612,22 @@ router.put('/password', requireAuth, (req, res) => {
 		return res.json({
 			token: nextToken,
 			message: 'Đổi mật khẩu thành công! Mọi phiên đăng nhập trên thiết bị khác đã được đăng xuất.',
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
+router.post('/logout-all', requireAuth, (req, res) => {
+	try {
+		run('UPDATE users SET token_version = COALESCE(token_version, 1) + 1 WHERE id = ?', [
+			req.user.id,
+		]);
+		const updatedUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+		const nextToken = signToken(updatedUser);
+		return res.json({
+			token: nextToken,
+			message: 'Đã đăng xuất toàn bộ thiết bị khác. Phiên hiện tại vẫn được giữ an toàn.',
 		});
 	} catch (err) {
 		return res.status(500).json({ error: err.message });

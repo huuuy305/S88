@@ -291,12 +291,12 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 
 							<h1
 								className='fw-bold text-white mb-3'
-								style={{ fontSize: '2rem', lineHeight: 1.25 }}>
-								Tăng trưởng mạng xã hội tốc độ cao, chủ động và minh bạch
+								style={{ fontSize: '1.95rem', lineHeight: 1.25 }}>
+								Dịch vụ MXH &amp; Tài nguyên số tự động 24/7
 							</h1>
-							<p className='text-white-50 mb-4' style={{ fontSize: '0.94rem' }}>
-								Quản lý toàn bộ đơn hàng Facebook, TikTok, Instagram, YouTube,
-								Telegram và kho tài nguyên số trên một bảng điều khiển duy nhất.
+							<p className='text-white-50 mb-4' style={{ fontSize: '0.92rem' }}>
+								Đặt đơn Facebook, TikTok, Instagram, YouTube, Telegram và mua tài
+								nguyên số nhanh gọn trên một nền tảng duy nhất.
 							</p>
 
 							<div className='d-flex flex-column gap-3 mb-4'>
@@ -305,22 +305,22 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 										icon: 'Bolt' as const,
 										tint: 'rgba(245, 158, 11, 0.18)',
 										color: '#fbbf24',
-										title: 'Đa máy chủ tốc độ cao & Minh bạch trạng thái',
-										desc: 'Tự giám sát chất lượng từng gói dịch vụ, bảo hành 1 chạm ngay trên đơn.',
+										title: 'Đa server ổn định & Bảo hành 1 chạm',
+										desc: 'Minh bạch trạng thái từng gói, tự động xử lý và bảo hành trực tiếp trên đơn.',
 									},
 									{
 										icon: 'Inventory2' as const,
 										tint: 'rgba(14, 165, 233, 0.18)',
 										color: '#38bdf8',
-										title: 'Kho Tài Nguyên Số giao tự động tức thì',
-										desc: 'Tài khoản, dịch vụ số sẵn kho nhận thông tin ngay sau khi thanh toán.',
+										title: 'Kho Tài Nguyên giao ngay tức thì',
+										desc: 'Nhận dữ liệu và tải file ngay sau khi thanh toán.',
 									},
 									{
 										icon: 'VerifiedUser' as const,
 										tint: 'rgba(16, 185, 129, 0.18)',
 										color: '#34d399',
-										title: 'Bảo mật ví đa lớp với 2FA & OTP Email',
-										desc: 'Khóa định danh an toàn, hỗ trợ Google Authenticator và nạp VietQR.',
+										title: 'Bảo mật 2FA & Cảnh báo đăng nhập lạ',
+										desc: 'Hỗ trợ Google Authenticator, OTP Email và nạp VietQR tiện lợi.',
 									},
 								].map((item) => (
 									<div key={item.title} className='s88-auth-feature'>
@@ -441,10 +441,10 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 									</h2>
 									<div className='text-muted small'>
 										{forgotMode
-											? 'Nhập tên đăng nhập hoặc email đã đăng ký để nhận mã OTP 6 số đặt lại mật khẩu.'
+											? 'Nhập tên đăng nhập hoặc email để nhận mã OTP 6 số.'
 											: signUpMode
-											? 'Điền thông tin cơ bản bên dưới để bắt đầu sử dụng dịch vụ S88.'
-											: 'Chào mừng bạn quay lại! Nhập tài khoản để tiếp tục quản lý đơn hàng.'}
+											? 'Đăng ký nhanh để đặt dịch vụ MXH & mua tài nguyên số.'
+											: 'Nhập tài khoản để quản lý đơn hàng và ví S88.'}
 									</div>
 								</div>
 
@@ -694,8 +694,8 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 												/>
 											</div>
 											<div className='s88-auth-hint'>
-												<Icon icon='Lock' size='sm' /> Email dùng để nhận mã
-												OTP lấy lại mật khẩu và cố định sau khi đăng ký.
+												<Icon icon='Lock' size='sm' /> Dùng để nhận OTP lấy
+												lại mật khẩu, cố định sau khi đăng ký.
 											</div>
 										</div>
 

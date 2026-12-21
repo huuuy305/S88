@@ -170,11 +170,10 @@ const TicketsPage = () => {
 				<SubHeaderLeft>
 					<Icon icon='SupportAgent' size='2x' color='primary' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>Trung tâm Hỗ trợ & Bảo hành đơn hàng</div>
+						<div className='fw-bold fs-5'>Hỗ trợ &amp; Bảo hành</div>
 						<div className='small text-muted'>
-							Hỗ trợ trực tuyến{' '}
-							{contactInfo?.support_hours || '08:00 – 24:00 hằng ngày'} (Bảo hành, Lỗi
-							nạp tiền, Hủy / Tăng tốc)
+							Trực tuyến {contactInfo?.support_hours || '08:00 – 24:00 hằng ngày'} •
+							Bảo hành, nạp tiền &amp; đổi thông tin
 						</div>
 					</div>
 				</SubHeaderLeft>

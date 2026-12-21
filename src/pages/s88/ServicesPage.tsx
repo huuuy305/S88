@@ -70,9 +70,9 @@ const ServicesPage = () => {
 				<SubHeaderLeft>
 					<Icon icon='ListAlt' size='2x' color='primary' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>Bảng giá dịch vụ toàn hệ thống</div>
+						<div className='fw-bold fs-5'>Bảng giá dịch vụ</div>
 						<div className='small text-muted'>
-							Giá đang hiển thị đã áp dụng chiết khấu cấp bậc{' '}
+							Đã áp dụng chiết khấu{' '}
 							<strong className='text-primary'>
 								{currentUser?.tier_label} (-{currentUser?.tier_discount || 0}%)
 							</strong>

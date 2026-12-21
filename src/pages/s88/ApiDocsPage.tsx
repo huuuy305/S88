@@ -85,12 +85,9 @@ const ApiDocsPage = () => {
 				<SubHeaderLeft>
 					<Icon icon='Code' size='2x' color='primary' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>
-							Tài liệu kết nối S88 API V2 (Chuẩn Đại lý &amp; Tự động hóa)
-						</div>
+						<div className='fw-bold fs-5'>API Đại lý (V2)</div>
 						<div className='small text-muted'>
-							Tương thích 100% chuẩn API V2 cho đại lý, web con và hệ thống tự động
-							hóa
+							Kết nối web con &amp; đặt đơn tự động qua JSON API
 						</div>
 					</div>
 				</SubHeaderLeft>

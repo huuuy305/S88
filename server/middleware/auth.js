@@ -63,11 +63,12 @@ function sanitizeUser(user, { includeAdminMeta = false } = {}) {
 		avatar_url: user.avatar_url || '',
 		is_active: !!user.is_active,
 		totp_enabled: Boolean(user.totp_enabled),
+		login_alert_email: user.login_alert_email === undefined ? true : Number(user.login_alert_email) === 1,
+		last_login_at: user.last_login_at || '',
+		last_login_ip: user.last_login_ip || '',
 		created_at: user.created_at,
 	};
 	if (includeAdminMeta) {
-		base.last_login_at = user.last_login_at || '';
-		base.last_login_ip = user.last_login_ip || '';
 		base.failed_login_attempts = Number(user.failed_login_attempts || 0);
 		base.locked_until = user.locked_until || '';
 		base.referred_by = user.referred_by || null;

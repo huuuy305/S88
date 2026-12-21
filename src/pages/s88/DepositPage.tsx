@@ -238,10 +238,9 @@ const DepositPage = () => {
 				<SubHeaderLeft>
 					<Icon icon='QrCode2' size='2x' color='success' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>Nạp tiền Ngân hàng qua VietQR</div>
+						<div className='fw-bold fs-5'>Nạp tiền</div>
 						<div className='small text-muted'>
-							Quét mã QR bằng ứng dụng ngân hàng bất kỳ — tự động điền sẵn số tiền &
-							nội dung nạp
+							Quét VietQR tự động điền sẵn số tiền &amp; nội dung
 						</div>
 					</div>
 				</SubHeaderLeft>
@@ -271,7 +270,7 @@ const DepositPage = () => {
 										}`}
 										onClick={() => setPayMethod('vietqr')}>
 										<Icon icon='QrCode2' size='sm' />
-										<span>Chuyển khoản Ngân hàng VietQR (VNĐ)</span>
+										<span>VietQR (VNĐ)</span>
 									</button>
 									<button
 										type='button'
@@ -280,7 +279,7 @@ const DepositPage = () => {
 										}`}
 										onClick={() => setPayMethod('usdt')}>
 										<Icon icon='CurrencyExchange' size='sm' />
-										<span>Nạp USDT Crypto (TRC20 / BEP20)</span>
+										<span>USDT (TRC20 / BEP20)</span>
 										{crypto.bonus_percent > 0 && (
 											<span className='badge bg-warning text-dark ms-1'>
 												+{crypto.bonus_percent}% thưởng
@@ -297,12 +296,9 @@ const DepositPage = () => {
 									<Card stretch className='border-0 shadow-sm mb-0'>
 										<CardHeader borderSize={1}>
 											<CardLabel icon='CurrencyExchange' iconColor='info'>
-												<CardTitle>
-													Nạp tiền điện tử USDT (Binance / OKX / Web3)
-												</CardTitle>
+												<CardTitle>Nạp USDT Crypto</CardTitle>
 												<CardSubTitle>
-													Tỉ giá tự động: 1 USDT ={' '}
-													{formatVnd(crypto.rate_vnd)} • Thưởng ngay +
+													1 USDT = {formatVnd(crypto.rate_vnd)} • Thưởng +
 													{crypto.bonus_percent}%
 												</CardSubTitle>
 											</CardLabel>
@@ -527,14 +523,11 @@ const DepositPage = () => {
 									<Card stretch className='border-0 shadow-sm mb-0'>
 										<CardHeader borderSize={1}>
 											<CardLabel icon='AccountBalance' iconColor='success'>
-												<CardTitle>
-													Thông tin chuyển khoản Ngân hàng (VietQR)
-												</CardTitle>
+												<CardTitle>Chuyển khoản VietQR</CardTitle>
 												<CardSubTitle>
-													Nạp tối thiểu{' '}
-													{formatVnd(bank?.min_amount || 10000)}
+													Tối thiểu {formatVnd(bank?.min_amount || 10000)}
 													{bank && bank.bonus_percent > 0
-														? ` • Đang khuyến mãi +${bank.bonus_percent}% giá trị nạp!`
+														? ` • Thưởng nạp +${bank.bonus_percent}%`
 														: ''}
 												</CardSubTitle>
 											</CardLabel>
@@ -624,8 +617,7 @@ const DepositPage = () => {
 															size='sm'
 															color='primary'
 														/>
-														Chọn kênh chuyển khoản (dự phòng khi 1 ngân
-														hàng bảo trì):
+														Chọn kênh nhận tiền:
 													</div>
 													<div className='d-flex flex-wrap gap-2'>
 														{visibleChannels.map((ch) => {

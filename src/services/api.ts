@@ -19,6 +19,7 @@ export interface ISmmUser {
 	avatar_url?: string;
 	is_active: boolean;
 	totp_enabled?: boolean;
+	login_alert_email?: boolean;
 	created_at: string;
 	order_count?: number;
 	deposit_count?: number;

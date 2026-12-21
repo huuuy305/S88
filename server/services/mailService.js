@@ -356,6 +356,37 @@ async function sendExclusiveVoucherEmail({ to, username, code, type, value, note
 	});
 }
 
+async function sendNewDeviceLoginAlertEmail({ to, username, deviceLabel, ip, timeLabel, reason }) {
+	const html = `
+		<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
+			<div style="background:#0f172a;color:#ffffff;padding:20px 26px;">
+				<div style="font-size:17px;font-weight:800;letter-spacing:-0.02em;">S88 SOCIAL MEDIA</div>
+				<div style="font-size:12px;color:#fca5a5;margin-top:4px;">Cảnh báo bảo mật: Phát hiện đăng nhập mới</div>
+			</div>
+			<div style="padding:26px;color:#1e293b;">
+				<p style="margin:0 0 12px;">Xin chào <strong>@${username}</strong>,</p>
+				<p style="margin:0 0 16px;font-size:14px;line-height:1.55;color:#475569;">
+					Tài khoản của bạn vừa đăng nhập từ <strong>${reason || 'thiết bị / địa chỉ IP mới'}</strong>:
+				</p>
+				<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin:0 0 16px;font-size:13px;line-height:1.7;">
+					<div><strong>Thiết bị:</strong> ${deviceLabel || 'Không xác định'}</div>
+					<div><strong>Địa chỉ IP:</strong> <code>${ip || 'Không rõ'}</code></div>
+					<div><strong>Thời gian:</strong> ${timeLabel}</div>
+				</div>
+				<p style="margin:0;font-size:13px;color:#475569;line-height:1.55;">
+					Nếu là bạn, hãy bỏ qua email này. Nếu <strong>không phải bạn</strong>, hãy đổi mật khẩu ngay và bật bảo mật 2FA trong mục <strong>Hồ sơ</strong>.
+				</p>
+			</div>
+		</div>
+	`;
+	return sendMail({
+		to,
+		subject: `[S88 Social Media] Cảnh báo đăng nhập mới (@${username})`,
+		html,
+		text: `Canh bao dang nhap moi vao tai khoan @${username} luc ${timeLabel} | Thiet bi: ${deviceLabel} | IP: ${ip}. Neu khong phai ban, hay doi mat khau ngay.`,
+	});
+}
+
 module.exports = {
 	getMailConfig,
 	getSafeMailConfigForAdmin,
@@ -364,4 +395,5 @@ module.exports = {
 	sendMail,
 	sendPasswordResetOtpEmail,
 	sendExclusiveVoucherEmail,
+	sendNewDeviceLoginAlertEmail,
 };

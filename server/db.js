@@ -3330,8 +3330,23 @@ function migrateHybridResourceProviders() {
 		CREATE INDEX IF NOT EXISTS idx_res_stock_source ON resource_stock_items(order_id, source_type);
 	`);
 
-	// 5. User Avatar & Profile Identity columns
+	// 5. User Avatar, Login Alert & Known Devices tables
 	ensureColumn('users', 'avatar_url', "TEXT DEFAULT ''");
+	ensureColumn('users', 'login_alert_email', 'INTEGER NOT NULL DEFAULT 1');
+	execSql(`
+		CREATE TABLE IF NOT EXISTS user_known_devices (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			device_hash TEXT NOT NULL,
+			device_label TEXT NOT NULL DEFAULT '',
+			ip TEXT NOT NULL DEFAULT '',
+			user_agent TEXT NOT NULL DEFAULT '',
+			first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+			last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+			UNIQUE(user_id, device_hash)
+		);
+		CREATE INDEX IF NOT EXISTS idx_user_known_devices_uid ON user_known_devices(user_id);
+	`);
 }
 
 async function initDb() {

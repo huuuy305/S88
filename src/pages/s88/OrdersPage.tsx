@@ -151,10 +151,9 @@ const OrdersPage = () => {
 				<SubHeaderLeft>
 					<Icon icon='ReceiptLong' size='2x' color='primary' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>Lịch sử & Theo dõi đơn hàng</div>
+						<div className='fw-bold fs-5'>Lịch sử đơn hàng</div>
 						<div className='small text-muted'>
-							Theo dõi tiến độ Start count / Remains và bấm Bảo hành (Refill) trực
-							tiếp
+							Theo dõi tiến độ và yêu cầu bảo hành (Refill)
 						</div>
 					</div>
 				</SubHeaderLeft>
