@@ -305,28 +305,25 @@ const UserDashboardPage = () => {
 				<SubHeaderRight>
 					{popupCount > 0 && (
 						<Button
-							size='sm'
 							color='light'
 							icon='Notifications'
-							className='border fw-semibold'
+							className='border fw-semibold s88-subheader-btn'
 							title='Xem lại thông báo khuyến mãi'
 							onClick={() => setPromoModalOpen(true)}>
-							<span className='badge bg-danger text-white rounded-pill ms-1'>
-								{popupCount}
-							</span>
+							<span className='s88-bell-count ms-1'>{popupCount}</span>
 						</Button>
 					)}
 					<Button
 						color='light'
 						icon='QrCode2'
-						className='border fw-semibold'
+						className='border fw-semibold s88-subheader-btn'
 						onClick={() => navigate('/deposit')}>
 						Nạp tiền
 					</Button>
 					<Button
 						color='primary'
 						icon='AddShoppingCart'
-						className='fw-semibold'
+						className='fw-semibold s88-subheader-btn'
 						onClick={() => navigate('/new-order')}>
 						Tạo đơn mới
 					</Button>
@@ -346,7 +343,10 @@ const UserDashboardPage = () => {
 						<div className='row g-3 mb-4'>
 							{/* KPI 1: Available Balance */}
 							<div className='col-6 col-xl-3'>
-								<div className='s88-stat-card'>
+								<div
+									role='presentation'
+									className='s88-stat-card cursor-pointer'
+									onClick={() => navigate('/deposit')}>
 									<div className='d-flex align-items-start justify-content-between gap-2'>
 										<div className='min-w-0'>
 											<div
@@ -366,12 +366,9 @@ const UserDashboardPage = () => {
 										<span className='text-muted text-truncate'>
 											Ví chính S88
 										</span>
-										<button
-											type='button'
-											className='s88-stat-pill is-action flex-shrink-0'
-											onClick={() => navigate('/deposit')}>
-											Nạp VietQR →
-										</button>
+										<span className='s88-stat-pill is-action flex-shrink-0'>
+											Nạp VietQR / USDT →
+										</span>
 									</div>
 								</div>
 							</div>

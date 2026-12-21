@@ -54,7 +54,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 		return localStorage.getItem('s88_ref_code') || '';
 	});
 
-	// Login state (never pre-fill hardcoded credentials)
+	// Login state
 	const [loginUsername, setLoginUsername] = useState<string>('');
 	const [loginPassword, setLoginPassword] = useState<string>('');
 	const [showLoginPass, setShowLoginPass] = useState<boolean>(false);
@@ -115,7 +115,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 			);
 			showNotification(
 				'Đăng nhập thành công',
-				`Chào mừng ${user.full_name || user.username} quay lại hệ thống S88!`,
+				`Chào mừng ${user.full_name || user.username} quay lại S88!`,
 				'success',
 			);
 			navigate(user.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
@@ -228,7 +228,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 			localStorage.removeItem('s88_ref_code');
 			showNotification(
 				'Tạo tài khoản thành công',
-				`Xin chào ${user.full_name}! Bạn đã sẵn sàng đặt đơn trên S88.`,
+				`Xin chào ${user.full_name}! Chào mừng đến với S88 Social Media.`,
 				'success',
 			);
 			navigate('/dashboard', { replace: true });
@@ -239,23 +239,21 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 		}
 	};
 
-	const quickLogin = async (u: string, p: string) => {
+	const handleDemoCustomerLogin = async () => {
 		setSignUpMode(false);
 		setForgotMode(false);
 		setErrorMsg('');
 		setIsLoading(true);
 		try {
-			const user = await login(u, p);
+			const user = await login('demo', 'demo123');
 			showNotification(
-				'Đăng nhập nhanh thành công',
-				`Đang truy cập bằng tài khoản ${user.username} (${
-					user.role === 'admin' ? 'Quản trị viên' : 'Khách hàng'
-				}).`,
+				'Đang xem bản trải nghiệm',
+				`Bạn đang trải nghiệm giao diện với tài khoản mẫu @${user.username}.`,
 				'success',
 			);
-			navigate(user.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
+			navigate('/dashboard', { replace: true });
 		} catch (err: any) {
-			setErrorMsg(err.message || 'Lỗi đăng nhập nhanh.');
+			setErrorMsg(err.message || 'Không thể vào tài khoản trải nghiệm.');
 		} finally {
 			setIsLoading(false);
 		}
@@ -269,109 +267,73 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 			title={signUpMode ? 'Đăng ký tài khoản' : 'Đăng nhập'}
 			className='s88-auth-shell'>
 			<Page className='p-0'>
+				{/* Clean 50 / 50 Split Screen */}
 				<div className='row g-0 mx-0 s88-auth-grid'>
-					{/* Left Brand Showcase Panel (Desktop) */}
-					<div className='col-lg-5 d-none d-lg-flex flex-column justify-content-between p-5 s88-auth-showcase'>
+					{/* LEFT HALF (50%): Minimal Clean Brand Info Showcase */}
+					<div className='col-lg-6 d-none d-lg-flex flex-column justify-content-between p-5 s88-auth-showcase'>
 						<div className='d-flex align-items-center justify-content-between'>
 							<Link to='/' className='text-decoration-none text-white'>
 								<Logo height={38} />
 							</Link>
 							<span className='s88-auth-live-pill'>
 								<span className='s88-auth-live-dot' />
-								Hệ thống hoạt động 24/7
+								sub88.vn • 6+ Năm Uy Tín
 							</span>
 						</div>
 
-						<div className='my-auto py-4'>
-							<div className='d-flex align-items-center gap-3 mb-4'>
-								<div className='s88-auth-emblem'>
-									<img
-										src={`${publicBase}/assets/s88/s88-logo.png`}
-										alt='S88 Social Media'
-									/>
-								</div>
-								<div>
-									<div
-										className='text-uppercase fw-bold'
-										style={{
-											fontSize: '0.7rem',
-											letterSpacing: '0.14em',
-											color: '#fca5a5',
-										}}>
-										S88 SOCIAL MEDIA
-									</div>
-									<div className='text-white-50 small'>
-										Nền tảng Dịch vụ MXH &amp; Tài nguyên số
-									</div>
-								</div>
+						<div className='my-auto mx-auto w-100' style={{ maxWidth: 460 }}>
+							<div className='s88-auth-emblem mb-4'>
+								<img
+									src={`${publicBase}/assets/s88/s88-logo.png`}
+									alt='S88 Social Media'
+								/>
 							</div>
 
 							<h1
 								className='fw-bold text-white mb-3'
-								style={{ fontSize: '1.95rem', lineHeight: 1.25 }}>
-								Dịch vụ MXH &amp; Tài nguyên số tự động 24/7
+								style={{ fontSize: '2.25rem', lineHeight: 1.22 }}>
+								S88 Social Media
 							</h1>
-							<p className='text-white-50 mb-4' style={{ fontSize: '0.92rem' }}>
-								Đặt đơn Facebook, TikTok, Instagram, YouTube, Telegram và mua tài
-								nguyên số nhanh gọn trên một nền tảng duy nhất.
+							<p
+								className='text-white-50 mb-4'
+								style={{ fontSize: '0.98rem', lineHeight: 1.6 }}>
+								Hệ sinh thái dịch vụ Mạng Xã Hội &amp; Kho Tài Nguyên Số tự động
+								24/7 — hơn 6 năm đồng hành, nâng cấp hoàn toàn thế hệ mới.
 							</p>
 
-							<div className='d-flex flex-column gap-3 mb-4'>
+							<ul className='list-unstyled d-flex flex-column gap-3 mb-4'>
 								{[
-									{
-										icon: 'Bolt' as const,
-										tint: 'rgba(245, 158, 11, 0.18)',
-										color: '#fbbf24',
-										title: 'Đa server ổn định & Bảo hành 1 chạm',
-										desc: 'Minh bạch trạng thái từng gói, tự động xử lý và bảo hành trực tiếp trên đơn.',
-									},
-									{
-										icon: 'Inventory2' as const,
-										tint: 'rgba(14, 165, 233, 0.18)',
-										color: '#38bdf8',
-										title: 'Kho Tài Nguyên giao ngay tức thì',
-										desc: 'Nhận dữ liệu và tải file ngay sau khi thanh toán.',
-									},
-									{
-										icon: 'VerifiedUser' as const,
-										tint: 'rgba(16, 185, 129, 0.18)',
-										color: '#34d399',
-										title: 'Bảo mật 2FA & Cảnh báo đăng nhập lạ',
-										desc: 'Hỗ trợ Google Authenticator, OTP Email và nạp VietQR tiện lợi.',
-									},
-								].map((item) => (
-									<div key={item.title} className='s88-auth-feature'>
-										<div
-											className='s88-auth-feature-ico'
-											style={{ background: item.tint, color: item.color }}>
-											<Icon icon={item.icon} size='lg' />
-										</div>
-										<div>
-											<div className='fw-bold small text-white'>
-												{item.title}
-											</div>
-											<div
-												className='text-white-50 mt-1'
-												style={{ fontSize: '0.78rem', lineHeight: 1.45 }}>
-												{item.desc}
-											</div>
-										</div>
-									</div>
+									'Tự động xử lý 24/7 trên Facebook, TikTok, Instagram, YouTube',
+									'Kho Tài Nguyên Số sẵn hàng, giao dữ liệu ngay tức thì',
+									'Bảo mật tài khoản 2FA (Email / App) & nạp VietQR siêu tốc',
+								].map((line) => (
+									<li
+										key={line}
+										className='d-flex align-items-center gap-2 text-white'
+										style={{ fontSize: '0.9rem' }}>
+										<Icon
+											icon='CheckCircle'
+											size='sm'
+											color='success'
+											className='flex-shrink-0'
+										/>
+										<span>{line}</span>
+									</li>
 								))}
-							</div>
+							</ul>
 
-							<div className='row g-2 pt-2'>
+							<div className='row g-2 pt-3 border-top border-secondary border-opacity-25'>
 								{[
-									{ val: '99.9%', lbl: 'Ổn định hệ thống' },
-									{ val: '24/7', lbl: 'Xử lý tự động' },
-									{ val: '10%', lbl: 'Chiết khấu ĐL' },
+									{ val: '6+ Năm', lbl: 'Kinh nghiệm' },
+									{ val: '99.9%', lbl: 'Ổn định' },
+									{ val: '24/7', lbl: 'Tự động' },
 								].map((m) => (
 									<div className='col-4' key={m.lbl}>
 										<div className='s88-auth-metric'>
 											<div className='fw-bold text-white fs-5'>{m.val}</div>
 											<div
 												className='text-white-50'
-												style={{ fontSize: '0.72rem' }}>
+												style={{ fontSize: '0.73rem' }}>
 												{m.lbl}
 											</div>
 										</div>
@@ -381,14 +343,15 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 						</div>
 
 						<div className='small text-white-50 d-flex justify-content-between align-items-center pt-3 border-top border-secondary border-opacity-25'>
-							<span>© S88 Social Media</span>
-							<span>API V2 • Bảo mật SSL/2FA</span>
+							<span>© sub88.vn — S88 Social Media</span>
+							<Link to='/terms' className='text-white-50 text-decoration-none'>
+								Điều khoản sử dụng
+							</Link>
 						</div>
 					</div>
 
-					{/* Right Modern Auth Form Panel */}
-					<div className='col-lg-7 d-flex flex-column justify-content-between p-3 p-sm-4 p-lg-5 s88-auth-form-stage'>
-						{/* Top Bar */}
+					{/* RIGHT HALF (50%): Clean Auth Form */}
+					<div className='col-lg-6 d-flex flex-column justify-content-between p-3 p-sm-4 p-lg-5 s88-auth-form-stage'>
 						<div className='d-flex justify-content-between align-items-center w-100'>
 							<Link to='/' className='text-decoration-none d-lg-none'>
 								<Logo height={34} />
@@ -415,10 +378,8 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 							</div>
 						</div>
 
-						{/* Centered Form Card */}
-						<div className='my-auto py-4 mx-auto w-100' style={{ maxWidth: 468 }}>
+						<div className='my-auto py-4 mx-auto w-100' style={{ maxWidth: 440 }}>
 							<div className='s88-auth-card'>
-								{/* Segmented Switch */}
 								{!forgotMode && (
 									<div className='s88-auth-switch mb-4'>
 										<button
@@ -454,14 +415,14 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 											? 'Khôi phục mật khẩu'
 											: signUpMode
 											? 'Tạo tài khoản mới'
-											: 'Đăng nhập hệ thống'}
+											: 'Đăng nhập'}
 									</h2>
 									<div className='text-muted small'>
 										{forgotMode
 											? 'Nhập tên đăng nhập hoặc email để nhận mã OTP 6 số.'
 											: signUpMode
-											? 'Đăng ký nhanh để đặt dịch vụ MXH & mua tài nguyên số.'
-											: 'Nhập tài khoản để quản lý đơn hàng và ví S88.'}
+											? 'Đăng ký miễn phí để bắt đầu sử dụng sub88.vn.'
+											: 'Nhập thông tin tài khoản để truy cập hệ thống.'}
 									</div>
 								</div>
 
@@ -528,7 +489,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 												className='w-100 py-3 fw-bold s88-hero-btn-primary mt-1'
 												isDisable={isLoading}>
 												{isLoading && <Spinner isSmall inButton isGrow />}
-												Gửi mã OTP 6 số về Email
+												Gửi mã OTP về Email
 											</Button>
 											<div className='text-center mt-1'>
 												<button
@@ -555,7 +516,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 												<label
 													htmlFor='reset-otp'
 													className='s88-auth-label'>
-													Mã xác thực OTP (6 chữ số)
+													Mã xác thực OTP (6 số)
 												</label>
 												<Input
 													id='reset-otp'
@@ -618,7 +579,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 												className='w-100 py-3 fw-bold s88-hero-btn-primary mt-1'
 												isDisable={isLoading}>
 												{isLoading && <Spinner isSmall inButton isGrow />}
-												Xác nhận đổi mật khẩu mới
+												Đặt lại mật khẩu mới
 											</Button>
 											<div className='d-flex justify-content-between mt-1'>
 												<button
@@ -628,7 +589,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 														setForgotStep('request');
 														setErrorMsg('');
 													}}>
-													← Gửi lại mã OTP
+													← Gửi lại mã
 												</button>
 												<button
 													type='button'
@@ -814,6 +775,15 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 												{isLoading && <Spinner isSmall inButton isGrow />}
 												Tạo tài khoản ngay
 											</Button>
+											<div className='text-center small text-muted mt-2'>
+												Khi đăng ký, bạn đồng ý với{' '}
+												<Link
+													to='/terms'
+													className='text-primary text-decoration-none fw-semibold'>
+													Điều khoản &amp; Chính sách sử dụng
+												</Link>
+												.
+											</div>
 										</div>
 									</form>
 								) : (
@@ -845,25 +815,11 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 										</div>
 
 										<div>
-											<div className='d-flex justify-content-between align-items-center mb-1'>
-												<label
-													htmlFor='login-password'
-													className='s88-auth-label mb-0'>
-													Mật khẩu
-												</label>
-												<button
-													type='button'
-													className='btn btn-link btn-sm p-0 text-decoration-none text-primary fw-semibold'
-													style={{ fontSize: '0.78rem' }}
-													onClick={() => {
-														setErrorMsg('');
-														setForgotIdentifier(loginUsername.trim());
-														setForgotStep('request');
-														setForgotMode(true);
-													}}>
-													Quên mật khẩu?
-												</button>
-											</div>
+											<label
+												htmlFor='login-password'
+												className='s88-auth-label'>
+												Mật khẩu
+											</label>
 											<div className='s88-input-wrap has-icon'>
 												<span className='s88-input-ico'>
 													<Icon icon='LockOutline' size='sm' />
@@ -871,7 +827,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 												<Input
 													id='login-password'
 													type={showLoginPass ? 'text' : 'password'}
-													placeholder='Nhập mật khẩu của bạn'
+													placeholder='Nhập mật khẩu'
 													value={loginPassword}
 													onChange={(
 														e: React.ChangeEvent<HTMLInputElement>,
@@ -892,6 +848,21 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 														}
 														size='sm'
 													/>
+												</button>
+											</div>
+											{/* Forgot Password neatly below Password input */}
+											<div className='d-flex justify-content-end mt-2'>
+												<button
+													type='button'
+													className='btn btn-link btn-sm p-0 text-decoration-none text-primary fw-semibold'
+													style={{ fontSize: '0.8rem' }}
+													onClick={() => {
+														setErrorMsg('');
+														setForgotIdentifier(loginUsername.trim());
+														setForgotStep('request');
+														setForgotMode(true);
+													}}>
+													Quên mật khẩu?
 												</button>
 											</div>
 										</div>
@@ -951,53 +922,41 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 
 										<Button
 											type='submit'
-											className='w-100 py-3 fw-bold s88-hero-btn-primary mt-1'
+											className='w-100 py-3 fw-bold s88-hero-btn-primary'
 											isDisable={isLoading}>
 											{isLoading && <Spinner isSmall inButton isGrow />}
-											{need2fa ? 'Xác thực & Đăng nhập' : 'Đăng nhập ngay'}
+											{need2fa ? 'Xác thực & Đăng nhập' : 'Đăng nhập'}
 										</Button>
 									</form>
 								)}
 
-								{/* Optional Demo Quick-Login (controlled from Admin System Settings) */}
-								{modules.show_demo_login && !forgotMode && (
-									<div className='s88-auth-demo-box mt-4'>
-										<div className='small fw-bold text-muted mb-2 d-flex align-items-center gap-1'>
-											<Icon icon='Bolt' size='sm' color='primary' />
-											<span>Trải nghiệm nhanh (chế độ Demo):</span>
+								{/* Customer-only Demo Preview (NO Admin button exposed here!) */}
+								{modules.show_demo_login && !forgotMode && !signUpMode && (
+									<div className='s88-auth-demo-box mt-4 d-flex align-items-center justify-content-between gap-2'>
+										<div className='small text-muted'>
+											Muốn xem thử giao diện trước khi đăng ký?
 										</div>
-										<div className='row g-2'>
-											<div className='col-6'>
-												<Button
-													color='dark'
-													isOutline={!darkModeStatus}
-													size='sm'
-													className='w-100 fw-semibold'
-													isDisable={isLoading}
-													onClick={() => quickLogin('demo', 'demo123')}>
-													Khách hàng mẫu
-												</Button>
-											</div>
-											<div className='col-6'>
-												<Button
-													color='primary'
-													isOutline
-													size='sm'
-													className='w-100 fw-semibold'
-													isDisable={isLoading}
-													onClick={() => quickLogin('admin', 'admin123')}>
-													Quản trị Admin
-												</Button>
-											</div>
-										</div>
+										<Button
+											color='light'
+											isLight={!darkModeStatus}
+											size='sm'
+											icon='Bolt'
+											className='border fw-semibold flex-shrink-0'
+											isDisable={isLoading}
+											onClick={handleDemoCustomerLogin}>
+											Xem bản Demo
+										</Button>
 									</div>
 								)}
 							</div>
 						</div>
 
-						{/* Footer Note */}
 						<div className='text-center small text-muted'>
-							Bảo vệ bởi hệ thống mã hóa mật khẩu &amp; xác thực 2FA S88 Social Media
+							<Link to='/terms' className='text-muted text-decoration-none'>
+								Điều khoản &amp; Chính sách sử dụng
+							</Link>
+							<span className='mx-2'>·</span>
+							<span>sub88.vn</span>
 						</div>
 					</div>
 				</div>

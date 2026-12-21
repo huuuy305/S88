@@ -2063,7 +2063,7 @@ const ToolsAndAffiliatePage = () => {
 												</label>
 												<Input
 													id='cp-domain'
-													placeholder='VD: daily.s88social.vn'
+													placeholder='VD: daily.sub88.vn'
 													value={cpDomain}
 													onChange={(
 														e: React.ChangeEvent<HTMLInputElement>,

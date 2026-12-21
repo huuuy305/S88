@@ -52,20 +52,24 @@ router.get('/public/overview', (_req, res) => {
 	return res.json({
 		site: {
 			name: settings.site_name || 'S88 Social Media',
+			domain: settings.site_domain || 'sub88.vn',
 			tagline:
 				settings.site_tagline ||
 				'Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7',
 			hero_badge:
 				settings.hero_badge ||
-				'Hệ thống S88 tự động 24/7 • Tốc độ cao • Nạp VietQR cộng ví tức thì',
-			hero_title: settings.hero_title || 'Bùng Nổ Tương Tác cùng',
+				'sub88.vn • 6+ Năm Vận Hành Uy Tín • Phiên Bản Nâng Cấp Mới',
+			hero_title: settings.hero_title || 'Nền tảng Tăng Tương Tác cùng',
 			hero_highlight: settings.hero_highlight || 'S88 Social Media',
 			hero_description:
 				settings.hero_description ||
-				'Nền tảng S88 Social Media giúp chủ shop, creator và agency tăng Like, Follow, View, Mắt Livestream trên Facebook, TikTok, Instagram, YouTube, Telegram, Shopee và mua Kho Tài Nguyên Số tự động chỉ trong 30 giây.',
+				'Hơn 6 năm đồng hành cùng chủ shop, creator và đại lý tại sub88.vn — nâng cấp hoàn toàn hạ tầng thế hệ mới, xử lý tự động 24/7 và bảo hành minh bạch.',
+			hero_image: settings.hero_image || '',
+			landing_years_exp: settings.landing_years_exp || '6+ Năm',
+			terms_content: settings.terms_content || '',
 			footer_text:
 				settings.footer_text ||
-				'S88 Social Media — Hệ sinh thái Dịch vụ Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7.',
+				'S88 Social Media (sub88.vn) — Hơn 6 năm vận hành Dịch vụ MXH & Kho Tài Nguyên Số tự động 24/7.',
 			order_notice:
 				settings.order_notice ||
 				'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.\nKhông đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.\nKhông đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',

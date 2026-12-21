@@ -78,9 +78,52 @@ small {
 }
 
 .btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	letter-spacing: -0.005em;
+	line-height: 1.25;
 	border-radius: 0.65rem;
 	transition: all 0.16s ease;
+
+	.svg-icon {
+		flex-shrink: 0;
+		display: inline-block;
+		vertical-align: middle;
+	}
+}
+
+.badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.25rem;
+	line-height: 1.25;
+	padding: 0.32em 0.64em;
+	vertical-align: middle;
+}
+
+.s88-subheader-btn {
+	height: 38px !important;
+	min-height: 38px !important;
+	padding-top: 0 !important;
+	padding-bottom: 0 !important;
+}
+
+.s88-bell-count {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 20px;
+	height: 20px;
+	padding: 0 5px;
+	border-radius: 999px;
+	background: #d92d20;
+	color: #ffffff;
+	font-size: 0.72rem;
+	font-weight: 700;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
 }
 
 .table,
@@ -2751,6 +2794,7 @@ body {
 	bottom: 0;
 	width: 28px;
 	height: 28px;
+	padding: 0;
 	border-radius: 999px;
 	border: 2px solid var(--s88-surface);
 	background: #0f172a;
@@ -2758,9 +2802,21 @@ body {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+	line-height: 1;
 	box-shadow: 0 3px 10px rgba(15, 23, 42, 0.25);
 	transition: transform 0.15s ease, background-color 0.15s ease;
 	z-index: 3;
+
+	svg {
+		display: block;
+		margin: 0 !important;
+	}
+}
+
+[theme='dark'] .s88-avatar-cam-btn {
+	background: #334155;
+	border-color: #111827;
+	color: #ffffff;
 }
 
 .s88-profile-meta-line {
@@ -3515,5 +3571,168 @@ body {
 	&.is-selected {
 		border-color: #ef4444;
 		background: rgba(217, 45, 32, 0.14);
+	}
+}
+
+.s88-terms-nav {
+	background: rgba(255, 255, 255, 0.92);
+	backdrop-filter: blur(12px);
+}
+
+[theme='dark'] .s88-terms-nav {
+	background: rgba(15, 23, 42, 0.92);
+	border-bottom-color: rgba(148, 163, 184, 0.18) !important;
+}
+
+// ============================================================================
+// Global Dark Mode Contrast & Control Visibility Guard
+// Ensures switches, icons, buttons, badges & surfaces NEVER vanish on dark bg
+// ============================================================================
+[theme='dark'] {
+	.bg-light {
+		background-color: rgba(255, 255, 255, 0.045) !important;
+		color: #e2e8f0 !important;
+	}
+
+	.bg-white {
+		background-color: #1e293b !important;
+		color: #f1f5f9 !important;
+	}
+
+	.s88-2fa-qr-paper,
+	.s88-2fa-qr-paper img {
+		background-color: #ffffff !important;
+	}
+
+	.text-dark {
+		color: #f1f5f9 !important;
+	}
+
+	.text-muted {
+		color: #94a3b8 !important;
+	}
+
+	.border,
+	.border-top,
+	.border-bottom,
+	.border-start,
+	.border-end {
+		border-color: rgba(148, 163, 184, 0.18) !important;
+	}
+
+	// Visible Light & Dark buttons on dark cards
+	.btn-light,
+	.btn-light-light {
+		background-color: #1e293b !important;
+		border-color: #334155 !important;
+		color: #e2e8f0 !important;
+
+		&:hover,
+		&:focus {
+			background-color: #334155 !important;
+			border-color: #475569 !important;
+			color: #ffffff !important;
+		}
+	}
+
+	.btn-dark {
+		background-color: #1e293b !important;
+		border-color: #475569 !important;
+		color: #f8fafc !important;
+
+		&:hover,
+		&:focus {
+			background-color: #334155 !important;
+			border-color: #64748b !important;
+			color: #ffffff !important;
+		}
+	}
+
+	.btn-outline-dark {
+		border-color: #475569 !important;
+		color: #e2e8f0 !important;
+
+		&:hover {
+			background-color: #334155 !important;
+			color: #ffffff !important;
+		}
+	}
+
+	// Visible Bootstrap Switches & Checkboxes in Dark Mode
+	.form-check-input {
+		background-color: #1e293b;
+		border-color: #64748b;
+
+		&:checked {
+			background-color: #d92d20;
+			border-color: #d92d20;
+		}
+	}
+
+	.form-switch .form-check-input {
+		background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23cbd5e1'/%3e%3c/svg%3e") !important;
+
+		&:checked {
+			background-color: #d92d20 !important;
+			border-color: #d92d20 !important;
+			background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23ffffff'/%3e%3c/svg%3e") !important;
+		}
+	}
+
+	.s88-input-ico {
+		color: #94a3b8;
+	}
+
+	.s88-input-eye {
+		color: #cbd5e1;
+
+		&:hover {
+			background: rgba(148, 163, 184, 0.2);
+			color: #ffffff;
+		}
+	}
+
+	.btn-close {
+		filter: invert(1) grayscale(100%) brightness(200%);
+	}
+
+	.s88-rank-chip {
+		&.is-admin {
+			background: rgba(239, 68, 68, 0.18);
+			color: #fca5a5;
+			border-color: rgba(248, 113, 113, 0.35);
+		}
+		&.is-npp {
+			background: rgba(245, 158, 11, 0.18);
+			color: #fcd34d;
+			border-color: rgba(251, 191, 36, 0.35);
+		}
+		&.is-agency {
+			background: rgba(139, 92, 246, 0.2);
+			color: #c4b5fd;
+			border-color: rgba(167, 139, 250, 0.35);
+		}
+		&.is-ctv {
+			background: rgba(14, 165, 233, 0.18);
+			color: #7dd3fc;
+			border-color: rgba(56, 189, 248, 0.35);
+		}
+		&.is-member,
+		&.is-support {
+			background: rgba(16, 185, 129, 0.18);
+			color: #6ee7b7;
+			border-color: rgba(52, 211, 153, 0.35);
+		}
+		&.is-unfunded {
+			background: rgba(148, 163, 184, 0.14);
+			color: #cbd5e1;
+			border-color: rgba(148, 163, 184, 0.24);
+		}
+	}
+
+	.modal-content {
+		background-color: #111827;
+		border-color: rgba(148, 163, 184, 0.2);
+		color: #f1f5f9;
 	}
 }

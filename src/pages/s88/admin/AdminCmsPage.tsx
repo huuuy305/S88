@@ -20,11 +20,15 @@ import { apiRequest, DEFAULT_SITE_MODULES, ISiteModules, ITierInfo } from '../..
 
 interface ICmsSettings {
 	site_name: string;
+	site_domain: string;
 	site_tagline: string;
 	hero_badge: string;
 	hero_title: string;
 	hero_highlight: string;
 	hero_description: string;
+	hero_image: string;
+	landing_years_exp: string;
+	terms_content: string;
 	footer_text: string;
 	order_notice: string;
 	deposit_notice: string;
@@ -36,6 +40,46 @@ interface ICmsSettings {
 	modules: ISiteModules;
 	tiers: ITierInfo[];
 }
+
+const compressBannerImage = (file: File): Promise<string> =>
+	new Promise((resolve, reject) => {
+		const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+		if (!allowed.includes(file.type)) {
+			reject(new Error('Chỉ hỗ trợ ảnh PNG, JPG hoặc WEBP.'));
+			return;
+		}
+		const reader = new FileReader();
+		reader.onerror = () => reject(new Error('Không thể đọc file ảnh.'));
+		reader.onload = () => {
+			const img = new Image();
+			img.onerror = () => reject(new Error('File ảnh không hợp lệ.'));
+			img.onload = () => {
+				const maxW = 1200;
+				const scale = Math.min(1, maxW / img.width);
+				const w = Math.round(img.width * scale);
+				const h = Math.round(img.height * scale);
+				const canvas = document.createElement('canvas');
+				canvas.width = w;
+				canvas.height = h;
+				const ctx = canvas.getContext('2d');
+				if (!ctx) {
+					reject(new Error('Trình duyệt không hỗ trợ xử lý ảnh.'));
+					return;
+				}
+				ctx.drawImage(img, 0, 0, w, h);
+				let dataUrl = canvas.toDataURL('image/webp', 0.82);
+				if (!dataUrl.startsWith('data:image/webp')) {
+					dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+				}
+				if (dataUrl.length > 650000) {
+					dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+				}
+				resolve(dataUrl);
+			};
+			img.src = String(reader.result || '');
+		};
+		reader.readAsDataURL(file);
+	});
 
 const MODULE_CONTROLS: { key: keyof ISiteModules; title: string; desc: string }[] = [
 	{
@@ -252,8 +296,8 @@ const AdminCmsPage = () => {
 										<div className='col-sm-4'>
 											<label
 												htmlFor='cms-name'
-												className='form-label small fw-bold'>
-												Tên thương hiệu
+												className='form-label s88-field-label'>
+												<span>Tên thương hiệu</span>
 											</label>
 											<Input
 												id='cms-name'
@@ -263,11 +307,43 @@ const AdminCmsPage = () => {
 												) => updateField('site_name', e.target.value)}
 											/>
 										</div>
-										<div className='col-sm-8'>
+										<div className='col-sm-4'>
+											<label
+												htmlFor='cms-domain'
+												className='form-label s88-field-label'>
+												<span>Tên miền Website</span>
+											</label>
+											<Input
+												id='cms-domain'
+												placeholder='sub88.vn'
+												value={cms.site_domain || 'sub88.vn'}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => updateField('site_domain', e.target.value)}
+											/>
+										</div>
+										<div className='col-sm-4'>
+											<label
+												htmlFor='cms-years'
+												className='form-label s88-field-label'>
+												<span>Kinh nghiệm vận hành</span>
+											</label>
+											<Input
+												id='cms-years'
+												placeholder='6+ Năm'
+												value={cms.landing_years_exp || '6+ Năm'}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) =>
+													updateField('landing_years_exp', e.target.value)
+												}
+											/>
+										</div>
+										<div className='col-12'>
 											<label
 												htmlFor='cms-tag'
-												className='form-label small fw-bold'>
-												Khẩu hiệu (Tagline / SEO Description)
+												className='form-label s88-field-label'>
+												<span>Khẩu hiệu (Tagline / SEO Description)</span>
 											</label>
 											<Input
 												id='cms-tag'
@@ -334,6 +410,89 @@ const AdminCmsPage = () => {
 													updateField('hero_description', e.target.value)
 												}
 											/>
+										</div>
+										<div className='col-12'>
+											<label
+												htmlFor='cms-hero-img'
+												className='form-label s88-field-label'>
+												<span>
+													Ảnh Hero Landing Page (Dán link ảnh hoặc Tải ảnh
+													từ máy)
+												</span>
+												{cms.hero_image && (
+													<button
+														type='button'
+														className='btn btn-link btn-sm p-0 text-danger text-decoration-none'
+														onClick={() =>
+															updateField('hero_image', '')
+														}>
+														Dùng ảnh mặc định
+													</button>
+												)}
+											</label>
+											<div className='d-flex gap-2 flex-wrap align-items-center'>
+												<Input
+													id='cms-hero-img'
+													className='flex-grow-1'
+													placeholder='https://... hoặc bấm Tải ảnh bên cạnh'
+													value={
+														cms.hero_image?.startsWith('data:')
+															? '(Đã tải ảnh từ máy tính)'
+															: cms.hero_image || ''
+													}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => updateField('hero_image', e.target.value)}
+												/>
+												<label className='btn btn-dark btn-sm mb-0 fw-semibold px-3 cursor-pointer'>
+													<Icon
+														icon='Upload'
+														size='sm'
+														className='me-1'
+													/>
+													Tải ảnh
+													<input
+														type='file'
+														accept='image/png,image/jpeg,image/webp'
+														className='d-none'
+														onChange={async (e) => {
+															const file = e.target.files?.[0];
+															e.target.value = '';
+															if (!file) return;
+															try {
+																const dataUrl =
+																	await compressBannerImage(file);
+																updateField('hero_image', dataUrl);
+																showNotification(
+																	'Đã tải ảnh Hero',
+																	'Bấm Lưu bên dưới để áp dụng ra Landing Page.',
+																	'success',
+																);
+															} catch (err: any) {
+																showNotification(
+																	'Lỗi tải ảnh',
+																	err.message,
+																	'danger',
+																);
+															}
+														}}
+													/>
+												</label>
+											</div>
+											{cms.hero_image && (
+												<div className='mt-2'>
+													<img
+														src={cms.hero_image}
+														alt='Xem trước ảnh Hero'
+														className='rounded-3 border'
+														style={{
+															maxHeight: 110,
+															maxWidth: '100%',
+															objectFit: 'cover',
+														}}
+													/>
+												</div>
+											)}
 										</div>
 										<div className='col-12'>
 											<label
@@ -590,6 +749,39 @@ const AdminCmsPage = () => {
 										</div>
 									))}
 								</div>
+							</CardBody>
+						</Card>
+
+						{/* 6. Terms of Service Editor */}
+						<Card className='border-0 shadow-sm mb-4'>
+							<CardHeader borderSize={1}>
+								<CardLabel icon='Gavel' iconColor='info'>
+									<CardTitle>
+										6. Điều khoản &amp; Chính sách sử dụng (/terms)
+									</CardTitle>
+									<CardSubTitle>
+										Để trống sẽ dùng bộ 8 điều khoản chuẩn S88 (sub88.vn). Nhập
+										nội dung nếu bạn muốn tự viết lại.
+									</CardSubTitle>
+								</CardLabel>
+								<Button
+									type='button'
+									size='sm'
+									color='light'
+									className='border fw-semibold'
+									icon='OpenInNew'
+									onClick={() => navigate('/terms')}>
+									Xem trang /terms
+								</Button>
+							</CardHeader>
+							<CardBody>
+								<textarea
+									className='form-control'
+									rows={6}
+									placeholder='Để trống để hiển thị 8 điều khoản mặc định của S88 Social Media (sub88.vn)...'
+									value={cms.terms_content || ''}
+									onChange={(e) => updateField('terms_content', e.target.value)}
+								/>
 							</CardBody>
 						</Card>
 

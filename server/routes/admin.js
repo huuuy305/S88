@@ -263,20 +263,24 @@ router.get('/cms', (_req, res) => {
 	return res.json({
 		cms: {
 			site_name: s.site_name || 'S88 Social Media',
+			site_domain: s.site_domain || 'sub88.vn',
 			site_tagline:
 				s.site_tagline ||
 				'Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7',
 			hero_badge:
 				s.hero_badge ||
-				'Hệ thống hoạt động 24/7 • Đa Nguồn API Giá Sỉ • Nạp tiền VietQR tức thì',
-			hero_title: s.hero_title || 'Bùng Nổ Tương Tác cùng',
+				'sub88.vn • 6+ Năm Vận Hành Uy Tín • Phiên Bản Nâng Cấp Mới',
+			hero_title: s.hero_title || 'Nền tảng Tăng Tương Tác cùng',
 			hero_highlight: s.hero_highlight || 'S88 Social Media',
 			hero_description:
 				s.hero_description ||
-				'Nền tảng S88 Social Media giúp chủ shop, creator và agency tăng Like, Follow, View, Mắt Livestream trên Facebook, TikTok, Instagram, YouTube, Telegram, Shopee và mua Kho Tài Nguyên Số tự động chỉ trong 30 giây.',
+				'Hơn 6 năm đồng hành cùng chủ shop, creator và đại lý tại sub88.vn — nâng cấp hoàn toàn hạ tầng thế hệ mới, xử lý tự động 24/7 và bảo hành minh bạch.',
+			hero_image: s.hero_image || '',
+			landing_years_exp: s.landing_years_exp || '6+ Năm',
+			terms_content: s.terms_content || '',
 			footer_text:
 				s.footer_text ||
-				'S88 Social Media — Hệ sinh thái Dịch vụ Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7.',
+				'S88 Social Media (sub88.vn) — Hơn 6 năm vận hành Dịch vụ MXH & Kho Tài Nguyên Số tự động 24/7.',
 			order_notice:
 				s.order_notice ||
 				'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.\nKhông đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.\nKhông đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
@@ -307,11 +311,15 @@ router.get('/cms', (_req, res) => {
 router.put('/cms', (req, res) => {
 	const textKeys = [
 		'site_name',
+		'site_domain',
 		'site_tagline',
 		'hero_badge',
 		'hero_title',
 		'hero_highlight',
 		'hero_description',
+		'hero_image',
+		'landing_years_exp',
+		'terms_content',
 		'footer_text',
 		'order_notice',
 		'deposit_notice',

@@ -541,6 +541,40 @@ export interface IProfitAnalytics {
 	}[];
 }
 
+export interface IPublicOverview {
+	site: {
+		name: string;
+		domain?: string;
+		tagline: string;
+		hero_badge: string;
+		hero_title: string;
+		hero_highlight: string;
+		hero_description: string;
+		hero_image?: string;
+		landing_years_exp?: string;
+		terms_content?: string;
+		footer_text: string;
+		provider_mode: string;
+		support_zalo: string;
+		support_telegram: string;
+		support_facebook: string;
+		support_hotline: string;
+		support_hours: string;
+	};
+	stats: {
+		services: number;
+		resource_products?: number;
+		resource_stock?: number;
+		orders: number;
+		users: number;
+		uptime: string;
+	};
+	tiers: ITierInfo[];
+	platforms: { platform: string; service_count: number; min_rate: number }[];
+	promo_bonus?: IDepositBonusPromo;
+	announcements?: IAnnouncement[];
+}
+
 export interface IComboItemDetail {
 	service_id: number;
 	provider_service_id: string;

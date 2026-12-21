@@ -12,6 +12,7 @@ import AuthContext from '../contexts/authContext';
 
 // ==================== TRANG HOẠT ĐỘNG CHÍNH (S88) ====================
 const LANDING_PAGE = lazy(() => import('../pages/s88/LandingPage'));
+const TERMS_PAGE = lazy(() => import('../pages/s88/TermsPage'));
 const USER_DASHBOARD = lazy(() => import('../pages/s88/UserDashboardPage'));
 const NEW_ORDER = lazy(() => import('../pages/s88/NewOrderPage'));
 const COMBOS = lazy(() => import('../pages/s88/CombosPage'));
@@ -75,6 +76,7 @@ const contents = [
 	// Public Landing & Auth
 	{ path: '/', element: <HomeGate /> },
 	{ path: demoPagesMenu.landing.path, element: <LANDING_PAGE /> },
+	{ path: 'terms', element: <TERMS_PAGE /> },
 	{ path: demoPagesMenu.login.path, element: <Login /> },
 	{ path: 'login', element: <Login /> },
 	{ path: demoPagesMenu.signUp.path, element: <Login isSignUp /> },

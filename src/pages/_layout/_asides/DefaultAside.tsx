@@ -75,14 +75,14 @@ const DefaultAside = () => {
 								className='mt-2 d-flex align-items-center justify-content-between pt-2'
 								style={{
 									borderTop: '1px solid rgba(148, 163, 184, 0.14)',
-									fontSize: '0.76rem',
+									fontSize: '0.78rem',
 									color: '#38bdf8',
 								}}>
-								<span className='d-inline-flex align-items-center fw-semibold'>
-									<Icon icon='AccountBalanceWallet' size='sm' className='me-1' />
-									Nạp VietQR / USDT
+								<span className='d-inline-flex align-items-center gap-1 fw-semibold'>
+									<Icon icon='AccountBalanceWallet' size='sm' />
+									<span>Nạp VietQR / USDT</span>
 								</span>
-								<span style={{ color: '#f87171', fontWeight: 700 }}>+ Nạp</span>
+								<Icon icon='ArrowForward' size='sm' />
 							</div>
 						</div>
 					</div>

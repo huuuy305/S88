@@ -19,44 +19,12 @@ import {
 	formatPerUnitVnd,
 	formatServiceDisplayName,
 	formatVnd,
-	IAnnouncement,
-	IDepositBonusPromo,
+	IPublicOverview,
 	IResourceProduct,
 	ISmmService,
-	ITierInfo,
 	PLATFORM_LIST,
 } from '../../services/api';
 import showNotification from '../../components/extras/showNotification';
-
-interface IPublicOverview {
-	site: {
-		name: string;
-		tagline: string;
-		hero_badge: string;
-		hero_title: string;
-		hero_highlight: string;
-		hero_description: string;
-		footer_text: string;
-		provider_mode: string;
-		support_zalo: string;
-		support_telegram: string;
-		support_facebook: string;
-		support_hotline: string;
-		support_hours: string;
-	};
-	stats: {
-		services: number;
-		resource_products?: number;
-		resource_stock?: number;
-		orders: number;
-		users: number;
-		uptime: string;
-	};
-	tiers: ITierInfo[];
-	platforms: { platform: string; service_count: number; min_rate: number }[];
-	promo_bonus?: IDepositBonusPromo;
-	announcements?: IAnnouncement[];
-}
 
 const DEMO_REVIEWS = [
 	{
@@ -205,7 +173,11 @@ const LandingPage = () => {
 		: 0;
 
 	const brandName = overview?.site.name || 'S88 Social Media';
+	const siteDomain = overview?.site.domain || 'sub88.vn';
+	const yearsExp = overview?.site.landing_years_exp || '6+ Năm';
 	const publicBase = process.env.PUBLIC_URL || '';
+	const heroImgSrc =
+		(overview?.site.hero_image || '').trim() || `${publicBase}/assets/s88/hero-showcase.jpg`;
 	const homeAnnouncements = useMemo(
 		() => (overview?.announcements || []).filter((a) => Number(a.show_on_home ?? 1) === 1),
 		[overview?.announcements],
@@ -439,23 +411,26 @@ const LandingPage = () => {
 				style={{ marginLeft: '-13px', marginRight: '-13px' }}>
 				<div className='container py-2 py-lg-4'>
 					<div className='row align-items-center g-4 g-lg-5'>
-						{/* Left: Sharp, Concise Brand Pitch */}
+						{/* Left: Sharp, Concise Brand Pitch (100% Editable via Admin CMS) */}
 						<div className='col-lg-5'>
 							<div className='d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill border small fw-semibold mb-3'>
 								<span className='s88-pulse-dot' />
-								<span>Hệ thống S88 tự động 24/7 • Tốc độ cao</span>
+								<span>
+									{overview?.site.hero_badge ||
+										`${siteDomain} • ${yearsExp} Vận Hành Uy Tín • Phiên Bản Mới`}
+								</span>
 							</div>
 
 							<h1 className='display-4 fw-bold lh-sm mb-3 s88-hero-title'>
-								{overview?.site.hero_title || 'Bùng Nổ Tương Tác cùng'}{' '}
+								{overview?.site.hero_title || 'Nền tảng Tăng Tương Tác cùng'}{' '}
 								<span className='s88-gradient-text'>
 									{overview?.site.hero_highlight || 'S88 Social Media'}
 								</span>
 							</h1>
 
 							<p className='text-muted fs-6 mb-4'>
-								Tăng Like, Follow, View, Mắt Livestream đa nền tảng và mua Kho Tài
-								Nguyên Số giao tức thì trong 30 giây.
+								{overview?.site.hero_description ||
+									`Hơn 6 năm đồng hành cùng chủ shop, creator và đại lý tại ${siteDomain} — nâng cấp toàn diện hạ tầng thế hệ mới, xử lý tự động 24/7.`}
 							</p>
 
 							<div className='d-flex flex-wrap gap-2 gap-sm-3 mb-4'>
@@ -468,7 +443,7 @@ const LandingPage = () => {
 											isAuthenticated ? '/new-order' : '/auth-pages/sign-up',
 										)
 									}>
-									{isAuthenticated ? 'Tạo đơn ngay' : 'Trải nghiệm miễn phí'}
+									{isAuthenticated ? 'Tạo đơn ngay' : 'Bắt đầu ngay'}
 								</Button>
 								<Button
 									color={darkModeStatus ? 'dark' : 'light'}
@@ -481,37 +456,39 @@ const LandingPage = () => {
 								</Button>
 							</div>
 
-							{/* Crisp 3-Metric Trust Bar */}
-							<div className='d-flex align-items-center gap-4 pt-3 border-top flex-wrap'>
-								<div>
-									<div className='h4 fw-bold mb-0'>
+							{/* Crisp 4-Metric Trust Bar highlighting 6+ Years Heritage */}
+							<div className='row g-3 pt-3 border-top'>
+								<div className='col-6 col-sm-3'>
+									<div className='h5 fw-bold text-primary mb-0'>{yearsExp}</div>
+									<div className='small text-muted'>Vận hành uy tín</div>
+								</div>
+								<div className='col-6 col-sm-3'>
+									<div className='h5 fw-bold mb-0'>
 										{formatNumber(overview?.stats.orders || 12484)}+
 									</div>
 									<div className='small text-muted'>Đơn đã xử lý</div>
 								</div>
-								<div className='vr opacity-25' />
-								<div>
-									<div className='h4 fw-bold mb-0'>
+								<div className='col-6 col-sm-3'>
+									<div className='h5 fw-bold mb-0'>
 										{overview?.stats.services || services.length || 25}+
 									</div>
 									<div className='small text-muted'>Server MXH</div>
 								</div>
-								<div className='vr opacity-25' />
-								<div>
-									<div className='h4 fw-bold text-success mb-0'>
+								<div className='col-6 col-sm-3'>
+									<div className='h5 fw-bold text-success mb-0'>
 										{overview?.stats.uptime || '99.9%'}
 									</div>
-									<div className='small text-muted'>Vận hành 24/7</div>
+									<div className='small text-muted'>Tự động 24/7</div>
 								</div>
 							</div>
 						</div>
 
-						{/* Right: Full-Bleed 3D Studio Visual + Floating Live Glass Cards */}
+						{/* Right: Full-Bleed CMS-Editable Hero Visual */}
 						<div className='col-lg-7'>
 							<div className='s88-hero-stage'>
 								<img
-									src={`${publicBase}/assets/s88/hero-showcase.jpg`}
-									alt='S88 Social Media — Hệ sinh thái tăng tương tác đa nền tảng 24/7'
+									src={heroImgSrc}
+									alt={`${brandName} (${siteDomain}) — Hệ sinh thái tăng tương tác đa nền tảng 24/7`}
 									style={{ aspectRatio: '16 / 10' }}
 								/>
 
@@ -521,7 +498,9 @@ const LandingPage = () => {
 									style={{ top: 16, right: 16 }}>
 									<span className='s88-pulse-dot' />
 									<div className='lh-sm'>
-										<div className='fw-bold small'>Hệ thống đang chạy</div>
+										<div className='fw-bold small'>
+											{siteDomain} • Phiên bản mới
+										</div>
 										<div style={{ fontSize: '0.72rem', opacity: 0.8 }}>
 											VietQR tức thì • Bảo hành Refill
 										</div>
@@ -1444,13 +1423,13 @@ const LandingPage = () => {
 								Giải pháp
 							</a>
 							<a href='#catalog' className='text-decoration-none text-muted'>
-								Bảng giá & Kho Tài Nguyên
+								Bảng giá &amp; Kho Tài Nguyên
 							</a>
 							<span
 								role='presentation'
-								className='text-warning fw-semibold cursor-pointer'
-								onClick={() => navigate(isAdmin ? '/admin' : '/admin/login')}>
-								Cổng quản trị Admin →
+								className='text-muted cursor-pointer'
+								onClick={() => navigate('/terms')}>
+								Điều khoản &amp; Chính sách sử dụng
 							</span>
 						</div>
 						<div className='col-6 col-lg-4 small'>
@@ -1493,8 +1472,8 @@ const LandingPage = () => {
 						</div>
 					</div>
 					<div className='border-top pt-3 text-center text-muted small'>
-						© {new Date().getFullYear()} <strong>{brandName}</strong>. All rights
-						reserved.
+						© {new Date().getFullYear()} <strong>{brandName}</strong> ({siteDomain}) •{' '}
+						{yearsExp} vận hành uy tín.
 					</div>
 				</div>
 			</footer>

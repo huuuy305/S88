@@ -58,6 +58,20 @@ const User = () => {
 							role='presentation'
 							className='navigation-item cursor-pointer'
 							onClick={() => {
+								navigate('/terms');
+								handleItem();
+							}}>
+							<span className='navigation-link navigation-link-pill'>
+								<span className='navigation-link-info'>
+									<Icon icon='Gavel' className='navigation-icon' />
+									<span className='navigation-text'>Điều khoản sử dụng</span>
+								</span>
+							</span>
+						</div>
+						<div
+							role='presentation'
+							className='navigation-item cursor-pointer'
+							onClick={() => {
 								setDarkModeStatus(!darkModeStatus);
 								handleItem();
 							}}>
