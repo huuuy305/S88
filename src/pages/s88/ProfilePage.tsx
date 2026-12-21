@@ -73,6 +73,7 @@ const ProfilePage = () => {
 	const [confirmPassword, setConfirmPassword] = useState<string>('');
 	const [showCurPass, setShowCurPass] = useState<boolean>(false);
 	const [showNewPass, setShowNewPass] = useState<boolean>(false);
+	const [showConfirmPass, setShowConfirmPass] = useState<boolean>(false);
 	const [savingPass, setSavingPass] = useState<boolean>(false);
 
 	// 2FA Google Authenticator state
@@ -335,41 +336,44 @@ const ProfilePage = () => {
 					onChange={handleAvatarFileChange}
 				/>
 
-				{/* Top Profile Identity Strip */}
+				{/* Executive 2-Row Profile Hero Card (Never Crushes or Wraps Awkwardly) */}
 				<Card className='s88-profile-hero-card mb-4'>
 					<CardBody className='p-4'>
-						<div className='d-flex flex-column flex-xl-row align-items-start align-items-xl-center justify-content-between gap-4'>
-							<div className='d-flex flex-column flex-sm-row align-items-start align-items-sm-center gap-3 gap-sm-4'>
-								<div className='s88-avatar-uploader'>
+						{/* Row 1: Identity & Avatar Actions */}
+						<div className='d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3'>
+							<div className='d-flex align-items-center gap-3 gap-sm-4 min-w-0'>
+								<div
+									className='s88-avatar-uploader'
+									role='button'
+									tabIndex={0}
+									title='Bấm để đổi ảnh đại diện'
+									onClick={() => avatarInputRef.current?.click()}
+									onKeyDown={(e) => {
+										if (e.key === 'Enter' || e.key === ' ') {
+											avatarInputRef.current?.click();
+										}
+									}}>
 									<UserAvatar
 										user={currentUser}
-										size={88}
+										size={84}
 										showTierRing
-										showRankPill
+										showCrest
 									/>
-									<button
-										type='button'
-										className='s88-avatar-cam-btn'
-										disabled={uploadingAvatar}
-										title='Đổi ảnh đại diện'
-										onClick={() => avatarInputRef.current?.click()}>
+									<span className='s88-avatar-cam-btn' aria-hidden='true'>
 										{uploadingAvatar ? (
 											<Spinner isSmall />
 										) : (
 											<Icon icon='PhotoCamera' size='sm' />
 										)}
-									</button>
+									</span>
 								</div>
 
-								<div>
-									<div className='d-flex flex-wrap align-items-center gap-2 mb-1'>
-										<h2 className='fw-bold fs-4 mb-0'>
+								<div className='min-w-0'>
+									<div className='d-flex flex-wrap align-items-center gap-2'>
+										<h2 className='fw-bold fs-4 mb-0 text-truncate'>
 											{currentUser?.full_name || currentUser?.username}
 										</h2>
-										<span
-											className={`badge rounded-pill px-2 py-1 bg-l10-${
-												currentUser?.tier_color || 'primary'
-											} text-dark fw-semibold`}>
+										<span className={`s88-rank-chip is-${rankMeta.rank}`}>
 											{currentUser?.role === 'admin'
 												? 'Admin'
 												: currentUser?.tier_label}
@@ -378,65 +382,72 @@ const ProfilePage = () => {
 												: ''}
 										</span>
 										<span
-											className={`badge rounded-pill px-2 py-1 fw-semibold ${
-												is2faEnabled
-													? 'bg-l10-success text-success'
-													: 'bg-light text-muted border'
+											className={`s88-status-chip ${
+												is2faEnabled ? 'is-on' : 'is-off'
 											}`}>
 											{is2faEnabled ? '2FA bật' : '2FA tắt'}
 										</span>
 									</div>
 
-									<div className='small text-muted d-flex flex-wrap align-items-center gap-2 mb-2'>
+									<div className='s88-profile-meta-line mt-1'>
 										<strong>@{currentUser?.username}</strong>
-										<span>•</span>
-										<span>{rankMeta.label}</span>
-										<span>•</span>
-										<span>
+										<span className='s88-dot'>·</span>
+										<span>{currentUser?.email}</span>
+										<span className='s88-dot d-none d-sm-inline'>·</span>
+										<span className='d-none d-sm-inline'>
 											Tham gia {formatDateTime(currentUser?.created_at)}
 										</span>
-									</div>
-
-									<div className='d-flex flex-wrap align-items-center gap-2'>
-										<Button
-											size='sm'
-											color='dark'
-											icon='Upload'
-											isDisable={uploadingAvatar}
-											onClick={() => avatarInputRef.current?.click()}>
-											{hasCustomAvatar ? 'Đổi ảnh' : 'Tải ảnh đại diện'}
-										</Button>
-										{hasCustomAvatar && (
-											<Button
-												size='sm'
-												color='light'
-												isLight
-												className='border'
-												icon='DeleteOutline'
-												isDisable={uploadingAvatar}
-												onClick={handleRemoveAvatar}>
-												Dùng chữ cái
-											</Button>
-										)}
 									</div>
 								</div>
 							</div>
 
-							<div className='d-flex flex-wrap gap-2 w-100 w-xl-auto justify-content-xl-end'>
+							{/* Compact horizontal avatar controls */}
+							<div className='d-flex align-items-center gap-2 flex-shrink-0'>
+								<Button
+									size='sm'
+									color='dark'
+									icon='Upload'
+									className='fw-semibold px-3'
+									isDisable={uploadingAvatar}
+									onClick={() => avatarInputRef.current?.click()}>
+									{hasCustomAvatar ? 'Đổi ảnh' : 'Tải ảnh'}
+								</Button>
+								{hasCustomAvatar && (
+									<Button
+										size='sm'
+										color='light'
+										isLight
+										className='border fw-semibold'
+										icon='RestartAlt'
+										isDisable={uploadingAvatar}
+										onClick={handleRemoveAvatar}>
+										Gỡ ảnh
+									</Button>
+								)}
+							</div>
+						</div>
+
+						{/* Row 2: Equal 3-Column Financial Summary Strip */}
+						<div className='row g-3 mt-3 pt-3 border-top'>
+							<div className='col-4'>
 								<div className='s88-profile-stat-pill'>
-									<div className='s88-profile-stat-label'>Số dư</div>
+									<div className='s88-profile-stat-label'>Số dư khả dụng</div>
 									<div className='s88-profile-stat-value text-primary'>
 										{formatVnd(currentUser?.balance || 0)}
 									</div>
 								</div>
+							</div>
+							<div className='col-4'>
 								<div className='s88-profile-stat-pill'>
-									<div className='s88-profile-stat-label'>Tổng nạp</div>
+									<div className='s88-profile-stat-label'>Tổng đã nạp</div>
 									<div className='s88-profile-stat-value text-success'>
 										{formatVnd(currentUser?.total_deposited || 0)}
 									</div>
 								</div>
+							</div>
+							<div className='col-4'>
 								<div className='s88-profile-stat-pill'>
-									<div className='s88-profile-stat-label'>Chi tiêu</div>
+									<div className='s88-profile-stat-label'>Tổng chi tiêu</div>
 									<div className='s88-profile-stat-value'>
 										{formatVnd(currentUser?.total_spent || 0)}
 									</div>
@@ -460,8 +471,8 @@ const ProfilePage = () => {
 									<div className='col-sm-6'>
 										<label
 											htmlFor='prof-name'
-											className='form-label small fw-bold'>
-											Họ và tên
+											className='form-label s88-field-label'>
+											<span>Họ và tên</span>
 										</label>
 										<Input
 											id='prof-name'
@@ -476,7 +487,7 @@ const ProfilePage = () => {
 									<div className='col-sm-6'>
 										<label
 											htmlFor='prof-user'
-											className='form-label small fw-bold d-flex align-items-center justify-content-between'>
+											className='form-label s88-field-label'>
 											<span>Tên đăng nhập</span>
 											<span className='s88-lock-tag'>
 												<Icon icon='Lock' size='sm' /> Cố định
@@ -494,7 +505,7 @@ const ProfilePage = () => {
 									<div className='col-sm-6'>
 										<label
 											htmlFor='prof-email'
-											className='form-label small fw-bold d-flex align-items-center justify-content-between'>
+											className='form-label s88-field-label'>
 											<span>Email khôi phục</span>
 											<span className='s88-lock-tag'>
 												<Icon icon='Lock' size='sm' /> Đã khóa
@@ -512,7 +523,7 @@ const ProfilePage = () => {
 									<div className='col-sm-6'>
 										<label
 											htmlFor='prof-phone'
-											className='form-label small fw-bold d-flex align-items-center justify-content-between'>
+											className='form-label s88-field-label'>
 											<span>Số điện thoại / Zalo</span>
 											<span className='s88-lock-tag'>
 												<Icon icon='Lock' size='sm' /> Đã khóa
@@ -564,8 +575,8 @@ const ProfilePage = () => {
 									<div className='col-12'>
 										<label
 											htmlFor='pass-cur'
-											className='form-label small fw-bold'>
-											Mật khẩu hiện tại
+											className='form-label s88-field-label'>
+											<span>Mật khẩu hiện tại</span>
 										</label>
 										<div className='s88-input-wrap'>
 											<Input
@@ -596,8 +607,8 @@ const ProfilePage = () => {
 									<div className='col-sm-6'>
 										<label
 											htmlFor='pass-new'
-											className='form-label small fw-bold'>
-											Mật khẩu mới
+											className='form-label s88-field-label'>
+											<span>Mật khẩu mới</span>
 										</label>
 										<div className='s88-input-wrap'>
 											<Input
@@ -628,20 +639,36 @@ const ProfilePage = () => {
 									<div className='col-sm-6'>
 										<label
 											htmlFor='pass-confirm'
-											className='form-label small fw-bold'>
-											Nhập lại mật khẩu mới
+											className='form-label s88-field-label'>
+											<span>Nhập lại mật khẩu mới</span>
 										</label>
-										<Input
-											id='pass-confirm'
-											type={showNewPass ? 'text' : 'password'}
-											placeholder='Xác nhận mật khẩu mới'
-											value={confirmPassword}
-											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-												setConfirmPassword(e.target.value)
-											}
-											autoComplete='new-password'
-											required
-										/>
+										<div className='s88-input-wrap'>
+											<Input
+												id='pass-confirm'
+												type={showConfirmPass ? 'text' : 'password'}
+												placeholder='Xác nhận mật khẩu mới'
+												value={confirmPassword}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => setConfirmPassword(e.target.value)}
+												autoComplete='new-password'
+												required
+											/>
+											<button
+												type='button'
+												className='s88-input-eye'
+												aria-label='Hiện hoặc ẩn xác nhận mật khẩu'
+												onClick={() => setShowConfirmPass((v) => !v)}>
+												<Icon
+													icon={
+														showConfirmPass
+															? 'VisibilityOff'
+															: 'Visibility'
+													}
+													size='sm'
+												/>
+											</button>
+										</div>
 									</div>
 									<div className='col-12 d-flex justify-content-end'>
 										<Button
@@ -659,7 +686,7 @@ const ProfilePage = () => {
 						</Card>
 					</div>
 
-					{/* RIGHT COLUMN: Unified Security Card (2FA + New Device Alert + Sessions) */}
+					{/* RIGHT COLUMN: Unified Security Card */}
 					<div className='col-lg-5'>
 						<Card stretch className='mb-0'>
 							<CardHeader borderSize={1}>
@@ -669,16 +696,13 @@ const ProfilePage = () => {
 									<CardTitle>Bảo mật tài khoản</CardTitle>
 								</CardLabel>
 								<span
-									className={`badge rounded-pill px-2 py-1 ${
-										is2faEnabled
-											? 'bg-l10-success text-success'
-											: 'bg-light text-muted border'
+									className={`s88-status-chip ${
+										is2faEnabled ? 'is-on' : 'is-off'
 									}`}>
 									2FA {is2faEnabled ? 'Đang bật' : 'Tùy chọn'}
 								</span>
 							</CardHeader>
 							<CardBody className='d-flex flex-column justify-content-between gap-3'>
-								{/* 2FA Block */}
 								<div>
 									{is2faEnabled ? (
 										<div>
@@ -827,8 +851,8 @@ const ProfilePage = () => {
 											<form onSubmit={handleEnable2fa}>
 												<label
 													htmlFor='enable-2fa-code'
-													className='form-label small fw-bold'>
-													Bước 2: Nhập mã 6 số trên ứng dụng
+													className='form-label s88-field-label'>
+													<span>Bước 2: Nhập mã 6 số trên ứng dụng</span>
 												</label>
 												<Input
 													id='enable-2fa-code'
@@ -1026,7 +1050,7 @@ const ProfilePage = () => {
 												<div className='d-flex align-items-center gap-2'>
 													<UserAvatar
 														user={previewUser}
-														size={34}
+														size={38}
 														showTierRing
 													/>
 													<span className='fw-bold'>{t.label}</span>
