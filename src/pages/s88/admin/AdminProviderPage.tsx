@@ -3290,15 +3290,20 @@ const AdminProviderPage = () => {
 												</CardBody>
 											</Card>
 
-											{/* Affiliate Settings Card */}
+											{/* Affiliate 5-Level Settings Card */}
 											<Card className='border-0 shadow-sm mb-0'>
 												<CardHeader borderSize={1}>
 													<CardLabel
 														icon='CardGiftcard'
 														iconColor='primary'>
 														<CardTitle>
-															Hoa hồng giới thiệu (Affiliate)
+															Hoa hồng giới thiệu theo Cấp bậc (100%
+															Tùy chỉnh)
 														</CardTitle>
+														<CardSubTitle>
+															Chỉnh tên cấp, % hoa hồng, số F1 nạp
+															&amp; doanh số mở khóa
+														</CardSubTitle>
 													</CardLabel>
 													<div className='form-check form-switch mb-0'>
 														<input
@@ -3329,35 +3334,222 @@ const AdminProviderPage = () => {
 													</div>
 												</CardHeader>
 												<CardBody>
-													<label
-														htmlFor='aff-pct'
-														className='form-label small fw-bold'>
-														% Hoa hồng tự cộng khi bạn bè nạp tiền (0 –
-														50%)
-													</label>
-													<Input
-														id='aff-pct'
-														type='number'
-														min={0}
-														max={50}
-														step={0.5}
-														value={integrations.affiliate_percent}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) =>
-															setIntegrations((prev) =>
-																prev
-																	? {
-																			...prev,
-																			affiliate_percent:
-																				Number(
-																					e.target.value,
-																				),
-																	  }
-																	: prev,
-															)
-														}
-													/>
+													<div className='d-flex flex-column gap-2'>
+														{(integrations.affiliate_levels || []).map(
+															(lv, idx) => (
+																<div
+																	key={lv.key || idx}
+																	className='p-2 rounded-3 border bg-light'>
+																	<div className='row g-2 align-items-end'>
+																		<div className='col-4'>
+																			<label
+																				htmlFor={`aff-lv-name-${idx}`}
+																				className='form-label small mb-1'>
+																				LV.{idx + 1} Tên cấp
+																			</label>
+																			<Input
+																				id={`aff-lv-name-${idx}`}
+																				size='sm'
+																				value={lv.name}
+																				onChange={(
+																					e: React.ChangeEvent<HTMLInputElement>,
+																				) =>
+																					setIntegrations(
+																						(prev) => {
+																							if (
+																								!prev?.affiliate_levels
+																							)
+																								return prev;
+																							const next =
+																								prev.affiliate_levels.map(
+																									(
+																										item,
+																										i,
+																									) =>
+																										i ===
+																										idx
+																											? {
+																													...item,
+																													name: e
+																														.target
+																														.value,
+																											  }
+																											: item,
+																								);
+																							return {
+																								...prev,
+																								affiliate_levels:
+																									next,
+																							};
+																						},
+																					)
+																				}
+																			/>
+																		</div>
+																		<div className='col-2'>
+																			<label
+																				htmlFor={`aff-lv-pct-${idx}`}
+																				className='form-label small mb-1'>
+																				% HH
+																			</label>
+																			<Input
+																				id={`aff-lv-pct-${idx}`}
+																				size='sm'
+																				type='number'
+																				min={0}
+																				max={40}
+																				step={0.5}
+																				value={lv.percent}
+																				onChange={(
+																					e: React.ChangeEvent<HTMLInputElement>,
+																				) =>
+																					setIntegrations(
+																						(prev) => {
+																							if (
+																								!prev?.affiliate_levels
+																							)
+																								return prev;
+																							const next =
+																								prev.affiliate_levels.map(
+																									(
+																										item,
+																										i,
+																									) =>
+																										i ===
+																										idx
+																											? {
+																													...item,
+																													percent:
+																														Number(
+																															e
+																																.target
+																																.value,
+																														),
+																											  }
+																											: item,
+																								);
+																							return {
+																								...prev,
+																								affiliate_levels:
+																									next,
+																							};
+																						},
+																					)
+																				}
+																			/>
+																		</div>
+																		<div className='col-2'>
+																			<label
+																				htmlFor={`aff-lv-refs-${idx}`}
+																				className='form-label small mb-1'>
+																				F1 nạp
+																			</label>
+																			<Input
+																				id={`aff-lv-refs-${idx}`}
+																				size='sm'
+																				type='number'
+																				min={0}
+																				disabled={idx === 0}
+																				value={
+																					lv.min_active_refs
+																				}
+																				onChange={(
+																					e: React.ChangeEvent<HTMLInputElement>,
+																				) =>
+																					setIntegrations(
+																						(prev) => {
+																							if (
+																								!prev?.affiliate_levels
+																							)
+																								return prev;
+																							const next =
+																								prev.affiliate_levels.map(
+																									(
+																										item,
+																										i,
+																									) =>
+																										i ===
+																										idx
+																											? {
+																													...item,
+																													min_active_refs:
+																														Number(
+																															e
+																																.target
+																																.value,
+																														),
+																											  }
+																											: item,
+																								);
+																							return {
+																								...prev,
+																								affiliate_levels:
+																									next,
+																							};
+																						},
+																					)
+																				}
+																			/>
+																		</div>
+																		<div className='col-4'>
+																			<label
+																				htmlFor={`aff-lv-vol-${idx}`}
+																				className='form-label small mb-1'>
+																				Hoặc Tổng nạp F1 (đ)
+																			</label>
+																			<Input
+																				id={`aff-lv-vol-${idx}`}
+																				size='sm'
+																				type='number'
+																				min={0}
+																				step={500000}
+																				disabled={idx === 0}
+																				value={
+																					lv.min_f1_deposited
+																				}
+																				onChange={(
+																					e: React.ChangeEvent<HTMLInputElement>,
+																				) =>
+																					setIntegrations(
+																						(prev) => {
+																							if (
+																								!prev?.affiliate_levels
+																							)
+																								return prev;
+																							const next =
+																								prev.affiliate_levels.map(
+																									(
+																										item,
+																										i,
+																									) =>
+																										i ===
+																										idx
+																											? {
+																													...item,
+																													min_f1_deposited:
+																														Number(
+																															e
+																																.target
+																																.value,
+																														),
+																											  }
+																											: item,
+																								);
+																							return {
+																								...prev,
+																								affiliate_levels:
+																									next,
+																							};
+																						},
+																					)
+																				}
+																			/>
+																		</div>
+																	</div>
+																</div>
+															),
+														)}
+													</div>
 												</CardBody>
 											</Card>
 										</div>

@@ -3736,3 +3736,232 @@ body {
 		color: #f1f5f9;
 	}
 }
+
+// ============================================================================
+// Facebook-Inspired Unified-White Auth Layout
+// ============================================================================
+.s88-fb-auth-wrap {
+	background: #f4f6f9;
+}
+
+[theme='dark'] .s88-fb-auth-wrap {
+	background: #0b1120;
+}
+
+.s88-fb-auth-card {
+	background: #ffffff;
+	border: 1px solid #e2e8f0;
+	border-radius: 1rem;
+	padding: 1.75rem 1.75rem;
+	box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+[theme='dark'] .s88-fb-auth-card {
+	background: #111827;
+	border-color: rgba(148, 163, 184, 0.16);
+	box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+}
+
+// ============================================================================
+// Legal Terms & Compliance Page
+// ============================================================================
+.s88-terms-hero {
+	background: radial-gradient(circle at 90% 10%, rgba(217, 45, 32, 0.06), transparent 45%),
+		var(--s88-surface);
+}
+
+[theme='dark'] .s88-terms-hero {
+	background: radial-gradient(circle at 90% 10%, rgba(217, 45, 32, 0.12), transparent 45%),
+		#0f172a;
+}
+
+.s88-terms-toc {
+	position: sticky;
+	top: 84px;
+	padding: 1.15rem 1rem;
+	border-radius: 1rem;
+	border: 1px solid var(--s88-border);
+	background: var(--s88-surface);
+}
+
+.s88-terms-toc-link {
+	display: block;
+	padding: 0.42rem 0.65rem;
+	border-radius: 0.55rem;
+	font-size: 0.81rem;
+	color: #475569;
+	text-decoration: none;
+	line-height: 1.4;
+	transition: background-color 0.14s ease, color 0.14s ease;
+
+	&:hover {
+		background: #f1f5f9;
+		color: #0f172a;
+	}
+}
+
+[theme='dark'] .s88-terms-toc-link {
+	color: #94a3b8;
+
+	&:hover {
+		background: rgba(255, 255, 255, 0.05);
+		color: #f8fafc;
+	}
+}
+
+.s88-terms-callout {
+	padding: 1rem 1.15rem;
+	border-radius: 0.9rem;
+	border: 1px solid rgba(217, 45, 32, 0.24);
+	background: rgba(217, 45, 32, 0.05);
+}
+
+[theme='dark'] .s88-terms-callout {
+	background: rgba(217, 45, 32, 0.12);
+	border-color: rgba(248, 113, 113, 0.28);
+}
+
+// ============================================================================
+// Markets4you-Inspired Fintech Landing Page (S88 Social Media • sub88.vn)
+// ============================================================================
+.s88-m4y-nav {
+	background: rgba(255, 255, 255, 0.92);
+	backdrop-filter: blur(12px);
+}
+
+[theme='dark'] .s88-m4y-nav {
+	background: rgba(11, 17, 32, 0.92);
+}
+
+.s88-m4y-hero {
+	background: radial-gradient(circle at 82% 16%, rgba(217, 45, 32, 0.08), transparent 44%),
+		radial-gradient(circle at 12% 85%, rgba(14, 116, 144, 0.07), transparent 42%),
+		var(--s88-surface);
+	border-bottom: 1px solid var(--s88-border);
+}
+
+[theme='dark'] .s88-m4y-hero {
+	background: radial-gradient(circle at 82% 16%, rgba(217, 45, 32, 0.16), transparent 46%),
+		radial-gradient(circle at 12% 85%, rgba(14, 116, 144, 0.14), transparent 44%),
+		#0f172a;
+}
+
+.s88-m4y-eyebrow {
+	background: #f8fafc;
+	border: 1px solid #e2e8f0;
+	font-size: 0.8rem;
+	font-weight: 600;
+	color: #334155;
+}
+
+[theme='dark'] .s88-m4y-eyebrow {
+	background: rgba(255, 255, 255, 0.06);
+	border-color: rgba(148, 163, 184, 0.2);
+	color: #e2e8f0;
+}
+
+.s88-m4y-h1 {
+	font-size: clamp(2rem, 3.6vw, 3.1rem);
+	font-weight: 800;
+	line-height: 1.18;
+	letter-spacing: -0.025em;
+}
+
+.s88-m4y-hero-visual {
+	position: relative;
+	border-radius: 1.25rem;
+	overflow: hidden;
+	border: 1px solid var(--s88-border);
+	box-shadow: 0 24px 54px -18px rgba(15, 23, 42, 0.22);
+}
+
+.s88-m4y-trust-strip {
+	padding: 1.25rem 1.5rem;
+	border-radius: 1rem;
+	border: 1px solid var(--s88-border);
+	background: #f8fafc;
+}
+
+[theme='dark'] .s88-m4y-trust-strip {
+	background: rgba(255, 255, 255, 0.035);
+	border-color: rgba(148, 163, 184, 0.16);
+}
+
+.s88-m4y-trust-item {
+	padding: 0.25rem 0.5rem;
+}
+
+.s88-m4y-pillar-card {
+	transition: transform 0.18s ease, box-shadow 0.18s ease;
+
+	&:hover {
+		transform: translateY(-3px);
+		box-shadow: 0 14px 32px -14px rgba(15, 23, 42, 0.14);
+	}
+}
+
+.s88-m4y-pillar-ico {
+	width: 46px;
+	height: 46px;
+	border-radius: 0.85rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.s88-m4y-soft-band {
+	background: #f8fafc;
+	border-top: 1px solid var(--s88-border);
+	border-bottom: 1px solid var(--s88-border);
+}
+
+[theme='dark'] .s88-m4y-soft-band {
+	background: rgba(255, 255, 255, 0.02);
+}
+
+.s88-m4y-tier-card {
+	transition: transform 0.18s ease, border-color 0.18s ease;
+
+	&:hover {
+		transform: translateY(-3px);
+	}
+
+	&.is-featured {
+		border-color: rgba(217, 45, 32, 0.45);
+		box-shadow: 0 14px 34px -16px rgba(217, 45, 32, 0.2);
+	}
+}
+
+.s88-m4y-steps {
+	padding: 1.5rem 1.75rem;
+	border-radius: 1.1rem;
+	border: 1px solid var(--s88-border);
+	background: var(--s88-surface);
+}
+
+.s88-m4y-step-num {
+	width: 40px;
+	height: 40px;
+	border-radius: 0.75rem;
+	background: rgba(217, 45, 32, 0.1);
+	color: #d92d20;
+	font-weight: 800;
+	font-size: 0.95rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.s88-m4y-dark-band {
+	background: radial-gradient(circle at 18% 20%, rgba(217, 45, 32, 0.2), transparent 44%),
+		radial-gradient(circle at 86% 80%, rgba(14, 116, 144, 0.2), transparent 46%),
+		linear-gradient(155deg, #0b1120 0%, #0f172a 58%, #111827 100%);
+}
+
+.s88-m4y-dark-card {
+	padding: 1.2rem 1.25rem;
+	border-radius: 0.95rem;
+	background: rgba(255, 255, 255, 0.05);
+	border: 1px solid rgba(148, 163, 184, 0.16);
+}

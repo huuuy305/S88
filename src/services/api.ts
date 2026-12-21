@@ -343,6 +343,7 @@ export interface IIntegrationsConfig {
 	telegram_notify_error: boolean;
 	affiliate_enabled: boolean;
 	affiliate_percent: number;
+	affiliate_levels?: IAffiliateLevel[];
 	usdt_enabled?: boolean;
 	usdt_wallet_trc20?: string;
 	usdt_wallet_bep20?: string;

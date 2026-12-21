@@ -14,6 +14,7 @@ const { requireStaff, sanitizeUser, getTierConfigMap } = require('../middleware/
 const { getClientIp } = require('../middleware/rateLimit');
 const { encryptSecret, decryptSecret } = require('../services/cryptoVault');
 const { recordAuditLog, listAuditLogs } = require('../services/auditService');
+const { getAffiliateLevels } = require('../services/affiliateService');
 const baostarClient = require('../services/baostarClient');
 const {
 	syncOrders,
@@ -780,6 +781,7 @@ router.get('/integrations', (_req, res) => {
 			telegram_notify_error: s.telegram_notify_error === '1',
 			affiliate_enabled: s.affiliate_enabled === '1',
 			affiliate_percent: Number(s.affiliate_percent || 5),
+			affiliate_levels: getAffiliateLevels(),
 			usdt_enabled: s.usdt_enabled === '1',
 			usdt_wallet_trc20: s.usdt_wallet_trc20 || '',
 			usdt_wallet_bep20: s.usdt_wallet_bep20 || '',
@@ -837,6 +839,18 @@ router.put('/integrations', (req, res) => {
 		if (b.affiliate_percent !== undefined && Number.isFinite(Number(b.affiliate_percent))) {
 			const pct = Math.max(0, Math.min(50, Number(b.affiliate_percent)));
 			setSetting('affiliate_percent', String(pct), { skipSave: true });
+		}
+		if (Array.isArray(b.affiliate_levels) && b.affiliate_levels.length >= 2) {
+			const sanitized = b.affiliate_levels.slice(0, 10).map((lv, idx) => ({
+				level: idx + 1,
+				key: String(lv.key || `lv${idx + 1}`).trim() || `lv${idx + 1}`,
+				name: String(lv.name || `Cấp ${idx + 1}`).trim() || `Cấp ${idx + 1}`,
+				percent: Math.max(0, Math.min(40, Number(lv.percent || 0))),
+				min_active_refs: idx === 0 ? 0 : Math.max(0, Math.round(Number(lv.min_active_refs || 0))),
+				min_f1_deposited: idx === 0 ? 0 : Math.max(0, Math.round(Number(lv.min_f1_deposited || 0))),
+				badge_color: String(lv.badge_color || 'primary'),
+			}));
+			setSetting('affiliate_levels_json', JSON.stringify(sanitized), { skipSave: true });
 		}
 		// USDT Crypto, Daily Check-in & Child Panel settings
 		if (b.usdt_enabled !== undefined) {
