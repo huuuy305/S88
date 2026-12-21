@@ -19,6 +19,7 @@ export interface ISmmUser {
 	avatar_url?: string;
 	is_active: boolean;
 	totp_enabled?: boolean;
+	twofa_method?: 'none' | 'totp' | 'email';
 	login_alert_email?: boolean;
 	created_at: string;
 	order_count?: number;
@@ -762,11 +763,27 @@ export function generateSeedingComments(nicheKey: string, count = 10): string {
 	return result.join('\n');
 }
 
+export interface IAffiliateLevel {
+	level: number;
+	key: string;
+	name: string;
+	percent: number;
+	min_active_refs: number;
+	min_f1_deposited: number;
+	badge_color: string;
+}
+
 export interface IAffiliateSummary {
 	enabled: boolean;
 	commission_percent: number;
+	max_commission_percent?: number;
 	referral_code: string;
 	referred_count: number;
+	active_referred_count?: number;
+	total_f1_deposited?: number;
+	current_level?: IAffiliateLevel;
+	next_level?: IAffiliateLevel | null;
+	levels?: IAffiliateLevel[];
 	total_earned: number;
 	referred_users: {
 		id: number;

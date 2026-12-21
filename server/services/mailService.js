@@ -387,6 +387,35 @@ async function sendNewDeviceLoginAlertEmail({ to, username, deviceLabel, ip, tim
 	});
 }
 
+async function sendLogin2faOtpEmail({ to, username, otp }) {
+	const html = `
+		<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
+			<div style="background:#0f172a;color:#ffffff;padding:20px 26px;">
+				<div style="font-size:17px;font-weight:800;letter-spacing:-0.02em;">S88 SOCIAL MEDIA</div>
+				<div style="font-size:12px;color:#93c5fd;margin-top:4px;">Mã xác thực đăng nhập 2 lớp (2FA Email)</div>
+			</div>
+			<div style="padding:26px;color:#1e293b;">
+				<p style="margin:0 0 12px;">Xin chào <strong>@${username}</strong>,</p>
+				<p style="margin:0 0 16px;font-size:14px;line-height:1.55;color:#475569;">
+					Vui lòng nhập mã 6 số bên dưới để hoàn tất đăng nhập (hiệu lực <strong>5 phút</strong>):
+				</p>
+				<div style="text-align:center;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:16px;margin:0 0 16px;">
+					<span style="font-size:32px;font-weight:800;letter-spacing:8px;color:#0f172a;font-family:monospace;">${otp}</span>
+				</div>
+				<p style="margin:0;font-size:12px;color:#64748b;">
+					Không chia sẻ mã này cho bất kỳ ai. Nếu không phải bạn đăng nhập, hãy đổi mật khẩu ngay.
+				</p>
+			</div>
+		</div>
+	`;
+	return sendMail({
+		to,
+		subject: `[S88 Social Media] Mã đăng nhập 2FA: ${otp}`,
+		html,
+		text: `Ma xac thuc dang nhap 2FA S88 Social Media cua @${username} la: ${otp} (hieu luc 5 phut).`,
+	});
+}
+
 module.exports = {
 	getMailConfig,
 	getSafeMailConfigForAdmin,
@@ -396,4 +425,5 @@ module.exports = {
 	sendPasswordResetOtpEmail,
 	sendExclusiveVoucherEmail,
 	sendNewDeviceLoginAlertEmail,
+	sendLogin2faOtpEmail,
 };

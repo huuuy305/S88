@@ -2,6 +2,7 @@ const express = require('express');
 const { all, get, run, getAllSettings } = require('../db');
 const { requireAuth, sanitizeUser } = require('../middleware/auth');
 const { validateOrderVoucher, redeemWalletGiftcode } = require('../services/voucherService');
+const { getReferrerAffiliateProgress } = require('../services/affiliateService');
 
 const router = express.Router();
 
@@ -71,13 +72,20 @@ router.get('/affiliate', requireAuth, (req, res) => {
 		[req.user.id],
 	);
 	const totalEarned = Number(req.user.affiliate_earned || 0);
+	const progress = getReferrerAffiliateProgress(req.user.id);
 
 	return res.json({
 		affiliate: {
 			enabled: settings.affiliate_enabled === '1',
-			commission_percent: Number(settings.affiliate_percent || 5),
+			commission_percent: progress.current_level.percent,
+			max_commission_percent: progress.levels[progress.levels.length - 1]?.percent || 12,
 			referral_code: req.user.username,
 			referred_count: referredUsers.length,
+			active_referred_count: progress.active_refs,
+			total_f1_deposited: progress.total_f1_deposited,
+			current_level: progress.current_level,
+			next_level: progress.next_level,
+			levels: progress.levels,
 			total_earned: totalEarned,
 			referred_users: referredUsers,
 			commissions,

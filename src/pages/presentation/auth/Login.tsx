@@ -59,6 +59,8 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	const [loginPassword, setLoginPassword] = useState<string>('');
 	const [showLoginPass, setShowLoginPass] = useState<boolean>(false);
 	const [need2fa, setNeed2fa] = useState<boolean>(false);
+	const [twofaMethod, setTwofaMethod] = useState<'totp' | 'email'>('totp');
+	const [masked2faEmail, setMasked2faEmail] = useState<string>('');
 	const [totpCode, setTotpCode] = useState<string>('');
 
 	// Forgot / Reset Password OTP state
@@ -120,12 +122,27 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 		} catch (err: any) {
 			if (err.requires2fa) {
 				setNeed2fa(true);
-				setErrorMsg(
-					err.message ||
-						'Tài khoản đã bật 2FA. Vui lòng nhập mã 6 số từ Google Authenticator.',
-				);
+				setTwofaMethod(err.twofaMethod === 'email' ? 'email' : 'totp');
+				if (err.maskedEmail) setMasked2faEmail(err.maskedEmail);
+				setErrorMsg(err.message || 'Vui lòng nhập mã xác thực 6 số để hoàn tất đăng nhập.');
 			} else {
 				setErrorMsg(err.message || 'Đăng nhập thất bại.');
+			}
+		} finally {
+			setIsLoading(false);
+		}
+	};
+
+	const handleResend2faEmail = async () => {
+		setErrorMsg('');
+		setIsLoading(true);
+		try {
+			await login(loginUsername.trim(), loginPassword, undefined, { resend2faEmail: true });
+		} catch (err: any) {
+			if (err.requires2fa) {
+				showNotification('Đã gửi lại mã', err.message, 'info');
+			} else {
+				setErrorMsg(err.message || 'Không thể gửi lại mã.');
 			}
 		} finally {
 			setIsLoading(false);
@@ -881,12 +898,36 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 
 										{need2fa && (
 											<div className='s88-2fa-login-box'>
-												<label
-													htmlFor='login-2fa'
-													className='s88-auth-label d-flex align-items-center gap-1 text-success'>
-													<Icon icon='PhonelinkLock' size='sm' />
-													Mã bảo mật 2FA (6 số Google Authenticator)
-												</label>
+												<div className='d-flex justify-content-between align-items-center gap-2 mb-1'>
+													<label
+														htmlFor='login-2fa'
+														className='s88-auth-label mb-0 d-flex align-items-center gap-1 text-success'>
+														<Icon
+															icon={
+																twofaMethod === 'email'
+																	? 'MailOutline'
+																	: 'PhonelinkLock'
+															}
+															size='sm'
+														/>
+														{twofaMethod === 'email'
+															? `Mã 6 số từ Email ${
+																	masked2faEmail
+																		? `(${masked2faEmail})`
+																		: ''
+															  }`
+															: 'Mã 6 số Google Authenticator'}
+													</label>
+													{twofaMethod === 'email' && (
+														<button
+															type='button'
+															className='btn btn-link btn-sm p-0 text-decoration-none fw-semibold'
+															disabled={isLoading}
+															onClick={handleResend2faEmail}>
+															Gửi lại mã
+														</button>
+													)}
+												</div>
 												<Input
 													id='login-2fa'
 													inputMode='numeric'

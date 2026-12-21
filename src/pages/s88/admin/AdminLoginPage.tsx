@@ -18,6 +18,8 @@ const AdminLoginPage = () => {
 	const [password, setPassword] = useState<string>('');
 	const [showPass, setShowPass] = useState<boolean>(false);
 	const [need2fa, setNeed2fa] = useState<boolean>(false);
+	const [twofaMethod, setTwofaMethod] = useState<'totp' | 'email'>('totp');
+	const [masked2faEmail, setMasked2faEmail] = useState<string>('');
 	const [totpCode, setTotpCode] = useState<string>('');
 	const [loading, setLoading] = useState<boolean>(false);
 	const [errorMsg, setErrorMsg] = useState<string>('');
@@ -58,10 +60,9 @@ const AdminLoginPage = () => {
 		} catch (err: any) {
 			if (err.requires2fa) {
 				setNeed2fa(true);
-				setErrorMsg(
-					err.message ||
-						'Tài khoản Admin đã bật 2FA. Nhập mã 6 số từ Google Authenticator để tiếp tục.',
-				);
+				setTwofaMethod(err.twofaMethod === 'email' ? 'email' : 'totp');
+				if (err.maskedEmail) setMasked2faEmail(err.maskedEmail);
+				setErrorMsg(err.message || 'Nhập mã xác thực 6 số để tiếp tục đăng nhập Quản trị.');
 			} else {
 				setErrorMsg(err.message || 'Đăng nhập quản trị thất bại.');
 			}
@@ -167,8 +168,19 @@ const AdminLoginPage = () => {
 										<label
 											htmlFor='admin-2fa'
 											className='s88-auth-label d-flex align-items-center gap-1 text-success'>
-											<Icon icon='PhonelinkLock' size='sm' />
-											Mã bảo mật 2FA (6 số Google Authenticator)
+											<Icon
+												icon={
+													twofaMethod === 'email'
+														? 'MailOutline'
+														: 'PhonelinkLock'
+												}
+												size='sm'
+											/>
+											{twofaMethod === 'email'
+												? `Mã 6 số từ Email ${
+														masked2faEmail ? `(${masked2faEmail})` : ''
+												  }`
+												: 'Mã bảo mật 2FA (Google Authenticator)'}
 										</label>
 										<Input
 											id='admin-2fa'

@@ -20,7 +20,12 @@ export interface IAuthContextProps {
 	isAdmin: boolean;
 	isStaff: boolean;
 	isAuthLoading: boolean;
-	login: (username: string, password: string, totpCode?: string) => Promise<ISmmUser>;
+	login: (
+		username: string,
+		password: string,
+		totpCode?: string,
+		options?: { resend2faEmail?: boolean },
+	) => Promise<ISmmUser>;
 	register: (payload: {
 		username: string;
 		email: string;
@@ -87,11 +92,18 @@ export const AuthContextProvider: FC<IAuthContextProviderProps> = ({ children })
 	}, [token, refreshUser]);
 
 	const login = useCallback(
-		async (username: string, password: string, totpCode?: string): Promise<ISmmUser> => {
+		async (
+			username: string,
+			password: string,
+			totpCode?: string,
+			options?: { resend2faEmail?: boolean },
+		): Promise<ISmmUser> => {
 			const res = await apiRequest<{
 				token?: string;
 				user?: ISmmUser;
 				requires_2fa?: boolean;
+				twofa_method?: 'totp' | 'email';
+				masked_email?: string;
 				message?: string;
 			}>('/api/auth/login', {
 				method: 'POST',
@@ -99,16 +111,20 @@ export const AuthContextProvider: FC<IAuthContextProviderProps> = ({ children })
 					username,
 					password,
 					totp_code: totpCode ? totpCode.trim() : undefined,
+					resend_2fa_email: options?.resend2faEmail || undefined,
 				},
 				token: null,
 			});
 			if (res.requires_2fa || !res.token || !res.user) {
 				const err = Object.assign(
 					new Error(
-						res.message ||
-							'Vui lòng nhập mã xác thực 6 số từ ứng dụng Google Authenticator.',
+						res.message || 'Vui lòng nhập mã xác thực 6 số để hoàn tất đăng nhập.',
 					),
-					{ requires2fa: true },
+					{
+						requires2fa: true,
+						twofaMethod: res.twofa_method || 'totp',
+						maskedEmail: res.masked_email || '',
+					},
 				);
 				throw err;
 			}

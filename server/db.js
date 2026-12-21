@@ -3330,9 +3330,15 @@ function migrateHybridResourceProviders() {
 		CREATE INDEX IF NOT EXISTS idx_res_stock_source ON resource_stock_items(order_id, source_type);
 	`);
 
-	// 5. User Avatar, Login Alert & Known Devices tables
+	// 5. User Avatar, Login Alert, Dual 2FA & Known Devices tables
 	ensureColumn('users', 'avatar_url', "TEXT DEFAULT ''");
 	ensureColumn('users', 'login_alert_email', 'INTEGER NOT NULL DEFAULT 1');
+	ensureColumn('users', 'twofa_method', "TEXT NOT NULL DEFAULT 'none'");
+	run(
+		"UPDATE users SET twofa_method = 'totp' WHERE totp_enabled = 1 AND (twofa_method IS NULL OR twofa_method = '' OR twofa_method = 'none')",
+		[],
+		{ skipSave: true },
+	);
 	execSql(`
 		CREATE TABLE IF NOT EXISTS user_known_devices (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -3346,6 +3352,17 @@ function migrateHybridResourceProviders() {
 			UNIQUE(user_id, device_hash)
 		);
 		CREATE INDEX IF NOT EXISTS idx_user_known_devices_uid ON user_known_devices(user_id);
+
+		CREATE TABLE IF NOT EXISTS login_2fa_otps (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			otp_hash TEXT NOT NULL,
+			attempts INTEGER NOT NULL DEFAULT 0,
+			used INTEGER NOT NULL DEFAULT 0,
+			expires_at TEXT NOT NULL,
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+		CREATE INDEX IF NOT EXISTS idx_login_2fa_otps_uid ON login_2fa_otps(user_id, used);
 	`);
 }
 

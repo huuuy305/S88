@@ -2279,6 +2279,7 @@ router.patch('/users/:id', (req, res) => {
 		`UPDATE users
 		 SET tier = ?, role = ?, is_active = ?, full_name = ?, email = ?, phone = ?,
 		     totp_enabled = CASE WHEN ? = 1 THEN 0 ELSE totp_enabled END,
+		     twofa_method = CASE WHEN ? = 1 THEN 'none' ELSE twofa_method END,
 		     totp_secret = CASE WHEN ? = 1 THEN '' ELSE totp_secret END,
 		     token_version = CASE WHEN ? = 1 THEN COALESCE(token_version, 1) + 1 ELSE COALESCE(token_version, 1) END,
 		     failed_login_attempts = CASE WHEN ? = 1 THEN 0 ELSE failed_login_attempts END,
@@ -2291,6 +2292,7 @@ router.patch('/users/:id', (req, res) => {
 			nextFullName,
 			nextEmail,
 			nextPhone,
+			disable2fa ? 1 : 0,
 			disable2fa ? 1 : 0,
 			disable2fa ? 1 : 0,
 			revokeSession ? 1 : 0,

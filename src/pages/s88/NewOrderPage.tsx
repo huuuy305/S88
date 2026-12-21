@@ -58,6 +58,8 @@ const NewOrderPage = () => {
 	const [serviceSearch, setServiceSearch] = useState<string>('');
 	const [serverFilter, setServerFilter] = useState<'all' | 'cheapest' | 'refill'>('all');
 	const [originFilter, setOriginFilter] = useState<'all' | 'vn' | 'intl'>('all');
+	const [showFilterTray, setShowFilterTray] = useState<boolean>(false);
+	const [pickerMode, setPickerMode] = useState<'list' | 'dropdown'>('list');
 	const [showVoucherBox, setShowVoucherBox] = useState<boolean>(false);
 	const [showNoteBox, setShowNoteBox] = useState<boolean>(false);
 
@@ -594,14 +596,14 @@ const NewOrderPage = () => {
 									</CardHeader>
 									<CardBody>
 										<form onSubmit={handleSubmitOrder}>
-											{/* Row 1: Category Select + Instant Search side-by-side */}
-											<div className='row g-3 mb-4'>
+											{/* Row 1: Aligned Category Select + Integrated Search & Filter Bar */}
+											<div className='row g-3 mb-3'>
 												{!serviceSearch.trim() && (
 													<div className='col-md-7'>
 														<label
 															htmlFor='order-category'
-															className='form-label small fw-bold mb-1'>
-															1. Danh mục dịch vụ
+															className='form-label s88-field-label'>
+															<span>1. Danh mục dịch vụ</span>
 														</label>
 														<select
 															id='order-category'
@@ -622,125 +624,218 @@ const NewOrderPage = () => {
 													className={
 														serviceSearch.trim() ? 'col-12' : 'col-md-5'
 													}>
-													<div className='d-flex justify-content-between align-items-center mb-1'>
-														<label
-															htmlFor='order-search-svc'
-															className='form-label small fw-bold mb-0'>
-															Tìm nhanh gói / mã ID
-														</label>
-														{serviceSearch.trim() && (
+													<label
+														htmlFor='order-search-svc'
+														className='form-label s88-field-label'>
+														<span>Tìm nhanh &amp; Lọc gói</span>
+														{(serviceSearch.trim() ||
+															serverFilter !== 'all' ||
+															originFilter !== 'all') && (
 															<button
 																type='button'
 																className='btn btn-link btn-sm p-0 text-danger text-decoration-none fw-semibold'
 																style={{ fontSize: '0.75rem' }}
-																onClick={() =>
-																	setServiceSearch('')
-																}>
-																✕ Xóa lọc
+																onClick={() => {
+																	setServiceSearch('');
+																	setServerFilter('all');
+																	setOriginFilter('all');
+																}}>
+																Đặt lại
 															</button>
 														)}
+													</label>
+													<div className='d-flex gap-2'>
+														<Input
+															id='order-search-svc'
+															className='flex-grow-1'
+															placeholder='Like việt, view tiktok, #68...'
+															value={serviceSearch}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) => setServiceSearch(e.target.value)}
+														/>
+														<button
+															type='button'
+															className={classNames(
+																's88-filter-toggle-btn',
+																{
+																	'is-active':
+																		showFilterTray ||
+																		serverFilter !== 'all' ||
+																		originFilter !== 'all',
+																},
+															)}
+															onClick={() =>
+																setShowFilterTray((v) => !v)
+															}>
+															<Icon icon='Tune' size='sm' />
+															<span>Lọc</span>
+															{(serverFilter !== 'all' ? 1 : 0) +
+																(originFilter !== 'all' ? 1 : 0) >
+																0 && (
+																<span className='badge bg-danger rounded-pill px-1'>
+																	{(serverFilter !== 'all'
+																		? 1
+																		: 0) +
+																		(originFilter !== 'all'
+																			? 1
+																			: 0)}
+																</span>
+															)}
+														</button>
 													</div>
-													<Input
-														id='order-search-svc'
-														placeholder='Like việt, view tiktok, #68...'
-														value={serviceSearch}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) => setServiceSearch(e.target.value)}
-													/>
 												</div>
+
+												{/* Collapsible Integrated Filter Tray */}
+												{showFilterTray && (
+													<div className='col-12'>
+														<div className='s88-filter-tray'>
+															<div className='d-flex flex-wrap align-items-center gap-2'>
+																{hasBothOrigins && (
+																	<>
+																		<span className='small text-muted fw-semibold me-1'>
+																			Xuất xứ:
+																		</span>
+																		<button
+																			type='button'
+																			className={classNames(
+																				's88-country-filter-btn',
+																				{
+																					'is-active':
+																						originFilter ===
+																						'vn',
+																				},
+																			)}
+																			onClick={() =>
+																				setOriginFilter(
+																					(o) =>
+																						o === 'vn'
+																							? 'all'
+																							: 'vn',
+																				)
+																			}>
+																			<CountryFlag
+																				code='VN'
+																				width={14}
+																			/>
+																			<span>Việt Nam</span>
+																		</button>
+																		<button
+																			type='button'
+																			className={classNames(
+																				's88-country-filter-btn',
+																				{
+																					'is-active':
+																						originFilter ===
+																						'intl',
+																				},
+																			)}
+																			onClick={() =>
+																				setOriginFilter(
+																					(o) =>
+																						o === 'intl'
+																							? 'all'
+																							: 'intl',
+																				)
+																			}>
+																			<CountryFlag
+																				code='GLOBAL'
+																				width={14}
+																			/>
+																			<span>Quốc tế</span>
+																		</button>
+																		<span className='text-muted mx-1'>
+																			|
+																		</span>
+																	</>
+																)}
+																<span className='small text-muted fw-semibold me-1'>
+																	Ưu tiên:
+																</span>
+																{[
+																	{
+																		key: 'cheapest',
+																		label: 'Giá rẻ nhất',
+																	},
+																	{
+																		key: 'refill',
+																		label: 'Có bảo hành',
+																	},
+																	{
+																		key: 'all',
+																		label: 'Mặc định',
+																	},
+																].map((f) => (
+																	<button
+																		key={f.key}
+																		type='button'
+																		className={classNames(
+																			's88-server-filter-chip',
+																			{
+																				'is-active':
+																					serverFilter ===
+																					f.key,
+																			},
+																		)}
+																		onClick={() =>
+																			setServerFilter(
+																				f.key as
+																					| 'all'
+																					| 'cheapest'
+																					| 'refill',
+																			)
+																		}>
+																		{f.label}
+																	</button>
+																))}
+															</div>
+														</div>
+													</div>
+												)}
 											</div>
 
-											{/* Section 2: Clean Streamlined Server Picker */}
+											{/* Section 2: Clean Scalable Server Picker (Handles 3 to 20+ servers effortlessly) */}
 											<div className='mb-4'>
 												<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2'>
-													<div className='form-label small fw-bold mb-0 d-flex align-items-center gap-2'>
+													<div className='form-label mb-0 d-flex align-items-center gap-2'>
 														<span>2. Chọn gói dịch vụ</span>
-														<span className='text-muted fw-normal'>
-															({categoryServices.length} gói)
+														<span className='badge bg-light text-muted border fw-semibold'>
+															{categoryServices.length} gói
 														</span>
 													</div>
-													<div className='d-flex flex-wrap align-items-center gap-1'>
-														{hasBothOrigins && (
-															<>
-																<button
-																	type='button'
-																	className={classNames(
-																		's88-country-filter-btn',
-																		{
-																			'is-active':
-																				originFilter ===
-																				'vn',
-																		},
-																	)}
-																	onClick={() =>
-																		setOriginFilter((o) =>
-																			o === 'vn'
-																				? 'all'
-																				: 'vn',
-																		)
-																	}>
-																	<CountryFlag
-																		code='VN'
-																		width={14}
-																	/>
-																	<span>Việt Nam</span>
-																</button>
-																<button
-																	type='button'
-																	className={classNames(
-																		's88-country-filter-btn',
-																		{
-																			'is-active':
-																				originFilter ===
-																				'intl',
-																		},
-																	)}
-																	onClick={() =>
-																		setOriginFilter((o) =>
-																			o === 'intl'
-																				? 'all'
-																				: 'intl',
-																		)
-																	}>
-																	<CountryFlag
-																		code='GLOBAL'
-																		width={14}
-																	/>
-																	<span>Quốc tế</span>
-																</button>
-															</>
-														)}
-														{[
-															{
-																key: 'cheapest',
-																label: 'Giá rẻ nhất',
-															},
-															{ key: 'refill', label: 'Có BH' },
-															{ key: 'all', label: 'Tất cả' },
-														].map((f) => (
+													{categoryServices.length > 4 && (
+														<div className='s88-pill-switch'>
 															<button
-																key={f.key}
 																type='button'
 																className={classNames(
-																	's88-server-filter-chip',
+																	's88-pill-switch-btn',
 																	{
 																		'is-active':
-																			serverFilter === f.key,
+																			pickerMode === 'list',
 																	},
 																)}
 																onClick={() =>
-																	setServerFilter(
-																		f.key as
-																			| 'all'
-																			| 'cheapest'
-																			| 'refill',
-																	)
+																	setPickerMode('list')
 																}>
-																{f.label}
+																Danh sách
 															</button>
-														))}
-													</div>
+															<button
+																type='button'
+																className={classNames(
+																	's88-pill-switch-btn',
+																	{
+																		'is-active':
+																			pickerMode ===
+																			'dropdown',
+																	},
+																)}
+																onClick={() =>
+																	setPickerMode('dropdown')
+																}>
+																Gọn (Dropdown)
+															</button>
+														</div>
+													)}
 												</div>
 
 												{categoryServices.length === 0 ? (
@@ -781,6 +876,39 @@ const NewOrderPage = () => {
 															</Button>
 														</div>
 													</div>
+												) : pickerMode === 'dropdown' &&
+												  categoryServices.length > 4 ? (
+													<select
+														aria-label='Chọn gói dịch vụ'
+														className='form-select'
+														value={activeService?.id || ''}
+														onChange={(e) => {
+															const nextSvc = categoryServices.find(
+																(s) =>
+																	s.id === Number(e.target.value),
+															);
+															if (nextSvc) {
+																setSelectedServiceId(nextSvc.id);
+																setQuantity(
+																	Math.max(
+																		nextSvc.min_qty,
+																		Math.min(
+																			quantity || 1000,
+																			nextSvc.max_qty,
+																		),
+																	),
+																);
+															}
+														}}>
+														{categoryServices.map((svc) => (
+															<option key={svc.id} value={svc.id}>
+																#{svc.provider_service_id} —{' '}
+																{formatServiceDisplayName(svc.name)}{' '}
+																({formatVnd(svc.effective_rate)}/1k)
+																{svc.refill ? ' [Có BH]' : ''}
+															</option>
+														))}
+													</select>
 												) : (
 													<>
 														<div className='s88-server-viewport s88-slim-scroll'>

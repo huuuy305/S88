@@ -189,7 +189,7 @@ router.post('/register', registerLimiter, (req, res) => {
 	}
 });
 
-router.post('/login', loginLimiter, (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
 	try {
 		const identifier = String(req.body.username || req.body.identifier || '')
 			.trim()
@@ -252,13 +252,21 @@ router.post('/login', loginLimiter, (req, res) => {
 			return res.status(403).json({ error: 'Tài khoản đã bị tạm khóa. Vui lòng liên hệ hỗ trợ.' });
 		}
 
-		// Two-Factor Authentication (Google Authenticator TOTP) check when enabled
-		if (Number(user.totp_enabled) === 1 && user.totp_secret) {
+		// Two-Factor Authentication check (supports BOTH Google Authenticator TOTP & Email OTP 2FA)
+		const active2faMethod =
+			user.twofa_method && user.twofa_method !== 'none'
+				? user.twofa_method
+				: Number(user.totp_enabled) === 1 && user.totp_secret
+				? 'totp'
+				: 'none';
+
+		if (active2faMethod === 'totp' && user.totp_secret) {
 			if (!totpCode) {
 				return res.json({
 					requires_2fa: true,
+					twofa_method: 'totp',
 					username: user.username,
-					message: 'Tài khoản này đã bật bảo mật 2 lớp (2FA). Vui lòng nhập mã 6 số từ Google Authenticator.',
+					message: 'Nhập mã 6 số từ Google Authenticator để tiếp tục đăng nhập.',
 				});
 			}
 			if (!totpService.verifyTotpCode(user.totp_secret, totpCode, 1)) {
@@ -273,10 +281,87 @@ router.post('/login', loginLimiter, (req, res) => {
 					run('UPDATE users SET failed_login_attempts = ? WHERE id = ?', [nextFails, user.id]);
 				}
 				return res.status(401).json({
-					error: 'Mã xác thực 2FA (6 số) không đúng hoặc đã hết hạn. Vui lòng kiểm tra lại đồng hồ điện thoại.',
+					error: 'Mã xác thực 2FA (6 số) không đúng hoặc đã hết hạn.',
 					requires_2fa: true,
+					twofa_method: 'totp',
 				});
 			}
+		} else if (active2faMethod === 'email') {
+			const resendFlag = Boolean(req.body.resend_2fa_email);
+			if (!totpCode || resendFlag) {
+				const otp = String(crypto.randomInt(100000, 999999));
+				const otpHash = bcrypt.hashSync(otp, 8);
+				run('UPDATE login_2fa_otps SET used = 1 WHERE user_id = ? AND used = 0', [user.id]);
+				run(
+					`INSERT INTO login_2fa_otps (user_id, otp_hash, attempts, used, expires_at)
+					 VALUES (?, ?, 0, 0, datetime('now', '+5 minutes'))`,
+					[user.id, otpHash],
+				);
+
+				let sent = false;
+				if (mailService.isMailConfigured() && user.email) {
+					try {
+						const r = await mailService.sendLogin2faOtpEmail({
+							to: user.email,
+							username: user.username,
+							otp,
+						});
+						sent = Boolean(r.sent);
+					} catch (_err) {
+						// fallback below
+					}
+				}
+				if (!sent) {
+					telegramService.notifySystemAlert(
+						'Mã 2FA Email (Fallback)',
+						`Tài khoản @${user.username} (${user.email}) yêu cầu mã đăng nhập 2FA: ${otp}`,
+					);
+				}
+				return res.json({
+					requires_2fa: true,
+					twofa_method: 'email',
+					masked_email: maskEmail(user.email),
+					username: user.username,
+					message: sent
+						? `Đã gửi mã xác thực 6 số về Email ${maskEmail(user.email)} (hiệu lực 5 phút).`
+						: `Đã tạo mã đăng nhập 2FA cho @${user.username}. Kiểm tra email hoặc liên hệ CSKH nếu chưa cấu hình SMTP.`,
+				});
+			}
+
+			const cleanOtp = totpCode.replace(/\s+/g, '');
+			const otpRow = get(
+				`SELECT * FROM login_2fa_otps
+				 WHERE user_id = ? AND used = 0 AND expires_at > datetime('now')
+				 ORDER BY id DESC LIMIT 1`,
+				[user.id],
+			);
+			if (!otpRow || !/^\d{6}$/.test(cleanOtp)) {
+				return res.status(401).json({
+					error: 'Mã xác thực Email không hợp lệ hoặc đã hết hạn 5 phút. Bấm gửi lại mã mới.',
+					requires_2fa: true,
+					twofa_method: 'email',
+					masked_email: maskEmail(user.email),
+				});
+			}
+			if (Number(otpRow.attempts || 0) >= 5) {
+				run('UPDATE login_2fa_otps SET used = 1 WHERE id = ?', [otpRow.id]);
+				return res.status(401).json({
+					error: 'Nhập sai quá 5 lần. Vui lòng bấm gửi lại mã mới.',
+					requires_2fa: true,
+					twofa_method: 'email',
+					masked_email: maskEmail(user.email),
+				});
+			}
+			if (!bcrypt.compareSync(cleanOtp, otpRow.otp_hash)) {
+				run('UPDATE login_2fa_otps SET attempts = attempts + 1 WHERE id = ?', [otpRow.id]);
+				return res.status(401).json({
+					error: 'Mã 6 số từ Email chưa chính xác. Vui lòng kiểm tra lại.',
+					requires_2fa: true,
+					twofa_method: 'email',
+					masked_email: maskEmail(user.email),
+				});
+			}
+			run('UPDATE login_2fa_otps SET used = 1 WHERE id = ?', [otpRow.id]);
 		}
 
 		// Clear lockout counters and record latest login telemetry
@@ -471,11 +556,34 @@ router.post('/2fa/enable', requireAuth, (req, res) => {
 				error: 'Mã xác thực 6 số chưa khớp. Hãy kiểm tra mã mới nhất trên Google Authenticator!',
 			});
 		}
-		run('UPDATE users SET totp_enabled = 1 WHERE id = ?', [req.user.id]);
+		run("UPDATE users SET totp_enabled = 1, twofa_method = 'totp' WHERE id = ?", [req.user.id]);
 		const updated = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
 		return res.json({
 			user: sanitizeUser(updated),
-			message: 'Đã bật bảo vệ 2 lớp (2FA Google Authenticator) thành công!',
+			message: 'Đã bật bảo vệ 2 lớp (Google Authenticator) thành công!',
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
+router.post('/2fa/email/enable', requireAuth, (req, res) => {
+	try {
+		const password = String(req.body.password || '');
+		const freshUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+		if (!freshUser || !bcrypt.compareSync(password, freshUser.password_hash)) {
+			return res.status(400).json({ error: 'Mật khẩu hiện tại không đúng.' });
+		}
+		if (!freshUser.email || !freshUser.email.includes('@')) {
+			return res.status(400).json({ error: 'Tài khoản chưa có Email hợp lệ.' });
+		}
+		run("UPDATE users SET totp_enabled = 1, twofa_method = 'email', totp_secret = '' WHERE id = ?", [
+			req.user.id,
+		]);
+		const updated = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+		return res.json({
+			user: sanitizeUser(updated),
+			message: `Đã bật 2FA qua Email (${maskEmail(freshUser.email)})! Mỗi lần đăng nhập sẽ nhận mã 6 số về hộp thư.`,
 		});
 	} catch (err) {
 		return res.status(500).json({ error: err.message });
@@ -490,14 +598,23 @@ router.post('/2fa/disable', requireAuth, (req, res) => {
 		if (!freshUser || !bcrypt.compareSync(password, freshUser.password_hash)) {
 			return res.status(400).json({ error: 'Mật khẩu hiện tại không đúng.' });
 		}
-		if (Number(freshUser.totp_enabled) === 1 && freshUser.totp_secret) {
+		const method =
+			freshUser.twofa_method && freshUser.twofa_method !== 'none'
+				? freshUser.twofa_method
+				: Number(freshUser.totp_enabled) === 1
+				? 'totp'
+				: 'none';
+
+		if (method === 'totp' && freshUser.totp_secret) {
 			if (!code || !totpService.verifyTotpCode(freshUser.totp_secret, code, 1)) {
 				return res.status(400).json({
-					error: 'Vui lòng nhập đúng mã xác thực 2FA (6 số) từ Google Authenticator để tắt bảo mật 2 lớp.',
+					error: 'Vui lòng nhập đúng mã 6 số từ Google Authenticator để tắt 2FA.',
 				});
 			}
 		}
-		run("UPDATE users SET totp_enabled = 0, totp_secret = '' WHERE id = ?", [req.user.id]);
+		run("UPDATE users SET totp_enabled = 0, twofa_method = 'none', totp_secret = '' WHERE id = ?", [
+			req.user.id,
+		]);
 		const updated = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
 		return res.json({
 			user: sanitizeUser(updated),

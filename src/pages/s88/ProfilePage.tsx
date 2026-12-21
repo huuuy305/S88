@@ -76,7 +76,10 @@ const ProfilePage = () => {
 	const [showConfirmPass, setShowConfirmPass] = useState<boolean>(false);
 	const [savingPass, setSavingPass] = useState<boolean>(false);
 
-	// 2FA Google Authenticator state
+	// Dual 2FA state (Email OTP + Google Authenticator TOTP)
+	const [selected2faMode, setSelected2faMode] = useState<'email' | 'totp'>('email');
+	const [email2faPassword, setEmail2faPassword] = useState<string>('');
+	const [enablingEmail2fa, setEnablingEmail2fa] = useState<boolean>(false);
 	const [setup2fa, setSetup2fa] = useState<I2FASetupData | null>(null);
 	const [loading2faSetup, setLoading2faSetup] = useState<boolean>(false);
 	const [enableCode, setEnableCode] = useState<string>('');
@@ -259,26 +262,68 @@ const ProfilePage = () => {
 		}
 	};
 
+	const handleEnableEmail2fa = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!email2faPassword) {
+			showNotification(
+				'Thiếu mật khẩu',
+				'Nhập mật khẩu hiện tại để bật 2FA Email.',
+				'warning',
+			);
+			return;
+		}
+		setEnablingEmail2fa(true);
+		try {
+			const res = await apiRequest<{ user: ISmmUser; message: string }>(
+				'/api/auth/2fa/email/enable',
+				{
+					method: 'POST',
+					body: { password: email2faPassword },
+				},
+			);
+			setEmail2faPassword('');
+			if (res.user) setCurrentUser(res.user);
+			else await refreshUser();
+			showNotification('Đã bật 2FA qua Email', res.message, 'success');
+		} catch (err: any) {
+			showNotification('Không thể bật 2FA Email', err.message, 'danger');
+		} finally {
+			setEnablingEmail2fa(false);
+		}
+	};
+
 	const handleDisable2fa = async (e: React.FormEvent) => {
 		e.preventDefault();
 		const cleanCode = disableCode.replace(/\s+/g, '');
-		if (!disablePassword || cleanCode.length !== 6) {
-			showNotification('Thiếu thông tin', 'Nhập mật khẩu và mã 6 số 2FA.', 'warning');
+		const activeMethod =
+			currentUser?.twofa_method || (currentUser?.totp_enabled ? 'totp' : 'none');
+		if (!disablePassword || (activeMethod === 'totp' && cleanCode.length !== 6)) {
+			showNotification(
+				'Thiếu thông tin',
+				activeMethod === 'totp'
+					? 'Nhập mật khẩu và mã 6 số Google Authenticator.'
+					: 'Nhập mật khẩu hiện tại để tắt 2FA.',
+				'warning',
+			);
 			return;
 		}
 		setDisabling2fa(true);
 		try {
-			const res = await apiRequest<{ ok: boolean; message: string }>(
+			const res = await apiRequest<{ user?: ISmmUser; message: string }>(
 				'/api/auth/2fa/disable',
 				{
 					method: 'POST',
-					body: { password: disablePassword, code: cleanCode },
+					body: {
+						password: disablePassword,
+						code: activeMethod === 'totp' ? cleanCode : undefined,
+					},
 				},
 			);
 			setShowDisable2faForm(false);
 			setDisablePassword('');
 			setDisableCode('');
-			await refreshUser();
+			if (res.user) setCurrentUser(res.user);
+			else await refreshUser();
 			showNotification('Đã tắt 2FA', res.message, 'info');
 		} catch (err: any) {
 			showNotification('Không thể tắt 2FA', err.message, 'danger');
@@ -304,7 +349,13 @@ const ProfilePage = () => {
 	}, [tiers, currentUser?.total_deposited]);
 
 	const hasCustomAvatar = Boolean((currentUser?.avatar_url || '').trim());
-	const is2faEnabled = Boolean(currentUser?.totp_enabled);
+	const active2faMethod =
+		currentUser?.twofa_method && currentUser.twofa_method !== 'none'
+			? currentUser.twofa_method
+			: currentUser?.totp_enabled
+			? 'totp'
+			: 'none';
+	const is2faEnabled = active2faMethod !== 'none';
 	const loginAlertOn = currentUser?.login_alert_email ?? true;
 	const rankMeta = getAvatarRankMeta(currentUser);
 
@@ -709,15 +760,25 @@ const ProfilePage = () => {
 											<div className='s88-2fa-active-box mb-3'>
 												<div className='d-flex align-items-center gap-3'>
 													<div className='s88-2fa-icon is-on'>
-														<Icon icon='VerifiedUser' size='lg' />
+														<Icon
+															icon={
+																active2faMethod === 'email'
+																	? 'MarkEmailRead'
+																	: 'VerifiedUser'
+															}
+															size='lg'
+														/>
 													</div>
 													<div>
 														<div className='fw-bold text-success small'>
-															2FA Google Authenticator đang bật
+															{active2faMethod === 'email'
+																? '2FA qua Email đang bật'
+																: '2FA Google Authenticator đang bật'}
 														</div>
 														<div className='small text-muted'>
-															Đăng nhập yêu cầu mã 6 số từ ứng dụng
-															Authenticator.
+															{active2faMethod === 'email'
+																? `Mỗi lần đăng nhập gửi mã 6 số về ${currentUser?.email}.`
+																: 'Đăng nhập yêu cầu mã 6 số từ app Authenticator.'}
 														</div>
 													</div>
 												</div>
@@ -726,7 +787,9 @@ const ProfilePage = () => {
 											{!showDisable2faForm ? (
 												<div className='d-flex justify-content-between align-items-center gap-2'>
 													<span className='small text-muted'>
-														Mất máy? Nhắn Admin tắt khẩn cấp.
+														{active2faMethod === 'email'
+															? 'Có thể tắt hoặc đổi sang app bất cứ lúc nào.'
+															: 'Mất máy? Nhắn Admin tắt khẩn cấp.'}
 													</span>
 													<Button
 														size='sm'
@@ -757,26 +820,28 @@ const ProfilePage = () => {
 															required
 														/>
 													</div>
-													<div className='mb-2'>
-														<Input
-															id='disable-2fa-code'
-															size='sm'
-															inputMode='numeric'
-															placeholder='Mã 6 số Authenticator'
-															className='font-monospace fw-bold text-center'
-															value={disableCode}
-															onChange={(
-																e: React.ChangeEvent<HTMLInputElement>,
-															) =>
-																setDisableCode(
-																	e.target.value
-																		.replace(/\D/g, '')
-																		.slice(0, 6),
-																)
-															}
-															required
-														/>
-													</div>
+													{active2faMethod === 'totp' && (
+														<div className='mb-2'>
+															<Input
+																id='disable-2fa-code'
+																size='sm'
+																inputMode='numeric'
+																placeholder='Mã 6 số Authenticator'
+																className='font-monospace fw-bold text-center'
+																value={disableCode}
+																onChange={(
+																	e: React.ChangeEvent<HTMLInputElement>,
+																) =>
+																	setDisableCode(
+																		e.target.value
+																			.replace(/\D/g, '')
+																			.slice(0, 6),
+																	)
+																}
+																required
+															/>
+														</div>
+													)}
 													<div className='d-flex gap-2'>
 														<Button
 															type='submit'
@@ -900,33 +965,105 @@ const ProfilePage = () => {
 										</div>
 									) : (
 										<div>
-											<div className='d-flex align-items-start gap-3 mb-3'>
-												<div className='s88-2fa-icon'>
-													<Icon icon='PhonelinkLock' size='lg' />
-												</div>
-												<div>
-													<div className='fw-bold small'>
-														2FA Google Authenticator (Không bắt buộc)
+											<div className='small text-muted mb-2'>
+												Chọn 1 trong 2 phương thức xác thực (không bắt
+												buộc):
+											</div>
+											<div className='d-flex flex-column gap-2 mb-3'>
+												<div
+													role='presentation'
+													className={`s88-2fa-option-card ${
+														selected2faMode === 'email'
+															? 'is-selected'
+															: ''
+													}`}
+													onClick={() => setSelected2faMode('email')}>
+													<div className='d-flex justify-content-between align-items-center'>
+														<div className='fw-bold small d-flex align-items-center gap-1'>
+															<Icon
+																icon='MailOutline'
+																size='sm'
+																color='primary'
+															/>
+															Gửi mã 6 số qua Email
+														</div>
+														<span className='badge bg-l10-success text-success'>
+															Dễ dùng nhất
+														</span>
 													</div>
 													<div className='small text-muted mt-1'>
-														Xác thực bằng mã 6 số đổi mới mỗi 30 giây
-														trên app điện thoại. Khuyên bật nếu giữ số
-														dư lớn.
+														Không cần cài app. Mỗi lần đăng nhập nhận mã
+														OTP về Gmail đăng ký.
+													</div>
+												</div>
+
+												<div
+													role='presentation'
+													className={`s88-2fa-option-card ${
+														selected2faMode === 'totp'
+															? 'is-selected'
+															: ''
+													}`}
+													onClick={() => setSelected2faMode('totp')}>
+													<div className='d-flex justify-content-between align-items-center'>
+														<div className='fw-bold small d-flex align-items-center gap-1'>
+															<Icon
+																icon='PhonelinkLock'
+																size='sm'
+																color='info'
+															/>
+															Google Authenticator (App)
+														</div>
+														<span className='badge bg-light text-muted border'>
+															Bảo mật cao
+														</span>
+													</div>
+													<div className='small text-muted mt-1'>
+														Quét mã QR, tạo mã 6 số offline mỗi 30 giây
+														trên điện thoại.
 													</div>
 												</div>
 											</div>
 
-											<Button
-												color='primary'
-												icon='QrCodeScanner'
-												className='w-100 fw-semibold'
-												isDisable={loading2faSetup}
-												onClick={handleStart2faSetup}>
-												{loading2faSetup && (
-													<Spinner isSmall inButton isGrow />
-												)}
-												Bật bảo mật 2FA
-											</Button>
+											{selected2faMode === 'email' ? (
+												<form
+													onSubmit={handleEnableEmail2fa}
+													className='d-flex flex-column gap-2'>
+													<Input
+														size='sm'
+														type='password'
+														placeholder='Nhập mật khẩu hiện tại để kích hoạt'
+														value={email2faPassword}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setEmail2faPassword(e.target.value)}
+														required
+													/>
+													<Button
+														type='submit'
+														color='primary'
+														icon='MarkEmailRead'
+														className='w-100 fw-semibold'
+														isDisable={enablingEmail2fa}>
+														{enablingEmail2fa && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														Bật 2FA qua Email ngay
+													</Button>
+												</form>
+											) : (
+												<Button
+													color='primary'
+													icon='QrCodeScanner'
+													className='w-100 fw-semibold'
+													isDisable={loading2faSetup}
+													onClick={handleStart2faSetup}>
+													{loading2faSetup && (
+														<Spinner isSmall inButton isGrow />
+													)}
+													Tạo mã QR Google Authenticator
+												</Button>
+											)}
 										</div>
 									)}
 								</div>

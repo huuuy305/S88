@@ -74,8 +74,8 @@ const ApiDocsPage = () => {
   -d '{
     "key": "${showKey ? apiKey : 'YOUR_S88_API_KEY'}",
     "action": "add",
-    "service": 101,
-    "link": "https://www.facebook.com/post/123456",
+    "service": 68,
+    "link": "${window.location.origin}/post/demo",
     "quantity": 1000
   }'`;
 

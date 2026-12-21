@@ -63,6 +63,12 @@ function sanitizeUser(user, { includeAdminMeta = false } = {}) {
 		avatar_url: user.avatar_url || '',
 		is_active: !!user.is_active,
 		totp_enabled: Boolean(user.totp_enabled),
+		twofa_method:
+			user.twofa_method && user.twofa_method !== 'none'
+				? user.twofa_method
+				: Boolean(user.totp_enabled)
+				? 'totp'
+				: 'none',
 		login_alert_email: user.login_alert_email === undefined ? true : Number(user.login_alert_email) === 1,
 		last_login_at: user.last_login_at || '',
 		last_login_ip: user.last_login_ip || '',
