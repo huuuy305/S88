@@ -231,19 +231,6 @@ const ResourcesStorePage = () => {
 				{groups.length > 1 && (
 					<div className='mb-3'>
 						<div className='s88-hub-bar'>
-							<button
-								type='button'
-								className={`s88-hub-tab ${
-									selectedGroup === 'all' ? 'is-active' : ''
-								}`}
-								onClick={() => {
-									setSelectedGroup('all');
-									setSelectedCategory('all');
-									setSelectedCountry('all');
-								}}>
-								<Icon icon='Apps' size='sm' />
-								<span>Tất cả ngành ({products.length})</span>
-							</button>
 							{groups.map((g) => (
 								<button
 									key={g.slug}
@@ -262,6 +249,19 @@ const ResourcesStorePage = () => {
 									</span>
 								</button>
 							))}
+							<button
+								type='button'
+								className={`s88-hub-tab ${
+									selectedGroup === 'all' ? 'is-active' : ''
+								}`}
+								onClick={() => {
+									setSelectedGroup('all');
+									setSelectedCategory('all');
+									setSelectedCountry('all');
+								}}>
+								<Icon icon='Apps' size='sm' />
+								<span>Tất cả ngành ({products.length})</span>
+							</button>
 						</div>
 					</div>
 				)}
@@ -271,6 +271,19 @@ const ResourcesStorePage = () => {
 					<CardBody className='py-3'>
 						<div className='row g-3 align-items-center'>
 							<div className='col-lg-8 s88-scroll-x'>
+								{visibleCategories.map((c) => (
+									<Button
+										key={`${c.group_slug || 'm'}-${c.category}`}
+										size='sm'
+										color={selectedCategory === c.category ? 'dark' : 'light'}
+										className={classNames({
+											border: selectedCategory !== c.category,
+											'text-white': selectedCategory === c.category,
+										})}
+										onClick={() => setSelectedCategory(c.category)}>
+										{c.category} ({c.product_count})
+									</Button>
+								))}
 								<Button
 									size='sm'
 									color={selectedCategory === 'all' ? 'dark' : 'light'}
@@ -288,19 +301,6 @@ const ResourcesStorePage = () => {
 										  ).length}
 									)
 								</Button>
-								{visibleCategories.map((c) => (
-									<Button
-										key={`${c.group_slug || 'm'}-${c.category}`}
-										size='sm'
-										color={selectedCategory === c.category ? 'dark' : 'light'}
-										className={classNames({
-											border: selectedCategory !== c.category,
-											'text-white': selectedCategory === c.category,
-										})}
-										onClick={() => setSelectedCategory(c.category)}>
-										{c.category} ({c.product_count})
-									</Button>
-								))}
 							</div>
 							<div className='col-lg-4'>
 								<Input
@@ -317,14 +317,6 @@ const ResourcesStorePage = () => {
 								<span className='small text-muted fw-semibold'>
 									Lọc theo quốc gia:
 								</span>
-								<button
-									type='button'
-									className={classNames('s88-country-filter-btn', {
-										'is-active': selectedCountry === 'all',
-									})}
-									onClick={() => setSelectedCountry('all')}>
-									Tất cả
-								</button>
 								{availableCountries.map((c) => (
 									<button
 										key={c.code}
@@ -337,6 +329,14 @@ const ResourcesStorePage = () => {
 										<span>{c.label}</span>
 									</button>
 								))}
+								<button
+									type='button'
+									className={classNames('s88-country-filter-btn', {
+										'is-active': selectedCountry === 'all',
+									})}
+									onClick={() => setSelectedCountry('all')}>
+									Tất cả
+								</button>
 							</div>
 						)}
 					</CardBody>

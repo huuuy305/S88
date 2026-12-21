@@ -482,9 +482,9 @@ const UserDashboardPage = () => {
 											<div className='d-flex align-items-center gap-1 flex-wrap'>
 												{(
 													[
-														{ key: 'all', label: 'Tất cả' },
 														{ key: 'promo', label: 'Khuyến mãi' },
 														{ key: 'updates', label: 'Biến động giá' },
+														{ key: 'all', label: 'Tất cả' },
 													] as const
 												).map((tab) => (
 													<button

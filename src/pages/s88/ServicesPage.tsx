@@ -134,14 +134,6 @@ const ServicesPage = () => {
 							<button
 								type='button'
 								className={`s88-country-filter-btn ${
-									originFilter === 'all' ? 'is-active' : ''
-								}`}
-								onClick={() => setOriginFilter('all')}>
-								Tất cả
-							</button>
-							<button
-								type='button'
-								className={`s88-country-filter-btn ${
 									originFilter === 'vn' ? 'is-active' : ''
 								}`}
 								onClick={() => setOriginFilter('vn')}>
@@ -156,6 +148,14 @@ const ServicesPage = () => {
 								onClick={() => setOriginFilter('intl')}>
 								<CountryFlag code='GLOBAL' width={16} />
 								<span>Quốc tế</span>
+							</button>
+							<button
+								type='button'
+								className={`s88-country-filter-btn ${
+									originFilter === 'all' ? 'is-active' : ''
+								}`}
+								onClick={() => setOriginFilter('all')}>
+								Tất cả
 							</button>
 						</div>
 

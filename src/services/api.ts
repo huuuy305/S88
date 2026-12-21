@@ -1113,7 +1113,6 @@ export interface IPlatformMeta {
 }
 
 export const PLATFORM_LIST: IPlatformMeta[] = [
-	{ key: 'all', label: 'Tất cả', icon: 'Public', color: 'dark', accentHex: '#0f172a' },
 	{
 		key: 'facebook',
 		label: 'Facebook',
@@ -1160,6 +1159,7 @@ export const PLATFORM_LIST: IPlatformMeta[] = [
 		color: 'primary',
 		accentHex: '#5865f2',
 	},
+	{ key: 'all', label: 'Tất cả', icon: 'Public', color: 'dark', accentHex: '#0f172a' },
 ];
 
 export function buildPlatformListFromGroups(smmGroups?: ICatalogGroup[]): IPlatformMeta[] {
@@ -1174,8 +1174,8 @@ export function buildPlatformListFromGroups(smmGroups?: ICatalogGroup[]): IPlatf
 		accentHex: g.accent_hex || '#0e7490',
 	}));
 	return [
-		{ key: 'all', label: 'Tất cả', icon: 'Public', color: 'dark', accentHex: '#0f172a' },
 		...mapped,
+		{ key: 'all', label: 'Tất cả', icon: 'Public', color: 'dark', accentHex: '#0f172a' },
 	];
 }
 

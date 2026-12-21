@@ -8,6 +8,9 @@ import { formatDateTime, IAnnouncement, IDepositBonusPromo } from '../../service
 
 const DISMISS_FOREVER_KEY = 's88_promo_dismissed_forever_sig';
 const CLOSED_SESSION_KEY = 's88_promo_closed_session_sig';
+const AUTO_ADVANCE_MS = 5000;
+const HOLD_STOP_THRESHOLD_MS = 320;
+const SWIPE_THRESHOLD_PX = 38;
 
 export const buildPromoSignature = (
 	announcements: IAnnouncement[],
@@ -54,8 +57,19 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 	const [autoOpen, setAutoOpen] = useState<boolean>(false);
 	const [closing, setClosing] = useState<boolean>(false);
 	const [activeSlideIdx, setActiveSlideIdx] = useState<number>(0);
+	const [slideDir, setSlideDir] = useState<'next' | 'prev'>('next');
 	const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
+	// Auto-advance stops cleanly once the user swipes, taps a pager dot, or holds to read
+	const [autoStopped, setAutoStopped] = useState<boolean>(false);
+	const [isHolding, setIsHolding] = useState<boolean>(false);
+
 	const closeTimerRef = useRef<number | null>(null);
+	const autoTimerRef = useRef<number | null>(null);
+	const holdStartTimerRef = useRef<number | null>(null);
+	const remainingMsRef = useRef<number>(AUTO_ADVANCE_MS);
+	const tickStartRef = useRef<number>(0);
+	const dragStartXRef = useRef<number | null>(null);
+	const dragStartYRef = useRef<number | null>(null);
 
 	const slides = useMemo<ISlideItem[]>(() => {
 		const list: ISlideItem[] = [];
@@ -126,6 +140,8 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 		const dismissedForever = localStorage.getItem(DISMISS_FOREVER_KEY) === signature;
 		const closedSession = sessionStorage.getItem(CLOSED_SESSION_KEY) === signature;
 		if (!dismissedForever && !closedSession) {
+			setAutoStopped(false);
+			setIsHolding(false);
 			setAutoOpen(true);
 		}
 	}, [slides.length, signature]);
@@ -134,6 +150,9 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 		if (manualOpen && signature) {
 			setDontShowAgain(localStorage.getItem(DISMISS_FOREVER_KEY) === signature);
 			setActiveSlideIdx(0);
+			setSlideDir('next');
+			setAutoStopped(false);
+			setIsHolding(false);
 		}
 	}, [manualOpen, signature]);
 
@@ -143,6 +162,42 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 
 	const visible = manualOpen || autoOpen;
 	const current = slides[activeSlideIdx] || slides[0] || null;
+	const isAutoPlaying = visible && !closing && slides.length > 1 && !autoStopped && !isHolding;
+
+	useEffect(() => {
+		remainingMsRef.current = AUTO_ADVANCE_MS;
+		tickStartRef.current = 0;
+	}, [activeSlideIdx, visible]);
+
+	// Auto-advance to the next notice every 5s unless paused by hold or stopped by user swipe/interaction
+	useEffect(() => {
+		if (autoTimerRef.current) {
+			window.clearTimeout(autoTimerRef.current);
+			autoTimerRef.current = null;
+		}
+		if (!isAutoPlaying) return undefined;
+
+		const delay = Math.max(80, remainingMsRef.current);
+		tickStartRef.current = Date.now();
+		autoTimerRef.current = window.setTimeout(() => {
+			remainingMsRef.current = AUTO_ADVANCE_MS;
+			tickStartRef.current = 0;
+			setSlideDir('next');
+			setActiveSlideIdx((prev) => (prev + 1) % slides.length);
+		}, delay);
+
+		return () => {
+			if (autoTimerRef.current) {
+				window.clearTimeout(autoTimerRef.current);
+				autoTimerRef.current = null;
+			}
+			if (tickStartRef.current > 0) {
+				const elapsed = Date.now() - tickStartRef.current;
+				remainingMsRef.current = Math.max(80, remainingMsRef.current - elapsed);
+				tickStartRef.current = 0;
+			}
+		};
+	}, [isAutoPlaying, activeSlideIdx, slides.length]);
 
 	const triggerClose = useCallback(() => {
 		if (closing) return;
@@ -167,6 +222,16 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 		if (!visible) return undefined;
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') triggerClose();
+			if (slides.length > 1 && e.key === 'ArrowRight') {
+				setAutoStopped(true);
+				setSlideDir('next');
+				setActiveSlideIdx((prev) => (prev + 1) % slides.length);
+			}
+			if (slides.length > 1 && e.key === 'ArrowLeft') {
+				setAutoStopped(true);
+				setSlideDir('prev');
+				setActiveSlideIdx((prev) => (prev - 1 + slides.length) % slides.length);
+			}
 		};
 		document.addEventListener('keydown', onKeyDown);
 		const prevOverflow = document.body.style.overflow;
@@ -175,16 +240,75 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 			document.removeEventListener('keydown', onKeyDown);
 			document.body.style.overflow = prevOverflow;
 		};
-	}, [visible, triggerClose]);
+	}, [visible, triggerClose, slides.length]);
 
 	useEffect(
 		() => () => {
 			if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+			if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
+			if (holdStartTimerRef.current) window.clearTimeout(holdStartTimerRef.current);
 		},
 		[],
 	);
 
+	// Unified Pointer Press-Hold (pauses & locks reading) + Swipe Left/Right handler
+	const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+		if (slides.length <= 1) return;
+		const targetEl = e.target as HTMLElement | null;
+		if (targetEl?.closest('button, a, input, label')) return;
+
+		dragStartXRef.current = e.clientX;
+		dragStartYRef.current = e.clientY;
+		setIsHolding(true);
+
+		if (holdStartTimerRef.current) window.clearTimeout(holdStartTimerRef.current);
+		holdStartTimerRef.current = window.setTimeout(() => {
+			// User intentionally pressed and held to read -> stop auto-advance cleanly
+			setAutoStopped(true);
+		}, HOLD_STOP_THRESHOLD_MS);
+	};
+
+	const finishPointerGesture = (endX?: number, endY?: number) => {
+		if (holdStartTimerRef.current) {
+			window.clearTimeout(holdStartTimerRef.current);
+			holdStartTimerRef.current = null;
+		}
+		setIsHolding(false);
+
+		if (
+			slides.length > 1 &&
+			dragStartXRef.current !== null &&
+			dragStartYRef.current !== null &&
+			endX !== undefined &&
+			endY !== undefined
+		) {
+			const dx = endX - dragStartXRef.current;
+			const dy = endY - dragStartYRef.current;
+			if (Math.abs(dx) >= SWIPE_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy)) {
+				setAutoStopped(true);
+				if (dx < 0) {
+					setSlideDir('next');
+					setActiveSlideIdx((prev) => (prev + 1) % slides.length);
+				} else {
+					setSlideDir('prev');
+					setActiveSlideIdx((prev) => (prev - 1 + slides.length) % slides.length);
+				}
+			}
+		}
+
+		dragStartXRef.current = null;
+		dragStartYRef.current = null;
+	};
+
+	const handleSelectDot = (idx: number) => {
+		if (idx === activeSlideIdx) return;
+		setAutoStopped(true);
+		setSlideDir(idx > activeSlideIdx ? 'next' : 'prev');
+		setActiveSlideIdx(idx);
+	};
+
 	const handleCopyCode = (code: string) => {
+		setAutoStopped(true);
 		navigator.clipboard?.writeText(code).catch(() => {});
 		showNotification('Đã sao chép mã ưu đãi', `Mã ${code} đã sẵn sàng sử dụng!`, 'success');
 	};
@@ -211,17 +335,15 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 			onClick={(e) => {
 				if (e.target === e.currentTarget) triggerClose();
 			}}>
-			<div className={`s88-notice-dialog ${closing ? 'is-closing' : ''}`}>
-				{/* Subtle floating X close button */}
-				<button
-					type='button'
-					className='s88-notice-close-btn'
-					aria-label='Đóng thông báo'
-					onClick={triggerClose}>
-					<Icon icon='Close' size='md' />
-				</button>
-
-				{/* Petite Centered Glowing Emblem Header */}
+			<div
+				className={`s88-notice-dialog ${closing ? 'is-closing' : ''}`}
+				onPointerDown={handlePointerDown}
+				onPointerUp={(e) => finishPointerGesture(e.clientX, e.clientY)}
+				onPointerCancel={() => finishPointerGesture()}
+				onPointerLeave={() => {
+					if (isHolding) finishPointerGesture();
+				}}>
+				{/* Petite Centered Glowing Emblem Header (No corner X button — clean footer Close!) */}
 				<div className='s88-notice-top-glow'>
 					<div className='s88-notice-emblem-wrap'>
 						<div className='s88-notice-icon-badge'>
@@ -239,8 +361,12 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 					)}
 				</div>
 
-				{/* Compact Centered Content */}
-				<div className='s88-notice-body' key={current?.key || 'empty'}>
+				{/* Compact Centered Swipeable Content */}
+				<div
+					className={`s88-notice-body ${
+						slideDir === 'prev' ? 'is-slide-prev' : 'is-slide-next'
+					}`}
+					key={current?.key || 'empty'}>
 					{current ? (
 						<>
 							<h5
@@ -274,23 +400,6 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 									</Button>
 								)}
 							</div>
-
-							{/* Cute minimal dot pager only if 2+ notices */}
-							{slides.length > 1 && (
-								<div className='s88-notice-dots'>
-									{slides.map((s, idx) => (
-										<button
-											key={s.key}
-											type='button'
-											aria-label={`Tin ${idx + 1}`}
-											className={`s88-notice-dot-btn ${
-												idx === activeSlideIdx ? 'is-active' : ''
-											}`}
-											onClick={() => setActiveSlideIdx(idx)}
-										/>
-									))}
-								</div>
-							)}
 						</>
 					) : (
 						<div className='py-3 text-muted small'>
@@ -298,6 +407,32 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 						</div>
 					)}
 				</div>
+
+				{/* Minimal Dot Pager with Subtle 5s Auto-Fill Progress (only when 2+ notices) */}
+				{slides.length > 1 && (
+					<div className='s88-notice-dots pb-3'>
+						{slides.map((s, idx) => {
+							const isActive = idx === activeSlideIdx;
+							return (
+								<button
+									key={s.key}
+									type='button'
+									aria-label={`Tin ${idx + 1}`}
+									className={`s88-notice-dot-btn ${isActive ? 'is-active' : ''} ${
+										isActive && !autoStopped ? 'is-auto' : ''
+									} ${isActive && isHolding ? 'is-paused' : ''}`}
+									onClick={() => handleSelectDot(idx)}>
+									{isActive && !autoStopped && (
+										<span
+											key={`${s.key}-prog`}
+											className='s88-notice-dot-fill'
+										/>
+									)}
+								</button>
+							);
+						})}
+					</div>
+				)}
 
 				{/* Minimal Footer: 1 Checkbox + 1 Close button */}
 				<div className='s88-notice-footer'>
