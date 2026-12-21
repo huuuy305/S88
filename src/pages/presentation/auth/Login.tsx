@@ -1,11 +1,9 @@
-import React, { FC, useContext, useEffect, useState } from 'react';
+import React, { FC, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import PageWrapper from '../../../layout/PageWrapper/PageWrapper';
 import Page from '../../../layout/Page/Page';
-import Card, { CardBody } from '../../../components/bootstrap/Card';
-import FormGroup from '../../../components/bootstrap/forms/FormGroup';
 import Input from '../../../components/bootstrap/forms/Input';
 import Button from '../../../components/bootstrap/Button';
 import Logo from '../../../components/Logo';
@@ -20,6 +18,20 @@ import { apiRequest } from '../../../services/api';
 interface ILoginProps {
 	isSignUp?: boolean;
 }
+
+const getPasswordStrength = (pw: string): { score: number; label: string; color: string } => {
+	if (!pw) return { score: 0, label: '', color: '' };
+	let score = 0;
+	if (pw.length >= 6) score += 1;
+	if (pw.length >= 10) score += 1;
+	if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
+	if (/\d/.test(pw) || /[^A-Za-z0-9]/.test(pw)) score += 1;
+
+	if (score <= 1) return { score: 1, label: 'Yếu', color: '#ef4444' };
+	if (score === 2) return { score: 2, label: 'Trung bình', color: '#f59e0b' };
+	if (score === 3) return { score: 3, label: 'Khá tốt', color: '#0ea5e9' };
+	return { score: 4, label: 'Mạnh', color: '#10b981' };
+};
 
 const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	const { login, register, isAuthenticated, isAdmin } = useContext(AuthContext);
@@ -42,9 +54,10 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 		return localStorage.getItem('s88_ref_code') || '';
 	});
 
-	// Login state
-	const [loginUsername, setLoginUsername] = useState<string>('demo');
-	const [loginPassword, setLoginPassword] = useState<string>('demo123');
+	// Login state (never pre-fill hardcoded credentials)
+	const [loginUsername, setLoginUsername] = useState<string>('');
+	const [loginPassword, setLoginPassword] = useState<string>('');
+	const [showLoginPass, setShowLoginPass] = useState<boolean>(false);
 	const [need2fa, setNeed2fa] = useState<boolean>(false);
 	const [totpCode, setTotpCode] = useState<string>('');
 
@@ -55,6 +68,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	const [forgotInfoMsg, setForgotInfoMsg] = useState<string>('');
 	const [resetOtp, setResetOtp] = useState<string>('');
 	const [resetNewPass, setResetNewPass] = useState<string>('');
+	const [showResetPass, setShowResetPass] = useState<boolean>(false);
 
 	// Sign-up state
 	const [regUsername, setRegUsername] = useState<string>('');
@@ -62,6 +76,9 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	const [regFullName, setRegFullName] = useState<string>('');
 	const [regPhone, setRegPhone] = useState<string>('');
 	const [regPassword, setRegPassword] = useState<string>('');
+	const [showRegPass, setShowRegPass] = useState<boolean>(false);
+
+	const regPwStrength = useMemo(() => getPasswordStrength(regPassword), [regPassword]);
 
 	useEffect(() => {
 		const urlRef = (searchParams.get('ref') || '').trim();
@@ -177,6 +194,10 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	const handleRegisterSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
 		setErrorMsg('');
+		if (regPassword.length < 6) {
+			setErrorMsg('Mật khẩu cần có tối thiểu 6 ký tự.');
+			return;
+		}
 		setIsLoading(true);
 		try {
 			const user = await register({
@@ -202,9 +223,8 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	};
 
 	const quickLogin = async (u: string, p: string) => {
-		setLoginUsername(u);
-		setLoginPassword(p);
 		setSignUpMode(false);
+		setForgotMode(false);
 		setErrorMsg('');
 		setIsLoading(true);
 		try {
@@ -232,66 +252,110 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 			title={signUpMode ? 'Đăng ký tài khoản' : 'Đăng nhập'}
 			className='s88-auth-shell'>
 			<Page className='p-0'>
-				<div className='row g-0 mx-0' style={{ minHeight: '100vh' }}>
-					{/* Left Studio Brand Panel (Desktop) */}
-					<div className='col-lg-5 d-none d-lg-flex flex-column justify-content-between p-5 s88-auth-brand-panel'>
-						<div>
+				<div className='row g-0 mx-0 s88-auth-grid'>
+					{/* Left Brand Showcase Panel (Desktop) */}
+					<div className='col-lg-5 d-none d-lg-flex flex-column justify-content-between p-5 s88-auth-showcase'>
+						<div className='d-flex align-items-center justify-content-between'>
 							<Link to='/' className='text-decoration-none text-white'>
-								<Logo height={40} />
+								<Logo height={38} />
 							</Link>
+							<span className='s88-auth-live-pill'>
+								<span className='s88-auth-live-dot' />
+								Hệ thống hoạt động 24/7
+							</span>
 						</div>
 
 						<div className='my-auto py-4'>
-							<div className='s88-logo-medallion mb-4'>
-								<img
-									src={`${publicBase}/assets/s88/s88-logo.png`}
-									alt='S88 Social Media'
-								/>
+							<div className='d-flex align-items-center gap-3 mb-4'>
+								<div className='s88-auth-emblem'>
+									<img
+										src={`${publicBase}/assets/s88/s88-logo.png`}
+										alt='S88 Social Media'
+									/>
+								</div>
+								<div>
+									<div
+										className='text-uppercase fw-bold'
+										style={{
+											fontSize: '0.7rem',
+											letterSpacing: '0.14em',
+											color: '#fca5a5',
+										}}>
+										S88 SOCIAL MEDIA
+									</div>
+									<div className='text-white-50 small'>
+										Nền tảng Dịch vụ MXH &amp; Tài nguyên số
+									</div>
+								</div>
 							</div>
-							<div className='s88-brand-tribar mb-3' />
-							<h1 className='fw-bold text-white mb-3' style={{ fontSize: '2.1rem' }}>
-								Hệ sinh thái tăng trưởng MXH &amp; Tài nguyên số chuẩn 24/7
+
+							<h1
+								className='fw-bold text-white mb-3'
+								style={{ fontSize: '2rem', lineHeight: 1.25 }}>
+								Tăng trưởng mạng xã hội tốc độ cao, chủ động và minh bạch
 							</h1>
-							<p className='text-white-50 mb-4'>
-								Hạ tầng máy chủ S88 tốc độ cao, tự động cân bằng tải 24/7 và nạp
-								tiền VietQR / USDT cộng ví tức thì.
+							<p className='text-white-50 mb-4' style={{ fontSize: '0.94rem' }}>
+								Quản lý toàn bộ đơn hàng Facebook, TikTok, Instagram, YouTube,
+								Telegram và kho tài nguyên số trên một bảng điều khiển duy nhất.
 							</p>
 
-							<div className='d-flex flex-column gap-2'>
+							<div className='d-flex flex-column gap-3 mb-4'>
 								{[
 									{
 										icon: 'Bolt' as const,
-										title: '40+ Server LIVE đa nền tảng',
-										desc: 'Facebook, TikTok, Instagram, YouTube, Telegram, Shopee, Spotify...',
+										tint: 'rgba(245, 158, 11, 0.18)',
+										color: '#fbbf24',
+										title: 'Đa máy chủ tốc độ cao & Minh bạch trạng thái',
+										desc: 'Tự giám sát chất lượng từng gói dịch vụ, bảo hành 1 chạm ngay trên đơn.',
 									},
 									{
-										icon: 'Verified' as const,
-										title: 'Giám sát 24/7 & Bảo hành 1 chạm',
-										desc: 'Hệ thống S88 tự giám sát máy chủ 24/7, báo trạng thái minh bạch & Refill tự động.',
+										icon: 'Inventory2' as const,
+										tint: 'rgba(14, 165, 233, 0.18)',
+										color: '#38bdf8',
+										title: 'Kho Tài Nguyên Số giao tự động tức thì',
+										desc: 'Tài khoản, dịch vụ số sẵn kho nhận thông tin ngay sau khi thanh toán.',
 									},
 									{
-										icon: 'QrCode2' as const,
-										title: 'Nạp VietQR & USDT tự động',
-										desc: 'Chiết khấu đại lý lên tới 10%, hoa hồng giới thiệu 5% trọn đời.',
+										icon: 'VerifiedUser' as const,
+										tint: 'rgba(16, 185, 129, 0.18)',
+										color: '#34d399',
+										title: 'Bảo mật ví đa lớp với 2FA & OTP Email',
+										desc: 'Khóa định danh an toàn, hỗ trợ Google Authenticator và nạp VietQR.',
 									},
 								].map((item) => (
-									<div
-										key={item.title}
-										className='s88-stage-row d-flex align-items-start gap-3'>
-										<Icon
-											icon={item.icon}
-											size='lg'
-											color='warning'
-											className='flex-shrink-0 mt-1'
-										/>
+									<div key={item.title} className='s88-auth-feature'>
+										<div
+											className='s88-auth-feature-ico'
+											style={{ background: item.tint, color: item.color }}>
+											<Icon icon={item.icon} size='lg' />
+										</div>
 										<div>
 											<div className='fw-bold small text-white'>
 												{item.title}
 											</div>
 											<div
-												className='text-white-50'
-												style={{ fontSize: '0.78rem' }}>
+												className='text-white-50 mt-1'
+												style={{ fontSize: '0.78rem', lineHeight: 1.45 }}>
 												{item.desc}
+											</div>
+										</div>
+									</div>
+								))}
+							</div>
+
+							<div className='row g-2 pt-2'>
+								{[
+									{ val: '99.9%', lbl: 'Ổn định hệ thống' },
+									{ val: '24/7', lbl: 'Xử lý tự động' },
+									{ val: '10%', lbl: 'Chiết khấu ĐL' },
+								].map((m) => (
+									<div className='col-4' key={m.lbl}>
+										<div className='s88-auth-metric'>
+											<div className='fw-bold text-white fs-5'>{m.val}</div>
+											<div
+												className='text-white-50'
+												style={{ fontSize: '0.72rem' }}>
+												{m.lbl}
 											</div>
 										</div>
 									</div>
@@ -301,469 +365,598 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 
 						<div className='small text-white-50 d-flex justify-content-between align-items-center pt-3 border-top border-secondary border-opacity-25'>
 							<span>© S88 Social Media</span>
-							<span>Uptime 99.9% • API V2 Ready</span>
+							<span>API V2 • Bảo mật SSL/2FA</span>
 						</div>
 					</div>
 
-					{/* Right Clean Auth Form */}
-					<div className='col-lg-7 d-flex align-items-center justify-content-center p-3 p-sm-4 p-lg-5'>
-						<div className='w-100' style={{ maxWidth: 460 }}>
-							<div className='d-flex justify-content-between align-items-center mb-4'>
-								<Link to='/' className='text-decoration-none d-lg-none'>
-									<Logo height={36} />
-								</Link>
-								<div className='d-flex gap-2 ms-auto'>
-									<Button
-										color='light'
-										isLight={!darkModeStatus}
-										size='sm'
-										className='border'
-										icon={darkModeStatus ? 'DarkMode' : 'LightMode'}
-										onClick={() => setDarkModeStatus(!darkModeStatus)}
-										aria-label='Đổi giao diện sáng tối'
-									/>
-									<Button
-										color='light'
-										isLight={!darkModeStatus}
-										size='sm'
-										className='border'
-										icon='Home'
-										onClick={() => navigate('/landing')}>
-										Trang chủ
-									</Button>
-								</div>
+					{/* Right Modern Auth Form Panel */}
+					<div className='col-lg-7 d-flex flex-column justify-content-between p-3 p-sm-4 p-lg-5 s88-auth-form-stage'>
+						{/* Top Bar */}
+						<div className='d-flex justify-content-between align-items-center w-100'>
+							<Link to='/' className='text-decoration-none d-lg-none'>
+								<Logo height={34} />
+							</Link>
+							<div className='d-flex align-items-center gap-2 ms-auto'>
+								<Button
+									color='light'
+									isLight={!darkModeStatus}
+									size='sm'
+									className='border'
+									icon={darkModeStatus ? 'DarkMode' : 'LightMode'}
+									onClick={() => setDarkModeStatus(!darkModeStatus)}
+									aria-label='Đổi giao diện sáng tối'
+								/>
+								<Button
+									color='light'
+									isLight={!darkModeStatus}
+									size='sm'
+									className='border fw-semibold'
+									icon='Home'
+									onClick={() => navigate('/landing')}>
+									Trang chủ
+								</Button>
 							</div>
+						</div>
 
-							<Card className='mb-0'>
-								<CardBody className='p-4 p-sm-5'>
-									{/* Segmented Switch */}
-									<div
-										className='s88-hub-bar w-100 mb-4 d-grid'
-										style={{ gridTemplateColumns: '1fr 1fr' }}>
+						{/* Centered Form Card */}
+						<div className='my-auto py-4 mx-auto w-100' style={{ maxWidth: 468 }}>
+							<div className='s88-auth-card'>
+								{/* Segmented Switch */}
+								{!forgotMode && (
+									<div className='s88-auth-switch mb-4'>
 										<button
 											type='button'
-											className={classNames(
-												's88-hub-tab justify-content-center py-2',
-												{ active: !signUpMode && !forgotMode },
-											)}
+											className={classNames('s88-auth-switch-btn', {
+												'is-active': !signUpMode,
+											})}
 											onClick={() => {
 												setErrorMsg('');
-												setForgotMode(false);
+												setNeed2fa(false);
 												setSignUpMode(false);
 											}}>
 											Đăng nhập
 										</button>
 										<button
 											type='button'
-											className={classNames(
-												's88-hub-tab justify-content-center py-2',
-												{ active: signUpMode && !forgotMode },
-											)}
+											className={classNames('s88-auth-switch-btn', {
+												'is-active': signUpMode,
+											})}
 											onClick={() => {
 												setErrorMsg('');
-												setForgotMode(false);
+												setNeed2fa(false);
 												setSignUpMode(true);
 											}}>
 											Tạo tài khoản
 										</button>
 									</div>
+								)}
 
-									<div className='mb-4'>
-										<h2 className='fw-bold mb-1 fs-3'>
-											{forgotMode
-												? 'Khôi phục mật khẩu'
-												: signUpMode
-												? 'Đăng ký S88 Social Media'
-												: 'Chào mừng trở lại'}
-										</h2>
-										<div className='text-muted small'>
-											{forgotMode
-												? 'Nhập tài khoản hoặc email đã đăng ký để nhận mã OTP 6 số đặt lại mật khẩu mới.'
-												: signUpMode
-												? 'Khởi tạo miễn phí trong 15 giây để đặt dịch vụ MXH & mua tài nguyên số.'
-												: 'Đăng nhập để quản lý đơn hàng, số dư ví và nhận ưu đãi cấp bậc.'}
-										</div>
+								<div className='mb-4'>
+									<h2 className='fw-bold mb-1 fs-3'>
+										{forgotMode
+											? 'Khôi phục mật khẩu'
+											: signUpMode
+											? 'Tạo tài khoản mới'
+											: 'Đăng nhập hệ thống'}
+									</h2>
+									<div className='text-muted small'>
+										{forgotMode
+											? 'Nhập tên đăng nhập hoặc email đã đăng ký để nhận mã OTP 6 số đặt lại mật khẩu.'
+											: signUpMode
+											? 'Điền thông tin cơ bản bên dưới để bắt đầu sử dụng dịch vụ S88.'
+											: 'Chào mừng bạn quay lại! Nhập tài khoản để tiếp tục quản lý đơn hàng.'}
 									</div>
+								</div>
 
-									{signUpMode && refCode && (
-										<div className='alert alert-success d-flex align-items-center justify-content-between py-2 px-3 rounded-3 mb-3'>
-											<div className='d-flex align-items-center gap-2 small'>
-												<Icon
-													icon='CardGiftcard'
-													className='flex-shrink-0'
-												/>
-												<span>
-													Lời mời từ <strong>@{refCode}</strong>
-												</span>
+								{signUpMode && refCode && (
+									<div className='alert alert-success d-flex align-items-center justify-content-between py-2 px-3 rounded-3 mb-3'>
+										<div className='d-flex align-items-center gap-2 small'>
+											<Icon icon='CardGiftcard' className='flex-shrink-0' />
+											<span>
+												Mã giới thiệu từ <strong>@{refCode}</strong>
+											</span>
+										</div>
+										<Button
+											size='sm'
+											color='light'
+											onClick={() => {
+												localStorage.removeItem('s88_ref_code');
+												setRefCode('');
+											}}>
+											Bỏ
+										</Button>
+									</div>
+								)}
+
+								{errorMsg && (
+									<div className='alert alert-danger d-flex align-items-start gap-2 py-2 px-3 rounded-3 mb-3'>
+										<Icon
+											icon='ErrorOutline'
+											className='flex-shrink-0 mt-1'
+											size='sm'
+										/>
+										<span className='small fw-semibold'>{errorMsg}</span>
+									</div>
+								)}
+
+								{/* FORGOT PASSWORD FLOW */}
+								{forgotMode ? (
+									forgotStep === 'request' ? (
+										<form
+											className='d-flex flex-column gap-3'
+											onSubmit={handleRequestForgotOtp}>
+											<div>
+												<label
+													htmlFor='forgot-identifier'
+													className='s88-auth-label'>
+													Tên đăng nhập hoặc Email đã đăng ký
+												</label>
+												<div className='s88-input-wrap has-icon'>
+													<span className='s88-input-ico'>
+														<Icon icon='MailOutline' size='sm' />
+													</span>
+													<Input
+														id='forgot-identifier'
+														placeholder='Nhập tên đăng nhập hoặc email'
+														value={forgotIdentifier}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setForgotIdentifier(e.target.value)}
+														required
+													/>
+												</div>
 											</div>
 											<Button
-												size='sm'
-												color='light'
-												onClick={() => {
-													localStorage.removeItem('s88_ref_code');
-													setRefCode('');
-												}}>
-												Bỏ
+												type='submit'
+												className='w-100 py-3 fw-bold s88-hero-btn-primary mt-1'
+												isDisable={isLoading}>
+												{isLoading && <Spinner isSmall inButton isGrow />}
+												Gửi mã OTP 6 số về Email
 											</Button>
-										</div>
-									)}
-
-									{errorMsg && (
-										<div className='alert alert-danger d-flex align-items-center py-2 px-3 rounded-3 mb-4'>
-											<Icon icon='Error' className='me-2 flex-shrink-0' />
-											<span className='small fw-semibold'>{errorMsg}</span>
-										</div>
-									)}
-
-									{forgotMode ? (
-										forgotStep === 'request' ? (
-											<form
-												className='row g-3'
-												onSubmit={handleRequestForgotOtp}>
-												<div className='col-12'>
-													<FormGroup
-														id='forgot-identifier'
-														isFloating
-														label='Tên đăng nhập hoặc Email đã đăng ký'>
-														<Input
-															value={forgotIdentifier}
-															onChange={(
-																e: React.ChangeEvent<HTMLInputElement>,
-															) =>
-																setForgotIdentifier(e.target.value)
-															}
-															required
-														/>
-													</FormGroup>
-												</div>
-												<div className='col-12 mt-3'>
-													<Button
-														type='submit'
-														className='w-100 py-3 fw-bold s88-hero-btn-primary'
-														isDisable={isLoading}>
-														{isLoading && (
-															<Spinner isSmall inButton isGrow />
-														)}
-														Gửi mã OTP 6 số
-													</Button>
-												</div>
-												<div className='col-12 text-center'>
-													<Button
-														type='button'
-														size='sm'
-														color='light'
-														onClick={() => {
-															setForgotMode(false);
-															setErrorMsg('');
-														}}>
-														← Quay lại Đăng nhập
-													</Button>
-												</div>
-											</form>
-										) : (
-											<form
-												className='row g-3'
-												onSubmit={handleConfirmResetPassword}>
-												{forgotInfoMsg && (
-													<div className='col-12'>
-														<div className='alert alert-info py-2 px-3 small mb-0'>
-															{forgotInfoMsg}
-														</div>
-													</div>
-												)}
-												<div className='col-12'>
-													<FormGroup
-														id='reset-otp'
-														isFloating
-														label='Mã xác thực OTP (6 chữ số)'>
-														<Input
-															value={resetOtp}
-															onChange={(
-																e: React.ChangeEvent<HTMLInputElement>,
-															) =>
-																setResetOtp(
-																	e.target.value.slice(0, 6),
-																)
-															}
-															required
-														/>
-													</FormGroup>
-												</div>
-												<div className='col-12'>
-													<FormGroup
-														id='reset-new-pass'
-														isFloating
-														label='Mật khẩu mới (tối thiểu 6 ký tự)'>
-														<Input
-															type='password'
-															value={resetNewPass}
-															onChange={(
-																e: React.ChangeEvent<HTMLInputElement>,
-															) => setResetNewPass(e.target.value)}
-															autoComplete='new-password'
-															required
-														/>
-													</FormGroup>
-												</div>
-												<div className='col-12 mt-3'>
-													<Button
-														type='submit'
-														className='w-100 py-3 fw-bold s88-hero-btn-primary'
-														isDisable={isLoading}>
-														{isLoading && (
-															<Spinner isSmall inButton isGrow />
-														)}
-														Xác nhận đổi mật khẩu mới
-													</Button>
-												</div>
-												<div className='col-12 d-flex justify-content-between'>
-													<Button
-														type='button'
-														size='sm'
-														color='light'
-														onClick={() => {
-															setForgotStep('request');
-															setErrorMsg('');
-														}}>
-														← Gửi lại mã
-													</Button>
-													<Button
-														type='button'
-														size='sm'
-														color='light'
-														onClick={() => {
-															setForgotMode(false);
-															setErrorMsg('');
-														}}>
-														Quay lại Đăng nhập
-													</Button>
-												</div>
-											</form>
-										)
-									) : signUpMode ? (
-										<form className='row g-3' onSubmit={handleRegisterSubmit}>
-											<div className='col-12'>
-												<FormGroup
-													id='reg-username'
-													isFloating
-													label='Tên đăng nhập (vd: huy305)'>
-													<Input
-														value={regUsername}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) => setRegUsername(e.target.value)}
-														autoComplete='username'
-														required
-													/>
-												</FormGroup>
-											</div>
-											<div className='col-12'>
-												<FormGroup
-													id='reg-fullname'
-													isFloating
-													label='Họ và tên'>
-													<Input
-														value={regFullName}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) => setRegFullName(e.target.value)}
-														required
-													/>
-												</FormGroup>
-											</div>
-											<div className='col-12'>
-												<FormGroup
-													id='reg-email'
-													isFloating
-													label='Địa chỉ Email'>
-													<Input
-														type='email'
-														value={regEmail}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) => setRegEmail(e.target.value)}
-														autoComplete='email'
-														required
-													/>
-												</FormGroup>
-											</div>
-											<div className='col-12'>
-												<FormGroup
-													id='reg-phone'
-													isFloating
-													label='Số điện thoại / Zalo (tùy chọn)'>
-													<Input
-														value={regPhone}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) => setRegPhone(e.target.value)}
-													/>
-												</FormGroup>
-											</div>
-											<div className='col-12'>
-												<FormGroup
-													id='reg-password'
-													isFloating
-													label='Mật khẩu (tối thiểu 6 ký tự)'>
-													<Input
-														type='password'
-														value={regPassword}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) => setRegPassword(e.target.value)}
-														autoComplete='new-password'
-														required
-													/>
-												</FormGroup>
-											</div>
-											<div className='col-12 mt-4'>
-												<Button
-													type='submit'
-													className='w-100 py-3 fw-bold s88-hero-btn-primary'
-													isDisable={isLoading}>
-													{isLoading && (
-														<Spinner isSmall inButton isGrow />
-													)}
-													Tạo tài khoản ngay
-												</Button>
+											<div className='text-center mt-1'>
+												<button
+													type='button'
+													className='btn btn-link btn-sm text-decoration-none text-muted fw-semibold'
+													onClick={() => {
+														setForgotMode(false);
+														setErrorMsg('');
+													}}>
+													← Quay lại Đăng nhập
+												</button>
 											</div>
 										</form>
 									) : (
-										<form className='row g-3' onSubmit={handleLoginSubmit}>
-											<div className='col-12'>
-												<FormGroup
-													id='login-username'
-													isFloating
-													label='Tên đăng nhập hoặc Email'>
-													<Input
-														value={loginUsername}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) => setLoginUsername(e.target.value)}
-														autoComplete='username'
-														required
-													/>
-												</FormGroup>
-											</div>
-											<div className='col-12'>
-												<FormGroup
-													id='login-password'
-													isFloating
-													label='Mật khẩu'>
-													<Input
-														type='password'
-														value={loginPassword}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) => setLoginPassword(e.target.value)}
-														autoComplete='current-password'
-														required
-													/>
-												</FormGroup>
-											</div>
-											{need2fa && (
-												<div className='col-12'>
-													<FormGroup
-														id='login-2fa'
-														isFloating
-														label='Mã xác thực 2FA (6 số Google Authenticator)'>
-														<Input
-															value={totpCode}
-															onChange={(
-																e: React.ChangeEvent<HTMLInputElement>,
-															) =>
-																setTotpCode(
-																	e.target.value.slice(0, 6),
-																)
-															}
-															required
-														/>
-													</FormGroup>
+										<form
+											className='d-flex flex-column gap-3'
+											onSubmit={handleConfirmResetPassword}>
+											{forgotInfoMsg && (
+												<div className='alert alert-info py-2 px-3 small mb-0 rounded-3'>
+													{forgotInfoMsg}
 												</div>
 											)}
-											<div className='col-12 text-end'>
+											<div>
+												<label
+													htmlFor='reset-otp'
+													className='s88-auth-label'>
+													Mã xác thực OTP (6 chữ số)
+												</label>
+												<Input
+													id='reset-otp'
+													inputMode='numeric'
+													placeholder='000000'
+													className='font-monospace fw-bold fs-5 text-center'
+													style={{ letterSpacing: '0.3em' }}
+													value={resetOtp}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) =>
+														setResetOtp(
+															e.target.value
+																.replace(/\D/g, '')
+																.slice(0, 6),
+														)
+													}
+													required
+												/>
+											</div>
+											<div>
+												<label
+													htmlFor='reset-new-pass'
+													className='s88-auth-label'>
+													Mật khẩu mới
+												</label>
+												<div className='s88-input-wrap has-icon'>
+													<span className='s88-input-ico'>
+														<Icon icon='LockOutline' size='sm' />
+													</span>
+													<Input
+														id='reset-new-pass'
+														type={showResetPass ? 'text' : 'password'}
+														placeholder='Tối thiểu 6 ký tự'
+														value={resetNewPass}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setResetNewPass(e.target.value)}
+														autoComplete='new-password'
+														required
+													/>
+													<button
+														type='button'
+														className='s88-input-eye'
+														aria-label='Hiện hoặc ẩn mật khẩu'
+														onClick={() => setShowResetPass((v) => !v)}>
+														<Icon
+															icon={
+																showResetPass
+																	? 'VisibilityOff'
+																	: 'Visibility'
+															}
+															size='sm'
+														/>
+													</button>
+												</div>
+											</div>
+											<Button
+												type='submit'
+												className='w-100 py-3 fw-bold s88-hero-btn-primary mt-1'
+												isDisable={isLoading}>
+												{isLoading && <Spinner isSmall inButton isGrow />}
+												Xác nhận đổi mật khẩu mới
+											</Button>
+											<div className='d-flex justify-content-between mt-1'>
 												<button
 													type='button'
-													className='btn btn-link btn-sm p-0 text-decoration-none text-muted fw-semibold'
+													className='btn btn-link btn-sm text-decoration-none text-muted fw-semibold p-0'
+													onClick={() => {
+														setForgotStep('request');
+														setErrorMsg('');
+													}}>
+													← Gửi lại mã OTP
+												</button>
+												<button
+													type='button'
+													className='btn btn-link btn-sm text-decoration-none text-primary fw-semibold p-0'
+													onClick={() => {
+														setForgotMode(false);
+														setErrorMsg('');
+													}}>
+													Quay lại Đăng nhập
+												</button>
+											</div>
+										</form>
+									)
+								) : signUpMode ? (
+									/* REGISTER FORM */
+									<form className='row g-3' onSubmit={handleRegisterSubmit}>
+										<div className='col-sm-6'>
+											<label
+												htmlFor='reg-username'
+												className='s88-auth-label'>
+												Tên đăng nhập <span className='text-danger'>*</span>
+											</label>
+											<div className='s88-input-wrap has-icon'>
+												<span className='s88-input-ico'>
+													<Icon icon='AlternateEmail' size='sm' />
+												</span>
+												<Input
+													id='reg-username'
+													placeholder='vd: nguyenvana88'
+													value={regUsername}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setRegUsername(e.target.value)}
+													autoComplete='username'
+													required
+												/>
+											</div>
+										</div>
+
+										<div className='col-sm-6'>
+											<label
+												htmlFor='reg-fullname'
+												className='s88-auth-label'>
+												Họ và tên <span className='text-danger'>*</span>
+											</label>
+											<div className='s88-input-wrap has-icon'>
+												<span className='s88-input-ico'>
+													<Icon icon='PersonOutline' size='sm' />
+												</span>
+												<Input
+													id='reg-fullname'
+													placeholder='vd: Nguyễn Văn An'
+													value={regFullName}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setRegFullName(e.target.value)}
+													required
+												/>
+											</div>
+										</div>
+
+										<div className='col-12'>
+											<label htmlFor='reg-email' className='s88-auth-label'>
+												Địa chỉ Email <span className='text-danger'>*</span>
+											</label>
+											<div className='s88-input-wrap has-icon'>
+												<span className='s88-input-ico'>
+													<Icon icon='MailOutline' size='sm' />
+												</span>
+												<Input
+													id='reg-email'
+													type='email'
+													placeholder='vd: name@gmail.com'
+													value={regEmail}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setRegEmail(e.target.value)}
+													autoComplete='email'
+													required
+												/>
+											</div>
+											<div className='s88-auth-hint'>
+												<Icon icon='Lock' size='sm' /> Email dùng để nhận mã
+												OTP lấy lại mật khẩu và cố định sau khi đăng ký.
+											</div>
+										</div>
+
+										<div className='col-12'>
+											<label htmlFor='reg-phone' className='s88-auth-label'>
+												Số điện thoại / Zalo{' '}
+												<span className='text-muted fw-normal'>
+													(tùy chọn)
+												</span>
+											</label>
+											<div className='s88-input-wrap has-icon'>
+												<span className='s88-input-ico'>
+													<Icon icon='PhoneIphone' size='sm' />
+												</span>
+												<Input
+													id='reg-phone'
+													placeholder='vd: 09xx xxx xxx'
+													value={regPhone}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setRegPhone(e.target.value)}
+												/>
+											</div>
+										</div>
+
+										<div className='col-12'>
+											<label
+												htmlFor='reg-password'
+												className='s88-auth-label'>
+												Mật khẩu <span className='text-danger'>*</span>
+											</label>
+											<div className='s88-input-wrap has-icon'>
+												<span className='s88-input-ico'>
+													<Icon icon='LockOutline' size='sm' />
+												</span>
+												<Input
+													id='reg-password'
+													type={showRegPass ? 'text' : 'password'}
+													placeholder='Tối thiểu 6 ký tự'
+													value={regPassword}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setRegPassword(e.target.value)}
+													autoComplete='new-password'
+													required
+												/>
+												<button
+													type='button'
+													className='s88-input-eye'
+													aria-label='Hiện hoặc ẩn mật khẩu'
+													onClick={() => setShowRegPass((v) => !v)}>
+													<Icon
+														icon={
+															showRegPass
+																? 'VisibilityOff'
+																: 'Visibility'
+														}
+														size='sm'
+													/>
+												</button>
+											</div>
+											{regPassword.length > 0 && (
+												<div className='d-flex align-items-center gap-2 mt-2'>
+													<div className='d-flex gap-1 flex-grow-1'>
+														{[1, 2, 3, 4].map((lvl) => (
+															<div
+																key={lvl}
+																style={{
+																	height: 4,
+																	flex: 1,
+																	borderRadius: 999,
+																	backgroundColor:
+																		lvl <= regPwStrength.score
+																			? regPwStrength.color
+																			: 'rgba(148, 163, 184, 0.28)',
+																	transition:
+																		'background-color 0.2s ease',
+																}}
+															/>
+														))}
+													</div>
+													<span
+														className='fw-semibold'
+														style={{
+															fontSize: '0.73rem',
+															color: regPwStrength.color,
+														}}>
+														{regPwStrength.label}
+													</span>
+												</div>
+											)}
+										</div>
+
+										<div className='col-12 mt-3'>
+											<Button
+												type='submit'
+												className='w-100 py-3 fw-bold s88-hero-btn-primary'
+												isDisable={isLoading}>
+												{isLoading && <Spinner isSmall inButton isGrow />}
+												Tạo tài khoản ngay
+											</Button>
+										</div>
+									</form>
+								) : (
+									/* LOGIN FORM */
+									<form
+										className='d-flex flex-column gap-3'
+										onSubmit={handleLoginSubmit}>
+										<div>
+											<label
+												htmlFor='login-username'
+												className='s88-auth-label'>
+												Tên đăng nhập hoặc Email
+											</label>
+											<div className='s88-input-wrap has-icon'>
+												<span className='s88-input-ico'>
+													<Icon icon='PersonOutline' size='sm' />
+												</span>
+												<Input
+													id='login-username'
+													placeholder='Nhập tên đăng nhập hoặc email'
+													value={loginUsername}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setLoginUsername(e.target.value)}
+													autoComplete='username'
+													required
+												/>
+											</div>
+										</div>
+
+										<div>
+											<div className='d-flex justify-content-between align-items-center mb-1'>
+												<label
+													htmlFor='login-password'
+													className='s88-auth-label mb-0'>
+													Mật khẩu
+												</label>
+												<button
+													type='button'
+													className='btn btn-link btn-sm p-0 text-decoration-none text-primary fw-semibold'
+													style={{ fontSize: '0.78rem' }}
 													onClick={() => {
 														setErrorMsg('');
-														setForgotIdentifier(
-															loginUsername === 'demo'
-																? ''
-																: loginUsername,
-														);
+														setForgotIdentifier(loginUsername.trim());
 														setForgotStep('request');
 														setForgotMode(true);
 													}}>
 													Quên mật khẩu?
 												</button>
 											</div>
-											<div className='col-12 mt-2'>
+											<div className='s88-input-wrap has-icon'>
+												<span className='s88-input-ico'>
+													<Icon icon='LockOutline' size='sm' />
+												</span>
+												<Input
+													id='login-password'
+													type={showLoginPass ? 'text' : 'password'}
+													placeholder='Nhập mật khẩu của bạn'
+													value={loginPassword}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setLoginPassword(e.target.value)}
+													autoComplete='current-password'
+													required
+												/>
+												<button
+													type='button'
+													className='s88-input-eye'
+													aria-label='Hiện hoặc ẩn mật khẩu'
+													onClick={() => setShowLoginPass((v) => !v)}>
+													<Icon
+														icon={
+															showLoginPass
+																? 'VisibilityOff'
+																: 'Visibility'
+														}
+														size='sm'
+													/>
+												</button>
+											</div>
+										</div>
+
+										{need2fa && (
+											<div className='s88-2fa-login-box'>
+												<label
+													htmlFor='login-2fa'
+													className='s88-auth-label d-flex align-items-center gap-1 text-success'>
+													<Icon icon='PhonelinkLock' size='sm' />
+													Mã bảo mật 2FA (6 số Google Authenticator)
+												</label>
+												<Input
+													id='login-2fa'
+													inputMode='numeric'
+													placeholder='000000'
+													className='font-monospace fw-bold fs-5 text-center'
+													style={{ letterSpacing: '0.32em' }}
+													value={totpCode}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) =>
+														setTotpCode(
+															e.target.value
+																.replace(/\D/g, '')
+																.slice(0, 6),
+														)
+													}
+													required
+												/>
+											</div>
+										)}
+
+										<Button
+											type='submit'
+											className='w-100 py-3 fw-bold s88-hero-btn-primary mt-1'
+											isDisable={isLoading}>
+											{isLoading && <Spinner isSmall inButton isGrow />}
+											{need2fa ? 'Xác thực & Đăng nhập' : 'Đăng nhập ngay'}
+										</Button>
+									</form>
+								)}
+
+								{/* Optional Demo Quick-Login (controlled from Admin System Settings) */}
+								{modules.show_demo_login && !forgotMode && (
+									<div className='s88-auth-demo-box mt-4'>
+										<div className='small fw-bold text-muted mb-2 d-flex align-items-center gap-1'>
+											<Icon icon='Bolt' size='sm' color='primary' />
+											<span>Trải nghiệm nhanh (chế độ Demo):</span>
+										</div>
+										<div className='row g-2'>
+											<div className='col-6'>
 												<Button
-													type='submit'
-													className='w-100 py-3 fw-bold s88-hero-btn-primary'
-													isDisable={isLoading}>
-													{isLoading && (
-														<Spinner isSmall inButton isGrow />
-													)}
-													Đăng nhập hệ thống
+													color='dark'
+													isOutline={!darkModeStatus}
+													size='sm'
+													className='w-100 fw-semibold'
+													isDisable={isLoading}
+													onClick={() => quickLogin('demo', 'demo123')}>
+													Khách hàng mẫu
 												</Button>
 											</div>
-										</form>
-									)}
-
-									{modules.show_demo_login && (
-										<>
-											<hr className='my-4' />
-											<div
-												className='p-3 rounded-3 border'
-												style={{
-													backgroundColor: darkModeStatus
-														? 'rgba(255,255,255,0.03)'
-														: '#f8fafc',
-												}}>
-												<div className='small fw-bold text-muted mb-2 d-flex align-items-center'>
-													<Icon
-														icon='Bolt'
-														size='sm'
-														color='primary'
-														className='me-1'
-													/>
-													Đăng nhập nhanh trải nghiệm:
-												</div>
-												<div className='row g-2'>
-													<div className='col-6'>
-														<Button
-															color='dark'
-															isOutline={!darkModeStatus}
-															size='sm'
-															className='w-100 fw-semibold'
-															isDisable={isLoading}
-															onClick={() =>
-																quickLogin('demo', 'demo123')
-															}>
-															Khách Demo
-														</Button>
-													</div>
-													<div className='col-6'>
-														<Button
-															color='primary'
-															isOutline
-															size='sm'
-															className='w-100 fw-semibold'
-															isDisable={isLoading}
-															onClick={() =>
-																quickLogin('admin', 'admin123')
-															}>
-															Quản trị Admin
-														</Button>
-													</div>
-												</div>
+											<div className='col-6'>
+												<Button
+													color='primary'
+													isOutline
+													size='sm'
+													className='w-100 fw-semibold'
+													isDisable={isLoading}
+													onClick={() => quickLogin('admin', 'admin123')}>
+													Quản trị Admin
+												</Button>
 											</div>
-										</>
-									)}
-								</CardBody>
-							</Card>
+										</div>
+									</div>
+								)}
+							</div>
+						</div>
+
+						{/* Footer Note */}
+						<div className='text-center small text-muted'>
+							Bảo vệ bởi hệ thống mã hóa mật khẩu &amp; xác thực 2FA S88 Social Media
 						</div>
 					</div>
 				</div>

@@ -374,9 +374,11 @@ router.post('/2fa/disable', requireAuth, (req, res) => {
 		if (!freshUser || !bcrypt.compareSync(password, freshUser.password_hash)) {
 			return res.status(400).json({ error: 'Mật khẩu hiện tại không đúng.' });
 		}
-		if (Number(freshUser.totp_enabled) === 1 && freshUser.totp_secret && code) {
-			if (!totpService.verifyTotpCode(freshUser.totp_secret, code, 1)) {
-				return res.status(400).json({ error: 'Mã xác thực 2FA không chính xác.' });
+		if (Number(freshUser.totp_enabled) === 1 && freshUser.totp_secret) {
+			if (!code || !totpService.verifyTotpCode(freshUser.totp_secret, code, 1)) {
+				return res.status(400).json({
+					error: 'Vui lòng nhập đúng mã xác thực 2FA (6 số) từ Google Authenticator để tắt bảo mật 2 lớp.',
+				});
 			}
 		}
 		run("UPDATE users SET totp_enabled = 0, totp_secret = '' WHERE id = ?", [req.user.id]);
@@ -394,18 +396,77 @@ router.get('/me', requireAuth, (req, res) => {
 	return res.json({ user: sanitizeUser(req.user) });
 });
 
+function validateAvatarDataUrl(raw) {
+	const s = String(raw || '').trim();
+	if (!s) return '';
+	if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(s)) {
+		throw Object.assign(
+			new Error('Ảnh đại diện chỉ hỗ trợ định dạng PNG, JPG hoặc WEBP hợp lệ.'),
+			{ status: 400 },
+		);
+	}
+	if (s.length > 240000) {
+		throw Object.assign(
+			new Error('Ảnh đại diện quá lớn sau khi nén. Vui lòng chọn ảnh gọn hơn (< 160KB).'),
+			{ status: 400 },
+		);
+	}
+	return s;
+}
+
 router.put('/profile', requireAuth, (req, res) => {
 	try {
-		const fullName = String(req.body.full_name || '').trim();
-		const phone = String(req.body.phone || '').trim();
-		if (!fullName) {
-			return res.status(400).json({ error: 'Họ tên không được để trống.' });
+		const isAdminUser = req.user.role === 'admin';
+		const hasFullName = req.body.full_name !== undefined;
+		const hasAvatar = req.body.avatar_url !== undefined;
+		const fullName = hasFullName ? String(req.body.full_name || '').trim() : req.user.full_name;
+		if (!fullName || fullName.length < 2) {
+			return res.status(400).json({ error: 'Họ tên phải có ít nhất 2 ký tự.' });
 		}
-		run('UPDATE users SET full_name = ?, phone = ? WHERE id = ?', [fullName, phone, req.user.id]);
+		if (fullName.length > 80) {
+			return res.status(400).json({ error: 'Họ tên không vượt quá 80 ký tự.' });
+		}
+
+		// Security Policy: Customers CANNOT self-change Email or Phone after registration
+		// (Email is bound to password recovery; changes must be verified & updated by Admin).
+		if (!isAdminUser) {
+			if (
+				req.body.email !== undefined &&
+				String(req.body.email || '').trim().toLowerCase() !== String(req.user.email || '').toLowerCase()
+			) {
+				return res.status(403).json({
+					error: 'Email đăng ký đã được cố định để bảo mật khôi phục mật khẩu. Vui lòng liên hệ Admin qua Phiếu hỗ trợ để đổi giúp bạn!',
+				});
+			}
+			if (
+				req.body.phone !== undefined &&
+				String(req.body.phone || '').trim() !== String(req.user.phone || '').trim()
+			) {
+				return res.status(403).json({
+					error: 'Số điện thoại không thể tự chỉnh sửa. Vui lòng liên hệ Admin qua Phiếu hỗ trợ để xác minh cập nhật!',
+				});
+			}
+		}
+
+		const nextAvatar = hasAvatar ? validateAvatarDataUrl(req.body.avatar_url) : req.user.avatar_url || '';
+		const nextPhone =
+			isAdminUser && req.body.phone !== undefined
+				? String(req.body.phone || '').trim()
+				: req.user.phone || '';
+
+		run('UPDATE users SET full_name = ?, phone = ?, avatar_url = ? WHERE id = ?', [
+			fullName,
+			nextPhone,
+			nextAvatar,
+			req.user.id,
+		]);
 		const updated = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
-		return res.json({ user: sanitizeUser(updated) });
+		return res.json({
+			user: sanitizeUser(updated),
+			message: 'Đã cập nhật thông tin tài khoản thành công!',
+		});
 	} catch (err) {
-		return res.status(500).json({ error: err.message });
+		return res.status(err.status || 500).json({ error: err.message });
 	}
 });
 

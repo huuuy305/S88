@@ -8,6 +8,7 @@ import { NavigationLine } from '../Navigation/Navigation';
 import Icon from '../../components/icon/Icon';
 import useNavigationItemHandle from '../../hooks/useNavigationItemHandle';
 import AuthContext from '../../contexts/authContext';
+import UserAvatar from '../../components/s88/UserAvatar';
 
 const User = () => {
 	const { currentUser, logout } = useContext(AuthContext);
@@ -18,13 +19,6 @@ const User = () => {
 
 	if (!currentUser) return null;
 
-	const initials = (currentUser.full_name || currentUser.username || 'S8')
-		.split(' ')
-		.filter(Boolean)
-		.slice(-2)
-		.map((part) => part[0]?.toUpperCase())
-		.join('');
-
 	return (
 		<>
 			<div
@@ -32,16 +26,7 @@ const User = () => {
 				role='presentation'
 				onClick={() => setCollapseStatus(!collapseStatus)}>
 				<div className='user-avatar'>
-					<div
-						className='d-flex align-items-center justify-content-center rounded-circle fw-bold text-white'
-						style={{
-							width: 42,
-							height: 42,
-							background: 'linear-gradient(135deg, #6c5dd3 0%, #4d69fa 100%)',
-							fontSize: '0.95rem',
-						}}>
-						{initials}
-					</div>
+					<UserAvatar user={currentUser} size={42} />
 				</div>
 				<div className='user-info'>
 					<div className='user-name'>{currentUser.full_name || currentUser.username}</div>

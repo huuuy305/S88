@@ -854,7 +854,7 @@ function seedInitialData() {
 			bank_id: 'MB',
 			bank_name: 'MB Bank (Quân Đội)',
 			bank_account_no: '0988888888',
-			bank_account_name: 'NGUYEN QUANG HUY',
+			bank_account_name: 'S88 SOCIAL MEDIA',
 			deposit_prefix: 'S88',
 			deposit_bonus_percent: '0',
 			deposit_min_amount: '20000',
@@ -3100,9 +3100,9 @@ function migrateMonthlyLeaderboard() {
 	if (!alreadySeeded) {
 		const sampleRacers = [
 			{
-				username: 'agency_huy88',
-				full_name: 'Trần Quang Huy',
-				email: 'huy88@demo.s88.vn',
+				username: 'agency_minh88',
+				full_name: 'Trần Minh Quân',
+				email: 'minh88@demo.s88.vn',
 				tier: 'agency',
 				balance: 1850000,
 				orders_count: 58,
@@ -3329,6 +3329,9 @@ function migrateHybridResourceProviders() {
 		CREATE INDEX IF NOT EXISTS idx_res_prod_api ON resource_products(api_provider_id, source_mode);
 		CREATE INDEX IF NOT EXISTS idx_res_stock_source ON resource_stock_items(order_id, source_type);
 	`);
+
+	// 5. User Avatar & Profile Identity columns
+	ensureColumn('users', 'avatar_url', "TEXT DEFAULT ''");
 }
 
 async function initDb() {

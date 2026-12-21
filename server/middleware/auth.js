@@ -60,6 +60,7 @@ function sanitizeUser(user, { includeAdminMeta = false } = {}) {
 		total_spent: Number(user.total_spent || 0),
 		api_key: includeAdminMeta ? '' : user.api_key,
 		phone: user.phone || '',
+		avatar_url: user.avatar_url || '',
 		is_active: !!user.is_active,
 		totp_enabled: Boolean(user.totp_enabled),
 		created_at: user.created_at,

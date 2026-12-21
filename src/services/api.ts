@@ -16,6 +16,7 @@ export interface ISmmUser {
 	total_spent: number;
 	api_key: string;
 	phone: string;
+	avatar_url?: string;
 	is_active: boolean;
 	totp_enabled?: boolean;
 	created_at: string;

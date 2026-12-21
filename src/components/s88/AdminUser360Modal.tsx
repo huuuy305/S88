@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import Modal, { ModalBody, ModalFooter, ModalHeader, ModalTitle } from '../bootstrap/Modal';
 import Button from '../bootstrap/Button';
 import Icon from '../icon/Icon';
 import Input from '../bootstrap/forms/Input';
 import Spinner from '../bootstrap/Spinner';
 import showNotification from '../extras/showNotification';
+import AuthContext from '../../contexts/authContext';
+import UserAvatar from './UserAvatar';
 import {
 	apiRequest,
 	copyTextToClipboard,
@@ -74,11 +76,19 @@ export const AdminUser360Modal: React.FC<IAdminUser360ModalProps> = ({
 	onClose,
 	onMutated,
 }) => {
+	const { isAdmin } = useContext(AuthContext);
 	const [tab, setTab] = useState<'actions' | 'orders' | 'deposits' | 'ledger' | 'tickets'>(
 		initialTab,
 	);
 	const [loading, setLoading] = useState<boolean>(false);
 	const [profile, setProfile] = useState<IUser360ProfileResponse | null>(null);
+
+	// Admin identity & 2FA recovery editor
+	const [editFullName, setEditFullName] = useState<string>('');
+	const [editEmail, setEditEmail] = useState<string>('');
+	const [editPhone, setEditPhone] = useState<string>('');
+	const [savingIdentity, setSavingIdentity] = useState<boolean>(false);
+	const [disabling2fa, setDisabling2fa] = useState<boolean>(false);
 
 	// Manual Balance Compensation form
 	const [adjAmount, setAdjAmount] = useState<number>(20000);
@@ -102,6 +112,9 @@ export const AdminUser360Modal: React.FC<IAdminUser360ModalProps> = ({
 		try {
 			const res = await apiRequest<IUser360ProfileResponse>(`/api/admin/users/${id}/profile`);
 			setProfile(res);
+			setEditFullName(res.user.full_name || '');
+			setEditEmail(res.user.email || '');
+			setEditPhone(res.user.phone || '');
 		} catch (err: any) {
 			showNotification('Lỗi tải hồ sơ thành viên', err.message, 'danger');
 		} finally {
@@ -174,6 +187,55 @@ export const AdminUser360Modal: React.FC<IAdminUser360ModalProps> = ({
 		}
 	};
 
+	const handleSaveIdentity = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!userId) return;
+		setSavingIdentity(true);
+		try {
+			await apiRequest<{ user: ISmmUser }>(`/api/admin/users/${userId}`, {
+				method: 'PATCH',
+				body: {
+					full_name: editFullName.trim(),
+					email: editEmail.trim(),
+					phone: editPhone.trim(),
+				},
+			});
+			showNotification(
+				'Đã cập nhật thông tin định danh',
+				'Email, SĐT & họ tên thành viên đã được lưu lên hệ thống.',
+				'success',
+			);
+			await loadProfile(userId);
+			onMutated();
+		} catch (err: any) {
+			showNotification('Lỗi cập nhật thông tin', err.message, 'danger');
+		} finally {
+			setSavingIdentity(false);
+		}
+	};
+
+	const handleAdminDisable2fa = async () => {
+		if (!userId) return;
+		setDisabling2fa(true);
+		try {
+			await apiRequest<{ user: ISmmUser }>(`/api/admin/users/${userId}`, {
+				method: 'PATCH',
+				body: { disable_2fa: true },
+			});
+			showNotification(
+				'Đã tắt 2FA khẩn cấp',
+				'Khách hàng hiện có thể đăng nhập lại bằng mật khẩu và thiết lập 2FA mới.',
+				'warning',
+			);
+			await loadProfile(userId);
+			onMutated();
+		} catch (err: any) {
+			showNotification('Lỗi tắt 2FA', err.message, 'danger');
+		} finally {
+			setDisabling2fa(false);
+		}
+	};
+
 	const u = profile?.user;
 
 	return (
@@ -192,6 +254,7 @@ export const AdminUser360Modal: React.FC<IAdminUser360ModalProps> = ({
 				<ModalTitle id='admin-user-360-modal'>
 					{u ? (
 						<span className='d-flex align-items-center gap-2 flex-wrap'>
+							<UserAvatar user={u} size={34} />
 							<span>Hồ sơ 360° — @{u.username}</span>
 							<span className={`badge bg-l10-${u.tier_color || 'primary'} text-dark`}>
 								{u.tier_label}
@@ -329,6 +392,105 @@ export const AdminUser360Modal: React.FC<IAdminUser360ModalProps> = ({
 						{/* TAB 1: Manual Compensation Balance + 1-Click Exclusive Voucher */}
 						{tab === 'actions' && (
 							<div className='row g-3'>
+								{isAdmin && (
+									<div className='col-12'>
+										<form
+											onSubmit={handleSaveIdentity}
+											className='p-3 rounded-3 border bg-light'>
+											<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2'>
+												<div className='fw-bold small d-flex align-items-center gap-1'>
+													<Icon
+														icon='ManageAccounts'
+														size='sm'
+														color='primary'
+													/>
+													Sửa thông tin định danh (Email / SĐT / Họ tên) —
+													Chỉ Admin
+												</div>
+												{u.totp_enabled && (
+													<Button
+														type='button'
+														size='sm'
+														color='danger'
+														isLight
+														icon='NoEncryption'
+														isDisable={disabling2fa}
+														onClick={handleAdminDisable2fa}>
+														{disabling2fa && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														Tắt 2FA khẩn cấp
+													</Button>
+												)}
+											</div>
+											<div className='row g-2 align-items-end'>
+												<div className='col-md-4'>
+													<label
+														htmlFor='u360-edit-name'
+														className='form-label small fw-semibold mb-1'>
+														Họ và tên
+													</label>
+													<Input
+														id='u360-edit-name'
+														size='sm'
+														value={editFullName}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setEditFullName(e.target.value)}
+														required
+													/>
+												</div>
+												<div className='col-md-4'>
+													<label
+														htmlFor='u360-edit-email'
+														className='form-label small fw-semibold mb-1'>
+														Email khôi phục (Khách bị khóa)
+													</label>
+													<Input
+														id='u360-edit-email'
+														size='sm'
+														type='email'
+														value={editEmail}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setEditEmail(e.target.value)}
+														required
+													/>
+												</div>
+												<div className='col-md-2'>
+													<label
+														htmlFor='u360-edit-phone'
+														className='form-label small fw-semibold mb-1'>
+														SĐT / Zalo
+													</label>
+													<Input
+														id='u360-edit-phone'
+														size='sm'
+														value={editPhone}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) => setEditPhone(e.target.value)}
+													/>
+												</div>
+												<div className='col-md-2'>
+													<Button
+														type='submit'
+														size='sm'
+														color='dark'
+														icon='Save'
+														className='w-100 fw-semibold'
+														isDisable={savingIdentity}>
+														{savingIdentity && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														Lưu thông tin
+													</Button>
+												</div>
+											</div>
+										</form>
+									</div>
+								)}
+
 								<div className='col-lg-6'>
 									<div className='p-3 rounded-3 border h-100'>
 										<div className='fw-bold mb-2 d-flex align-items-center gap-1 text-success'>

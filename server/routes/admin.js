@@ -2237,12 +2237,38 @@ router.patch('/users/:id', (req, res) => {
 	const tier = req.body.tier !== undefined ? String(req.body.tier) : user.tier;
 	const role = req.body.role !== undefined ? String(req.body.role) : user.role;
 	const isActive = req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : user.is_active;
+	const nextFullName =
+		req.body.full_name !== undefined ? String(req.body.full_name || '').trim() : user.full_name;
+	const nextEmail =
+		req.body.email !== undefined
+			? String(req.body.email || '')
+					.trim()
+					.toLowerCase()
+			: user.email;
+	const nextPhone =
+		req.body.phone !== undefined ? String(req.body.phone || '').trim() : user.phone || '';
+	const disable2fa = Boolean(req.body.disable_2fa);
 
 	if (!allowedTiers.includes(tier)) {
 		return res.status(400).json({ error: 'Cấp bậc thành viên không hợp lệ.' });
 	}
 	if (!allowedRoles.includes(role)) {
 		return res.status(400).json({ error: 'Vai trò tài khoản không hợp lệ.' });
+	}
+	if (!nextFullName || nextFullName.length < 2) {
+		return res.status(400).json({ error: 'Họ tên thành viên không được để trống.' });
+	}
+	if (!nextEmail || !nextEmail.includes('@')) {
+		return res.status(400).json({ error: 'Địa chỉ Email không hợp lệ.' });
+	}
+	if (nextEmail !== String(user.email || '').toLowerCase()) {
+		const dupEmail = get('SELECT id FROM users WHERE LOWER(email) = ? AND id != ?', [
+			nextEmail,
+			userId,
+		]);
+		if (dupEmail) {
+			return res.status(409).json({ error: `Email ${nextEmail} đã được gán cho tài khoản khác.` });
+		}
 	}
 	if (userId === req.user.id && (!isActive || role !== 'admin')) {
 		return res.status(400).json({ error: 'Không thể tự khóa hoặc hạ quyền tài khoản Admin đang đăng nhập.' });
@@ -2251,27 +2277,63 @@ router.patch('/users/:id', (req, res) => {
 	const revokeSession = (!isActive && user.is_active) || role !== user.role;
 	run(
 		`UPDATE users
-		 SET tier = ?, role = ?, is_active = ?,
+		 SET tier = ?, role = ?, is_active = ?, full_name = ?, email = ?, phone = ?,
+		     totp_enabled = CASE WHEN ? = 1 THEN 0 ELSE totp_enabled END,
+		     totp_secret = CASE WHEN ? = 1 THEN '' ELSE totp_secret END,
 		     token_version = CASE WHEN ? = 1 THEN COALESCE(token_version, 1) + 1 ELSE COALESCE(token_version, 1) END,
 		     failed_login_attempts = CASE WHEN ? = 1 THEN 0 ELSE failed_login_attempts END,
 		     locked_until = CASE WHEN ? = 1 THEN '' ELSE locked_until END
 		 WHERE id = ?`,
-		[tier, role, isActive, revokeSession ? 1 : 0, isActive, isActive, userId],
+		[
+			tier,
+			role,
+			isActive,
+			nextFullName,
+			nextEmail,
+			nextPhone,
+			disable2fa ? 1 : 0,
+			disable2fa ? 1 : 0,
+			revokeSession ? 1 : 0,
+			isActive,
+			isActive,
+			userId,
+		],
 	);
+	const changeNotes = [];
+	if (nextEmail !== user.email) changeNotes.push(`email ${user.email} → ${nextEmail}`);
+	if (nextPhone !== (user.phone || '')) changeNotes.push(`SĐT → ${nextPhone || '(trống)'}`);
+	if (disable2fa) changeNotes.push('tắt 2FA khẩn cấp');
 	recordAuditLog({
 		actorId: req.user.id,
 		actorUsername: req.user.username,
-		action: !isActive && user.is_active ? 'user_lock' : isActive && !user.is_active ? 'user_unlock' : 'user_update',
+		action: disable2fa
+			? 'user_disable_2fa'
+			: !isActive && user.is_active
+			? 'user_lock'
+			: isActive && !user.is_active
+			? 'user_unlock'
+			: 'user_update',
 		targetType: 'user',
 		targetId: String(userId),
-		summary: `Cập nhật @${user.username}: cấp ${tier}, vai trò ${role}, trạng thái ${
+		summary: `Cập nhật @${user.username}: cấp ${tier}, vai trò ${role}, ${
 			isActive ? 'Hoạt động' : 'Đã khóa'
-		}`,
-		detail: { old_tier: user.tier, new_tier: tier, old_active: !!user.is_active, new_active: !!isActive },
+		}${changeNotes.length > 0 ? ` (${changeNotes.join(', ')})` : ''}`,
+		detail: {
+			old_tier: user.tier,
+			new_tier: tier,
+			old_email: user.email,
+			new_email: nextEmail,
+			old_phone: user.phone || '',
+			new_phone: nextPhone,
+			disable_2fa: disable2fa,
+		},
 		ip: getClientIp(req),
 	});
 	return res.json({
 		user: sanitizeUser(get('SELECT * FROM users WHERE id = ?', [userId]), { includeAdminMeta: true }),
+		message: disable2fa
+			? `Đã tắt bảo mật 2FA khẩn cấp cho @${user.username}.`
+			: `Đã cập nhật hồ sơ thành viên @${user.username}!`,
 	});
 });
 
