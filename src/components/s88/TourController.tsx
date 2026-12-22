@@ -21,7 +21,7 @@ const TourController = () => {
 		let attempts = 0;
 		const timer = window.setInterval(() => {
 			attempts += 1;
-			const targetReady = document.querySelector("[data-tour='s88-tile-order']");
+			const targetReady = document.querySelector("[data-tour='s88-btn-new-order']");
 			if (targetReady) {
 				window.clearInterval(timer);
 				localStorage.setItem(TOUR_SEEN_KEY, '1');

@@ -1,5 +1,4 @@
-import React, { lazy, useContext } from 'react';
-import { Navigate } from 'react-router-dom';
+import React, { lazy } from 'react';
 import {
 	adminPagesMenu,
 	dashboardPagesMenu,
@@ -8,7 +7,6 @@ import {
 	resourcesStoreMenu,
 } from '../menu';
 import Login from '../pages/presentation/auth/Login';
-import AuthContext from '../contexts/authContext';
 
 // ==================== TRANG HOẠT ĐỘNG CHÍNH (S88) ====================
 const LANDING_PAGE = lazy(() => import('../pages/s88/LandingPage'));
@@ -64,17 +62,9 @@ const ADMIN_TICKETS = lazy(() => import('../pages/s88/admin/AdminTicketsPage'));
 
 const PAGE_404 = lazy(() => import('../pages/presentation/auth/Page404'));
 
-const HomeGate = () => {
-	const { isAuthenticated, isAuthLoading } = useContext(AuthContext);
-	if (!isAuthLoading && isAuthenticated) {
-		return <Navigate to='/dashboard' replace />;
-	}
-	return <LANDING_PAGE />;
-};
-
 const contents = [
-	// Public Landing & Auth
-	{ path: '/', element: <HomeGate /> },
+	// Public Landing & Auth (Mặc định trang gốc '/' luôn mở Landing Page trước!)
+	{ path: '/', element: <LANDING_PAGE /> },
 	{ path: demoPagesMenu.landing.path, element: <LANDING_PAGE /> },
 	{ path: 'terms', element: <TERMS_PAGE /> },
 	{ path: demoPagesMenu.login.path, element: <Login /> },

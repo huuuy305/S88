@@ -2,7 +2,7 @@ import React, { useContext } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTour } from '@reactour/tour';
 import Header, { HeaderLeft, HeaderRight } from '../../../layout/Header/Header';
-import Button, { IButtonProps } from '../../../components/bootstrap/Button';
+import Button from '../../../components/bootstrap/Button';
 import useDarkMode from '../../../hooks/useDarkMode';
 import Icon from '../../../components/icon/Icon';
 import AuthContext from '../../../contexts/authContext';
@@ -17,23 +17,19 @@ const DashboardHeader = () => {
 	const { setIsOpen, setCurrentStep } = useTour();
 
 	const handleStartTour = () => {
-		if (location.pathname !== '/dashboard') {
-			navigate('/dashboard');
+		const openTourCleanly = () => {
+			window.scrollTo({ top: 0, behavior: 'smooth' });
 			window.setTimeout(() => {
 				setCurrentStep(0);
 				setIsOpen(true);
-			}, 450);
+			}, 180);
+		};
+		if (location.pathname !== '/dashboard') {
+			navigate('/dashboard');
+			window.setTimeout(openTourCleanly, 420);
 		} else {
-			setCurrentStep(0);
-			setIsOpen(true);
+			openTourCleanly();
 		}
-	};
-
-	const styledBtn: IButtonProps = {
-		color: darkModeStatus ? 'dark' : 'light',
-		hoverShadow: 'default',
-		isLight: !darkModeStatus,
-		size: 'lg',
 	};
 
 	return (
@@ -43,17 +39,15 @@ const DashboardHeader = () => {
 					<Button
 						color='primary'
 						icon='AddShoppingCart'
-						size='sm'
-						className='d-none d-md-inline-flex fw-semibold px-3'
+						className='d-none d-md-inline-flex fw-semibold s88-hdr-btn'
 						onClick={() => navigate('/new-order')}>
 						Tạo đơn MXH
 					</Button>
 					<Button
 						color='light'
-						isLight
+						isLight={!darkModeStatus}
 						icon='Storefront'
-						size='sm'
-						className='d-none d-md-inline-flex border'
+						className='d-none d-md-inline-flex border fw-semibold s88-hdr-btn'
 						onClick={() => navigate('/resources')}>
 						Kho Tài Nguyên
 					</Button>
@@ -62,7 +56,7 @@ const DashboardHeader = () => {
 							color='dark'
 							isLight={!darkModeStatus}
 							icon='AdminPanelSettings'
-							size='sm'
+							className='fw-semibold s88-hdr-btn'
 							onClick={() => navigate('/admin')}>
 							Admin Studio
 						</Button>
@@ -71,69 +65,55 @@ const DashboardHeader = () => {
 			</HeaderLeft>
 
 			<HeaderRight>
-				<div className='row g-2 align-items-center'>
+				<div className='d-flex align-items-center gap-2'>
 					{currentUser && (
-						<div className='col-auto' data-tour='s88-wallet-pill'>
-							<div
-								role='presentation'
+						<div data-tour='s88-wallet-pill'>
+							<button
+								type='button'
 								onClick={() => navigate('/deposit')}
-								className='d-flex align-items-center px-2 px-sm-3 py-1 rounded-pill cursor-pointer border'
-								style={{
-									backgroundColor: darkModeStatus ? '#1e293b' : '#f8fafc',
-									borderColor: darkModeStatus
-										? 'rgba(148,163,184,0.2)'
-										: '#e2e8f0',
-								}}>
-								<Icon
-									icon='AccountBalanceWallet'
-									color='primary'
-									className='me-1 me-sm-2'
-								/>
-								<div className='lh-1'>
-									<div
-										className='text-muted d-none d-sm-block'
-										style={{ fontSize: '0.66rem', fontWeight: 600 }}>
+								className={`s88-hdr-wallet ${darkModeStatus ? 'is-dark' : ''}`}
+								title='Bấm để nạp VietQR / USDT'>
+								<span className='s88-hdr-wallet-ico'>
+									<Icon icon='AccountBalanceWallet' size='sm' />
+								</span>
+								<span className='s88-hdr-wallet-info'>
+									<span className='s88-hdr-wallet-sub d-none d-sm-block'>
 										Ví S88 • {currentUser.tier_label}
-									</div>
-									<div className='fw-bold text-dark small s88-num'>
-										<span className={darkModeStatus ? 'text-white' : ''}>
-											{formatVnd(currentUser.balance)}
-										</span>
-									</div>
-								</div>
-							</div>
+									</span>
+									<span className='s88-hdr-wallet-val s88-num'>
+										{formatVnd(currentUser.balance)}
+									</span>
+								</span>
+							</button>
 						</div>
 					)}
 
-					<div className='col-auto' data-tour='s88-tour-trigger'>
-						<Popovers trigger='hover' desc='Xem hướng dẫn thao tác từng bước'>
-							<Button
-								color='light'
-								isLight={!darkModeStatus}
-								size='sm'
-								icon='Tour'
-								className='border'
+					<div data-tour='s88-tour-trigger'>
+						<Popovers trigger='hover' desc='Xem hướng dẫn thao tác nhanh'>
+							<button
+								type='button'
+								className={`s88-hdr-pill-btn ${darkModeStatus ? 'is-dark' : ''}`}
 								onClick={handleStartTour}
 								aria-label='Hướng dẫn thao tác'>
+								<Icon icon='HelpOutline' size='sm' />
 								<span className='d-none d-sm-inline'>Hướng dẫn</span>
-							</Button>
+							</button>
 						</Popovers>
 					</div>
 
-					<div className='col-auto' data-tour='s88-dark-mode'>
+					<div data-tour='s88-dark-mode'>
 						<Popovers
 							trigger='hover'
 							desc={
 								darkModeStatus ? 'Chuyển giao diện Sáng' : 'Chuyển giao diện Tối'
 							}>
-							<Button
-								// eslint-disable-next-line react/jsx-props-no-spreading
-								{...styledBtn}
-								size='sm'
-								icon={darkModeStatus ? 'DarkMode' : 'LightMode'}
+							<button
+								type='button'
+								className={`s88-hdr-icon-btn ${darkModeStatus ? 'is-dark' : ''}`}
 								onClick={() => setDarkModeStatus(!darkModeStatus)}
-								aria-label='Toggle dark mode'
-							/>
+								aria-label='Đổi chế độ sáng tối'>
+								<Icon icon={darkModeStatus ? 'LightMode' : 'DarkMode'} size='sm' />
+							</button>
 						</Popovers>
 					</div>
 				</div>

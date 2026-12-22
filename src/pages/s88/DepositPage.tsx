@@ -120,6 +120,29 @@ const DepositPage = () => {
 		return visibleChannels.find((c) => c.id === selectedChannelId) || visibleChannels[0];
 	}, [visibleChannels, selectedChannelId]);
 
+	const hasTrc20 = Boolean((crypto?.wallet_trc20 || '').trim());
+	const hasBep20 = Boolean((crypto?.wallet_bep20 || '').trim());
+	const hasAnyUsdtWallet = Boolean(crypto?.enabled && (hasTrc20 || hasBep20));
+
+	useEffect(() => {
+		if (usdtNetwork === 'BEP20' && !hasBep20 && hasTrc20) {
+			setUsdtNetwork('TRC20');
+		} else if (usdtNetwork === 'TRC20' && !hasTrc20 && hasBep20) {
+			setUsdtNetwork('BEP20');
+		}
+	}, [usdtNetwork, hasTrc20, hasBep20]);
+
+	const activeUsdtWallet =
+		usdtNetwork === 'BEP20'
+			? (crypto?.wallet_bep20 || '').trim()
+			: (crypto?.wallet_trc20 || '').trim();
+
+	const usdtQrUrl = activeUsdtWallet
+		? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=${encodeURIComponent(
+				activeUsdtWallet,
+		  )}`
+		: '';
+
 	const qrUrl =
 		bank && activeChannel
 			? buildPaymentChannelQrUrl(activeChannel, amount, bank.transfer_code)
@@ -260,7 +283,7 @@ const DepositPage = () => {
 				) : (
 					<>
 						{/* Payment Method Switcher: VietQR Bank vs USDT Crypto */}
-						{crypto?.enabled && (
+						{hasAnyUsdtWallet && (
 							<div className='mb-4'>
 								<div className='s88-hub-bar'>
 									<button
@@ -279,8 +302,16 @@ const DepositPage = () => {
 										}`}
 										onClick={() => setPayMethod('usdt')}>
 										<Icon icon='CurrencyExchange' size='sm' />
-										<span>USDT (TRC20 / BEP20)</span>
-										{crypto.bonus_percent > 0 && (
+										<span>
+											USDT (
+											{hasTrc20 && hasBep20
+												? 'TRC20 / BEP20'
+												: hasTrc20
+												? 'TRC20'
+												: 'BEP20'}
+											)
+										</span>
+										{crypto && crypto.bonus_percent > 0 && (
 											<span className='badge bg-warning text-dark ms-1'>
 												+{crypto.bonus_percent}% thưởng
 											</span>
@@ -290,13 +321,15 @@ const DepositPage = () => {
 							</div>
 						)}
 
-						{payMethod === 'usdt' && crypto?.enabled ? (
+						{payMethod === 'usdt' && hasAnyUsdtWallet && crypto ? (
 							<div className='row g-4 mb-4'>
 								<div className='col-lg-7'>
 									<Card stretch className='border-0 shadow-sm mb-0'>
 										<CardHeader borderSize={1}>
 											<CardLabel icon='CurrencyExchange' iconColor='info'>
-												<CardTitle>Nạp USDT Crypto</CardTitle>
+												<CardTitle>
+													Nạp USDT Crypto ({usdtNetwork})
+												</CardTitle>
 												<CardSubTitle>
 													1 USDT = {formatVnd(crypto.rate_vnd)} • Thưởng +
 													{crypto.bonus_percent}%
@@ -309,7 +342,7 @@ const DepositPage = () => {
 													<label
 														htmlFor='usdt-net'
 														className='form-label small fw-bold'>
-														1. Chọn mạng lưới chuyển USDT
+														1. Mạng lưới chuyển USDT
 													</label>
 													<select
 														id='usdt-net'
@@ -320,12 +353,17 @@ const DepositPage = () => {
 																e.target.value as 'TRC20' | 'BEP20',
 															)
 														}>
-														<option value='TRC20'>
-															TRON (TRC20) — Phổ biến nhất
-														</option>
-														<option value='BEP20'>
-															BNB Smart Chain (BEP20) — Phí siêu rẻ
-														</option>
+														{hasTrc20 && (
+															<option value='TRC20'>
+																TRON (TRC20) - Remitano / Binance /
+																OKX
+															</option>
+														)}
+														{hasBep20 && (
+															<option value='BEP20'>
+																BNB Smart Chain (BEP20)
+															</option>
+														)}
 													</select>
 												</div>
 												<div className='col-sm-6'>
@@ -367,14 +405,17 @@ const DepositPage = () => {
 													'bg-light': !darkModeStatus,
 													'bg-dark border-secondary': darkModeStatus,
 												})}>
-												<div className='small text-muted mb-1'>
-													Địa chỉ ví nhận USDT ({usdtNetwork}):
+												<div className='d-flex align-items-center justify-content-between gap-2 mb-1'>
+													<span className='small text-muted'>
+														Địa chỉ ví nhận USDT ({usdtNetwork}):
+													</span>
+													<span className='badge bg-l10-info text-info rounded-pill'>
+														Mạng {usdtNetwork}
+													</span>
 												</div>
 												<div className='d-flex align-items-center justify-content-between gap-2 flex-wrap'>
 													<code className='fw-bold fs-6 text-info text-break'>
-														{usdtNetwork === 'TRC20'
-															? crypto.wallet_trc20
-															: crypto.wallet_bep20}
+														{activeUsdtWallet}
 													</code>
 													<Button
 														size='sm'
@@ -383,9 +424,7 @@ const DepositPage = () => {
 														onClick={() =>
 															handleCopy(
 																`Địa chỉ ví USDT ${usdtNetwork}`,
-																usdtNetwork === 'TRC20'
-																	? crypto.wallet_trc20
-																	: crypto.wallet_bep20,
+																activeUsdtWallet,
 															)
 														}>
 														Copy địa chỉ ví
@@ -401,7 +440,7 @@ const DepositPage = () => {
 												</label>
 												<Input
 													id='usdt-txhash'
-													placeholder='Dán TxHash giao dịch USDT sau khi chuyển thành công...'
+													placeholder='Dán TxHash / TxID sau khi chuyển USDT từ Remitano, Binance, OKX...'
 													value={usdtTxHash}
 													onChange={(
 														e: React.ChangeEvent<HTMLInputElement>,
@@ -443,15 +482,32 @@ const DepositPage = () => {
 								<div className='col-lg-5'>
 									<Card stretch className='border-0 shadow-sm mb-0'>
 										<CardHeader borderSize={1}>
-											<CardLabel icon='Payments' iconColor='success'>
-												<CardTitle>Quy đổi thực nhận vào ví S88</CardTitle>
+											<CardLabel icon='QrCodeScanner' iconColor='success'>
+												<CardTitle>Quét mã QR &amp; Quy đổi VNĐ</CardTitle>
 											</CardLabel>
 										</CardHeader>
 										<CardBody className='d-flex flex-column justify-content-between'>
-											<div className='p-4 rounded-3 bg-l10-info mb-3'>
+											{usdtQrUrl && (
+												<div className='text-center mb-3'>
+													<div className='p-2 bg-white rounded-3 d-inline-block shadow-sm border'>
+														<img
+															src={usdtQrUrl}
+															alt={`QR ví USDT ${usdtNetwork}`}
+															width={185}
+															height={185}
+															style={{ display: 'block' }}
+														/>
+													</div>
+													<div className='small text-muted mt-2'>
+														Quét trực tiếp bằng app Remitano, Binance,
+														OKX hoặc TrustWallet
+													</div>
+												</div>
+											)}
+											<div className='p-3 rounded-3 bg-l10-info mb-3'>
 												<div className='d-flex justify-content-between small mb-2'>
 													<span className='text-muted'>
-														Giá trị quy đổi ({usdtAmount} ×{' '}
+														Quy đổi ({usdtAmount} ×{' '}
 														{formatVnd(crypto.rate_vnd)}):
 													</span>
 													<span className='fw-semibold'>
@@ -475,12 +531,12 @@ const DepositPage = () => {
 														)}
 													</span>
 												</div>
-												<hr />
+												<hr className='my-2' />
 												<div className='d-flex justify-content-between align-items-center'>
 													<span className='fw-bold'>
 														Tổng thực nhận về ví:
 													</span>
-													<span className='fs-3 fw-bold text-primary'>
+													<span className='fs-4 fw-bold text-primary'>
 														{formatVnd(
 															Math.round(
 																usdtAmount *
@@ -494,7 +550,7 @@ const DepositPage = () => {
 											</div>
 											<div className='p-3 rounded-3 bg-l10-warning small'>
 												<div className='fw-bold mb-1'>
-													Lưu ý nạp USDT an toàn:
+													Lưu ý chuyển USDT an toàn:
 												</div>
 												<ul className='mb-0 ps-3'>
 													<li>
@@ -503,12 +559,8 @@ const DepositPage = () => {
 														nhận.
 													</li>
 													<li>
-														Gửi đúng đồng <strong>USDT</strong>, không
-														gửi nhầm token khác.
-													</li>
-													<li>
-														Không giới hạn quốc gia, không lo lỗi ngân
-														hàng bảo trì ban đêm.
+														Gửi đúng đồng <strong>USDT</strong>, sau khi
+														chuyển dán mã TxHash để Admin duyệt nhanh.
 													</li>
 												</ul>
 											</div>

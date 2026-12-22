@@ -34,9 +34,9 @@ const DEFAULT_TERMS_SECTIONS = [
 	{
 		id: 'dieu-3',
 		num: 'Điều 3',
-		title: 'Tuân thủ Tiêu chuẩn Quốc tế & Không liên kết Nền tảng Thứ ba',
+		title: 'Quyền Sở hữu Trí tuệ & Không liên kết Nền tảng Thứ ba',
 		points: [
-			'Người dùng tại mọi quốc gia/vùng lãnh thổ cam kết tuân thủ quy định pháp luật sở tại cũng như các chuẩn mực quốc tế về chống gian lận trực tuyến, chống thư rác (Anti-Spam), tôn trọng quyền sở hữu trí tuệ / bản quyền (DMCA) và bảo vệ dữ liệu cá nhân (GDPR).',
+			'Người dùng cam kết tôn trọng quyền sở hữu trí tuệ, bản quyền nội dung, chống thư rác (Anti-Spam) và bảo vệ dữ liệu cá nhân theo quy định của pháp luật Việt Nam.',
 			'S88 Social Media (sub88.vn) là nền tảng công nghệ độc lập, KHÔNG trực thuộc, KHÔNG được tài trợ và KHÔNG đại diện cho Meta Platforms (Facebook, Instagram, Threads), ByteDance (TikTok), Google (YouTube), Telegram, X Corp, Spotify hay Shopee. Mọi nhãn hiệu và biểu tượng hiển thị chỉ mang tính mô tả tương thích dịch vụ.',
 			'Người dùng tự cân nhắc và tự chịu trách nhiệm đối với các chính sách cộng đồng (Terms of Service) của từng mạng xã hội thứ ba khi sử dụng công cụ hỗ trợ truyền thông.',
 		],
@@ -104,7 +104,7 @@ const DEFAULT_TERMS_SECTIONS = [
 		num: 'Điều 10',
 		title: 'Quyền Tạm khóa, Phối hợp Cơ quan Chức năng & Hiệu lực Điều khoản',
 		points: [
-			'S88 Social Media bảo lưu quyền từ chối cung cấp dịch vụ, hủy đơn hàng hoặc tạm khóa/chấm dứt tài khoản ngay lập tức (không hoàn số dư vi phạm) nếu phát hiện dấu hiệu vi phạm pháp luật Việt Nam, pháp luật quốc tế, tấn công hệ thống hoặc vi phạm nghiêm trọng các điều khoản trên.',
+			'S88 Social Media bảo lưu quyền từ chối cung cấp dịch vụ, hủy đơn hàng hoặc tạm khóa/chấm dứt tài khoản ngay lập tức (không hoàn số dư vi phạm) nếu phát hiện dấu hiệu vi phạm pháp luật Việt Nam, tấn công hệ thống hoặc vi phạm nghiêm trọng các điều khoản trên.',
 			'Khi có yêu cầu hợp pháp bằng văn bản từ cơ quan nhà nước có thẩm quyền, hệ thống sẽ nghiêm túc phối hợp cung cấp thông tin nhật ký giao dịch theo đúng quy định pháp luật.',
 			'Các điều khoản này có thể được cập nhật định kỳ để phù hợp với quy định mới và sẽ được công bố công khai tại sub88.vn/terms. Việc tiếp tục sử dụng dịch vụ đồng nghĩa với việc bạn chấp thuận phiên bản điều khoản mới nhất.',
 		],
@@ -177,11 +177,11 @@ const TermsPage = () => {
 								{siteDomain} • Văn bản pháp lý
 							</span>
 							<span className='badge bg-l10-success text-success px-3 py-2 rounded-pill fw-semibold'>
-								Tuân thủ Pháp luật Việt Nam &amp; Tiêu chuẩn Quốc tế
+								Tuân thủ Pháp luật Việt Nam
 							</span>
 						</div>
 						<h1 className='fw-bold mb-2' style={{ fontSize: '2rem' }}>
-							Điều khoản Sử dụng &amp; Chính sách Tuân thủ — {brandName}
+							Điều khoản Sử dụng &amp; Chính sách Tuân thủ - {brandName}
 						</h1>
 						<p className='text-muted mb-0' style={{ maxWidth: 780 }}>
 							Quy định quyền, nghĩa vụ, phạm vi miễn trừ trách nhiệm và cam kết tuân
@@ -254,8 +254,8 @@ const TermsPage = () => {
 											<strong>{brandName}</strong> ({siteDomain}) chỉ cung cấp
 											công cụ hỗ trợ truyền thông và tiện ích số hợp pháp.
 											Nghiêm cấm mọi hành vi lợi dụng dịch vụ cho mục đích lừa
-											đảo, cờ bạc, nội dung vi phạm Luật An ninh mạng Việt Nam
-											hoặc vi phạm pháp luật quốc tế.
+											đảo, cờ bạc hoặc nội dung vi phạm Luật An ninh mạng Việt
+											Nam.
 										</div>
 									</div>
 								</div>
@@ -290,8 +290,8 @@ const TermsPage = () => {
 
 					<div className='d-flex flex-wrap justify-content-between align-items-center gap-3 pt-4 mt-4 border-top small text-muted'>
 						<span>
-							© {new Date().getFullYear()} <strong>{brandName}</strong> ({siteDomain})
-							• Bảo lưu mọi quyền.
+							© {Math.max(2027, new Date().getFullYear())}{' '}
+							<strong>{brandName}</strong> ({siteDomain}) • Bảo lưu mọi quyền.
 						</span>
 						<div className='d-flex gap-3'>
 							<Link to='/landing' className='text-decoration-none text-muted'>

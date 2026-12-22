@@ -313,20 +313,24 @@ const UserDashboardPage = () => {
 							<span className='s88-bell-count ms-1'>{popupCount}</span>
 						</Button>
 					)}
-					<Button
-						color='light'
-						icon='QrCode2'
-						className='border fw-semibold s88-subheader-btn'
-						onClick={() => navigate('/deposit')}>
-						Nạp tiền
-					</Button>
-					<Button
-						color='primary'
-						icon='AddShoppingCart'
-						className='fw-semibold s88-subheader-btn'
-						onClick={() => navigate('/new-order')}>
-						Tạo đơn mới
-					</Button>
+					<span data-tour='s88-btn-deposit'>
+						<Button
+							color='light'
+							icon='QrCode2'
+							className='border fw-semibold s88-subheader-btn'
+							onClick={() => navigate('/deposit')}>
+							Nạp tiền
+						</Button>
+					</span>
+					<span data-tour='s88-btn-new-order'>
+						<Button
+							color='primary'
+							icon='AddShoppingCart'
+							className='fw-semibold s88-subheader-btn'
+							onClick={() => navigate('/new-order')}>
+							Tạo đơn mới
+						</Button>
+					</span>
 				</SubHeaderRight>
 			</SubHeader>
 

@@ -3636,6 +3636,7 @@ const AdminProviderPage = () => {
 														<Input
 															id='usdt-bep20'
 															className='font-monospace small'
+															placeholder='Để trống nếu chưa dùng BEP20 (hệ thống tự ẩn)'
 															value={
 																integrations.usdt_wallet_bep20 || ''
 															}

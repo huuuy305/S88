@@ -1515,11 +1515,11 @@ function migratePhase2Competitive() {
 		CREATE INDEX IF NOT EXISTS idx_child_panels_user ON child_panel_requests(user_id, status);
 	`);
 
-	// Default settings for USDT Crypto, Daily Check-in & Child Panel
+	// Default settings for USDT Crypto (Remitano TRC20), Daily Check-in & Child Panel
 	const phase2Defaults = {
 		usdt_enabled: '1',
-		usdt_wallet_trc20: 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE',
-		usdt_wallet_bep20: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
+		usdt_wallet_trc20: 'TBRqQMxULDh87RFXPHqTvVNyMjVH3p6ayy',
+		usdt_wallet_bep20: '',
 		usdt_rate_vnd: '25500',
 		usdt_bonus_percent: '3',
 		usdt_min_amount: '5',
@@ -1533,6 +1533,16 @@ function migratePhase2Competitive() {
 		const existing = get('SELECT key FROM settings WHERE key = ?', [k]);
 		if (!existing) setSetting(k, v, { skipSave: true });
 	});
+
+	// Replace legacy placeholder demo USDT wallets with real Remitano TRC20 wallet (never overwrites custom Admin edits)
+	const curTrc20 = get("SELECT value FROM settings WHERE key = 'usdt_wallet_trc20'");
+	if (curTrc20 && curTrc20.value === 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE') {
+		setSetting('usdt_wallet_trc20', 'TBRqQMxULDh87RFXPHqTvVNyMjVH3p6ayy', { skipSave: true });
+	}
+	const curBep20 = get("SELECT value FROM settings WHERE key = 'usdt_wallet_bep20'");
+	if (curBep20 && curBep20.value === '0x71C7656EC7ab88b098defB751B7401B5f6d8976F') {
+		setSetting('usdt_wallet_bep20', '', { skipSave: true });
+	}
 
 	// Migrate legacy default check-in rewards to sustainable 200đ/day weekly auto-reset cycle
 	const curCheckinRewards = get("SELECT value FROM settings WHERE key = 'checkin_rewards'");

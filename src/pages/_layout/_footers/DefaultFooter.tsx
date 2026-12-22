@@ -9,7 +9,7 @@ const DefaultFooter = () => {
 				<div className='row align-items-center'>
 					<div className='col'>
 						<span className='fw-light text-muted'>
-							© {new Date().getFullYear()}{' '}
+							© {Math.max(2027, new Date().getFullYear())}{' '}
 							<strong className='text-primary'>S88 Social Media</strong> — Hệ sinh
 							thái Tăng Tương Tác MXH & Kho Tài Nguyên Số tự động 24/7.
 						</span>

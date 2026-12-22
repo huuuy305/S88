@@ -220,6 +220,15 @@ router.post('/deposits', requireAuth, (req, res) => {
 			const rateVnd = Number(settings.usdt_rate_vnd || 25500);
 			const cryptoBonusPct = Number(settings.usdt_bonus_percent || 3);
 			network = String(req.body.network || 'TRC20').toUpperCase() === 'BEP20' ? 'BEP20' : 'TRC20';
+			const activeWallet =
+				network === 'BEP20'
+					? String(settings.usdt_wallet_bep20 || '').trim()
+					: String(settings.usdt_wallet_trc20 || '').trim();
+			if (!activeWallet) {
+				return res.status(400).json({
+					error: `Mạng USDT (${network}) hiện chưa cấu hình địa chỉ ví nhận. Vui lòng chọn mạng khả dụng.`,
+				});
+			}
 			txHash = String(req.body.tx_hash || '').trim();
 
 			if (!Number.isFinite(usdtAmount) || usdtAmount < minUsdt) {
@@ -322,6 +331,12 @@ router.post('/deposits', requireAuth, (req, res) => {
 				transferCode: method === 'usdt' ? `${usdtAmount} USDT` : transferCode,
 			});
 		} else {
+			const explorerUrl =
+				method === 'usdt' && txHash
+					? network === 'BEP20'
+						? `https://bscscan.com/tx/${txHash}`
+						: `https://tronscan.org/#/transaction/${txHash}`
+					: '';
 			telegramService.notifyPendingDeposit({
 				depositId,
 				username: req.user.username,
@@ -332,7 +347,7 @@ router.post('/deposits', requireAuth, (req, res) => {
 						? `USDT (${network})`
 						: `${bankName}${channelAccountNo ? ` (${channelAccountNo})` : ''}`,
 				transferCode: method === 'usdt' ? `${usdtAmount} USDT · ${txHash}` : transferCode,
-				note,
+				note: explorerUrl ? `${note ? `${note} | ` : ''}Kiểm tra on-chain: ${explorerUrl}` : note,
 			});
 		}
 

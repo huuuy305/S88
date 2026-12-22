@@ -1,18 +1,17 @@
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
-import Card, { CardBody } from '../../components/bootstrap/Card';
-import Button from '../../components/bootstrap/Button';
 import Icon from '../../components/icon/Icon';
 import Logo from '../../components/Logo';
 import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
-import useDarkMode from '../../hooks/useDarkMode';
 import AuthContext from '../../contexts/authContext';
+import useDarkMode from '../../hooks/useDarkMode';
 import BrandLogo, { inferResourceBrand } from '../../components/s88/BrandLogo';
 import { CountryBadge, inferServiceOrigin } from '../../components/s88/CountryFlag';
 import UserAvatar from '../../components/s88/UserAvatar';
+import AnniversaryCrest from '../../components/s88/AnniversaryCrest';
 import {
 	apiRequest,
 	formatCategoryDisplayName,
@@ -25,59 +24,279 @@ import {
 	ISmmService,
 	PLATFORM_LIST,
 } from '../../services/api';
-import showNotification from '../../components/extras/showNotification';
 
-const DEMO_REVIEWS = [
+const MARQUEE_AWARDS = [
+	{
+		year: '6+ NĂM KINH NGHIỆM',
+		title: 'Đồng Hành Bền Bỉ',
+		desc: 'Phiên bản nâng cấp mới - nhanh và ổn định hơn',
+	},
+	{
+		year: 'CHẤT LƯỢNG CAO',
+		title: 'Tương Tác Chuẩn Thật',
+		desc: 'Phân loại rõ gói Việt Nam & Quốc tế',
+	},
+	{
+		year: 'BẢO HÀNH 1 CHẠM',
+		title: 'Refill Tự Động',
+		desc: 'Bù lượt tức thì ngay trong lịch sử đơn',
+	},
+	{
+		year: 'CHÍNH SÁCH RÕ RÀNG',
+		title: 'Tự Hoàn Tiền Đơn Lỗi',
+		desc: 'Cộng lại số dư tự động khi server gián đoạn',
+	},
+	{
+		year: 'DRIP-FEED',
+		title: 'Chạy Nhỏ Giọt Tự Nhiên',
+		desc: 'Chia đều theo khung giờ, an toàn cho kênh',
+	},
+	{
+		year: 'GIAO SAU 1 GIÂY',
+		title: 'Kho Tài Nguyên Sẵn Hàng',
+		desc: 'Nhận dữ liệu & tải file .TXT ngay lập tức',
+	},
+	{
+		year: 'BẢO MẬT ĐA LỚP',
+		title: '2FA Email & Authenticator',
+		desc: 'Cảnh báo đăng nhập thiết bị lạ tức thì',
+	},
+];
+
+const PAYMENT_COL_A = [
+	{ name: 'VietQR Tự Động', sub: 'Quét mã tự điền nội dung', accent: '#10b981', code: 'QR' },
+	{ name: 'Vietcombank', sub: 'Chuyển khoản nhanh liên NH', accent: '#059669', code: 'VCB' },
+	{ name: 'USDT TRC20', sub: 'Tỉ giá tự động + Thưởng', accent: '#14b8a6', code: 'TRC' },
+	{ name: 'Ví MoMo', sub: 'Nạp tiện lợi trên di động', accent: '#ec4899', code: 'MM' },
+	{ name: 'MB Bank', sub: 'Đối soát giao dịch tức thì', accent: '#3b82f6', code: 'MB' },
+];
+
+const PAYMENT_COL_B = [
+	{ name: 'USDT BEP20', sub: 'Phí mạng lưới siêu thấp', accent: '#f59e0b', code: 'BEP' },
+	{ name: 'Techcombank', sub: 'Miễn phí chuyển liên NH', accent: '#ef4444', code: 'TCB' },
+	{ name: 'Giftcode S88', sub: 'Nhập mã cộng thẳng ví', accent: '#a855f7', code: 'GIFT' },
+	{ name: '2FA Email/App', sub: 'Xác thực 2 lớp an toàn', accent: '#0ea5e9', code: '2FA' },
+	{ name: 'Bảo hành Refill', sub: 'Bù lượt tự động 1 chạm', accent: '#22c55e', code: 'BH' },
+];
+
+const CLIENT_REVIEWS = [
 	{
 		name: 'Minh Quân',
 		role: 'Chủ Shop TikTok • Hà Nội',
-		initials: 'MQ',
-		quote: 'Mình dùng từ hồi bản cũ đến giờ hơn 4 năm. Bản nâng cấp mới giao diện gọn, đặt đơn nhanh, nạp VietQR cộng tiền rất mượt.',
+		avatar: '/assets/s88/avatars/av-1.jpg',
+		rating: '5.0',
+		quote: 'Mình chạy seeding bán hàng ở S88 mấy năm nay rồi. Ưng nhất là chế độ nhỏ giọt lên đều như người thật, video dễ vào đề xuất mà không lo bị bóp kênh.',
 	},
 	{
 		name: 'Thu Hà',
-		role: 'Social Media Agency • TP.HCM',
-		initials: 'TH',
-		quote: 'Rất thích phần bảng giá chiết khấu theo cấp bậc và API V2 ổn định. Đẩy hàng trăm đơn cho khách mỗi ngày đều mượt mà.',
+		role: 'Quản lý Agency • TP.HCM',
+		avatar: '/assets/s88/avatars/av-2.jpg',
+		rating: '5.0',
+		quote: 'Bên mình nhận dự án cho nhiều thương hiệu nên rất cần nơi làm việc rõ ràng. Ở S88 gói nào có bảo hành ghi rất cụ thể, bấm Refill một chạm là bù ngay.',
 	},
 	{
 		name: 'Quốc Khánh',
-		role: 'MMO & Digital Partner • Đà Nẵng',
-		initials: 'QK',
-		quote: 'Kho tài nguyên số có sẵn hàng giao ngay kèm file .txt, lại có cả bộ công cụ 2FA miễn phí và hoa hồng 5 cấp rất đáng hợp tác.',
+		role: 'Team Leader MMO • Đà Nẵng',
+		avatar: '/assets/s88/avatars/av-3.jpg',
+		rating: '5.0',
+		quote: 'Mua tài nguyên thanh toán xong tải file .TXT trong 1 giây không phải chờ duyệt tay. Có sẵn bộ công cụ miễn phí và hoa hồng giới thiệu 12% quá hợp lý.',
+	},
+	{
+		name: 'Ngọc Ánh',
+		role: 'Kinh doanh Mỹ phẩm • Hải Phòng',
+		avatar: '/assets/s88/avatars/av-4.jpg',
+		rating: '5.0',
+		quote: 'Mỗi lần livestream hoặc ra bài bán hàng mới mình đều chạy tăng mắt và tương tác trên S88. Khách vào thấy bài sôi nổi là chốt đơn nhanh hơn hẳn.',
+	},
+	{
+		name: 'Hoàng Nam',
+		role: 'Chủ Web Con Đại Lý • Cần Thơ',
+		avatar: '/assets/s88/avatars/av-5.jpg',
+		rating: '5.0',
+		quote: 'Thuê Web Con ở đây chỉ 299K/tháng mà đồng bộ sạch sẽ toàn bộ dịch vụ, tự chỉnh giá bán riêng. Hệ thống chạy tự động mượt nên gần như không mất công trực.',
+	},
+	{
+		name: 'Lan Phương',
+		role: 'Nhà sáng tạo nội dung • TP.HCM',
+		avatar: '/assets/s88/avatars/av-6.jpg',
+		rating: '5.0',
+		quote: 'Giao diện mới dễ dùng hơn nhiều, tìm gói theo cờ Việt Nam hay Quốc tế cực nhanh. Thích nhất là tính năng lưu link khách quen đỡ phải copy đi copy lại.',
+	},
+	{
+		name: 'Đức Anh',
+		role: 'Chạy quảng cáo Facebook • Hà Nội',
+		avatar: '/assets/s88/avatars/av-7.jpg',
+		rating: '5.0',
+		quote: 'Mình thường buff like và cảm xúc bài ads trước khi vít ngân sách. Tốc độ khởi chạy sau 30 giây rất đúng nhịp, gói bảo hành chạy ổn định và ít tụt.',
+	},
+	{
+		name: 'Bảo Trâm',
+		role: 'Chủ Thương hiệu Thời trang • Đà Lạt',
+		avatar: '/assets/s88/avatars/av-8.jpg',
+		rating: '5.0',
+		quote: 'Đội ngũ hỗ trợ phản hồi rất nhanh và có tâm. Có lần mình dán nhầm link bài viết chưa mở công khai, hệ thống tự hoàn tiền về ví ngay không phải chờ lâu.',
+	},
+	{
+		name: 'Tuấn Kiệt',
+		role: 'Chủ kênh YouTube & Reels • Bình Dương',
+		avatar: '/assets/s88/avatars/av-9.jpg',
+		rating: '5.0',
+		quote: 'Dùng API V2 kết nối thẳng vào hệ thống nội bộ của team hơn 2 năm nay. Chiết khấu cấp đại lý tốt, đối soát số dư rõ ràng từng đơn nên rất yên tâm.',
 	},
 ];
 
 const SHORT_FAQS = [
 	{
-		q: 'Đặt dịch vụ trên sub88.vn có cần cung cấp mật khẩu tài khoản MXH không?',
-		a: 'Tuyệt đối KHÔNG. Hệ thống chỉ cần đường dẫn (Link) bài viết, video hoặc trang cá nhân ở chế độ Công khai (Public) để xử lý tự động 100%.',
+		q: 'Sử dụng dịch vụ tại S88 Social Media có an toàn cho kênh Facebook, TikTok không?',
+		a: 'Hoàn toàn an toàn. Bạn chỉ cần đăng nhập tài khoản trên hệ thống S88 và dán đường dẫn (Link) công khai của bài viết, video hoặc trang cá nhân cần tăng tương tác. S88 không bao giờ yêu cầu mật khẩu Facebook, TikTok hay quyền quản trị kênh của bạn.',
 	},
 	{
-		q: 'Nạp tiền qua VietQR hoặc USDT mất bao lâu để cộng số dư?',
-		a: 'Bạn chỉ cần quét mã VietQR hoặc chuyển khoản đúng nội dung hiển thị tại trang Nạp tiền. Hệ thống hỗ trợ nạp tự động và duyệt nhanh 24/7.',
+		q: 'Chính sách bảo hành (Refill) và xử lý khi đơn gặp lỗi hoạt động ra sao?',
+		a: 'Các gói có gắn nhãn Bảo hành đều hỗ trợ nút Refill 1 chạm trực tiếp trong Lịch sử đơn hàng. Trường hợp đơn thiếu số lượng hoặc server tạm gián đoạn, hệ thống sẽ tự động cộng lại phần tiền tương ứng về ví của bạn.',
 	},
 	{
-		q: 'Chính sách bảo hành (Refill) hoạt động như thế nào?',
-		a: 'Mọi gói có gắn nhãn Bảo hành đều hỗ trợ nút Refill trực tiếp trên đơn hàng. Nếu số lượng tụt dưới mốc mục tiêu trong thời hạn bảo hành, hệ thống tự động bù lượt.',
+		q: 'Phiên bản nâng cấp mới của S88 Social Media có những tiện ích nổi bật nào?',
+		a: 'Ngoài hệ thống đặt đơn tự động siêu tốc, bạn có sẵn Lưu Link Khách Quen, Chạy nhỏ giọt Drip-Feed, Kho Tài Nguyên giao trong 1 giây, Bảo mật 2FA (Email / Google Authenticator), Cảnh báo thiết bị lạ và bộ 6 công cụ MMO miễn phí.',
 	},
 	{
-		q: 'Tôi muốn làm đại lý, hưởng hoa hồng hoặc mở Web Con riêng thì bắt đầu từ đâu?',
-		a: 'Chỉ cần tạo 1 tài khoản miễn phí trên sub88.vn. Bạn sẽ có sẵn link giới thiệu hưởng hoa hồng 5 cấp (tới 12%), API Key V2 và mục đăng ký Thuê Web Con mang thương hiệu riêng.',
+		q: 'Tôi muốn hợp tác nhận hoa hồng 5 cấp hoặc mở Web Con thương hiệu riêng thì bắt đầu ra sao?',
+		a: 'Chỉ cần tạo 1 tài khoản miễn phí trên S88 Social Media, bạn có ngay link giới thiệu hưởng hoa hồng 3% → 12% trọn đời, API Key V2 và cổng đăng ký Thuê Web Con đồng bộ toàn bộ dịch vụ.',
 	},
 ];
 
+const ArrowCircle: React.FC = () => (
+	<span className='m4y-btn-arrow-circle' aria-hidden='true'>
+		<Icon icon='ArrowForward' size='sm' />
+	</span>
+);
+
+type S88IconName =
+	| 'growth'
+	| 'shield'
+	| 'vault'
+	| 'spark'
+	| 'userPlus'
+	| 'qr'
+	| 'rocket'
+	| 'award'
+	| 'orders'
+	| 'bolt'
+	| 'refresh'
+	| 'wallet'
+	| 'users';
+
+const S88VectorIcon: React.FC<{ name: S88IconName; size?: number }> = ({ name, size = 22 }) => (
+	<svg
+		width={size}
+		height={size}
+		viewBox='0 0 24 24'
+		fill='none'
+		stroke='currentColor'
+		strokeWidth={2}
+		strokeLinecap='round'
+		strokeLinejoin='round'
+		aria-hidden='true'>
+		{name === 'growth' && (
+			<>
+				<polyline points='22 7 13.5 15.5 8.5 10.5 2 17' />
+				<polyline points='16 7 22 7 22 13' />
+			</>
+		)}
+		{name === 'shield' && (
+			<>
+				<path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' />
+				<path d='m9 12 2 2 4-4' />
+			</>
+		)}
+		{name === 'vault' && (
+			<>
+				<path d='M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z' />
+				<path d='m3.3 7 8.7 5 8.7-5' />
+				<path d='M12 22V12' />
+			</>
+		)}
+		{name === 'spark' && (
+			<>
+				<path d='M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z' />
+				<path d='M19 3v4' />
+				<path d='M21 5h-4' />
+			</>
+		)}
+		{name === 'userPlus' && (
+			<>
+				<path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' />
+				<circle cx='9' cy='7' r='4' />
+				<line x1='19' y1='8' x2='19' y2='14' />
+				<line x1='22' y1='11' x2='16' y2='11' />
+			</>
+		)}
+		{name === 'qr' && (
+			<>
+				<rect x='3' y='3' width='7' height='7' rx='1.5' />
+				<rect x='14' y='3' width='7' height='7' rx='1.5' />
+				<rect x='3' y='14' width='7' height='7' rx='1.5' />
+				<path d='M14 14h3v3h-3z' />
+				<path d='M19 19h2v2h-2z' />
+				<path d='M14 20h3' />
+				<path d='M20 14v3' />
+			</>
+		)}
+		{name === 'rocket' && (
+			<>
+				<path d='M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z' />
+				<path d='m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z' />
+				<path d='M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0' />
+				<path d='M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5' />
+			</>
+		)}
+		{name === 'award' && (
+			<>
+				<circle cx='12' cy='8' r='6' />
+				<path d='M15.477 12.89 17 22l-5-3-5 3 1.523-9.11' />
+			</>
+		)}
+		{name === 'orders' && (
+			<>
+				<path d='M22 11.08V12a10 10 0 1 1-5.93-9.14' />
+				<polyline points='22 4 12 14.01 9 11.01' />
+			</>
+		)}
+		{name === 'bolt' && <polygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2' />}
+		{name === 'refresh' && (
+			<>
+				<path d='M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8' />
+				<path d='M21 3v5h-5' />
+				<path d='M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16' />
+				<path d='M8 16H3v5' />
+			</>
+		)}
+		{name === 'wallet' && (
+			<>
+				<path d='M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1' />
+				<path d='M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4' />
+			</>
+		)}
+		{name === 'users' && (
+			<>
+				<path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' />
+				<circle cx='9' cy='7' r='4' />
+				<path d='M22 21v-2a4 4 0 0 0-3-3.87' />
+				<path d='M16 3.13a4 4 0 0 1 0 7.75' />
+			</>
+		)}
+	</svg>
+);
+
 const LandingPage = () => {
-	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
 	const { isAuthenticated, isAdmin } = useContext(AuthContext);
+	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
+	const rootRef = useRef<HTMLDivElement | null>(null);
 
 	useEffect(() => {
 		const refCode = (searchParams.get('ref') || '').trim();
-		if (refCode) {
-			localStorage.setItem('s88_ref_code', refCode);
-		}
+		if (refCode) localStorage.setItem('s88_ref_code', refCode);
 	}, [searchParams]);
 
 	const [overview, setOverview] = useState<IPublicOverview | null>(null);
@@ -85,6 +304,11 @@ const LandingPage = () => {
 	const [resources, setResources] = useState<IResourceProduct[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+
+	// Dynamic Banner Hero Slider (3 interactive slides with 6s auto-advance + touch swipe)
+	const [heroSlide, setHeroSlide] = useState<number>(0);
+	const [heroPaused, setHeroPaused] = useState<boolean>(false);
+	const touchStartXRef = useRef<number | null>(null);
 
 	// Catalog explorer state
 	const [catalogTab, setCatalogTab] = useState<'smm' | 'resources'>('smm');
@@ -94,12 +318,8 @@ const LandingPage = () => {
 	const [refillOnly, setRefillOnly] = useState<boolean>(false);
 	const [showAllServices, setShowAllServices] = useState<boolean>(false);
 	const [openFaqIdx, setOpenFaqIdx] = useState<number>(0);
-	const [promoBarDismissed, setPromoBarDismissed] = useState<boolean>(
-		() => sessionStorage.getItem('s88_landing_promo_closed') === '1',
-	);
-	const [landingPromoIdx, setLandingPromoIdx] = useState<number>(0);
 
-	// Inline quick cost estimator
+	// Quick Cost Estimator
 	const [calcServiceId, setCalcServiceId] = useState<number>(0);
 	const [calcQty, setCalcQty] = useState<number>(1000);
 
@@ -127,6 +347,132 @@ const LandingPage = () => {
 			mounted = false;
 		};
 	}, []);
+
+	// Hero 3-slide auto-rotation (4.5s per slide - crisp & lively rhythm)
+	useEffect(() => {
+		if (heroPaused) return undefined;
+		const t = window.setInterval(() => {
+			setHeroSlide((s) => (s + 1) % 3);
+		}, 4500);
+		return () => window.clearInterval(t);
+	}, [heroPaused]);
+
+	// Scroll Reveal Observer (triggers entrance choreography on every widget!)
+	useEffect(() => {
+		const root = rootRef.current;
+		if (!root) return undefined;
+		const items = Array.from(root.querySelectorAll('.m4y-reveal'));
+		if (typeof IntersectionObserver === 'undefined') {
+			items.forEach((el) => el.classList.add('is-visible'));
+			return undefined;
+		}
+		const io = new IntersectionObserver(
+			(entries) => {
+				entries.forEach((entry) => {
+					if (entry.isIntersecting) {
+						entry.target.classList.add('is-visible');
+						io.unobserve(entry.target);
+					}
+				});
+			},
+			{ threshold: 0.1, rootMargin: '0px 0px -24px 0px' },
+		);
+		items.forEach((el) => io.observe(el));
+		return () => io.disconnect();
+	}, [loading]);
+
+	const brandName = overview?.site.name || 'S88 Social Media';
+	const yearsExp = overview?.site.landing_years_exp || '6+ Năm';
+	const publicBase = process.env.PUBLIC_URL || '';
+	const heroImgSrc =
+		(overview?.site.hero_image || '').trim() || `${publicBase}/assets/s88/hero-showcase.jpg`;
+
+	const heroSlides = useMemo(
+		() => [
+			{
+				eyebrow:
+					overview?.site.hero_badge || 'S88 SOCIAL MEDIA • GIẢI PHÁP TĂNG TƯƠNG TÁC SỐ',
+				title: overview?.site.hero_title
+					? `${overview.site.hero_title} ${overview.site.hero_highlight || brandName}`
+					: 'Bứt Phá Tương Tác\nNâng Tầm Thương Hiệu',
+				desc:
+					overview?.site.hero_description ||
+					'Giúp bài viết, video và livestream trên Facebook, TikTok, Instagram nổi bật chỉ sau 30 giây - tương tác lên đều tự nhiên, an toàn cho kênh của bạn',
+				ctaLabel: isAuthenticated ? 'Vào Bảng Điều Khiển' : 'Dùng Thử Miễn Phí',
+				ctaAction: () => navigate(isAuthenticated ? '/dashboard' : '/auth-pages/sign-up'),
+				accent: 'crimson',
+				metricA: {
+					val: yearsExp,
+					lbl: 'Kinh nghiệm vận hành',
+					ico: 'award' as S88IconName,
+				},
+				metricB: {
+					val: `${formatNumber(overview?.stats.orders || 12484)}+`,
+					lbl: 'Đơn hàng hoàn tất',
+					ico: 'orders' as S88IconName,
+				},
+				metricC: {
+					val: '99.9%',
+					lbl: 'Hệ thống tự động',
+					ico: 'bolt' as S88IconName,
+				},
+			},
+			{
+				eyebrow: 'BẢO HÀNH RÕ RÀNG • ĐỒNG HÀNH LÂU DÀI',
+				title: 'Chạy Đủ Số - Bảo Hành Thật\nAn Tâm Từng Đơn Hàng',
+				desc: 'Công khai tốc độ và thời hạn bảo hành ngay trước khi đặt - tụt là bấm Refill bù lượt chỉ 1 chạm, tự động hoàn tiền nếu đơn phát sinh lỗi',
+				ctaLabel: 'Xem Gói Có Bảo Hành',
+				ctaAction: () => {
+					setCatalogTab('smm');
+					setRefillOnly(true);
+					document.getElementById('platforms')?.scrollIntoView({ behavior: 'smooth' });
+				},
+				accent: 'amber',
+				metricA: {
+					val: '1 Chạm',
+					lbl: 'Bảo hành bù lượt',
+					ico: 'refresh' as S88IconName,
+				},
+				metricB: {
+					val: 'Tự Động',
+					lbl: 'Hoàn tiền đơn lỗi',
+					ico: 'wallet' as S88IconName,
+				},
+				metricC: {
+					val: '99.9%',
+					lbl: 'Hệ thống tự động',
+					ico: 'bolt' as S88IconName,
+				},
+			},
+			{
+				eyebrow: 'ĐẶC QUYỀN ĐỐI TÁC • WEB CON & AFFILIATE',
+				title: 'Bán Hàng Nhàn Hơn\nThu Nhập Tăng Đều Mỗi Tháng',
+				desc: 'Kho tài nguyên sẵn hàng giao sau 1 giây, mở Web Con thương hiệu riêng chỉ 299K/tháng và nhận hoa hồng giới thiệu tới 12% trọn đời',
+				ctaLabel: 'Trở Thành Đối Tác',
+				ctaAction: () =>
+					document.getElementById('partnership')?.scrollIntoView({ behavior: 'smooth' }),
+				accent: 'teal',
+				metricA: {
+					val: `${formatNumber(overview?.stats.resource_stock || 138)}+`,
+					lbl: 'Tài nguyên sẵn kho',
+					ico: 'vault' as S88IconName,
+				},
+				metricB: {
+					val: '3% → 12%',
+					lbl: 'Hoa hồng 5 cấp',
+					ico: 'users' as S88IconName,
+				},
+				metricC: {
+					val: '99.9%',
+					lbl: 'Hệ thống tự động',
+					ico: 'bolt' as S88IconName,
+				},
+			},
+		],
+		[overview, yearsExp, brandName, isAuthenticated, navigate],
+	);
+
+	const activeSlide = heroSlides[heroSlide] || heroSlides[0];
 
 	const resourceCategories = useMemo(() => {
 		const set = new Set<string>();
@@ -162,7 +508,7 @@ const LandingPage = () => {
 		});
 	}, [services, selectedPlatform, search, refillOnly]);
 
-	const visibleServices = showAllServices ? filteredServices : filteredServices.slice(0, 8);
+	const visibleServices = showAllServices ? filteredServices : filteredServices.slice(0, 7);
 
 	const selectedCalcService = useMemo(
 		() => services.find((s) => s.id === calcServiceId) || services[0] || null,
@@ -173,21 +519,7 @@ const LandingPage = () => {
 		? Math.round((selectedCalcService.effective_rate * Math.max(0, calcQty)) / 1000)
 		: 0;
 
-	const brandName = overview?.site.name || 'S88 Social Media';
-	const siteDomain = overview?.site.domain || 'sub88.vn';
-	const yearsExp = overview?.site.landing_years_exp || '6+ Năm';
-	const publicBase = process.env.PUBLIC_URL || '';
-	const heroImgSrc =
-		(overview?.site.hero_image || '').trim() || `${publicBase}/assets/s88/hero-showcase.jpg`;
-
-	const homeAnnouncements = useMemo(
-		() => (overview?.announcements || []).filter((a) => Number(a.show_on_home ?? 1) === 1),
-		[overview?.announcements],
-	);
-	const activeLandingPromo = homeAnnouncements[landingPromoIdx] || homeAnnouncements[0] || null;
-	const hasLandingDepositBonus = Boolean(
-		overview?.promo_bonus && overview.promo_bonus.effective_percent > 0,
-	);
+	const bonusPct = overview?.promo_bonus?.effective_percent || 0;
 
 	const tiers = overview?.tiers?.length
 		? overview.tiers
@@ -225,587 +557,417 @@ const LandingPage = () => {
 	return (
 		<PageWrapper
 			isProtected={false}
-			title={`${brandName} (${siteDomain}) — Hệ sinh thái MXH & Tài nguyên số`}>
-			{/* ================================================================
-			 * 0. STICKY FINTECH NAVBAR
-			 * ================================================================ */}
-			<nav
-				className='sticky-top border-bottom py-2 py-md-3 s88-m4y-nav'
-				style={{ marginLeft: '-13px', marginRight: '-13px' }}>
-				<div className='container'>
-					<div className='d-flex align-items-center justify-content-between gap-2'>
+			className='m4y-page-shell'
+			title={`${brandName} - Nền tảng Tăng Tương Tác & Tài Nguyên Số`}>
+			<div ref={rootRef} className={classNames('m4y-root', { 'is-light': !darkModeStatus })}>
+				{/* ================================================================
+				 * 0. FLOATING GLASS NAVBAR (Exact 40px aligned controls)
+				 * ================================================================ */}
+				<header className='m4y-navbar sticky-top'>
+					<div className='container-xxl px-3 px-lg-5 h-100 d-flex align-items-center justify-content-between gap-3'>
 						<div
 							role='presentation'
 							className='cursor-pointer d-flex align-items-center gap-2'
 							onClick={() => navigate('/')}>
 							<Logo height={36} />
-							<span className='badge bg-l10-primary text-primary d-none d-md-inline-flex rounded-pill fw-bold'>
-								{siteDomain}
-							</span>
+							<AnniversaryCrest
+								yearsText={yearsExp}
+								variant='pill'
+								className='d-none d-sm-inline-flex'
+							/>
 						</div>
 
-						<div className='d-none d-lg-flex align-items-center gap-4 fw-semibold small'>
-							<a href='#pillars' className='text-decoration-none text-reset'>
-								Giải pháp
-							</a>
-							<a href='#catalog' className='text-decoration-none text-reset'>
-								Bảng giá &amp; Kho
-							</a>
-							<a href='#tiers' className='text-decoration-none text-reset'>
-								Cấp bậc
-							</a>
-							<a href='#partners' className='text-decoration-none text-reset'>
-								Đối tác
-							</a>
-							<Link to='/terms' className='text-decoration-none text-reset'>
-								Điều khoản
-							</Link>
-						</div>
+						<nav className='d-none d-lg-flex align-items-center gap-4 m4y-nav-links'>
+							<a href='#masonry'>Dịch vụ</a>
+							<a href='#steps'>Cách bắt đầu</a>
+							<a href='#promotions'>Ưu đãi</a>
+							<a href='#partnership'>Đối tác</a>
+							<a href='#platforms'>Nền tảng &amp; Giá</a>
+							<Link to='/terms'>Điều khoản</Link>
+						</nav>
 
 						<div className='d-flex align-items-center gap-2'>
-							<Button
-								color='light'
-								isLight={!darkModeStatus}
-								size='sm'
-								className='border'
-								icon={darkModeStatus ? 'DarkMode' : 'LightMode'}
-								onClick={() => setDarkModeStatus(!darkModeStatus)}
-								aria-label='Đổi giao diện Sáng/Tối'
-							/>
+							<button
+								type='button'
+								className='m4y-theme-btn'
+								title={
+									darkModeStatus
+										? 'Chuyển sang giao diện Trắng (Sáng)'
+										: 'Chuyển sang giao diện Đen Carbon (Tối)'
+								}
+								aria-label='Đổi giao diện Sáng / Tối'
+								onClick={() => setDarkModeStatus(!darkModeStatus)}>
+								<Icon icon={darkModeStatus ? 'LightMode' : 'DarkMode'} size='sm' />
+								<span className='d-none d-xl-inline'>
+									{darkModeStatus ? 'Nền trắng' : 'Nền tối'}
+								</span>
+							</button>
 							{isAuthenticated ? (
 								<>
 									{isAdmin && (
-										<Button
-											color='dark'
-											size='sm'
-											icon='AdminPanelSettings'
-											className='d-none d-sm-inline-flex'
+										<button
+											type='button'
+											className='m4y-btn-ghost is-sm d-none d-sm-inline-flex'
 											onClick={() => navigate('/admin')}>
 											Admin Studio
-										</Button>
+										</button>
 									)}
-									<Button
-										className='s88-hero-btn-primary fw-semibold rounded-pill px-3'
-										size='sm'
-										icon='Dashboard'
+									<button
+										type='button'
+										className='m4y-btn-white is-sm'
 										onClick={() => navigate('/dashboard')}>
-										Bảng điều khiển
-									</Button>
+										<span>Bảng điều khiển</span>
+										<ArrowCircle />
+									</button>
 								</>
 							) : (
 								<>
-									<Button
-										color='light'
-										isLight={!darkModeStatus}
-										size='sm'
-										className='d-none d-sm-inline-flex fw-semibold border rounded-pill px-3'
+									<button
+										type='button'
+										className='m4y-btn-ghost is-sm d-none d-sm-inline-flex'
 										onClick={() => navigate('/auth-pages/login')}>
 										Đăng nhập
-									</Button>
-									<Button
-										size='sm'
-										className='s88-hero-btn-primary fw-bold rounded-pill px-3'
+									</button>
+									<button
+										type='button'
+										className='m4y-btn-white is-sm'
 										onClick={() => navigate('/auth-pages/sign-up')}>
-										Mở tài khoản
-									</Button>
+										<span>Tạo Tài Khoản</span>
+										<ArrowCircle />
+									</button>
 								</>
 							)}
-							<Button
-								color='light'
-								isLight={!darkModeStatus}
-								size='sm'
-								icon={mobileMenuOpen ? 'Cancel' : 'ListAlt'}
-								className='d-lg-none border'
-								aria-label='Mở menu di động'
-								onClick={() => setMobileMenuOpen((v) => !v)}
-							/>
+							<button
+								type='button'
+								className='m4y-icon-btn d-lg-none'
+								aria-label='Menu'
+								onClick={() => setMobileMenuOpen((v) => !v)}>
+								<Icon icon={mobileMenuOpen ? 'Close' : 'Menu'} size='sm' />
+							</button>
 						</div>
 					</div>
 
 					{mobileMenuOpen && (
-						<div className='d-lg-none pt-3 pb-2 mt-2 border-top d-flex flex-column gap-2'>
-							{[
-								{ href: '#pillars', label: 'Giải pháp dịch vụ' },
-								{ href: '#catalog', label: 'Bảng giá & Kho Tài Nguyên' },
-								{ href: '#tiers', label: 'Cấp bậc & Chiết khấu' },
-								{ href: '#partners', label: 'Đối tác & Hoa hồng' },
-							].map((item) => (
-								<a
-									key={item.href}
-									href={item.href}
-									className='text-decoration-none text-reset fw-semibold py-1 px-2'
-									onClick={() => setMobileMenuOpen(false)}>
-									{item.label}
-								</a>
-							))}
-							<Link
-								to='/terms'
-								className='text-decoration-none text-reset fw-semibold py-1 px-2'>
-								Điều khoản &amp; Chính sách
-							</Link>
+						<div className='m4y-mobile-drawer d-lg-none px-4 pb-4 pt-2'>
+							<div className='d-flex flex-column gap-2 mb-3'>
+								{[
+									{ href: '#masonry', label: 'Dịch vụ & Kho Tài Nguyên' },
+									{ href: '#steps', label: '3 bước bắt đầu' },
+									{ href: '#promotions', label: 'Ưu đãi đặc biệt' },
+									{ href: '#partnership', label: 'Đối tác & Hoa hồng 12%' },
+									{ href: '#platforms', label: 'Nền tảng & Bảng giá live' },
+								].map((l) => (
+									<a
+										key={l.href}
+										href={l.href}
+										className='m4y-mobile-link'
+										onClick={() => setMobileMenuOpen(false)}>
+										{l.label}
+									</a>
+								))}
+								<Link to='/terms' className='m4y-mobile-link'>
+									Điều khoản &amp; Pháp lý
+								</Link>
+							</div>
 							{!isAuthenticated && (
-								<div className='d-flex gap-2 pt-2'>
-									<Button
-										color='light'
-										className='flex-grow-1 fw-semibold border'
+								<div className='d-flex gap-2'>
+									<button
+										type='button'
+										className='m4y-btn-ghost is-sm flex-grow-1 justify-content-center'
 										onClick={() => navigate('/auth-pages/login')}>
 										Đăng nhập
-									</Button>
-									<Button
-										className='flex-grow-1 s88-hero-btn-primary fw-bold'
+									</button>
+									<button
+										type='button'
+										className='m4y-btn-white is-sm flex-grow-1 justify-content-center'
 										onClick={() => navigate('/auth-pages/sign-up')}>
-										Mở tài khoản
-									</Button>
+										<span>Tạo Tài Khoản</span>
+									</button>
 								</div>
 							)}
 						</div>
 					)}
-				</div>
-			</nav>
+				</header>
 
-			{/* Compact Dismissible Promo Bar */}
-			{!promoBarDismissed && (activeLandingPromo || hasLandingDepositBonus) && (
-				<div
-					className='s88-landing-promo-strip py-2'
-					style={{ marginLeft: '-13px', marginRight: '-13px' }}>
-					<div className='container'>
-						<div className='d-flex flex-wrap align-items-center justify-content-between gap-2'>
-							<div className='d-flex align-items-center gap-2 flex-wrap min-w-0 flex-grow-1'>
-								<span className='badge bg-warning text-dark fw-bold flex-shrink-0'>
-									{activeLandingPromo?.badge_text ||
-										(hasLandingDepositBonus
-											? `THƯỞNG NẠP +${overview?.promo_bonus?.effective_percent}%`
-											: 'KHUYẾN MÃI S88')}
-								</span>
-								<span className='small fw-semibold text-white text-truncate'>
-									{activeLandingPromo?.title ||
-										overview?.promo_bonus?.label ||
-										'Ưu đãi mới nhất trên sub88.vn!'}
-								</span>
-								{activeLandingPromo?.promo_code && (
-									<button
-										type='button'
-										className='s88-promo-code-chip py-0 px-2'
-										style={{ fontSize: '0.74rem' }}
-										onClick={() => {
-											navigator.clipboard
-												?.writeText(activeLandingPromo.promo_code || '')
-												.catch(() => {});
-											showNotification(
-												'Đã sao chép mã ưu đãi',
-												activeLandingPromo.promo_code || '',
-												'success',
-											);
+				{/* ================================================================
+				 * 1. DYNAMIC BANNER — SILKY HORIZONTAL SLIDER + MORPHING DOTS
+				 * ================================================================ */}
+				<section
+					className={`m4y-dynamic-banner is-accent-${activeSlide.accent}`}
+					onMouseEnter={() => setHeroPaused(true)}
+					onMouseLeave={() => setHeroPaused(false)}
+					onTouchStart={(e) => {
+						touchStartXRef.current = e.touches[0]?.clientX ?? null;
+					}}
+					onTouchEnd={(e) => {
+						if (touchStartXRef.current === null) return;
+						const delta = (e.changedTouches[0]?.clientX ?? 0) - touchStartXRef.current;
+						touchStartXRef.current = null;
+						if (Math.abs(delta) > 45) {
+							setHeroSlide((s) =>
+								delta < 0
+									? (s + 1) % heroSlides.length
+									: (s - 1 + heroSlides.length) % heroSlides.length,
+							);
+						}
+					}}>
+					{/* Background Ambient Visual Layer (Smooth Ken Burns, no hard flash) */}
+					<div className='m4y-banner-bg-layer' aria-hidden='true'>
+						<img src={heroImgSrc} alt='' className='m4y-banner-bg-img' />
+						<div className='m4y-banner-bg-scrim' />
+						<div className='m4y-banner-orb is-primary' />
+						<div className='m4y-banner-orb is-secondary' />
+					</div>
+
+					<div
+						className='container-fluid px-3 px-sm-4 px-lg-5 position-relative m4y-banner-inner mx-auto'
+						style={{ maxWidth: 1480 }}>
+						<div className='row align-items-center g-4 g-xl-5 w-100 mx-0'>
+							{/* Silky GPU Horizontal Track Slider (Zero jump, exact Markets4you feel!) */}
+							<div className='col-lg-6 px-0 pe-lg-4'>
+								<div className='m4y-hero-viewport'>
+									<div
+										className='m4y-hero-track'
+										style={{
+											transform: `translate3d(-${heroSlide * 100}%, 0, 0)`,
 										}}>
-										<span>{activeLandingPromo.promo_code}</span>
-										<Icon icon='ContentCopy' size='sm' />
-									</button>
-								)}
+										{heroSlides.map((sl, idx) => (
+											<div
+												key={sl.eyebrow}
+												className={classNames('m4y-hero-slide', {
+													'is-active': heroSlide === idx,
+												})}>
+												<div className='m4y-slide-eyebrow mb-3'>
+													<span className='m4y-green-dot' />
+													<span>{sl.eyebrow}</span>
+												</div>
+
+												<h1
+													className='m4y-hero-title mb-3'
+													style={{ whiteSpace: 'pre-line' }}>
+													{sl.title}
+												</h1>
+
+												<p className='m4y-hero-desc mb-4'>{sl.desc}</p>
+
+												<div className='d-flex flex-wrap align-items-center gap-3 mb-4'>
+													<button
+														type='button'
+														className='m4y-btn-white'
+														onClick={sl.ctaAction}>
+														<span>{sl.ctaLabel}</span>
+														<ArrowCircle />
+													</button>
+													<a
+														href='#platforms'
+														className='m4y-btn-ghost is-lg'>
+														Xem bảng giá
+													</a>
+												</div>
+
+												{/* Prominent Sculpted KPI Cards with Vector Icons */}
+												<div className='m4y-hero-kpi-grid'>
+													<div className='m4y-hero-kpi-card is-gold'>
+														<div className='m4y-hero-kpi-head'>
+															<span className='m4y-hero-kpi-ico is-gold'>
+																<S88VectorIcon
+																	name={sl.metricA.ico}
+																	size={17}
+																/>
+															</span>
+															<div className='m4y-hero-kpi-val s88-num'>
+																{sl.metricA.val}
+															</div>
+														</div>
+														<div className='m4y-hero-kpi-lbl'>
+															{sl.metricA.lbl}
+														</div>
+													</div>
+													<div className='m4y-hero-kpi-card is-crimson'>
+														<div className='m4y-hero-kpi-head'>
+															<span className='m4y-hero-kpi-ico is-crimson'>
+																<S88VectorIcon
+																	name={sl.metricB.ico}
+																	size={17}
+																/>
+															</span>
+															<div className='m4y-hero-kpi-val s88-num'>
+																{sl.metricB.val}
+															</div>
+														</div>
+														<div className='m4y-hero-kpi-lbl'>
+															{sl.metricB.lbl}
+														</div>
+													</div>
+													<div className='m4y-hero-kpi-card is-emerald'>
+														<div className='m4y-hero-kpi-head'>
+															<span className='m4y-hero-kpi-ico is-emerald'>
+																<S88VectorIcon
+																	name={sl.metricC.ico}
+																	size={17}
+																/>
+															</span>
+															<div className='m4y-hero-kpi-val s88-num'>
+																{sl.metricC.val}
+															</div>
+														</div>
+														<div className='m4y-hero-kpi-lbl'>
+															{sl.metricC.lbl}
+														</div>
+													</div>
+												</div>
+											</div>
+										))}
+									</div>
+								</div>
 							</div>
-							<div className='d-flex align-items-center gap-2 flex-shrink-0'>
-								{homeAnnouncements.length > 1 && (
-									<button
-										type='button'
-										className='btn btn-sm btn-outline-light py-0 px-2'
-										style={{ fontSize: '0.72rem' }}
-										onClick={() =>
-											setLandingPromoIdx(
-												(idx) => (idx + 1) % homeAnnouncements.length,
-											)
-										}>
-										Tin tiếp ({landingPromoIdx + 1}/{homeAnnouncements.length})
-									</button>
-								)}
-								<Button
-									size='sm'
-									color='warning'
-									className='py-0 px-2 fw-bold'
-									onClick={() => {
-										const target =
-											activeLandingPromo?.cta_url ||
-											(hasLandingDepositBonus ? '/deposit' : '/new-order');
-										if (!isAuthenticated && target.startsWith('/')) {
-											navigate('/auth-pages/login');
-										} else if (/^https?:\/\//i.test(target)) {
-											window.open(target, '_blank', 'noopener,noreferrer');
-										} else {
-											navigate(target);
-										}
-									}}>
-									{activeLandingPromo?.cta_label || 'Xem ngay →'}
-								</Button>
+
+							{/* Right Wider Floating 3D Motion Showcase Card (Stretches cleanly toward edge!) */}
+							<div className='col-lg-6 d-none d-lg-block px-0 ps-lg-3'>
+								<div className='m4y-hero-visual-stack'>
+									<div className='m4y-hero-main-card'>
+										<img src={heroImgSrc} alt={brandName} />
+										<div className='m4y-hero-card-shine' />
+									</div>
+
+									{/* Iconic Sculpted 6+ Years Anniversary Crest */}
+									<div className='m4y-hero-crest-float'>
+										<AnniversaryCrest yearsText={yearsExp} variant='medal' />
+									</div>
+
+									<div className='m4y-float-pill is-bottom'>
+										<span className='m4y-green-dot' />
+										<div>
+											<div className='fw-bold m4y-ink small'>
+												Khởi chạy tự động sau 30 giây
+											</div>
+											<div className='m4y-micro-sub'>
+												Bảo hành Refill 1 chạm - Hỗ trợ tận tâm
+											</div>
+										</div>
+									</div>
+								</div>
+							</div>
+						</div>
+
+						{/* EXACT Markets4you Centered Morphing Dot-to-Pill Pagination */}
+						<div
+							className='m4y-hero-dots'
+							role='tablist'
+							aria-label='Chuyển slide giới thiệu'>
+							{heroSlides.map((sl, idx) => (
 								<button
+									key={sl.eyebrow}
 									type='button'
-									className='btn-close btn-close-white'
-									style={{ fontSize: '0.68rem' }}
-									aria-label='Tắt thanh khuyến mãi'
-									onClick={() => {
-										sessionStorage.setItem('s88_landing_promo_closed', '1');
-										setPromoBarDismissed(true);
-									}}
-								/>
-							</div>
-						</div>
-					</div>
-				</div>
-			)}
-
-			{/* ================================================================
-			 * 1. MARKETS4YOU-INSPIRED EXECUTIVE FINTECH HERO (CMS EDITABLE)
-			 * ================================================================ */}
-			<section
-				className='s88-m4y-hero py-5'
-				style={{ marginLeft: '-13px', marginRight: '-13px' }}>
-				<div className='container py-lg-4'>
-					<div className='row align-items-center g-4 g-lg-5'>
-						<div className='col-lg-6'>
-							<div className='d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill s88-m4y-eyebrow mb-3'>
-								<span className='s88-pulse-dot' />
-								<span>
-									{overview?.site.hero_badge ||
-										`${siteDomain} • ${yearsExp} Vận Hành Uy Tín • Phiên Bản Mới`}
-								</span>
-							</div>
-
-							<h1 className='s88-m4y-h1 mb-3'>
-								{overview?.site.hero_title || 'Nền tảng Tăng Tương Tác cùng'}{' '}
-								<span className='s88-gradient-text'>
-									{overview?.site.hero_highlight || brandName}
-								</span>
-							</h1>
-
-							<p
-								className='text-muted mb-4'
-								style={{ fontSize: '1.02rem', lineHeight: 1.65, maxWidth: 540 }}>
-								{overview?.site.hero_description ||
-									`Hơn 6 năm đồng hành cùng hàng nghìn chủ shop, creator và đại lý trên ${siteDomain} — nâng cấp toàn diện hệ thống tự động 24/7, bảng giá minh bạch và bảo mật đa lớp.`}
-							</p>
-
-							<div className='d-flex flex-wrap gap-3 mb-4'>
-								<Button
-									size='lg'
-									icon='Bolt'
-									className='s88-hero-btn-primary rounded-pill px-4 py-3 fw-bold'
-									onClick={() =>
-										navigate(
-											isAuthenticated ? '/new-order' : '/auth-pages/sign-up',
-										)
-									}>
-									{isAuthenticated ? 'Vào đặt đơn ngay' : 'Mở tài khoản miễn phí'}
-								</Button>
-								<Button
-									color='light'
-									isLight={!darkModeStatus}
-									size='lg'
-									icon='ListAlt'
-									tag='a'
-									href='#catalog'
-									className='rounded-pill px-4 py-3 fw-bold border'>
-									Xem bảng giá thực tế
-								</Button>
-							</div>
-
-							<div className='d-flex flex-wrap align-items-center gap-3 small text-muted'>
-								<span className='d-inline-flex align-items-center gap-1'>
-									<Icon icon='VerifiedUser' size='sm' color='success' />
-									Không cần mật khẩu MXH
-								</span>
-								<span className='d-inline-flex align-items-center gap-1'>
-									<Icon icon='Bolt' size='sm' color='warning' />
-									Xử lý tự động 24/7
-								</span>
-								<span className='d-inline-flex align-items-center gap-1'>
-									<Icon icon='QrCode2' size='sm' color='info' />
-									VietQR &amp; USDT
-								</span>
-							</div>
-						</div>
-
-						<div className='col-lg-6'>
-							<div className='s88-m4y-hero-visual'>
-								<img
-									src={heroImgSrc}
-									alt={`${brandName} (${siteDomain})`}
-									className='w-100 d-block'
-									style={{ aspectRatio: '16 / 10', objectFit: 'cover' }}
-								/>
-								<div
-									className='s88-float-chip d-none d-sm-flex align-items-center gap-2'
-									style={{ top: 16, right: 16 }}>
-									<span className='s88-pulse-dot' />
-									<div className='lh-sm'>
-										<div className='fw-bold small'>
-											{siteDomain} • Phiên bản mới
-										</div>
-										<div style={{ fontSize: '0.72rem', opacity: 0.85 }}>
-											{yearsExp} vận hành ổn định
-										</div>
-									</div>
-								</div>
-								<div
-									className='s88-float-chip d-flex align-items-center gap-2'
-									style={{ bottom: 16, left: 16 }}>
-									<img
-										src={`${publicBase}/assets/s88/s88-logo.png`}
-										alt='S88'
-										className='rounded-2'
-										style={{ width: 32, height: 32, objectFit: 'cover' }}
-									/>
-									<div className='lh-sm'>
-										<div className='fw-bold small'>{brandName}</div>
-										<div style={{ fontSize: '0.72rem', opacity: 0.85 }}>
-											Kho sẵn{' '}
-											<strong>
-												{formatNumber(
-													overview?.stats.resource_stock || 138,
-												)}
-												+
-											</strong>{' '}
-											tài nguyên số
-										</div>
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
-
-					{/* Institutional 4-Column Trust & Heritage Strip */}
-					<div className='s88-m4y-trust-strip mt-5'>
-						<div className='row g-3 text-center text-sm-start'>
-							{[
-								{
-									val: yearsExp,
-									lbl: 'Kinh nghiệm vận hành',
-									sub: 'Tin cậy từ 2020',
-									cls: 'text-primary',
-								},
-								{
-									val: `${formatNumber(overview?.stats.orders || 12484)}+`,
-									lbl: 'Đơn hàng hoàn tất',
-									sub: 'Xử lý tự động liên tục',
-									cls: '',
-								},
-								{
-									val: `${overview?.stats.services || services.length || 70}+`,
-									lbl: 'Server đa nền tảng',
-									sub: 'Việt Nam & Quốc tế',
-									cls: '',
-								},
-								{
-									val: overview?.stats.uptime || '99.9%',
-									lbl: 'Độ ổn định hệ thống',
-									sub: 'Hỗ trợ CSKH hằng ngày',
-									cls: 'text-success',
-								},
-							].map((m) => (
-								<div className='col-6 col-lg-3' key={m.lbl}>
-									<div className='s88-m4y-trust-item'>
-										<div className={`fs-3 fw-bold ${m.cls}`}>{m.val}</div>
-										<div className='fw-bold small mt-1'>{m.lbl}</div>
-										<div className='text-muted' style={{ fontSize: '0.75rem' }}>
-											{m.sub}
-										</div>
-									</div>
-								</div>
+									role='tab'
+									aria-selected={heroSlide === idx}
+									aria-label={`Slide ${idx + 1}`}
+									className={classNames('m4y-dot-pill', {
+										'is-active': heroSlide === idx,
+										'is-paused': heroPaused,
+									})}
+									onClick={() => setHeroSlide(idx)}>
+									<span className='m4y-dot-pill-fill' />
+								</button>
 							))}
 						</div>
 					</div>
-				</div>
-			</section>
+				</section>
 
-			{/* ================================================================
-			 * 2. MULTI-PLATFORM BAR + 4 CORE FINTECH PILLARS
-			 * ================================================================ */}
-			<section id='pillars' className='py-5'>
-				<div className='container'>
-					<div className='text-center mx-auto mb-4' style={{ maxWidth: 680 }}>
-						<span className='badge bg-l10-primary text-primary rounded-pill px-3 py-2 fw-semibold mb-2'>
-							Hệ sinh thái toàn diện
-						</span>
-						<h2 className='fw-bold mb-2'>Mọi công cụ tăng trưởng trên một nền tảng</h2>
-						<p className='text-muted mb-0'>
-							Kết nối trực tiếp đa nền tảng mạng xã hội, kho tài nguyên giao tức thì
-							và hạ tầng đại lý chuyên nghiệp.
-						</p>
-					</div>
-
-					{/* Clickable Platform Ecosystem Strip */}
-					<div className='d-flex flex-wrap justify-content-center gap-2 mb-5'>
-						{PLATFORM_LIST.filter((p) => p.key !== 'all').map((p) => (
-							<button
-								key={p.key}
-								type='button'
-								onClick={() => {
-									setCatalogTab('smm');
-									setSelectedPlatform(p.key);
-									document
-										.getElementById('catalog')
-										?.scrollIntoView({ behavior: 'smooth' });
-								}}
-								className='s88-platform-chip is-sm'>
-								<BrandLogo brand={p.key} size={20} />
-								<span>{p.label}</span>
-							</button>
+				{/* ================================================================
+				 * 2. INFINITE MARQUEE WIDGET — LAUREL AWARDS & MILESTONES RIBBON
+				 * ================================================================ */}
+				<section className='m4y-marquee-section'>
+					<div className='m4y-marquee-fade is-left' aria-hidden='true' />
+					<div className='m4y-marquee-fade is-right' aria-hidden='true' />
+					<div className='m4y-marquee-track'>
+						{[...MARQUEE_AWARDS, ...MARQUEE_AWARDS].map((aw, idx) => (
+							<div className='m4y-marquee-item' key={`${aw.title}-${idx}`}>
+								<span className='m4y-laurel' aria-hidden='true'>
+									✦
+								</span>
+								<div>
+									<div className='m4y-marquee-year'>{aw.year}</div>
+									<div className='m4y-marquee-title'>{aw.title}</div>
+									<div className='m4y-marquee-desc'>{aw.desc}</div>
+								</div>
+							</div>
 						))}
 					</div>
+				</section>
 
-					{/* 4 Clean Pillar Cards */}
-					<div className='row g-4'>
-						{[
-							{
-								icon: 'Bolt',
-								color: 'primary',
-								title: 'Dịch vụ MXH 24/7',
-								desc: 'Tăng Like, Follow, View, Mắt Livestream Facebook, TikTok, Instagram, YouTube, Telegram, Shopee tốc độ cao.',
-								cta: 'Đặt đơn ngay',
-								to: isAuthenticated ? '/new-order' : '/auth-pages/sign-up',
-							},
-							{
-								icon: 'Storefront',
-								color: 'info',
-								title: 'Kho Tài Nguyên Số',
-								desc: 'Via, Clone, Kênh, Proxy IPv4/IPv6 và tài khoản công cụ số sẵn kho — giao tự động & tải file .txt ngay.',
-								cta: 'Xem kho hàng',
-								to: isAuthenticated ? '/resources' : '/auth-pages/sign-up',
-							},
-							{
-								icon: 'Public',
-								color: 'warning',
-								title: 'Web Con & API V2',
-								desc: 'Mở website thương hiệu riêng hoặc tích hợp API JSON chuẩn đại lý — tự đặt giá bán và ăn chênh lệch.',
-								cta: 'Khám phá Đại lý',
-								to: isAuthenticated ? '/tools' : '/auth-pages/sign-up',
-							},
-							{
-								icon: 'VerifiedUser',
-								color: 'success',
-								title: 'Bảo mật & Minh bạch',
-								desc: 'Bảo vệ tài khoản bằng 2FA (Email/App), cảnh báo đăng nhập lạ, lịch sử sổ cái rõ ràng từng đồng.',
-								cta: 'Xem Điều khoản',
-								to: '/terms',
-							},
-						].map((p) => (
-							<div className='col-md-6 col-xl-3' key={p.title}>
-								<Card stretch className='s88-m4y-pillar-card mb-0'>
-									<CardBody className='p-4 d-flex flex-column justify-content-between'>
+				{/* ================================================================
+				 * 3. MASONRY BENTO SHOWCASE — BẢN SẮC & CHẤT LƯỢNG S88
+				 * ================================================================ */}
+				<section id='masonry' className='m4y-section'>
+					<div className='container-xxl px-3 px-lg-5'>
+						<div className='m4y-section-head m4y-reveal'>
+							<h2 className='m4y-h2'>
+								Vì sao chủ <span className='text-nowrap'>Shop &amp; Agency</span>
+								<br className='d-none d-md-inline' /> luôn chọn gắn bó với S88?
+							</h2>
+							<p className='m4y-sub'>
+								Không chạy theo số lượng ảo kém chất lượng -{' '}
+								<strong>{brandName}</strong> tập trung vào tốc độ ổn định, bảo hành
+								rõ ràng và trải nghiệm đặt đơn nhàn nhất
+							</p>
+						</div>
+
+						<div className='row g-4'>
+							{/* Big Left Feature Masonry Card */}
+							<div className='col-lg-6 m4y-reveal'>
+								<div className='m4y-masonry-card is-tall is-glow-red h-100'>
+									<div>
+										<div className='d-flex align-items-center justify-content-between gap-2 mb-3'>
+											<span className='m4y-chip-tag'>DỊCH VỤ CHỌN LỌC</span>
+											<span className='m4y-card-icon-box is-red'>
+												<S88VectorIcon name='growth' />
+											</span>
+										</div>
+										<h3 className='m4y-card-h3 mb-2'>
+											Lên đều như người thật - An toàn cho kênh của bạn
+										</h3>
+										<p className='m4y-card-p mb-4'>
+											Bạn chủ động chọn gói Việt Nam hay Quốc tế, gói Tiết
+											kiệm hay Cao cấp kéo đề xuất trên Facebook, TikTok,
+											Instagram, YouTube, Telegram, Shopee &amp; Threads. Kết
+											hợp chia nhỏ đơn theo giờ (Drip-Feed) để kênh tăng
+											trưởng tự nhiên mà chỉ cần dán đường dẫn công khai.
+										</p>
+										<div className='d-flex flex-wrap gap-2 mb-4'>
+											{PLATFORM_LIST.filter((p) => p.key !== 'all').map(
+												(p) => (
+													<button
+														key={p.key}
+														type='button'
+														className='m4y-plat-pill'
+														onClick={() => {
+															setCatalogTab('smm');
+															setSelectedPlatform(p.key);
+															document
+																.getElementById('platforms')
+																?.scrollIntoView({
+																	behavior: 'smooth',
+																});
+														}}>
+														<BrandLogo brand={p.key} size={18} />
+														<span>{p.label}</span>
+													</button>
+												),
+											)}
+										</div>
+									</div>
+
+									<div className='d-flex flex-wrap align-items-center justify-content-between gap-3 pt-3 m4y-divider-top'>
 										<div>
-											<div
-												className={`s88-m4y-pillar-ico bg-l10-${p.color} text-${p.color} mb-3`}>
-												<Icon icon={p.icon as any} size='lg' />
+											<div className='small m4y-muted'>Giá chỉ từ</div>
+											<div className='fs-4 fw-bold m4y-ink'>
+												495 đ / 1.000 lượt
 											</div>
-											<h5 className='fw-bold mb-2'>{p.title}</h5>
-											<p
-												className='small text-muted mb-3'
-												style={{ lineHeight: 1.6 }}>
-												{p.desc}
-											</p>
 										</div>
 										<button
 											type='button'
-											className='btn btn-link p-0 text-decoration-none fw-bold small text-primary text-start'
-											onClick={() => navigate(p.to)}>
-											{p.cta} →
-										</button>
-									</CardBody>
-								</Card>
-							</div>
-						))}
-					</div>
-				</div>
-			</section>
-
-			{/* ================================================================
-			 * 3. LIVE TRANSPARENT PRICE & STOCK CATALOG
-			 * ================================================================ */}
-			<section
-				id='catalog'
-				className='py-5 s88-m4y-soft-band'
-				style={{ marginLeft: '-13px', marginRight: '-13px' }}>
-				<div className='container'>
-					<div className='d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4'>
-						<div>
-							<span className='badge bg-l10-info text-info rounded-pill px-3 py-2 fw-semibold mb-2'>
-								Minh bạch 100%
-							</span>
-							<h2 className='fw-bold mb-1'>Bảng giá dịch vụ &amp; Kho tài nguyên</h2>
-							<div className='small text-muted'>
-								Cập nhật trực tiếp từ hệ thống — giá tự động giảm thêm tới 10% theo
-								cấp bậc thành viên.
-							</div>
-						</div>
-						<div className='s88-pill-switch'>
-							<button
-								type='button'
-								className={classNames('s88-pill-switch-btn', {
-									'is-active': catalogTab === 'smm',
-								})}
-								onClick={() => setCatalogTab('smm')}>
-								Dịch vụ MXH ({services.length})
-							</button>
-							<button
-								type='button'
-								className={classNames('s88-pill-switch-btn', {
-									'is-active': catalogTab === 'resources',
-								})}
-								onClick={() => setCatalogTab('resources')}>
-								Kho Tài Nguyên ({resources.length})
-							</button>
-						</div>
-					</div>
-
-					{/* Quick Cost Estimator Bar */}
-					{catalogTab === 'smm' && services.length > 0 && (
-						<Card className='mb-4'>
-							<CardBody className='p-3 p-md-4'>
-								<div className='row g-3 align-items-end'>
-									<div className='col-lg-5'>
-										<label
-											htmlFor='lp-calc-svc'
-											className='form-label s88-field-label'>
-											<span>Ước tính nhanh chi phí dịch vụ</span>
-										</label>
-										<select
-											id='lp-calc-svc'
-											className='form-select'
-											value={calcServiceId}
-											onChange={(e) =>
-												setCalcServiceId(Number(e.target.value))
-											}>
-											{services.slice(0, 30).map((s) => (
-												<option key={s.id} value={s.id}>
-													#{s.provider_service_id} —{' '}
-													{formatServiceDisplayName(s.name)} (
-													{formatVnd(s.effective_rate)}/1k)
-												</option>
-											))}
-										</select>
-									</div>
-									<div className='col-sm-6 col-lg-3'>
-										<label
-											htmlFor='lp-calc-qty'
-											className='form-label s88-field-label'>
-											<span>Số lượng dự kiến</span>
-										</label>
-										<Input
-											id='lp-calc-qty'
-											type='number'
-											min={100}
-											step={100}
-											value={calcQty}
-											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-												setCalcQty(Number(e.target.value))
-											}
-										/>
-									</div>
-									<div className='col-sm-6 col-lg-4 d-flex align-items-center justify-content-between gap-2'>
-										<div>
-											<div className='small text-muted'>Chi phí ước tính</div>
-											<div className='fs-4 fw-bold text-primary s88-num'>
-												{formatVnd(estimatedCost)}
-											</div>
-										</div>
-										<Button
-											className='s88-hero-btn-primary fw-bold rounded-pill px-4'
+											className='m4y-btn-white is-sm'
 											onClick={() =>
 												navigate(
 													isAuthenticated
@@ -813,17 +975,525 @@ const LandingPage = () => {
 														: '/auth-pages/sign-up',
 												)
 											}>
-											Đặt ngay
-										</Button>
+											<span>Đặt đơn ngay</span>
+											<ArrowCircle />
+										</button>
 									</div>
 								</div>
-							</CardBody>
-						</Card>
-					)}
+							</div>
 
-					<Card className='mb-0'>
-						<CardBody className='p-3 p-md-4'>
-							{/* Filter Row */}
+							{/* Right Stacked Masonry Cards */}
+							<div className='col-lg-6 d-flex flex-column gap-4'>
+								<div className='m4y-masonry-card is-glow-green m4y-reveal is-d1'>
+									<div className='d-flex justify-content-between align-items-start gap-3'>
+										<div>
+											<div className='d-flex align-items-center justify-content-between gap-2 mb-2'>
+												<span className='m4y-chip-tag is-green'>
+													BẢO HÀNH MINH BẠCH
+												</span>
+												<span className='m4y-card-icon-box is-green'>
+													<S88VectorIcon name='shield' />
+												</span>
+											</div>
+											<h3 className='m4y-card-h3 mb-2'>
+												Theo dõi rõ từng lượt - Bảo hành chủ động 1 chạm
+											</h3>
+											<p className='m4y-card-p mb-3'>
+												Hiển thị trực tiếp số lượng trước và sau khi chạy
+												ngay trên hệ thống. Có tụt trong hạn bảo hành chỉ
+												cần bấm Refill 1 chạm, đơn lỗi hệ thống tự động hoàn
+												tiền lại về ví.
+											</p>
+											<div className='d-flex flex-wrap gap-2'>
+												<span className='m4y-soft-badge'>
+													✓ Chỉ cần dán link công khai
+												</span>
+												<span className='m4y-soft-badge'>
+													✓ Refill 1 chạm
+												</span>
+												<span className='m4y-soft-badge'>
+													✓ Hoàn tiền đơn lỗi
+												</span>
+											</div>
+										</div>
+									</div>
+								</div>
+
+								<div className='row g-4 flex-grow-1'>
+									<div className='col-sm-6 m4y-reveal is-d2'>
+										<div className='m4y-masonry-card is-glow-cyan h-100 d-flex flex-column justify-content-between'>
+											<div>
+												<div className='d-flex align-items-center justify-content-between gap-2 mb-3'>
+													<span className='m4y-chip-tag is-cyan'>
+														KHO TÀI NGUYÊN SẴN
+													</span>
+													<span className='m4y-card-icon-box is-cyan'>
+														<S88VectorIcon name='vault' />
+													</span>
+												</div>
+												<h4 className='m4y-card-h4 m4y-ink mb-2'>
+													Mua là có ngay - Xuất file .TXT sau 1 giây
+												</h4>
+												<p className='m4y-card-p mb-3'>
+													Via, Clone, Proxy và tài khoản số luôn có sẵn
+													hàng. Thanh toán xong nhận dữ liệu ngay, không
+													phải chờ duyệt tay.
+												</p>
+											</div>
+											<button
+												type='button'
+												className='m4y-btn-ghost is-sm w-100 justify-content-between'
+												onClick={() => {
+													setCatalogTab('resources');
+													document
+														.getElementById('platforms')
+														?.scrollIntoView({ behavior: 'smooth' });
+												}}>
+												<span>Xem kho hàng</span>
+												<Icon icon='ArrowForward' size='sm' />
+											</button>
+										</div>
+									</div>
+									<div className='col-sm-6 m4y-reveal is-d3'>
+										<div className='m4y-masonry-card is-cta-accent h-100 d-flex flex-column justify-content-between'>
+											<div>
+												<div className='d-flex align-items-center justify-content-between gap-2 mb-3'>
+													<span className='m4y-chip-tag is-gold'>
+														TIỆN ÍCH ĐỘC QUYỀN
+													</span>
+													<span className='m4y-card-icon-box is-gold'>
+														<S88VectorIcon name='spark' />
+													</span>
+												</div>
+												<h4 className='m4y-card-h4 m4y-ink mb-2'>
+													Nhanh hơn cho người chạy đơn mỗi ngày
+												</h4>
+												<p className='m4y-card-p mb-3'>
+													Lưu sẵn link khách quen, bảo mật 2FA chống mất
+													tài khoản và dùng miễn phí 6 công cụ MMO ngay
+													trên hệ thống.
+												</p>
+											</div>
+											<button
+												type='button'
+												className='m4y-btn-white is-sm w-100 justify-content-between'
+												onClick={() =>
+													navigate(
+														isAuthenticated
+															? '/new-order'
+															: '/auth-pages/sign-up',
+													)
+												}>
+												<span>Trải nghiệm ngay</span>
+												<ArrowCircle />
+											</button>
+										</div>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</section>
+
+				{/* ================================================================
+				 * 4. MASONRY EXTENDED — 3 SIMPLE STEPS TO START WITH S88
+				 * ================================================================ */}
+				<section id='steps' className='m4y-section'>
+					<div className='container-xxl px-3 px-lg-5'>
+						<div className='m4y-section-head m4y-reveal'>
+							<h2 className='m4y-h2'>Bắt đầu chạy đơn đầu tiên chỉ trong 1 phút</h2>
+						</div>
+
+						<div className='row g-4 mb-5'>
+							{[
+								{
+									num: '01',
+									ico: 'userPlus' as S88IconName,
+									title: 'Tạo tài khoản',
+									desc: 'Đăng ký miễn phí trong 15 giây, không cần thủ tục rườm rà',
+								},
+								{
+									num: '02',
+									ico: 'qr' as S88IconName,
+									title: 'Nạp tiền nhanh',
+									desc: 'Quét mã VietQR, ví MoMo hoặc USDT - linh hoạt từ 10.000đ',
+								},
+								{
+									num: '03',
+									ico: 'rocket' as S88IconName,
+									title: 'Dán link & Chạy',
+									desc: 'Chọn gói phù hợp, dán link bài viết và xem tương tác tăng ngay',
+								},
+							].map((st, idx) => (
+								<div
+									className='col-lg-4 m4y-reveal'
+									style={{ transitionDelay: `${idx * 100}ms` }}
+									key={st.num}>
+									<div className='m4y-step-card h-100'>
+										<div className='m4y-step-bg-num'>{st.num}</div>
+										<div className='d-flex align-items-center gap-2 mb-3'>
+											<span className='m4y-step-ico'>
+												<S88VectorIcon name={st.ico} size={20} />
+											</span>
+											<span className='m4y-step-badge'>Bước {st.num}</span>
+										</div>
+										<h3 className='m4y-step-title mb-2'>{st.title}</h3>
+										<p className='m4y-card-p mb-0'>{st.desc}</p>
+									</div>
+								</div>
+							))}
+						</div>
+
+						{/* Full-Width Editorial CTA Strip */}
+						<div className='m4y-cta-strip m4y-reveal'>
+							<div>
+								<h3 className='fw-bold m4y-ink mb-1'>
+									Bắt đầu hành trình tăng trưởng của bạn ngay hôm nay
+								</h3>
+								<div className='small m4y-muted'>
+									Miễn phí đăng ký • Tự động giảm giá tới 10% theo tổng nạp
+								</div>
+							</div>
+							<button
+								type='button'
+								className='m4y-btn-white flex-shrink-0'
+								onClick={() =>
+									navigate(isAuthenticated ? '/new-order' : '/auth-pages/sign-up')
+								}>
+								<span>{isAuthenticated ? 'Tạo đơn ngay' : 'Tạo Tài Khoản'}</span>
+								<ArrowCircle />
+							</button>
+						</div>
+					</div>
+				</section>
+
+				{/* ================================================================
+				 * 5. PROMOTIONS WIDGET — RADIANT BONUS & TIER SPOTLIGHT
+				 * ================================================================ */}
+				<section id='promotions' className='m4y-section'>
+					<div className='container-xxl px-3 px-lg-5'>
+						<div className='m4y-section-head m4y-reveal'>
+							<h2 className='m4y-h2'>Các ưu đãi đặc biệt cho thành công của bạn</h2>
+						</div>
+
+						{/* Signature Radiant Promo Card (Markets4you Thưởng Nạp 100% style) */}
+						<div className='m4y-promo-hero-card m4y-reveal mb-4'>
+							<div className='row align-items-center g-4'>
+								<div className='col-lg-7'>
+									<span className='m4y-chip-tag is-gold mb-3'>
+										ƯU ĐÃI THÀNH VIÊN &amp; ĐẠI LÝ
+									</span>
+									<h3 className='m4y-promo-h3 mb-3'>
+										{bonusPct > 0
+											? `Thưởng Nạp Tiền +${bonusPct}% & Chiết Khấu Trọn Đời`
+											: 'Ưu Đãi Chiết Khấu Tới 10% Theo Cấp Bậc'}
+									</h3>
+									<div className='d-flex flex-wrap gap-2 mb-3'>
+										<span className='m4y-promo-pill'>Chiết khấu tự động</span>
+										<span className='m4y-promo-pill'>Điểm danh nhận quà</span>
+										<span className='m4y-promo-pill'>Đua Top nhận thưởng</span>
+										<span className='m4y-promo-pill'>Mã giảm giá định kỳ</span>
+									</div>
+									<p className='m4y-card-p mb-4' style={{ maxWidth: 560 }}>
+										Tối ưu chi phí quảng bá mỗi ngày với bảng giá giảm tự động
+										theo tổng nạp, quà điểm danh hằng ngày và giải thưởng Đua
+										Top hàng tháng.
+									</p>
+									<button
+										type='button'
+										className='m4y-btn-white'
+										onClick={() =>
+											navigate(
+												isAuthenticated
+													? '/deposit'
+													: '/auth-pages/sign-up',
+											)
+										}>
+										<span>Nhận ưu đãi ngay</span>
+										<ArrowCircle />
+									</button>
+								</div>
+								<div className='col-lg-5 text-center'>
+									<div className='m4y-promo-giant-num'>
+										{bonusPct > 0 ? `+${bonusPct}%` : '-10%'}
+									</div>
+									<div className='small text-white-50 fw-semibold'>
+										{bonusPct > 0
+											? 'Tự động cộng thưởng khi nạp VietQR'
+											: 'Ưu đãi Nhà Phân Phối trọn đời'}
+									</div>
+								</div>
+							</div>
+						</div>
+
+						{/* 4 Account Tier Cards with VIP SVG Avatar Frames */}
+						<div className='row g-4'>
+							{tiers.map((t, idx) => (
+								<div
+									className='col-sm-6 col-xl-3 m4y-reveal'
+									style={{ transitionDelay: `${idx * 80}ms` }}
+									key={t.key}>
+									<div
+										className={classNames('m4y-tier-card h-100', {
+											'is-featured': t.key === 'agency' || t.key === 'npp',
+										})}>
+										<div>
+											<div className='d-flex align-items-center justify-content-between mb-3'>
+												<UserAvatar
+													user={{
+														full_name: t.label,
+														username: t.key,
+														tier: t.key,
+														total_deposited: Math.max(
+															10000,
+															t.minDeposit,
+														),
+													}}
+													size={46}
+													showTierRing
+												/>
+												<span className='m4y-tier-rank-tag'>
+													Hạng #{idx + 1}
+												</span>
+											</div>
+											<h5 className='fw-bold m4y-ink mb-1'>{t.label}</h5>
+											<div className='small m4y-muted mb-3'>
+												Tổng nạp:{' '}
+												<strong className='m4y-ink'>
+													{formatVnd(t.minDeposit)}
+												</strong>
+											</div>
+											<div className='m4y-tier-pct mb-3'>
+												-{t.discountPercent}%
+											</div>
+											<div className='small m4y-muted'>
+												Áp dụng tự động trên toàn bộ dịch vụ &amp; mở khóa
+												khung Avatar VIP riêng.
+											</div>
+										</div>
+									</div>
+								</div>
+							))}
+						</div>
+					</div>
+				</section>
+
+				{/* ================================================================
+				 * 6. PARTNERSHIP WIDGET — 5-LEVEL AFFILIATE (3% -> 12%)
+				 * ================================================================ */}
+				<section id='partnership' className='m4y-section'>
+					<div className='container-xxl px-3 px-lg-5'>
+						<div className='m4y-partner-shell m4y-reveal'>
+							<div className='row g-4 align-items-center mb-5'>
+								<div className='col-lg-7'>
+									<span className='m4y-chip-tag is-gold mb-3'>
+										CHƯƠNG TRÌNH ĐỐI TÁC AFFILIATE 5 CẤP
+									</span>
+									<h2 className='m4y-h2 mb-3'>
+										Hợp tác với chúng tôi để đạt được mục tiêu của bạn
+									</h2>
+									<div className='d-flex align-items-center gap-3 flex-wrap'>
+										<div className='m4y-avatar-stack'>
+											{[1, 2, 3, 4, 5].map((n, i) => (
+												<img
+													key={n}
+													src={`${publicBase}/assets/s88/avatars/av-${n}.jpg`}
+													alt={`Đối tác S88 ${n}`}
+													className='m4y-stack-av-img'
+													style={{ zIndex: 6 - i }}
+												/>
+											))}
+											<span className='m4y-stack-av is-count'>+5K</span>
+										</div>
+										<div className='fw-bold m4y-ink'>
+											Hơn{' '}
+											{formatNumber(
+												Math.max(5840, (overview?.stats.users || 0) + 5200),
+											)}
+											+ thành viên &amp; đối tác đang đồng hành
+										</div>
+									</div>
+								</div>
+								<div className='col-lg-5 text-lg-end'>
+									<button
+										type='button'
+										className='m4y-btn-white'
+										onClick={() =>
+											navigate(
+												isAuthenticated ? '/tools' : '/auth-pages/sign-up',
+											)
+										}>
+										<span>Trở thành Đối tác (Tới 12%)</span>
+										<ArrowCircle />
+									</button>
+								</div>
+							</div>
+
+							{/* 3 Partner Steps (Exact Markets4you: Đăng ký -> Chia sẻ -> Kiếm thêm) */}
+							<div className='row g-4 mb-4'>
+								{[
+									{
+										n: '01',
+										t: 'Đăng ký',
+										d: 'Tạo tài khoản miễn phí và nhận ngay liên kết giới thiệu riêng',
+									},
+									{
+										n: '02',
+										t: 'Chia sẻ',
+										d: 'Gửi link lên Facebook, TikTok, nhóm MMO hoặc trực tiếp cho khách',
+									},
+									{
+										n: '03',
+										t: 'Nhận tới 12%',
+										d: 'Hoa hồng tự động nâng 5 cấp (3% → 12%) và cộng thẳng ví chính',
+									},
+								].map((s) => (
+									<div className='col-md-4' key={s.n}>
+										<div className='m4y-partner-step h-100'>
+											<div className='m4y-partner-step-num'>{s.n}</div>
+											<h4 className='fw-bold m4y-ink mt-2 mb-2'>{s.t}</h4>
+											<p className='m4y-card-p mb-0'>{s.d}</p>
+										</div>
+									</div>
+								))}
+							</div>
+
+							{/* 5-Level Visual Strip */}
+							<div className='row row-cols-2 row-cols-sm-5 g-2'>
+								{[
+									{ lv: 'LV.1', name: 'Khởi đầu', pct: '3%' },
+									{ lv: 'LV.2', name: 'Kết nối', pct: '5%' },
+									{ lv: 'LV.3', name: 'Cộng tác', pct: '7%' },
+									{ lv: 'LV.4', name: 'Đại sứ', pct: '9%' },
+									{ lv: 'LV.5', name: 'Kim Cương', pct: '12%' },
+								].map((lv) => (
+									<div className='col' key={lv.lv}>
+										<div className='m4y-lv-chip'>
+											<span className='m4y-lv-code'>{lv.lv}</span>
+											<span className='m4y-lv-pct'>{lv.pct}</span>
+											<span className='m4y-lv-name'>{lv.name}</span>
+										</div>
+									</div>
+								))}
+							</div>
+						</div>
+					</div>
+				</section>
+
+				{/* ================================================================
+				 * 7. PLATFORMS WIDGET ("Một tài khoản cho nhiều nền tảng" + LIVE PRICES)
+				 * ================================================================ */}
+				<section id='platforms' className='m4y-section'>
+					<div className='container-xxl px-3 px-lg-5'>
+						<div className='m4y-section-head m4y-reveal'>
+							<h2 className='m4y-h2'>Một tài khoản cho mọi nền tảng</h2>
+							<p className='m4y-sub'>
+								Tra cứu bảng giá trực tiếp, mở Web Con mang thương hiệu riêng hoặc
+								tích hợp API V2 tự động.
+							</p>
+						</div>
+
+						{/* Full-Width Platform Card 1: Interactive Live Price & Stock Explorer */}
+						<div className='m4y-platform-big-card mb-4 m4y-reveal'>
+							<div className='d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4'>
+								<div>
+									<span className='m4y-chip-tag mb-2'>BẢNG GIÁ TRỰC TIẾP</span>
+									<h3 className='fw-bold m4y-ink mb-0'>
+										Bảng Giá Dịch Vụ Trực Tiếp - Rõ Ràng Từng Gói
+									</h3>
+								</div>
+								<div className='m4y-dark-switch'>
+									<button
+										type='button'
+										className={classNames('m4y-dark-switch-btn', {
+											'is-active': catalogTab === 'smm',
+										})}
+										onClick={() => setCatalogTab('smm')}>
+										Dịch vụ MXH ({services.length})
+									</button>
+									<button
+										type='button'
+										className={classNames('m4y-dark-switch-btn', {
+											'is-active': catalogTab === 'resources',
+										})}
+										onClick={() => setCatalogTab('resources')}>
+										Kho Tài Nguyên ({resources.length})
+									</button>
+								</div>
+							</div>
+
+							{/* Inline Quick Cost Estimator */}
+							{catalogTab === 'smm' && services.length > 0 && (
+								<div className='m4y-dark-calc mb-4'>
+									<div className='row g-3 align-items-end'>
+										<div className='col-lg-5'>
+											<label
+												htmlFor='m4y-calc-svc'
+												className='form-label m4y-muted'>
+												Ước tính nhanh chi phí dịch vụ
+											</label>
+											<select
+												id='m4y-calc-svc'
+												className='form-select m4y-dark-input'
+												value={calcServiceId}
+												onChange={(e) =>
+													setCalcServiceId(Number(e.target.value))
+												}>
+												{services.slice(0, 35).map((s) => (
+													<option key={s.id} value={s.id}>
+														#{s.provider_service_id} -{' '}
+														{formatServiceDisplayName(s.name)} (
+														{formatVnd(s.effective_rate)}/1k)
+													</option>
+												))}
+											</select>
+										</div>
+										<div className='col-sm-6 col-lg-3'>
+											<label
+												htmlFor='m4y-calc-qty'
+												className='form-label m4y-muted'>
+												Số lượng dự kiến
+											</label>
+											<Input
+												id='m4y-calc-qty'
+												type='number'
+												className='m4y-dark-input'
+												min={100}
+												step={100}
+												value={calcQty}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => setCalcQty(Number(e.target.value))}
+											/>
+										</div>
+										<div className='col-sm-6 col-lg-4 d-flex align-items-center justify-content-between gap-2'>
+											<div>
+												<div className='small m4y-muted'>
+													Chi phí ước tính
+												</div>
+												<div className='fs-3 fw-bold m4y-ink s88-num'>
+													{formatVnd(estimatedCost)}
+												</div>
+											</div>
+											<button
+												type='button'
+												className='m4y-btn-white is-sm'
+												onClick={() =>
+													navigate(
+														isAuthenticated
+															? '/new-order'
+															: '/auth-pages/sign-up',
+													)
+												}>
+												<span>Đặt ngay</span>
+												<ArrowCircle />
+											</button>
+										</div>
+									</div>
+								</div>
+							)}
+
+							{/* Platform Filter + Search */}
 							<div className='row g-2 align-items-center mb-3'>
 								<div className='col-lg-7'>
 									<div className='d-flex flex-wrap gap-2'>
@@ -832,61 +1502,45 @@ const LandingPage = () => {
 												<button
 													key={p.key}
 													type='button'
-													className={classNames(
-														's88-platform-chip is-sm',
-														{
-															'is-active': selectedPlatform === p.key,
-														},
-													)}
+													className={classNames('m4y-plat-pill', {
+														'is-active': selectedPlatform === p.key,
+													})}
 													onClick={() => setSelectedPlatform(p.key)}>
-													<BrandLogo brand={p.key} size={18} />
+													<BrandLogo brand={p.key} size={17} />
 													<span>{p.label}</span>
 												</button>
 											))
 										) : (
 											<>
 												{resourceCategories.map((c) => (
-													<Button
+													<button
 														key={c}
-														size='sm'
-														color={
-															selectedResCategory === c
-																? 'dark'
-																: 'light'
-														}
-														className={
-															selectedResCategory !== c
-																? 'border'
-																: ''
-														}
+														type='button'
+														className={classNames('m4y-plat-pill', {
+															'is-active': selectedResCategory === c,
+														})}
 														onClick={() => setSelectedResCategory(c)}>
 														{c}
-													</Button>
+													</button>
 												))}
-												<Button
-													size='sm'
-													color={
-														selectedResCategory === 'all'
-															? 'dark'
-															: 'light'
-													}
-													className={
-														selectedResCategory !== 'all'
-															? 'border'
-															: ''
-													}
+												<button
+													type='button'
+													className={classNames('m4y-plat-pill', {
+														'is-active': selectedResCategory === 'all',
+													})}
 													onClick={() => setSelectedResCategory('all')}>
 													Tất cả
-												</Button>
+												</button>
 											</>
 										)}
 									</div>
 								</div>
 								<div className='col-lg-5 d-flex gap-2'>
 									<Input
+										className='m4y-dark-input'
 										placeholder={
 											catalogTab === 'smm'
-												? 'Tìm gói dịch vụ, mã ID...'
+												? 'Tìm dịch vụ, mã ID...'
 												: 'Tìm Via, Proxy, Tài khoản...'
 										}
 										value={search}
@@ -895,26 +1549,27 @@ const LandingPage = () => {
 										}
 									/>
 									{catalogTab === 'smm' && (
-										<Button
-											color={refillOnly ? 'success' : 'light'}
-											isLight={!refillOnly}
-											className='border flex-shrink-0 fw-semibold'
-											icon='Verified'
+										<button
+											type='button'
+											className={classNames(
+												'm4y-plat-pill flex-shrink-0 px-3',
+												{ 'is-active': refillOnly },
+											)}
 											onClick={() => setRefillOnly((v) => !v)}>
 											Có BH
-										</Button>
+										</button>
 									)}
 								</div>
 							</div>
 
 							{loading ? (
 								<div className='text-center py-5'>
-									<Spinner color='primary' />
+									<Spinner color={darkModeStatus ? 'light' : 'dark'} />
 								</div>
 							) : catalogTab === 'smm' ? (
 								<>
 									<div className='table-responsive'>
-										<table className='table table-modern table-hover align-middle mb-0'>
+										<table className='table m4y-dark-table align-middle mb-0'>
 											<thead>
 												<tr>
 													<th>Mã</th>
@@ -931,7 +1586,7 @@ const LandingPage = () => {
 													return (
 														<tr key={s.id}>
 															<td>
-																<span className='badge bg-dark text-white'>
+																<span className='m4y-soft-badge'>
 																	#{s.provider_service_id}
 																</span>
 															</td>
@@ -939,10 +1594,10 @@ const LandingPage = () => {
 																<div className='d-flex align-items-center gap-2'>
 																	<BrandLogo
 																		brand={s.platform}
-																		size={24}
+																		size={22}
 																	/>
 																	<div>
-																		<div className='fw-bold small d-flex align-items-center gap-2 flex-wrap'>
+																		<div className='fw-bold m4y-ink small d-flex align-items-center gap-2 flex-wrap'>
 																			<span>
 																				{formatServiceDisplayName(
 																					s.name,
@@ -954,9 +1609,9 @@ const LandingPage = () => {
 																			/>
 																		</div>
 																		<div
-																			className='text-muted'
+																			className='m4y-muted'
 																			style={{
-																				fontSize: '0.75rem',
+																				fontSize: '0.73rem',
 																			}}>
 																			{formatCategoryDisplayName(
 																				s.category,
@@ -967,11 +1622,11 @@ const LandingPage = () => {
 																</div>
 															</td>
 															<td>
-																<div className='fw-bold text-primary s88-num'>
+																<div className='fw-bold text-success s88-num'>
 																	{formatVnd(s.effective_rate)}
 																</div>
 																<div
-																	className='text-muted'
+																	className='m4y-muted'
 																	style={{ fontSize: '0.72rem' }}>
 																	≈{' '}
 																	{formatPerUnitVnd(
@@ -979,26 +1634,25 @@ const LandingPage = () => {
 																	)}
 																</div>
 															</td>
-															<td className='small text-muted s88-num'>
+															<td className='small m4y-muted s88-num'>
 																{formatNumber(s.min_qty)} –{' '}
 																{formatNumber(s.max_qty)}
 															</td>
 															<td>
 																{s.refill ? (
-																	<span className='badge bg-l10-success text-success'>
+																	<span className='m4y-chip-tag is-green'>
 																		Có BH
 																	</span>
 																) : (
-																	<span className='badge bg-light text-muted border'>
+																	<span className='small m4y-muted'>
 																		Tiêu chuẩn
 																	</span>
 																)}
 															</td>
 															<td className='text-end'>
-																<Button
-																	size='sm'
-																	color='primary'
-																	isLight
+																<button
+																	type='button'
+																	className='m4y-btn-ghost is-xs'
 																	onClick={() =>
 																		navigate(
 																			isAuthenticated
@@ -1007,7 +1661,7 @@ const LandingPage = () => {
 																		)
 																	}>
 																	Đặt ngay
-																</Button>
+																</button>
 															</td>
 														</tr>
 													);
@@ -1016,17 +1670,16 @@ const LandingPage = () => {
 										</table>
 									</div>
 
-									{filteredServices.length > 8 && (
+									{filteredServices.length > 7 && (
 										<div className='text-center mt-3'>
-											<Button
-												size='sm'
-												color='light'
-												className='border fw-semibold rounded-pill px-4'
+											<button
+												type='button'
+												className='m4y-btn-ghost is-sm'
 												onClick={() => setShowAllServices((v) => !v)}>
 												{showAllServices
 													? 'Thu gọn bảng giá'
-													: `Xem toàn bộ ${filteredServices.length} gói dịch vụ`}
-											</Button>
+													: `Xem toàn bộ ${filteredServices.length} dịch vụ`}
+											</button>
 										</div>
 									)}
 								</>
@@ -1034,34 +1687,33 @@ const LandingPage = () => {
 								<div className='row g-3'>
 									{filteredResources.slice(0, 8).map((r) => (
 										<div className='col-md-6 col-xl-3' key={r.id}>
-											<div className='p-3 rounded-3 border h-100 d-flex flex-column justify-content-between'>
+											<div className='m4y-dark-res-card h-100'>
 												<div>
 													<div className='d-flex align-items-center justify-content-between gap-2 mb-2'>
 														<BrandLogo
 															brand={inferResourceBrand(r)}
 															size={26}
 														/>
-														<span className='badge bg-l10-success text-success'>
+														<span className='m4y-chip-tag is-green'>
 															Sẵn {formatNumber(r.stock_count || 0)}
 														</span>
 													</div>
-													<div className='fw-bold small mb-1'>
+													<div className='fw-bold m4y-ink small mb-1'>
 														{r.name}
 													</div>
 													<div
-														className='text-muted mb-2'
-														style={{ fontSize: '0.75rem' }}>
+														className='m4y-muted mb-3'
+														style={{ fontSize: '0.74rem' }}>
 														{r.category} • {r.warranty}
 													</div>
 												</div>
-												<div className='d-flex justify-content-between align-items-center pt-2 border-top'>
-													<span className='fw-bold text-primary s88-num'>
+												<div className='d-flex justify-content-between align-items-center pt-2 m4y-divider-top'>
+													<span className='fw-bold m4y-ink s88-num'>
 														{formatVnd(r.price)}
 													</span>
-													<Button
-														size='sm'
-														color='primary'
-														isLight
+													<button
+														type='button'
+														className='m4y-btn-ghost is-xs'
 														onClick={() =>
 															navigate(
 																isAuthenticated
@@ -1069,430 +1721,400 @@ const LandingPage = () => {
 																	: '/auth-pages/sign-up',
 															)
 														}>
-														Mua ngay
-													</Button>
+														Mua
+													</button>
 												</div>
 											</div>
 										</div>
 									))}
 								</div>
 							)}
-						</CardBody>
-					</Card>
-				</div>
-			</section>
+						</div>
 
-			{/* ================================================================
-			 * 4. ACCOUNT TIER COMPARISON (MARKETS4YOU ACCOUNT-TYPE STYLE)
-			 * ================================================================ */}
-			<section id='tiers' className='py-5'>
-				<div className='container'>
-					<div className='text-center mx-auto mb-4' style={{ maxWidth: 660 }}>
-						<span className='badge bg-l10-warning text-warning rounded-pill px-3 py-2 fw-semibold mb-2'>
-							Tự động nâng hạng theo tổng nạp
-						</span>
-						<h2 className='fw-bold mb-2'>
-							Cấp bậc Thành viên &amp; Chiết khấu trọn đời
-						</h2>
-						<p className='text-muted mb-0'>
-							Tổng nạp tích lũy tự động mở khóa chiết khấu sâu hơn cùng khung Avatar
-							VIP nhận diện riêng trên hệ thống.
-						</p>
+						{/* 2 Side-by-Side Platform Cards (Exact Markets4you MT4/MT5 Grid) */}
+						<div className='row g-4'>
+							<div className='col-xl-6 m4y-reveal'>
+								<div className='m4y-platform-sub-card is-webcon h-100'>
+									<div>
+										<span className='m4y-chip-tag is-gold mb-3'>
+											CHILD PANEL • CHỈ 299K / THÁNG
+										</span>
+										<h3 className='m4y-card-h3 mb-2'>
+											Thuê Web Con thương hiệu riêng
+										</h3>
+										<p className='m4y-card-p mb-4'>
+											Mở website kinh doanh mang tên miền &amp; logo riêng của
+											bạn, tự cài đặt biên lợi nhuận và đồng bộ toàn bộ dịch
+											vụ từ S88 Social Media mà không cần biết lập trình.
+										</p>
+									</div>
+									<button
+										type='button'
+										className='m4y-btn-white is-sm'
+										onClick={() =>
+											navigate(
+												isAuthenticated ? '/tools' : '/auth-pages/sign-up',
+											)
+										}>
+										<span>Đăng ký Web Con</span>
+										<ArrowCircle />
+									</button>
+								</div>
+							</div>
+
+							<div className='col-xl-6 m4y-reveal is-d1'>
+								<div className='m4y-platform-sub-card is-api h-100'>
+									<div>
+										<span className='m4y-chip-tag is-cyan mb-3'>
+											JSON API V2 &amp; 6 CÔNG CỤ MMO MIỄN PHÍ
+										</span>
+										<h3 className='m4y-card-h3 mb-2'>
+											API Chuẩn Đại Lý &amp; Tiện Ích MMO
+										</h3>
+										<p className='m4y-card-p mb-4'>
+											Tích hợp trực tiếp vào tool nuôi nick hoặc web đại lý
+											với tốc độ phản hồi tức thì, kèm bộ 6 công cụ 2FA, tách
+											UID, tạo mật khẩu &amp; mã QR miễn phí 100%.
+										</p>
+									</div>
+									<button
+										type='button'
+										className='m4y-btn-white is-sm'
+										onClick={() =>
+											navigate(
+												isAuthenticated ? '/tools' : '/auth-pages/sign-up',
+											)
+										}>
+										<span>Mở tài liệu API &amp; Công cụ</span>
+										<ArrowCircle />
+									</button>
+								</div>
+							</div>
+						</div>
 					</div>
+				</section>
 
-					<div className='row g-4'>
-						{tiers.map((t, idx) => {
-							const featured = t.key === 'agency' || t.key === 'npp';
-							return (
-								<div className='col-sm-6 col-xl-3' key={t.key}>
-									<Card
-										stretch
-										className={classNames('s88-m4y-tier-card mb-0', {
-											'is-featured': featured,
-										})}>
-										<CardBody className='p-4 d-flex flex-column justify-content-between'>
+				{/* ================================================================
+				 * 8. DEPOSIT-WITHDRAWAL BANNER — DUAL VERTICAL ANIMATED CARD COLUMNS!
+				 *    (EXACT SIGNATURE MARKETS4YOU ANIMATION!)
+				 * ================================================================ */}
+				<section className='m4y-section'>
+					<div className='container-xxl px-3 px-lg-5'>
+						<div className='m4y-deposit-banner m4y-reveal'>
+							<div className='row align-items-center g-4'>
+								<div className='col-lg-6 p-4 p-lg-5'>
+									<span className='m4y-chip-tag is-green mb-3'>
+										THANH TOÁN NHANH &amp; BẢO MẬT
+									</span>
+									<h2 className='m4y-h2 mb-3'>
+										Tận hưởng tính năng nạp tiền &amp; đối soát liền mạch
+									</h2>
+									<p className='m4y-card-p mb-4'>
+										Hỗ trợ đa ngân hàng VietQR, ví điện tử MoMo và cổng Crypto
+										USDT (TRC20 / BEP20). Sổ cái minh bạch 100%, nạp tối thiểu
+										từ 10.000 đ.
+									</p>
+									<button
+										type='button'
+										className='m4y-btn-white'
+										onClick={() =>
+											navigate(
+												isAuthenticated
+													? '/deposit'
+													: '/auth-pages/sign-up',
+											)
+										}>
+										<span>Xem cổng nạp tiền</span>
+										<ArrowCircle />
+									</button>
+								</div>
+
+								{/* Dual Opposite-Scrolling Vertical Animated Payment Card Columns */}
+								<div className='col-lg-6'>
+									<div className='m4y-vcard-viewport'>
+										<div className='m4y-vcard-fade is-top' aria-hidden='true' />
+										<div
+											className='m4y-vcard-fade is-bottom'
+											aria-hidden='true'
+										/>
+										<div className='m4y-vcard-grid'>
+											<div className='m4y-vcard-col is-down'>
+												{[...PAYMENT_COL_A, ...PAYMENT_COL_A].map(
+													(pm, i) => (
+														<div
+															className='m4y-vcard-item'
+															key={`a-${pm.name}-${i}`}>
+															<span
+																className='m4y-vcard-ico'
+																style={{
+																	backgroundColor: `${pm.accent}22`,
+																	color: pm.accent,
+																}}>
+																{pm.code}
+															</span>
+															<div>
+																<div className='fw-bold m4y-ink small'>
+																	{pm.name}
+																</div>
+																<div className='m4y-micro-sub'>
+																	{pm.sub}
+																</div>
+															</div>
+														</div>
+													),
+												)}
+											</div>
+											<div className='m4y-vcard-col is-up'>
+												{[...PAYMENT_COL_B, ...PAYMENT_COL_B].map(
+													(pm, i) => (
+														<div
+															className='m4y-vcard-item'
+															key={`b-${pm.name}-${i}`}>
+															<span
+																className='m4y-vcard-ico'
+																style={{
+																	backgroundColor: `${pm.accent}22`,
+																	color: pm.accent,
+																}}>
+																{pm.code}
+															</span>
+															<div>
+																<div className='fw-bold m4y-ink small'>
+																	{pm.name}
+																</div>
+																<div className='m4y-micro-sub'>
+																	{pm.sub}
+																</div>
+															</div>
+														</div>
+													),
+												)}
+											</div>
+										</div>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</section>
+
+				{/* ================================================================
+				 * 9. CLIENT REVIEWS + FAQ
+				 * ================================================================ */}
+				<section id='reviews' className='m4y-section'>
+					<div className='container-xxl px-3 px-lg-5'>
+						<div className='m4y-trust-crest-row m4y-reveal mb-5'>
+							<AnniversaryCrest yearsText={yearsExp} variant='hero' />
+							<div className='flex-grow-1'>
+								<h2 className='m4y-h2 mb-2'>
+									Hơn 6 năm phát triển cùng cộng đồng kinh doanh online Việt Nam
+								</h2>
+								<p className='m4y-sub mb-3' style={{ maxWidth: 640 }}>
+									Từ những chủ Shop mới khởi đầu đến các Agency chạy hàng nghìn
+									đơn mỗi ngày - S88 luôn đặt sự ổn định và trách nhiệm bảo hành
+									lên hàng đầu
+								</p>
+								<div className='d-flex flex-wrap gap-2'>
+									<span className='m4y-soft-badge'>✓ Đặt đơn tự động</span>
+									<span className='m4y-soft-badge'>✓ Bảo hành Refill 1 chạm</span>
+									<span className='m4y-soft-badge'>✓ Hỗ trợ tận tâm</span>
+								</div>
+							</div>
+						</div>
+
+						{/* 9 Verified Customer Reviews - Smooth Auto-Scrolling Horizontal Carousel */}
+						<div className='m4y-reviews-carousel mb-5 m4y-reveal'>
+							<div className='m4y-reviews-fade is-left' aria-hidden='true' />
+							<div className='m4y-reviews-fade is-right' aria-hidden='true' />
+							<div className='m4y-reviews-track'>
+								{[...CLIENT_REVIEWS, ...CLIENT_REVIEWS].map((r, idx) => (
+									<div
+										className='m4y-review-card is-slide'
+										key={`${r.name}-${idx}`}>
+										<div className='d-flex align-items-center justify-content-between mb-3'>
+											<div className='text-warning'>★★★★★</div>
+											<span className='m4y-soft-badge'>{r.rating} / 5.0</span>
+										</div>
+										<p className='m4y-card-p mb-4'>“{r.quote}”</p>
+										<div className='d-flex align-items-center gap-3 mt-auto pt-3 m4y-divider-top'>
+											<img
+												src={`${publicBase}${r.avatar}`}
+												alt={r.name}
+												className='m4y-review-av-img'
+											/>
 											<div>
-												<div className='d-flex align-items-center justify-content-between mb-3'>
-													<UserAvatar
-														user={{
-															full_name: t.label,
-															username: t.key,
-															tier: t.key,
-															total_deposited: Math.max(
-																10000,
-																t.minDeposit,
-															),
-														}}
-														size={44}
-														showTierRing
-													/>
-													{t.key === 'npp' && (
-														<span className='badge bg-warning text-dark rounded-pill'>
-															VIP Cao Nhất
-														</span>
-													)}
-													{t.key === 'agency' && (
-														<span className='badge bg-primary text-white rounded-pill'>
-															Phổ biến
-														</span>
-													)}
+												<div className='fw-bold m4y-ink small'>
+													{r.name}
 												</div>
-												<h5 className='fw-bold mb-1'>{t.label}</h5>
-												<div className='small text-muted mb-3'>
-													Mốc nạp:{' '}
-													<strong>{formatVnd(t.minDeposit)}</strong>
-												</div>
-												<div className='display-6 fw-bold text-primary mb-3'>
-													-{t.discountPercent}%
-												</div>
-												<ul className='list-unstyled small text-muted d-flex flex-column gap-2 mb-4'>
-													<li className='d-flex align-items-center gap-2'>
-														<Icon
-															icon='CheckCircle'
-															size='sm'
-															color='success'
-														/>
-														Giảm tự động mọi đơn MXH
-													</li>
-													<li className='d-flex align-items-center gap-2'>
-														<Icon
-															icon='CheckCircle'
-															size='sm'
-															color='success'
-														/>
-														Khung Avatar VIP hạng #{idx + 1}
-													</li>
-													<li className='d-flex align-items-center gap-2'>
-														<Icon
-															icon='CheckCircle'
-															size='sm'
-															color='success'
-														/>
-														{idx >= 2
-															? 'Ưu tiên hỗ trợ & API V2 tốc độ cao'
-															: 'Hỗ trợ bảo hành 1 chạm 24/7'}
-													</li>
-												</ul>
+												<div className='m4y-micro-sub'>{r.role}</div>
 											</div>
-											<Button
-												className={
-													featured
-														? 'w-100 s88-hero-btn-primary fw-bold rounded-pill'
-														: 'w-100 border fw-semibold rounded-pill'
-												}
-												color={featured ? 'primary' : 'light'}
-												onClick={() =>
-													navigate(
-														isAuthenticated
-															? '/deposit'
-															: '/auth-pages/sign-up',
-													)
-												}>
-												{isAuthenticated
-													? 'Nâng hạng ngay'
-													: 'Mở tài khoản'}
-											</Button>
-										</CardBody>
-									</Card>
-								</div>
-							);
-						})}
-					</div>
-
-					{/* 3-Step Onboarding + Payment Methods Strip */}
-					<div className='s88-m4y-steps mt-5'>
-						<div className='row g-4 align-items-center'>
-							{[
-								{
-									num: '01',
-									title: 'Đăng ký miễn phí',
-									desc: 'Tạo tài khoản sub88.vn trong 15 giây, bảo mật 2FA tùy chọn.',
-								},
-								{
-									num: '02',
-									title: 'Nạp VietQR / USDT',
-									desc: 'Chuyển khoản quét mã VietQR hoặc USDT TRC20/BEP20 tiện lợi.',
-								},
-								{
-									num: '03',
-									title: 'Tự động xử lý 24/7',
-									desc: 'Chọn dịch vụ hoặc kho tài nguyên, theo dõi tiến độ trực tiếp.',
-								},
-							].map((st) => (
-								<div className='col-md-4' key={st.num}>
-									<div className='d-flex align-items-start gap-3'>
-										<div className='s88-m4y-step-num'>{st.num}</div>
-										<div>
-											<div className='fw-bold mb-1'>{st.title}</div>
-											<div className='small text-muted'>{st.desc}</div>
-										</div>
-									</div>
-								</div>
-							))}
-						</div>
-					</div>
-				</div>
-			</section>
-
-			{/* ================================================================
-			 * 5. DARK OBSIDIAN PARTNER / AFFILIATE 5-LEVEL & CHILD PANEL BAND
-			 * ================================================================ */}
-			<section
-				id='partners'
-				className='py-5 s88-m4y-dark-band'
-				style={{ marginLeft: '-13px', marginRight: '-13px' }}>
-				<div className='container py-lg-3'>
-					<div className='row g-4 align-items-center'>
-						<div className='col-lg-6'>
-							<span className='badge bg-warning text-dark rounded-pill px-3 py-2 fw-bold mb-3'>
-								Chương trình Đối tác &amp; Nhà đầu tư
-							</span>
-							<h2 className='fw-bold text-white mb-3' style={{ fontSize: '2rem' }}>
-								Kiếm thu nhập thụ động tới{' '}
-								<span style={{ color: '#fbbf24' }}>12% hoa hồng</span> hoặc sở hữu
-								Web Con riêng
-							</h2>
-							<p className='text-white-50 mb-4' style={{ lineHeight: 1.65 }}>
-								Dù bạn là cộng tác viên chia sẻ link giới thiệu (5 cấp bậc tăng dần
-								từ 3% → 12%) hay nhà đầu tư muốn mở website bán dịch vụ thương hiệu
-								riêng, {brandName} đều có sẵn hạ tầng tự động 100%.
-							</p>
-							<div className='d-flex flex-wrap gap-3'>
-								<Button
-									size='lg'
-									className='s88-hero-btn-primary rounded-pill px-4 fw-bold'
-									onClick={() =>
-										navigate(isAuthenticated ? '/tools' : '/auth-pages/sign-up')
-									}>
-									Tham gia Đối tác ngay
-								</Button>
-								<Button
-									color='light'
-									size='lg'
-									className='rounded-pill px-4 fw-semibold'
-									onClick={() => navigate('/terms')}>
-									Chính sách hợp tác
-								</Button>
-							</div>
-						</div>
-
-						<div className='col-lg-6'>
-							<div className='row g-3'>
-								{[
-									{
-										tag: 'AFFILIATE 5 CẤP',
-										val: '3% → 12%',
-										desc: 'Tự động nâng cấp theo F1 nạp tiền thật — cộng thẳng ví chính.',
-									},
-									{
-										tag: 'THUÊ WEB CON',
-										val: '299K / tháng',
-										desc: 'Tên miền & logo riêng, tự đặt giá bán và đồng bộ kho S88.',
-									},
-									{
-										tag: 'API V2 JSON',
-										val: 'Realtime',
-										desc: 'Tích hợp đặt đơn MXH & mua tài nguyên trực tiếp vào tool/web.',
-									},
-									{
-										tag: '6 CÔNG CỤ MMO',
-										val: 'Miễn phí 100%',
-										desc: 'Lấy mã 2FA, tách UID/định dạng, tạo mật khẩu mạnh & mã QR.',
-									},
-								].map((box) => (
-									<div className='col-sm-6' key={box.tag}>
-										<div className='s88-m4y-dark-card h-100'>
-											<div
-												className='fw-bold text-uppercase mb-1'
-												style={{
-													fontSize: '0.7rem',
-													letterSpacing: '0.08em',
-													color: '#fca5a5',
-												}}>
-												{box.tag}
-											</div>
-											<div className='fs-4 fw-bold text-white mb-2'>
-												{box.val}
-											</div>
-											<div className='small text-white-50'>{box.desc}</div>
 										</div>
 									</div>
 								))}
 							</div>
 						</div>
-					</div>
-				</div>
-			</section>
 
-			{/* ================================================================
-			 * 6. SOCIAL PROOF + FAQ
-			 * ================================================================ */}
-			<section id='faq' className='py-5'>
-				<div className='container'>
-					<div className='row g-4 align-items-start'>
-						<div className='col-lg-5'>
-							<h3 className='fw-bold mb-3'>Khách hàng đồng hành cùng {siteDomain}</h3>
-							<div className='d-flex flex-column gap-3'>
-								{DEMO_REVIEWS.map((r) => (
-									<Card key={r.name} className='mb-0'>
-										<CardBody className='p-3'>
-											<div className='d-flex align-items-center gap-3 mb-2'>
-												<div
-													className='rounded-circle d-flex align-items-center justify-content-center fw-bold text-white flex-shrink-0'
-													style={{
-														width: 38,
-														height: 38,
-														background:
-															'linear-gradient(135deg, #0f172a 0%, #d92d20 100%)',
-													}}>
-													{r.initials}
-												</div>
-												<div className='min-w-0'>
-													<div className='fw-bold small'>{r.name}</div>
-													<div className='small text-muted text-truncate'>
-														{r.role}
-													</div>
-												</div>
-												<div className='ms-auto text-warning small text-nowrap'>
-													★★★★★
-												</div>
-											</div>
-											<div className='small text-muted'>“{r.quote}”</div>
-										</CardBody>
-									</Card>
-								))}
-							</div>
-						</div>
-
-						<div className='col-lg-7'>
-							<h3 className='fw-bold mb-3'>Câu hỏi thường gặp</h3>
+						{/* Interactive FAQ */}
+						<div className='mx-auto m4y-reveal' style={{ maxWidth: 860 }}>
+							<h3 className='fw-bold m4y-ink text-center mb-4'>Câu hỏi thường gặp</h3>
 							<div className='d-flex flex-column gap-2'>
 								{SHORT_FAQS.map((item, idx) => {
 									const isOpen = openFaqIdx === idx;
 									return (
-										<Card key={item.q} className='mb-0'>
-											<CardBody className='p-3'>
-												<div
-													role='presentation'
-													className='d-flex justify-content-between align-items-center gap-3 cursor-pointer'
-													onClick={() =>
-														setOpenFaqIdx(isOpen ? -1 : idx)
-													}>
-													<div className='fw-bold small'>{item.q}</div>
-													<Icon
-														icon={isOpen ? 'CheckCircle' : 'Add'}
-														color={isOpen ? 'primary' : 'info'}
-													/>
+										<div
+											key={item.q}
+											className={classNames('m4y-faq-item', {
+												'is-open': isOpen,
+											})}>
+											<div
+												role='presentation'
+												className='d-flex justify-content-between align-items-center gap-3 cursor-pointer'
+												onClick={() => setOpenFaqIdx(isOpen ? -1 : idx)}>
+												<span className='fw-bold m4y-ink small'>
+													{item.q}
+												</span>
+												<Icon
+													icon={isOpen ? 'Remove' : 'Add'}
+													color={
+														isOpen
+															? 'warning'
+															: darkModeStatus
+															? 'light'
+															: 'dark'
+													}
+												/>
+											</div>
+											{isOpen && (
+												<div className='m4y-card-p pt-3 mt-3 m4y-divider-top'>
+													{item.a}
 												</div>
-												{isOpen && (
-													<div className='text-muted small pt-2 mt-2 border-top'>
-														{item.a}
-													</div>
-												)}
-											</CardBody>
-										</Card>
+											)}
+										</div>
 									);
 								})}
 							</div>
 						</div>
 					</div>
-				</div>
-			</section>
+				</section>
 
-			{/* ================================================================
-			 * 7. INSTITUTIONAL FOOTER WITH LEGAL COMPLIANCE DISCLAIMER
-			 * ================================================================ */}
-			<footer
-				className='py-5 border-top'
-				style={{ marginLeft: '-13px', marginRight: '-13px' }}>
-				<div className='container'>
-					<div className='row g-4 mb-4'>
-						<div className='col-lg-5'>
-							<Logo height={36} />
-							<div className='small text-muted mt-2' style={{ maxWidth: 400 }}>
-								{overview?.site.footer_text ||
-									`${brandName} (${siteDomain}) — ${yearsExp} vận hành hệ sinh thái dịch vụ MXH & Kho Tài Nguyên Số tự động 24/7.`}
+				{/* ================================================================
+				 * 10. FINAL CTA ("Bạn đã sẵn sàng để bắt đầu?") + INSTITUTIONAL FOOTER
+				 * ================================================================ */}
+				<section className='m4y-final-cta'>
+					<div className='container-xxl px-3 px-lg-5 text-center m4y-reveal'>
+						<h2 className='m4y-final-h2 mb-3'>Bạn đã sẵn sàng để bắt đầu?</h2>
+						<p className='m4y-sub mx-auto mb-4' style={{ maxWidth: 540 }}>
+							Mở tài khoản miễn phí để trải nghiệm chất lượng dịch vụ, bảo hành tự
+							động và phiên bản nâng cấp toàn diện của <strong>{brandName}</strong>.
+						</p>
+						<div className='d-flex justify-content-center flex-wrap gap-3'>
+							<button
+								type='button'
+								className='m4y-btn-white'
+								onClick={() =>
+									navigate(isAuthenticated ? '/dashboard' : '/auth-pages/sign-up')
+								}>
+								<span>
+									{isAuthenticated ? 'Vào Bảng Điều Khiển' : 'Tạo Tài Khoản Ngay'}
+								</span>
+								<ArrowCircle />
+							</button>
+							<button
+								type='button'
+								className='m4y-btn-ghost is-lg'
+								onClick={() => navigate('/auth-pages/login')}>
+								Đăng nhập
+							</button>
+						</div>
+					</div>
+				</section>
+
+				<footer className='m4y-footer'>
+					<div className='container-xxl px-3 px-lg-5'>
+						<div className='row g-4 mb-4'>
+							<div className='col-lg-5'>
+								<Logo height={36} />
+								<p className='m4y-card-p mt-3' style={{ maxWidth: 420 }}>
+									{overview?.site.footer_text ||
+										`${brandName} - Nền tảng tăng tương tác Mạng Xã Hội và Kho Tài Nguyên Số tự động dành cho nhà sáng tạo, chủ Shop và Agency Việt Nam.`}
+								</p>
+							</div>
+							<div className='col-6 col-lg-3 small d-flex flex-column gap-2'>
+								<div className='fw-bold m4y-ink mb-1'>Khám phá</div>
+								<a href='#masonry' className='m4y-footer-link'>
+									Dịch vụ &amp; Kho hàng
+								</a>
+								<a href='#promotions' className='m4y-footer-link'>
+									Ưu đãi &amp; Cấp bậc
+								</a>
+								<a href='#partnership' className='m4y-footer-link'>
+									Hoa hồng Đối tác 5 cấp
+								</a>
+								<Link to='/terms' className='m4y-footer-link m4y-ink fw-semibold'>
+									Điều khoản &amp; Pháp lý
+								</Link>
+							</div>
+							<div className='col-6 col-lg-4 small'>
+								<div className='fw-bold m4y-ink mb-2'>Hỗ trợ trực tuyến</div>
+								<div className='m4y-muted mb-3'>
+									Hotline:{' '}
+									<strong className='m4y-ink'>
+										{overview?.site.support_hotline || '0988 888 888'}
+									</strong>{' '}
+									• {overview?.site.support_hours || '08:00 - 24:00'}
+								</div>
+								<div className='d-flex flex-wrap gap-2'>
+									{overview?.site.support_zalo && (
+										<a
+											href={overview.site.support_zalo}
+											target='_blank'
+											rel='noreferrer'
+											className='m4y-btn-ghost is-xs'>
+											Zalo
+										</a>
+									)}
+									{overview?.site.support_telegram && (
+										<a
+											href={overview.site.support_telegram}
+											target='_blank'
+											rel='noreferrer'
+											className='m4y-btn-ghost is-xs'>
+											Telegram
+										</a>
+									)}
+									{overview?.site.support_facebook && (
+										<a
+											href={overview.site.support_facebook}
+											target='_blank'
+											rel='noreferrer'
+											className='m4y-btn-ghost is-xs'>
+											Facebook
+										</a>
+									)}
+								</div>
 							</div>
 						</div>
-						<div className='col-6 col-lg-3 small d-flex flex-column gap-2'>
-							<div className='fw-bold text-body'>Điều hướng</div>
-							<a href='#pillars' className='text-decoration-none text-muted'>
-								Giải pháp dịch vụ
-							</a>
-							<a href='#catalog' className='text-decoration-none text-muted'>
-								Bảng giá &amp; Kho Tài Nguyên
-							</a>
-							<a href='#tiers' className='text-decoration-none text-muted'>
-								Cấp bậc thành viên
-							</a>
-							<Link
-								to='/terms'
-								className='text-decoration-none text-primary fw-semibold'>
+
+						<div className='m4y-legal-box mb-4'>
+							<strong>Tuyên bố tuân thủ pháp lý:</strong> {brandName} là nền tảng
+							trung gian kỹ thuật độc lập, không trực thuộc Meta (Facebook/Instagram),
+							TikTok, Google (YouTube), Telegram hay Shopee. Người dùng chịu hoàn toàn
+							trách nhiệm pháp lý đối với nội dung và mục đích sử dụng theo Luật An
+							ninh mạng và quy định của pháp luật Việt Nam. Đọc đầy đủ tại{' '}
+							<Link to='/terms' className='m4y-ink fw-semibold'>
 								Điều khoản &amp; Chính sách sử dụng
 							</Link>
+							.
 						</div>
-						<div className='col-6 col-lg-4 small'>
-							<div className='fw-bold text-body mb-2'>Hỗ trợ trực tuyến</div>
-							<div className='text-muted mb-2'>
-								Hotline:{' '}
-								<strong className='text-success'>
-									{overview?.site.support_hotline || '0988 888 888'}
-								</strong>{' '}
-								• {overview?.site.support_hours || '08:00 - 24:00'}
-							</div>
-							<div className='d-flex flex-wrap gap-2'>
-								{overview?.site.support_zalo && (
-									<a
-										href={overview.site.support_zalo}
-										target='_blank'
-										rel='noreferrer'
-										className='btn btn-sm btn-light border'>
-										Zalo
-									</a>
-								)}
-								{overview?.site.support_telegram && (
-									<a
-										href={overview.site.support_telegram}
-										target='_blank'
-										rel='noreferrer'
-										className='btn btn-sm btn-light border'>
-										Telegram
-									</a>
-								)}
-								{overview?.site.support_facebook && (
-									<a
-										href={overview.site.support_facebook}
-										target='_blank'
-										rel='noreferrer'
-										className='btn btn-sm btn-light border'>
-										Facebook
-									</a>
-								)}
-							</div>
+
+						<div className='text-center m4y-muted small pt-3 m4y-divider-top'>
+							© {Math.max(2027, new Date().getFullYear())}{' '}
+							<strong className='m4y-ink'>{brandName}</strong> - {yearsExp} phát triển
+							cùng cộng đồng kinh doanh số
 						</div>
 					</div>
-
-					{/* Legal & Compliance Disclaimer Strip (Markets4you-style institutional transparency) */}
-					<div
-						className='p-3 rounded-3 border bg-light small text-muted mb-3'
-						style={{ fontSize: '0.78rem', lineHeight: 1.6 }}>
-						<strong>Tuyên bố tuân thủ pháp lý:</strong> {brandName} ({siteDomain}) là
-						nền tảng trung gian công nghệ độc lập, không trực thuộc bất kỳ mạng xã hội
-						thứ ba nào. Người dùng chịu hoàn toàn trách nhiệm pháp lý đối với nội dung
-						và mục đích sử dụng theo Luật An ninh mạng Việt Nam và pháp luật quốc tế.
-						Vui lòng đọc kỹ{' '}
-						<Link to='/terms' className='text-primary fw-semibold text-decoration-none'>
-							Điều khoản &amp; Chính sách sử dụng
-						</Link>{' '}
-						trước khi giao dịch.
-					</div>
-
-					<div className='text-center text-muted small'>
-						© {new Date().getFullYear()} <strong>{brandName}</strong> ({siteDomain}) •{' '}
-						{yearsExp} vận hành uy tín.
-					</div>
-				</div>
-			</footer>
+				</footer>
+			</div>
 		</PageWrapper>
 	);
 };

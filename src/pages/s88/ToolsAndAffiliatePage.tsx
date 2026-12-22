@@ -1717,7 +1717,7 @@ const ToolsAndAffiliatePage = () => {
 													</label>
 													<Input
 														id='clean-suf'
-														placeholder='VD: |2026'
+														placeholder='VD: |2027'
 														value={cleanSuffix}
 														onChange={(
 															e: React.ChangeEvent<HTMLInputElement>,
