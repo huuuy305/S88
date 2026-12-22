@@ -2,11 +2,13 @@ import { useContext, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTour } from '@reactour/tour';
 import AuthContext from '../../contexts/authContext';
-import { TOUR_SEEN_KEY } from '../../steps';
+import { notifyTourClosed, TOUR_SEEN_KEY } from '../../steps';
 
 /**
  * Auto-launches the S88 interactive walkthrough Tour once on a customer's
  * very first visit to /dashboard (never interferes with Landing, Login, or Admin).
+ * Note: TOUR_SEEN_KEY is only marked '1' once the user completes or skips the tour,
+ * so HomePromoModal never overlaps while the tour is pending or active.
  */
 const TourController = () => {
 	const { isAuthenticated, isAdmin } = useContext(AuthContext);
@@ -24,11 +26,12 @@ const TourController = () => {
 			const targetReady = document.querySelector("[data-tour='s88-btn-new-order']");
 			if (targetReady) {
 				window.clearInterval(timer);
-				localStorage.setItem(TOUR_SEEN_KEY, '1');
 				setCurrentStep(0);
 				setIsOpen(true);
-			} else if (attempts >= 15) {
+			} else if (attempts >= 20) {
 				window.clearInterval(timer);
+				localStorage.setItem(TOUR_SEEN_KEY, '1');
+				notifyTourClosed();
 			}
 		}, 250);
 

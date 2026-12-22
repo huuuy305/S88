@@ -26,7 +26,7 @@ router.post('/vouchers/preview', requireAuth, (req, res) => {
 			discount_amount: result.discountAmount,
 			final_charge: result.finalCharge,
 			note: result.voucher.note || '',
-			message: `Áp dụng mã ${result.code} thành công — giảm ${result.discountAmount.toLocaleString(
+			message: `Áp dụng mã ${result.code} thành công - giảm ${result.discountAmount.toLocaleString(
 				'vi-VN',
 			)} đ!`,
 		});

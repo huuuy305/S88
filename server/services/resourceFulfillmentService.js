@@ -97,7 +97,7 @@ function getActiveProviderMap() {
  * - local_only: local_stock
  * - api_only:   api_stock (only when linked provider is active)
  * - hybrid:     local_stock + api_stock  --> NEVER reports out of stock while EITHER source has inventory!
- * - manual_fulfill: unlimited (0 stock number, handled as manual 24/7)
+ * - manual_fulfill: unlimited (0 stock number, handled manually on demand)
  */
 function computeProductStockInfo(product, activeProviderMap) {
 	const deliveryType = product.delivery_type === 'manual_fulfill' ? 'manual_fulfill' : 'instant_stock';
@@ -819,7 +819,7 @@ async function executeResourcePurchase({ user, productId, quantity, customerInpu
 			throw Object.assign(
 				new Error(
 					apiErr.isOutOfStock
-						? 'Kho hàng vừa thay đổi số lượng — vui lòng tải lại trang và chọn số lượng phù hợp!'
+						? 'Kho hàng vừa thay đổi số lượng - vui lòng tải lại trang và chọn số lượng phù hợp!'
 						: 'Hệ thống xuất kho đang tạm quá tải trong giây lát, số dư của bạn CHƯA bị trừ. Vui lòng thử lại sau ít phút!',
 				),
 				{ status: 503 },
@@ -1083,7 +1083,7 @@ function clearDemoResourceData({ adminUser, ipAddress = '' }) {
 		removed_products: removedProducts,
 		removed_stock: removedStock,
 		reset_products: resetSoldProducts,
-		message: `Đã dọn sạch ${removedProducts} sản phẩm mẫu & ${removedStock} dòng kho ảo — Kho Tài Nguyên sẵn sàng bán hàng thật 100%!`,
+		message: `Đã dọn sạch ${removedProducts} sản phẩm mẫu & ${removedStock} dòng kho ảo - Kho Tài Nguyên sẵn sàng bán hàng thật 100%!`,
 	};
 }
 

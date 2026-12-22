@@ -33,7 +33,7 @@ const PageWrapper = forwardRef<HTMLDivElement, IPageWrapperProps>(
 					'content',
 					description ||
 						process.env.REACT_APP_META_DESC ||
-						'S88 Social Media - Hệ sinh thái dịch vụ tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7',
+						'S88 Social Media - Hệ sinh thái dịch vụ tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động',
 				);
 			}
 		}, [title, description]);

@@ -1094,13 +1094,13 @@ const UserDashboardPage = () => {
 																					: ''
 																		  }: Đã nhận +${d.reward}đ`
 																		: canClaim
-																		? `Hôm nay (${d.full_label}) — Bấm để nhận ngay +${d.reward}đ`
+																		? `Hôm nay (${d.full_label}) - Bấm để nhận ngay +${d.reward}đ`
 																		: d.is_past
 																		? `${d.full_label}${
 																				d.short_date
 																					? ` (${d.short_date})`
 																					: ''
-																		  }: Đã qua — chưa điểm danh`
+																		  }: Đã qua - chưa điểm danh`
 																		: `${d.full_label}${
 																				d.short_date
 																					? ` (${d.short_date})`

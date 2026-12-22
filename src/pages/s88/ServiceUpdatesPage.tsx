@@ -229,7 +229,7 @@ const ServiceUpdatesPage = () => {
 																<div>
 																	<div className='fw-semibold small'>
 																		{u.provider_service_id
-																			? `#${u.provider_service_id} — `
+																			? `#${u.provider_service_id} - `
 																			: ''}
 																		{formatServiceDisplayName(
 																			u.service_name,
@@ -252,7 +252,7 @@ const ServiceUpdatesPage = () => {
 															)}
 														</td>
 														<td className='small text-muted'>
-															{u.note || '—'}
+															{u.note || '-'}
 														</td>
 														<td className='small text-muted text-nowrap'>
 															{formatDateTime(u.created_at)}

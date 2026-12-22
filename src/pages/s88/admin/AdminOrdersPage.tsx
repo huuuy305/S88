@@ -420,7 +420,7 @@ const AdminOrdersPage = () => {
 													</td>
 													<td>
 														<div className='fw-semibold small'>
-															{s.target_label} — {s.service_name}
+															{s.target_label} - {s.service_name}
 														</div>
 														<div
 															className='small text-muted text-truncate'
@@ -533,7 +533,7 @@ const AdminOrdersPage = () => {
 									<option value='all'>Tất cả Nguồn API</option>
 									{providers.map((p) => (
 										<option key={p.id} value={String(p.id)}>
-											#{p.id} — {p.name}
+											#{p.id} - {p.name}
 										</option>
 									))}
 								</select>
@@ -767,7 +767,7 @@ const AdminOrdersPage = () => {
 						if (!open) setPartialOrder(null);
 					}}>
 					<ModalTitle id='partial-modal'>
-						Hoàn tiền 1 phần (Partial) — Đơn #{partialOrder?.id}
+						Hoàn tiền 1 phần (Partial) - Đơn #{partialOrder?.id}
 					</ModalTitle>
 				</ModalHeader>
 				<form onSubmit={handlePartialRefund}>

@@ -733,7 +733,7 @@ const AdminDashboardPage = () => {
 														className='p-3 rounded-3 border d-flex justify-content-between align-items-center gap-2'>
 														<div>
 															<div className='fw-bold small'>
-																#{p.id} — {p.name}
+																#{p.id} - {p.name}
 															</div>
 															<div className='small text-muted'>
 																{p.total_orders} đơn • Hủy:{' '}

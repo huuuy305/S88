@@ -149,7 +149,7 @@ const LeaderboardPage = () => {
 			: 0;
 
 	return (
-		<PageWrapper title='Đua Top Tháng — Săn Tiền Mặt & Quà Tặng'>
+		<PageWrapper title='Đua Top Tháng - Săn Tiền Mặt & Quà Tặng'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='EmojiEvents' size='2x' color='warning' className='me-2' />
@@ -263,7 +263,7 @@ const LeaderboardPage = () => {
 								<div>
 									<div className='d-flex align-items-center gap-2 flex-wrap mb-1'>
 										<span className='badge bg-l10-warning text-warning fw-bold px-3 py-1 rounded-pill'>
-											🏆 {data.category_meta.label} —{' '}
+											🏆 {data.category_meta.label} -{' '}
 											{formatMonthLabel(data.month_key)}
 										</span>
 										<span className='badge bg-l10-info text-info px-3 py-1 rounded-pill'>
@@ -364,7 +364,7 @@ const LeaderboardPage = () => {
 														} mb-1`}>
 														{e
 															? formatMetric(e.metric_value, unit)
-															: '—'}
+															: '-'}
 													</div>
 
 													<div
@@ -615,7 +615,7 @@ const LeaderboardPage = () => {
 																		</>
 																	) : (
 																		<span className='text-muted'>
-																			—
+																			-
 																		</span>
 																	)}
 																</td>

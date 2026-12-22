@@ -264,24 +264,24 @@ router.get('/cms', (_req, res) => {
 	return res.json({
 		cms: {
 			site_name: s.site_name || 'S88 Social Media',
-			site_domain: s.site_domain || 'sub88.vn',
+			site_domain: s.site_domain || '',
 			site_tagline:
 				s.site_tagline ||
-				'Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7',
+				'Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động',
 			hero_badge:
 				s.hero_badge ||
-				'sub88.vn • 6+ Năm Vận Hành Uy Tín • Phiên Bản Nâng Cấp Mới',
+				'S88 Social Media • 6+ Năm Vận Hành Uy Tín • Phiên Bản Nâng Cấp Mới',
 			hero_title: s.hero_title || 'Nền tảng Tăng Tương Tác cùng',
 			hero_highlight: s.hero_highlight || 'S88 Social Media',
 			hero_description:
 				s.hero_description ||
-				'Hơn 6 năm đồng hành cùng chủ shop, creator và đại lý tại sub88.vn — nâng cấp hoàn toàn hạ tầng thế hệ mới, xử lý tự động 24/7 và bảo hành minh bạch.',
+				'Hơn 6 năm đồng hành cùng chủ shop, creator và đại lý tại S88 Social Media - nâng cấp hoàn toàn hạ tầng thế hệ mới, xử lý tự động siêu tốc và bảo hành minh bạch.',
 			hero_image: s.hero_image || '',
 			landing_years_exp: s.landing_years_exp || '6+ Năm',
 			terms_content: s.terms_content || '',
 			footer_text:
 				s.footer_text ||
-				'S88 Social Media (sub88.vn) — Hơn 6 năm vận hành Dịch vụ MXH & Kho Tài Nguyên Số tự động 24/7.',
+				'S88 Social Media - Hơn 6 năm vận hành Dịch vụ MXH & Kho Tài Nguyên Số tự động.',
 			order_notice:
 				s.order_notice ||
 				'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.\nKhông đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.\nKhông đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
@@ -909,7 +909,7 @@ router.post('/integrations/test-telegram', async (req, res) => {
 		const out = await telegramService.sendTelegramMessage(
 			`✅ <b>Kết nối Bot Telegram S88 Social Media thành công!</b>\nThời gian: ${new Date().toLocaleString(
 				'vi-VN',
-			)}\nHệ thống đã sẵn sàng nhận lệnh /sodu, /baocao, /thieuvon, /backup và cảnh báo 24/7.`,
+			)}\nHệ thống đã sẵn sàng nhận lệnh /sodu, /baocao, /thieuvon, /backup và cảnh báo tức thì.`,
 			{
 				botToken: req.body?.telegram_bot_token || undefined,
 				chatId: req.body?.telegram_chat_id || undefined,
@@ -1629,10 +1629,10 @@ router.put('/services/:id', (req, res) => {
 			note:
 				nextStatusNote ||
 				(nextOpStatus === 'maintenance'
-					? 'Server tạm bảo trì để nâng cấp — vui lòng chọn Server ổn định khác.'
+					? 'Server tạm bảo trì để nâng cấp - vui lòng chọn Server ổn định khác.'
 					: nextOpStatus === 'slow'
 					? 'Server đang có lượng đơn cao nên tốc độ có thể chậm hơn bình thường.'
-					: 'Server đã hoạt động ổn định trở lại 24/7!'),
+					: 'Server đã hoạt động ổn định trở lại!'),
 		});
 	} else if (Number(updatedSvc.sell_rate) !== Number(existing.sell_rate)) {
 		const isDown = Number(updatedSvc.sell_rate) < Number(existing.sell_rate);
@@ -1800,7 +1800,7 @@ router.post('/orders/retry-funding-queue', async (req, res) => {
 					  }`
 					: result.checked === 0
 					? 'Hiện không có đơn nào đang chờ nạp vốn.'
-					: `Chưa đẩy được đơn nào (nguồn vẫn báo thiếu số dư hoặc lỗi kết nối — hãy kiểm tra số dư nguồn).`,
+					: `Chưa đẩy được đơn nào (nguồn vẫn báo thiếu số dư hoặc lỗi kết nối - hãy kiểm tra số dư nguồn).`,
 		});
 	} catch (err) {
 		return res.status(500).json({ error: err.message });
@@ -3887,7 +3887,7 @@ router.post('/users/:id/reset-password', (req, res) => {
 	});
 });
 
-// ==================== MONTHLY LEADERBOARD (ĐUA TOP THÁNG ĐA HẠNG MỤC — ADMIN PROFIT GUARD) ====================
+// ==================== MONTHLY LEADERBOARD (ĐUA TOP THÁNG ĐA HẠNG MỤC - ADMIN PROFIT GUARD) ====================
 router.get('/leaderboard', (req, res) => {
 	const monthKey = String(req.query.month || '').trim();
 	const category = String(req.query.category || 'spend').trim().toLowerCase();
@@ -3944,7 +3944,7 @@ router.post('/leaderboard/award', async (req, res) => {
 				}`,
 		);
 		telegramService.sendTelegramMessage(
-			`🏆 <b>ĐÃ TRAO THƯỞNG ${result.category_label.toUpperCase()} — THÁNG ${result.month_key}</b>\n${lines.join('\n')}\n💰 Tổng ví đã cộng: <b>${result.total_paid.toLocaleString(
+			`🏆 <b>ĐÃ TRAO THƯỞNG ${result.category_label.toUpperCase()} - THÁNG ${result.month_key}</b>\n${lines.join('\n')}\n💰 Tổng ví đã cộng: <b>${result.total_paid.toLocaleString(
 				'vi-VN',
 			)} đ</b>`,
 		);
@@ -4014,10 +4014,10 @@ router.post('/leaderboard/broadcast', async (req, res) => {
 				? board.rankings
 						.map(
 							(r) =>
-								`${r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : '🎖️'} <b>Top ${r.rank}</b> — <code>${r.display_name}</code>: <b>${fmtVal(r.metric_value)}</b>${r.qualified ? ' ✅' : ''}`,
+								`${r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : '🎖️'} <b>Top ${r.rank}</b> - <code>${r.display_name}</code>: <b>${fmtVal(r.metric_value)}</b>${r.qualified ? ' ✅' : ''}`,
 						)
 						.join('\n')
-				: 'Đường đua tháng mới vừa khởi động — Ai sẽ là Quán Quân đầu tiên?';
+				: 'Đường đua tháng mới vừa khởi động - Ai sẽ là Quán Quân đầu tiên?';
 
 		const prizeLines = board.category_meta.tiers
 			.slice(0, 3)
@@ -4030,7 +4030,7 @@ router.post('/leaderboard/broadcast', async (req, res) => {
 			.join('\n');
 
 		const sent = await telegramService.broadcastPromoToChannel({
-			badge: `🏆 ${board.category_meta.label.toUpperCase()} — ${board.month_key}`,
+			badge: `🏆 ${board.category_meta.label.toUpperCase()} - ${board.month_key}`,
 			title: board.config.title,
 			content: `📊 Bảng xếp hạng tạm tính:\n${topLines}\n\n🎁 Cơ cấu tiền thưởng & quà tặng:\n${prizeLines}`,
 		});

@@ -400,7 +400,7 @@ const TicketsPage = () => {
 													)}>
 													<div className='d-flex justify-content-between align-items-start gap-2 mb-1'>
 														<div className='fw-bold small'>
-															#{t.id} — {t.subject}
+															#{t.id} - {t.subject}
 														</div>
 														<span
 															className={`badge ${

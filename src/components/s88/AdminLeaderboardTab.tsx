@@ -258,7 +258,7 @@ export const AdminLeaderboardTab: React.FC = () => {
 							icon={pg.is_safe_margin ? 'VerifiedUser' : 'Warning'}
 							iconColor={pg.is_safe_margin ? 'success' : 'danger'}>
 							<CardTitle>
-								Kiểm soát Lãi Ròng — {data?.category_meta?.label} (
+								Kiểm soát Lãi Ròng - {data?.category_meta?.label} (
 								{formatMonthLabel(data?.month_key || '')})
 							</CardTitle>
 							<CardSubTitle>
@@ -375,7 +375,7 @@ export const AdminLeaderboardTab: React.FC = () => {
 				<CardHeader borderSize={1} className='py-3'>
 					<CardLabel icon='Leaderboard' iconColor='primary'>
 						<CardTitle>
-							Bảng đối chiếu Thật — {data?.category_meta?.label} (
+							Bảng đối chiếu Thật - {data?.category_meta?.label} (
 							{data?.rankings.length || 0} tài khoản)
 						</CardTitle>
 					</CardLabel>
@@ -466,7 +466,7 @@ export const AdminLeaderboardTab: React.FC = () => {
 														)}
 													</>
 												) : (
-													<span className='text-muted'>—</span>
+													<span className='text-muted'>-</span>
 												)}
 											</td>
 											<td>
@@ -567,12 +567,12 @@ export const AdminLeaderboardTab: React.FC = () => {
 				<CardHeader borderSize={1} className='py-3'>
 					<CardLabel icon='Tune' iconColor='warning'>
 						<CardTitle>
-							Chỉnh Giải thưởng, Quà Sản phẩm &amp; Mốc Tối Thiểu —{' '}
+							Chỉnh Giải thưởng, Quà Sản phẩm &amp; Mốc Tối Thiểu -{' '}
 							{data?.category_meta?.label}
 						</CardTitle>
 						<CardSubTitle>
 							Tự điền tiền thưởng (cộng ví / tiền mặt) và quà tặng sản phẩm (Netflix,
-							Proxy, Canva, iPhone...) cho từng hạng — lưu là cập nhật ngay lên Bục
+							Proxy, Canva, iPhone...) cho từng hạng - lưu là cập nhật ngay lên Bục
 							Top 1-2-3!
 						</CardSubTitle>
 					</CardLabel>
@@ -638,7 +638,7 @@ export const AdminLeaderboardTab: React.FC = () => {
 						<div className='col-12'>
 							<div className='d-flex justify-content-between align-items-center mb-2'>
 								<span className='small fw-bold'>
-									Cơ cấu giải — {data?.category_meta?.label}
+									Cơ cấu giải - {data?.category_meta?.label}
 								</span>
 								<Button
 									size='sm'

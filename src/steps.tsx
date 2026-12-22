@@ -4,6 +4,11 @@ import Icon from './components/icon/Icon';
 import Button from './components/bootstrap/Button';
 
 export const TOUR_SEEN_KEY = 's88_tour_seen_v2';
+export const TOUR_CLOSED_EVENT = 's88:tour-closed';
+
+export const notifyTourClosed = () => {
+	window.dispatchEvent(new CustomEvent(TOUR_CLOSED_EVENT));
+};
 
 /**
  * S88 Social Media Clean Spotlight Tour Styles (Light & Dark Mode compatible)
@@ -22,10 +27,10 @@ export const styles = {
 	badge: (base: any) => ({ ...base }),
 	popover: (base: any) => ({
 		...base,
-		maxWidth: 420,
+		maxWidth: 410,
 		width: 'calc(100vw - 32px)',
 		padding: '20px 22px',
-		boxShadow: '0 24px 60px rgba(0, 0, 0, 0.36)',
+		boxShadow: '0 24px 60px rgba(0, 0, 0, 0.34)',
 		backgroundColor: 'var(--bs-body-bg)',
 		color: 'var(--bs-body-color)',
 		borderRadius: 20,
@@ -34,7 +39,7 @@ export const styles = {
 	}),
 };
 
-const TOTAL_STEPS = 6;
+const TOTAL_STEPS = 5;
 
 interface ITourCardProps {
 	stepIndex: number;
@@ -47,18 +52,18 @@ interface ITourCardProps {
 }
 
 const TONE_MAP = {
-	crimson: { bg: 'rgba(225, 29, 46, 0.12)', color: '#e11d2e', border: 'rgba(225, 29, 46, 0.24)' },
+	crimson: { bg: 'rgba(225, 29, 46, 0.1)', color: '#e11d2e', border: 'rgba(225, 29, 46, 0.22)' },
 	emerald: {
-		bg: 'rgba(16, 185, 129, 0.12)',
+		bg: 'rgba(16, 185, 129, 0.1)',
 		color: '#059669',
-		border: 'rgba(16, 185, 129, 0.24)',
+		border: 'rgba(16, 185, 129, 0.22)',
 	},
-	amber: { bg: 'rgba(245, 158, 11, 0.14)', color: '#d97706', border: 'rgba(245, 158, 11, 0.26)' },
-	cyan: { bg: 'rgba(14, 165, 233, 0.13)', color: '#0284c7', border: 'rgba(14, 165, 233, 0.24)' },
+	amber: { bg: 'rgba(245, 158, 11, 0.12)', color: '#d97706', border: 'rgba(245, 158, 11, 0.24)' },
+	cyan: { bg: 'rgba(14, 165, 233, 0.11)', color: '#0284c7', border: 'rgba(14, 165, 233, 0.22)' },
 	slate: {
-		bg: 'rgba(100, 116, 139, 0.14)',
+		bg: 'rgba(100, 116, 139, 0.12)',
 		color: '#475569',
-		border: 'rgba(100, 116, 139, 0.24)',
+		border: 'rgba(100, 116, 139, 0.22)',
 	},
 };
 
@@ -78,16 +83,17 @@ const TourStepCard = ({
 	const closeTour = () => {
 		localStorage.setItem(TOUR_SEEN_KEY, '1');
 		setIsOpen(false);
+		notifyTourClosed();
 	};
 
 	return (
-		<div>
+		<div className='s88-tour-card'>
 			{/* Header badge + skip */}
 			<div className='d-flex justify-content-between align-items-center mb-3'>
 				<span
 					className='px-3 py-1 rounded-pill fw-bold'
 					style={{
-						fontSize: '0.74rem',
+						fontSize: '0.73rem',
 						background: t.bg,
 						color: t.color,
 						border: `1px solid ${t.border}`,
@@ -96,47 +102,37 @@ const TourStepCard = ({
 				</span>
 				<button
 					type='button'
-					className='btn btn-sm btn-link text-muted text-decoration-none p-0 fw-semibold'
+					className='btn btn-sm btn-link text-muted text-decoration-none p-0 fw-semibold d-inline-flex align-items-center gap-1'
 					onClick={closeTour}>
-					Bỏ qua ✕
+					<span>Bỏ qua</span>
+					<span aria-hidden='true'>✕</span>
 				</button>
 			</div>
 
-			{/* Visual Medallion + Copy */}
+			{/* Visual Medallion + Concise Copy */}
 			<div className='d-flex align-items-start gap-3'>
 				<div className='flex-shrink-0'>
 					{isLogo ? (
-						<div
-							className='d-flex align-items-center justify-content-center rounded-4'
-							style={{
-								width: 60,
-								height: 60,
-								background: 'rgba(15, 23, 42, 0.04)',
-								border: '1px solid rgba(148, 163, 184, 0.24)',
-								padding: 8,
-							}}>
+						<div className='s88-tour-medallion is-logo'>
 							<img
 								src={`${process.env.PUBLIC_URL || ''}/assets/s88/s88-logo.png?v=3`}
 								alt='S88 Social Media'
-								style={{ width: '100%', height: '100%', objectFit: 'contain' }}
 							/>
 						</div>
 					) : (
 						<div
-							className='d-flex align-items-center justify-content-center rounded-4'
+							className='s88-tour-medallion'
 							style={{
-								width: 56,
-								height: 56,
 								background: t.bg,
 								color: t.color,
-								border: `1px solid ${t.border}`,
+								borderColor: t.border,
 							}}>
 							<Icon icon={iconName || 'HelpOutline'} size='2x' />
 						</div>
 					)}
 				</div>
 				<div className='min-w-0 flex-grow-1'>
-					<h6 className='fw-bold mb-1' style={{ fontSize: '1rem' }}>
+					<h6 className='fw-bold mb-1' style={{ fontSize: '0.98rem', lineHeight: 1.35 }}>
 						{title}
 					</h6>
 					<p className='small text-muted mb-0' style={{ lineHeight: 1.55 }}>
@@ -144,9 +140,11 @@ const TourStepCard = ({
 					</p>
 					{tip && (
 						<div
-							className='small fw-semibold mt-2 d-flex align-items-center gap-1'
-							style={{ color: t.color, fontSize: '0.78rem' }}>
-							<Icon icon='Verified' size='sm' />
+							className='s88-tour-tip mt-2'
+							style={{ color: t.color }}>
+							<span className='s88-tour-tip-ico'>
+								<Icon icon='Verified' size='sm' />
+							</span>
 							<span>{tip}</span>
 						</div>
 					)}
@@ -154,7 +152,7 @@ const TourStepCard = ({
 			</div>
 
 			{/* Progress dots */}
-			<div className='d-flex justify-content-center gap-1 mt-3 mb-3'>
+			<div className='d-flex justify-content-center align-items-center gap-1 mt-3 mb-3'>
 				{Array.from({ length: TOTAL_STEPS }).map((_, idx) => (
 					<span
 						// eslint-disable-next-line react/no-array-index-key
@@ -196,7 +194,7 @@ const TourStepCard = ({
 							icon='CheckCircle'
 							className='fw-bold px-3'
 							onClick={closeTour}>
-							Hoàn tất
+							Bắt đầu ngay
 						</Button>
 					) : (
 						<Button
@@ -217,7 +215,7 @@ const TourStepCard = ({
 const getTargetName = (name: string): `[data-tour='${string}']` => `[data-tour='${name}']`;
 
 /**
- * S88 Social Media Interactive Walkthrough (Strictly anchored to visible top controls)
+ * S88 Social Media Interactive Walkthrough (Short, clear, core actions only)
  */
 const steps = [
 	{
@@ -229,8 +227,8 @@ const steps = [
 				isLogo
 				tone='crimson'
 				title='Chào mừng đến với S88 Social Media'
-				description='Chỉ mất 20 giây để làm quen với các nút thao tác chính: tạo đơn tăng tương tác, nạp VietQR / USDT và quản lý số dư ví.'
-				tip='Chiết khấu cấp bậc được áp dụng tự động trên mọi đơn hàng'
+				description='Chỉ mất 15 giây để nắm 4 thao tác chính: tạo đơn tương tác, nạp tiền, xem ví và tùy chỉnh giao diện.'
+				tip='Chiết khấu cấp bậc tự động áp dụng trên mọi đơn hàng'
 			/>
 		),
 	},
@@ -241,9 +239,9 @@ const steps = [
 				stepIndex={1}
 				iconName='AddShoppingCart'
 				tone='crimson'
-				title='Tạo đơn Tăng Tương Tác MXH'
-				description='Bấm vào đây để đặt nhanh các gói Facebook, TikTok, Instagram, YouTube, Telegram, Shopee... Hỗ trợ lọc theo Việt Nam / Quốc tế và chọn gói có bảo hành.'
-				tip='Chỉ cần dán link công khai, an toàn cho kênh của bạn'
+				title='Tạo đơn tương tác MXH'
+				description='Chọn nền tảng Facebook, TikTok, Instagram, YouTube..., dán link công khai và đặt đơn nhanh chóng.'
+				tip='Không yêu cầu mật khẩu, an toàn cho kênh của bạn'
 			/>
 		),
 	},
@@ -254,9 +252,9 @@ const steps = [
 				stepIndex={2}
 				iconName='QrCode2'
 				tone='emerald'
-				title='Nạp tiền VietQR & USDT (TRC20)'
-				description='Hỗ trợ quét mã VietQR ngân hàng tự điền nội dung và cổng nạp USDT Crypto mạng TRC20 kèm mã QR tiện lợi.'
-				tip='Tổng nạp tích lũy tự động nâng hạng CTV / Đại lý / NPP'
+				title='Nạp tiền VietQR & USDT'
+				description='Quét mã VietQR tự điền nội dung hoặc nạp USDT (TRC20) để cộng số dư vào ví.'
+				tip='Tổng nạp tích lũy tự động nâng hạng nhận chiết khấu'
 			/>
 		),
 	},
@@ -267,8 +265,8 @@ const steps = [
 				stepIndex={3}
 				iconName='AccountBalanceWallet'
 				tone='amber'
-				title='Theo dõi Ví S88 & Cấp bậc'
-				description='Số dư khả dụng và hạng thành viên luôn hiển thị cố định tại đây. Bấm trực tiếp bất cứ lúc nào để mở nhanh trang Nạp tiền và lịch sử dòng tiền.'
+				title='Ví S88 & Hạng thành viên'
+				description='Số dư khả dụng và cấp bậc luôn hiển thị ở đây. Bấm trực tiếp khi cần nạp thêm hoặc xem lịch sử.'
 			/>
 		),
 	},
@@ -277,22 +275,10 @@ const steps = [
 		content: () => (
 			<TourStepCard
 				stepIndex={4}
-				iconName='Contrast'
+				iconName='DarkMode'
 				tone='cyan'
-				title='Chuyển đổi giao diện Sáng / Tối'
-				description='Bấm nút này để chuyển nhanh giữa nền Trắng sáng và nền Tối dịu mắt khi thao tác ban đêm.'
-			/>
-		),
-	},
-	{
-		selector: getTargetName('s88-tour-trigger'),
-		content: () => (
-			<TourStepCard
-				stepIndex={5}
-				iconName='HelpOutline'
-				tone='slate'
-				title='Xem lại hướng dẫn bất cứ lúc nào'
-				description='Bạn có thể bấm nút “Hướng dẫn” tại đây để mở lại bảng chỉ dẫn này bất kỳ lúc nào. Kho Tài Nguyên, Đua Top và Hỗ trợ luôn sẵn sàng ở thanh menu bên trái.'
+				title='Đổi nền Sáng / Tối & Hiệu ứng'
+				description='Bấm nút này để chuyển nhanh giao diện Sáng / Tối, hoặc bấm nút Hiệu ứng ngay bên cạnh để bật không khí Tết, Noel, Trung Thu.'
 			/>
 		),
 	},

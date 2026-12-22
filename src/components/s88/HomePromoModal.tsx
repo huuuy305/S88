@@ -1,9 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { useTour } from '@reactour/tour';
 import Button from '../bootstrap/Button';
 import Icon from '../icon/Icon';
 import showNotification from '../extras/showNotification';
+import AuthContext from '../../contexts/authContext';
+import { TOUR_CLOSED_EVENT, TOUR_SEEN_KEY } from '../../steps';
 import { formatDateTime, IAnnouncement, IDepositBonusPromo } from '../../services/api';
 
 const DISMISS_FOREVER_KEY = 's88_promo_dismissed_forever_sig';
@@ -54,6 +57,9 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 	setManualOpen,
 }) => {
 	const navigate = useNavigate();
+	const { isAdmin } = useContext(AuthContext);
+	const { isOpen: isTourOpen } = useTour();
+	const [tourFinishedTick, setTourFinishedTick] = useState<number>(0);
 	const [autoOpen, setAutoOpen] = useState<boolean>(false);
 	const [closing, setClosing] = useState<boolean>(false);
 	const [activeSlideIdx, setActiveSlideIdx] = useState<number>(0);
@@ -134,9 +140,23 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 		[announcements, bonusPromo],
 	);
 
-	// Pop up immediately upon entering / logging into Dashboard (unless user opted out)
+	// Listen for tour finish/skip so promo modal opens cleanly right after the tour closes
+	useEffect(() => {
+		const onTourClosed = () => {
+			window.setTimeout(() => {
+				setTourFinishedTick((t) => t + 1);
+			}, 260);
+		};
+		window.addEventListener(TOUR_CLOSED_EVENT, onTourClosed);
+		return () => window.removeEventListener(TOUR_CLOSED_EVENT, onTourClosed);
+	}, []);
+
+	// Pop up upon entering Dashboard ONLY when the onboarding tour is NOT pending or open
 	useEffect(() => {
 		if (slides.length === 0 || !signature) return;
+		const tourPending = !isAdmin && localStorage.getItem(TOUR_SEEN_KEY) !== '1';
+		if (isTourOpen || tourPending) return;
+
 		const dismissedForever = localStorage.getItem(DISMISS_FOREVER_KEY) === signature;
 		const closedSession = sessionStorage.getItem(CLOSED_SESSION_KEY) === signature;
 		if (!dismissedForever && !closedSession) {
@@ -144,7 +164,7 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 			setIsHolding(false);
 			setAutoOpen(true);
 		}
-	}, [slides.length, signature]);
+	}, [slides.length, signature, isAdmin, isTourOpen, tourFinishedTick]);
 
 	useEffect(() => {
 		if (manualOpen && signature) {
@@ -343,7 +363,7 @@ export const HomePromoModal: React.FC<IHomePromoModalProps> = ({
 				onPointerLeave={() => {
 					if (isHolding) finishPointerGesture();
 				}}>
-				{/* Petite Centered Glowing Emblem Header (No corner X button — clean footer Close!) */}
+				{/* Petite Centered Glowing Emblem Header (No corner X button - clean footer Close!) */}
 				<div className='s88-notice-top-glow'>
 					<div className='s88-notice-emblem-wrap'>
 						<div className='s88-notice-icon-badge'>

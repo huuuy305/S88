@@ -153,7 +153,7 @@ const ResourceOrdersPage = () => {
 								uy tín!
 							</div>
 							<div className='small text-muted'>
-								Buff Follow, Like bài viết, Mắt livestream chung 1 ví S88 — hỗ trợ
+								Buff Follow, Like bài viết, Mắt livestream chung 1 ví S88 - hỗ trợ
 								chạy nhỏ giọt Drip-Feed tự nhiên chống tụt.
 							</div>
 						</div>
@@ -460,7 +460,7 @@ const ResourceOrdersPage = () => {
 								<div className='p-3 rounded-3 bg-light border small mb-3'>
 									<div className='mb-1'>
 										<strong>Thông tin bạn đã gửi:</strong>{' '}
-										<code>{viewingOrder.customer_input || '—'}</code>
+										<code>{viewingOrder.customer_input || '-'}</code>
 									</div>
 									<div className='mb-1'>
 										<strong>Trạng thái:</strong>{' '}

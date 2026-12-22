@@ -182,7 +182,7 @@ router.post('/subscriptions', requireAuth, (req, res) => {
 		return res.status(201).json({
 			subscription,
 			user: sanitizeUser(updatedUser),
-			message: `Kích hoạt gói VIP #${subId} (${durationDays} ngày) thành công! Hệ thống tự động quét bài mới 24/7.`,
+			message: `Kích hoạt gói VIP #${subId} (${durationDays} ngày) thành công! Hệ thống tự động quét bài mới liên tục.`,
 		});
 	} catch (err) {
 		return res.status(err.status || 500).json({ error: err.message });
@@ -386,7 +386,7 @@ router.post('/checkin', requireAuth, promoLimiter, (req, res) => {
 				streakDay === 7
 					? `Điểm danh ${todayMeta.full_label} thành công! Đã cộng +${rewardAmount.toLocaleString(
 							'vi-VN',
-					  )} đ — Thứ 2 tuần tới tự động mở lịch điểm danh mới!`
+					  )} đ - Thứ 2 tuần tới tự động mở lịch điểm danh mới!`
 					: `Điểm danh ${todayMeta.full_label} thành công! Đã cộng +${rewardAmount.toLocaleString(
 							'vi-VN',
 					  )} đ vào ví S88.`,

@@ -106,7 +106,7 @@ function fireSafe(settingToggleKey, htmlText) {
 
 function notifyDeposit({ username, amount, bonus = 0, source = 'VietQR', transferCode = '' }) {
 	const text = [
-		`💰 <b>NẠP TIỀN THÀNH CÔNG — S88 Social Media</b>`,
+		`💰 <b>NẠP TIỀN THÀNH CÔNG - S88 Social Media</b>`,
 		`• Khách hàng: <b>@${escapeHtml(username)}</b>`,
 		`• Số tiền: <b>+${fmtVnd(amount)}</b>${bonus > 0 ? ` (+${fmtVnd(bonus)} thưởng)` : ''}`,
 		`• Nguồn: ${escapeHtml(source)}`,
@@ -127,7 +127,7 @@ function notifyPendingDeposit({
 	note = '',
 }) {
 	const text = [
-		`⏳ <b>PHIẾU NẠP CHỜ DUYỆT #${depositId} — S88 Social Media</b>`,
+		`⏳ <b>PHIẾU NẠP CHỜ DUYỆT #${depositId} - S88 Social Media</b>`,
 		`• Khách hàng: <b>@${escapeHtml(username)}</b>`,
 		`• Số tiền: <b>${fmtVnd(amount)}</b>${bonus > 0 ? ` (+${fmtVnd(bonus)} KM)` : ''}`,
 		`• Ngân hàng: ${escapeHtml(bankName)}`,
@@ -216,10 +216,10 @@ function notifyFundingNeeded({
 }) {
 	const siteBase = String(providerUrl || '').replace(/\/api\/v\d+\/?$/i, '');
 	const text = [
-		`💰🚨 <b>CẦN NẠP VỐN NGUỒN API — ĐƠN #${orderId} ĐANG CHỜ!</b>`,
+		`💰🚨 <b>CẦN NẠP VỐN NGUỒN API - ĐƠN #${orderId} ĐANG CHỜ!</b>`,
 		`• Web nguồn thiếu tiền: <b>${escapeHtml(providerName)}</b>`,
 		siteBase ? `• Trang nạp tiền: ${escapeHtml(siteBase)}` : '',
-		`• Khách đặt: <b>@${escapeHtml(username)}</b> — ${escapeHtml(serviceName)} (SL: ${Number(
+		`• Khách đặt: <b>@${escapeHtml(username)}</b> - ${escapeHtml(serviceName)} (SL: ${Number(
 			quantity || 0,
 		).toLocaleString('vi-VN')})`,
 		`• Khách đã trả bạn: <b>${fmtVnd(charge)}</b> • Vốn đơn này: <b>~${fmtVnd(providerCost)}</b>`,
@@ -257,7 +257,7 @@ function notifyMarginAlert({ providerName, action, items = [] }) {
 		)}</b> | Giá bán tự nâng ${fmtVnd(it.oldSell)} → <b>${fmtVnd(it.newSell)}</b>`;
 	});
 	const text = [
-		`🛡️💰 <b>AUTO-MARGIN GUARD — CHỐNG BÁN LỖ (${escapeHtml(providerName)})</b>`,
+		`🛡️💰 <b>AUTO-MARGIN GUARD - CHỐNG BÁN LỖ (${escapeHtml(providerName)})</b>`,
 		`Phát hiện <b>${items.length} dịch vụ</b> bị nguồn tăng giá gốc chạm ngưỡng lỗ:`,
 		...lines,
 		items.length > 6 ? `… và ${items.length - 6} gói khác.` : '',
@@ -276,7 +276,7 @@ function notifyResourceApiLowBalance({
 	reason = '',
 }) {
 	const text = [
-		`🚨 <b>NGUỒN API TÀI NGUYÊN THIẾU SỐ DƯ — CẦN NẠP NGAY!</b>`,
+		`🚨 <b>NGUỒN API TÀI NGUYÊN THIẾU SỐ DƯ - CẦN NẠP NGAY!</b>`,
 		`• Nguồn API: <b>${escapeHtml(providerName)}</b>`,
 		`• Sản phẩm: ${escapeHtml(productName)}`,
 		`• Khách đang đặt: <b>@${escapeHtml(username)}</b> (cần bù API: <b>${apiQty}</b>)`,
@@ -331,7 +331,7 @@ async function sendPromoBroadcast({
 	if (promoCode) {
 		lines.push('', `🎁 <b>Mã giảm giá (chạm để copy):</b> <code>${escapeHtml(promoCode)}</code>`);
 	}
-	lines.push('', `✨ <i>${escapeHtml(brand)} — Hệ thống tăng tương tác MXH &amp; Tài nguyên số 24/7</i>`);
+	lines.push('', `✨ <i>${escapeHtml(brand)} - Hệ thống tăng tương tác MXH &amp; Tài nguyên số tự động</i>`);
 
 	const cleanUrl = String(ctaUrl || s.telegram_promo_cta_url || '').trim();
 	const replyMarkup = /^https?:\/\//i.test(cleanUrl)

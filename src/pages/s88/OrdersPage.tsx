@@ -41,9 +41,29 @@ const OrdersPage = () => {
 	const [loading, setLoading] = useState<boolean>(true);
 	const [syncingAll, setSyncingAll] = useState<boolean>(false);
 	const [busyOrderId, setBusyOrderId] = useState<number | null>(null);
+	const [openMenuOrderId, setOpenMenuOrderId] = useState<number | null>(null);
 
 	const [statusFilter, setStatusFilter] = useState<string>('all');
 	const [search, setSearch] = useState<string>('');
+
+	useEffect(() => {
+		if (openMenuOrderId === null) return undefined;
+		const onDocClick = (e: MouseEvent) => {
+			const target = e.target as HTMLElement | null;
+			if (!target?.closest('.s88-ord-menu-wrap')) {
+				setOpenMenuOrderId(null);
+			}
+		};
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') setOpenMenuOrderId(null);
+		};
+		document.addEventListener('mousedown', onDocClick);
+		document.addEventListener('keydown', onKey);
+		return () => {
+			document.removeEventListener('mousedown', onDocClick);
+			document.removeEventListener('keydown', onKey);
+		};
+	}, [openMenuOrderId]);
 
 	const loadOrders = useCallback(async () => {
 		setLoading(true);
@@ -218,7 +238,7 @@ const OrdersPage = () => {
 						) : (
 							<>
 								{/* Desktop Table */}
-								<div className='table-responsive d-none d-md-block'>
+								<div className='table-responsive s88-orders-table-wrap d-none d-md-block'>
 									<table className='table table-modern table-hover align-middle mb-0'>
 										<thead>
 											<tr>
@@ -232,7 +252,7 @@ const OrdersPage = () => {
 											</tr>
 										</thead>
 										<tbody>
-											{orders.map((o) => {
+											{orders.map((o, rowIdx) => {
 												const sm = getOrderStatusMeta(o.status);
 												const delivered = Math.max(
 													0,
@@ -259,12 +279,16 @@ const OrdersPage = () => {
 														o.status,
 													);
 
+												const dtParts = formatDateTime(o.created_at).split(' ');
+												const timePart = dtParts[0] || '';
+												const datePart = dtParts.slice(1).join(' ');
+
 												return (
-													<tr key={o.id}>
-														<td>
-															<div
-																role='presentation'
-																className='fw-bold cursor-pointer'
+													<tr key={o.id} className='s88-order-row'>
+														<td className='text-nowrap'>
+															<button
+																type='button'
+																className='s88-order-id-pill'
 																title='Bấm để sao chép mã đơn'
 																onClick={async () => {
 																	await copyTextToClipboard(
@@ -277,184 +301,306 @@ const OrdersPage = () => {
 																	);
 																}}>
 																#{o.id}
+															</button>
+														</td>
+														<td style={{ minWidth: 260, maxWidth: 340 }}>
+															<div className='d-flex align-items-start gap-2'>
+																<div className='flex-shrink-0 mt-1'>
+																	<BrandLogo
+																		brand={o.platform}
+																		size={24}
+																	/>
+																</div>
+																<div className='min-w-0 flex-grow-1'>
+																	<div className='d-flex align-items-center gap-1 flex-wrap mb-1'>
+																		<span className='fw-semibold small lh-sm text-truncate'>
+																			{formatServiceDisplayName(
+																				o.service_name,
+																			)}
+																		</span>
+																		{Number(
+																			o.drip_runs || 1,
+																		) > 1 && (
+																			<span className='badge bg-l10-info text-info'>
+																				Drip {o.drip_runs}x
+																			</span>
+																		)}
+																		{o.voucher_code && (
+																			<span className='badge bg-l10-success text-success'>
+																				{o.voucher_code}
+																			</span>
+																		)}
+																	</div>
+																	<div className='d-flex align-items-center gap-1'>
+																		<span
+																			className='text-muted text-truncate d-inline-block'
+																			style={{
+																				maxWidth: 235,
+																				fontSize: '0.76rem',
+																			}}
+																			title={o.link}>
+																			{o.link}
+																		</span>
+																		<button
+																			type='button'
+																			className='s88-ord-copy-btn'
+																			title='Sao chép link'
+																			aria-label='Sao chép link'
+																			onClick={async () => {
+																				await copyTextToClipboard(
+																					o.link,
+																				);
+																				showNotification(
+																					'Đã sao chép link',
+																					o.link,
+																					'info',
+																				);
+																			}}>
+																			<Icon
+																				icon='ContentCopy'
+																				size='sm'
+																			/>
+																		</button>
+																	</div>
+																</div>
 															</div>
 														</td>
-														<td>
-															<div className='d-flex align-items-center gap-2 mb-1 flex-wrap'>
-																<BrandLogo
-																	brand={o.platform}
-																	size={20}
-																/>
-																<span className='fw-semibold small'>
-																	{formatServiceDisplayName(
-																		o.service_name,
-																	)}
+														<td style={{ minWidth: 165 }}>
+															<div className='d-flex justify-content-between align-items-center mb-1' style={{ fontSize: '0.78rem' }}>
+																<span className='fw-semibold s88-num'>
+																	{formatNumber(o.quantity)}
 																</span>
-																{Number(o.drip_runs || 1) > 1 && (
-																	<span className='badge bg-l10-info text-info'>
-																		Drip {o.drip_runs}x /{' '}
-																		{o.drip_interval}p
-																	</span>
-																)}
-																{o.voucher_code && (
-																	<span className='badge bg-l10-success text-success'>
-																		Mã {o.voucher_code}
-																	</span>
-																)}
-															</div>
-															<div className='d-flex align-items-center gap-2'>
-																<span
-																	className='small text-muted text-truncate d-inline-block'
-																	style={{ maxWidth: 240 }}
-																	title={o.link}>
-																	{o.link}
-																</span>
-																<Button
-																	size='sm'
-																	color='light'
-																	icon='ContentCopy'
-																	onClick={async () => {
-																		await copyTextToClipboard(
-																			o.link,
-																		);
-																		showNotification(
-																			'Đã sao chép link',
-																			o.link,
-																			'info',
-																		);
-																	}}
-																/>
-															</div>
-														</td>
-														<td style={{ minWidth: 160 }}>
-															<div className='d-flex justify-content-between small mb-1'>
-																<span>
-																	SL:{' '}
-																	<strong>
-																		{formatNumber(o.quantity)}
-																	</strong>
-																</span>
-																<span className='text-muted'>
+																<span className='text-muted fw-semibold s88-num'>
 																	{pct}%
 																</span>
 															</div>
 															<div
-																className='progress'
-																style={{ height: 6 }}>
+																className='progress rounded-pill'
+																style={{ height: 5 }}>
 																<div
-																	className={`progress-bar bg-${sm.color}`}
+																	className={`progress-bar bg-${sm.color} rounded-pill`}
 																	style={{ width: `${pct}%` }}
 																/>
 															</div>
-															<div className='small text-muted mt-1'>
-																Bắt đầu:{' '}
-																{formatNumber(o.start_count)} • Còn
-																lại: {formatNumber(o.remains)}
+															<div
+																className='text-muted mt-1 text-nowrap'
+																style={{ fontSize: '0.72rem' }}>
+																Gốc {formatNumber(o.start_count)} ·
+																Còn {formatNumber(o.remains)}
 															</div>
 														</td>
-														<td className='fw-bold text-primary'>
-															{formatVnd(o.charge)}
+														<td className='text-nowrap'>
+															<div className='fw-bold text-primary s88-num'>
+																{formatVnd(o.charge)}
+															</div>
 															{Number(o.discount_amount || 0) > 0 && (
-																<div className='small text-success fw-normal'>
+																<div
+																	className='text-success fw-normal'
+																	style={{ fontSize: '0.72rem' }}>
 																	-{formatVnd(o.discount_amount)}
 																</div>
 															)}
 														</td>
-														<td>
+														<td className='text-nowrap'>
 															<span
-																className={`badge bg-l10-${sm.color} text-${sm.color} px-3 py-2`}>
-																{sm.label}
+																className={`s88-ord-status-pill is-${sm.color}`}>
+																<span className='s88-ord-status-dot' />
+																<span>{sm.label}</span>
 															</span>
 															{o.refill_id && (
-																<div className='small text-success mt-1'>
-																	BH:{' '}
-																	{o.refill_status || 'Đã gửi'} (
-																	{o.refill_id})
+																<div
+																	className='text-success mt-1'
+																	style={{ fontSize: '0.72rem' }}>
+																	BH: {o.refill_status || 'Đã gửi'}
 																</div>
 															)}
 															{Boolean(o.cancel_requested) &&
 																o.status !== 'Canceled' && (
-																	<div className='small text-warning mt-1 fw-semibold'>
-																		⏳ Đang chờ xác nhận hủy
+																	<div
+																		className='text-warning mt-1 fw-semibold'
+																		style={{
+																			fontSize: '0.72rem',
+																		}}>
+																		Đang chờ hủy
 																	</div>
 																)}
 														</td>
-														<td className='small text-muted'>
-															{formatDateTime(o.created_at)}
+														<td className='text-nowrap'>
+															<div
+																className='fw-medium text-body s88-num'
+																style={{ fontSize: '0.79rem' }}>
+																{timePart}
+															</div>
+															<div
+																className='text-muted s88-num'
+																style={{ fontSize: '0.72rem' }}>
+																{datePart}
+															</div>
 														</td>
-														<td className='text-end'>
-															<div className='d-flex justify-content-end gap-1 flex-wrap'>
-																{![
-																	'Completed',
-																	'Canceled',
-																].includes(o.status) && (
-																	<Button
-																		size='sm'
-																		color='info'
-																		isLight
-																		icon='Sync'
-																		isDisable={
+														<td className='text-end text-nowrap'>
+															<div className='s88-ord-menu-wrap'>
+																{canRefill ? (
+																	<button
+																		type='button'
+																		disabled={
 																			busyOrderId === o.id
 																		}
-																		onClick={() =>
-																			handleSyncOne(o.id)
-																		}>
-																		Cập nhật
-																	</Button>
-																)}
-																{canCancel && (
-																	<Button
-																		size='sm'
-																		color='danger'
-																		isLight
-																		icon='Cancel'
-																		isDisable={
-																			busyOrderId === o.id
-																		}
-																		onClick={() =>
-																			handleCancelOrder(o.id)
-																		}>
-																		Hủy đơn
-																	</Button>
-																)}
-																{canRefill && (
-																	<Button
-																		size='sm'
-																		color='success'
-																		isLight
-																		icon='Verified'
-																		isDisable={
-																			busyOrderId === o.id
-																		}
+																		className='s88-ord-act-btn is-success has-label'
 																		onClick={() =>
 																			handleRefill(o.id)
 																		}>
-																		Bảo hành
-																	</Button>
+																		<Icon
+																			icon='Verified'
+																			size='sm'
+																		/>
+																		<span>Bảo hành</span>
+																	</button>
+																) : (
+																	<button
+																		type='button'
+																		className='s88-ord-act-btn is-neutral has-label'
+																		onClick={() =>
+																			navigate(
+																				`/new-order?reorder=${o.id}`,
+																			)
+																		}>
+																		<Icon
+																			icon='Replay'
+																			size='sm'
+																		/>
+																		<span>Đặt lại</span>
+																	</button>
 																)}
-																<Button
-																	size='sm'
-																	color='primary'
-																	isLight
-																	icon='Replay'
+
+																<button
+																	type='button'
+																	className={`s88-ord-more-btn ${
+																		openMenuOrderId === o.id
+																			? 'is-open'
+																			: ''
+																	}`}
+																	aria-label='Thao tác khác'
+																	title='Thao tác khác'
 																	onClick={() =>
-																		navigate(
-																			`/new-order?reorder=${o.id}`,
+																		setOpenMenuOrderId(
+																			(prev) =>
+																				prev === o.id
+																					? null
+																					: o.id,
 																		)
 																	}>
-																	Đặt lại
-																</Button>
-																<Button
-																	size='sm'
-																	color='light'
-																	icon='SupportAgent'
-																	onClick={() =>
-																		navigate(
-																			`/tickets?orderId=${o.id}`,
-																		)
-																	}>
-																	Hỗ trợ
-																</Button>
+																	<Icon
+																		icon='MoreHoriz'
+																		size='sm'
+																	/>
+																</button>
+
+																{openMenuOrderId === o.id && (
+																	<div
+																		className={`s88-ord-menu ${
+																			orders.length > 2 &&
+																			rowIdx >=
+																				orders.length - 2
+																				? 'is-up'
+																				: ''
+																		}`}>
+																		{![
+																			'Completed',
+																			'Canceled',
+																		].includes(o.status) && (
+																			<button
+																				type='button'
+																				disabled={
+																					busyOrderId ===
+																					o.id
+																				}
+																				className='s88-ord-menu-item'
+																				onClick={() => {
+																					setOpenMenuOrderId(
+																						null,
+																					);
+																					handleSyncOne(
+																						o.id,
+																					);
+																				}}>
+																				<Icon
+																					icon='Sync'
+																					size='sm'
+																					color='info'
+																				/>
+																				<span>
+																					Cập nhật tiến độ
+																				</span>
+																			</button>
+																		)}
+																		{canRefill && (
+																			<button
+																				type='button'
+																				className='s88-ord-menu-item'
+																				onClick={() => {
+																					setOpenMenuOrderId(
+																						null,
+																					);
+																					navigate(
+																						`/new-order?reorder=${o.id}`,
+																					);
+																				}}>
+																				<Icon
+																					icon='Replay'
+																					size='sm'
+																					color='primary'
+																				/>
+																				<span>
+																					Đặt lại đơn này
+																				</span>
+																			</button>
+																		)}
+																		<button
+																			type='button'
+																			className='s88-ord-menu-item'
+																			onClick={() => {
+																				setOpenMenuOrderId(
+																					null,
+																				);
+																				navigate(
+																					`/tickets?orderId=${o.id}`,
+																				);
+																			}}>
+																			<Icon
+																				icon='SupportAgent'
+																				size='sm'
+																			/>
+																			<span>
+																				Gửi phiếu hỗ trợ
+																			</span>
+																		</button>
+																		{canCancel && (
+																			<button
+																				type='button'
+																				disabled={
+																					busyOrderId ===
+																					o.id
+																				}
+																				className='s88-ord-menu-item is-danger'
+																				onClick={() => {
+																					setOpenMenuOrderId(
+																						null,
+																					);
+																					handleCancelOrder(
+																						o.id,
+																					);
+																				}}>
+																				<Icon
+																					icon='Cancel'
+																					size='sm'
+																				/>
+																				<span>
+																					Yêu cầu hủy đơn
+																				</span>
+																			</button>
+																		)}
+																	</div>
+																)}
 															</div>
 														</td>
 													</tr>

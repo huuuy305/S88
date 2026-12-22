@@ -12,6 +12,7 @@ import BrandLogo, { inferResourceBrand } from '../../components/s88/BrandLogo';
 import { CountryBadge, inferServiceOrigin } from '../../components/s88/CountryFlag';
 import UserAvatar from '../../components/s88/UserAvatar';
 import AnniversaryCrest from '../../components/s88/AnniversaryCrest';
+import LanguageToggleButton from '../../components/s88/LanguageToggleButton';
 import {
 	apiRequest,
 	formatCategoryDisplayName,
@@ -348,12 +349,12 @@ const LandingPage = () => {
 		};
 	}, []);
 
-	// Hero 3-slide auto-rotation (4.5s per slide - crisp & lively rhythm)
+	// Hero 3-slide auto-rotation (3.5s per slide - snappy & lively rhythm)
 	useEffect(() => {
 		if (heroPaused) return undefined;
 		const t = window.setInterval(() => {
 			setHeroSlide((s) => (s + 1) % 3);
-		}, 4500);
+		}, 3500);
 		return () => window.clearInterval(t);
 	}, [heroPaused]);
 
@@ -587,6 +588,7 @@ const LandingPage = () => {
 						</nav>
 
 						<div className='d-flex align-items-center gap-2'>
+							<LanguageToggleButton variant='landing' />
 							<button
 								type='button'
 								className='m4y-theme-btn'
@@ -690,7 +692,7 @@ const LandingPage = () => {
 				</header>
 
 				{/* ================================================================
-				 * 1. DYNAMIC BANNER — SILKY HORIZONTAL SLIDER + MORPHING DOTS
+				 * 1. DYNAMIC BANNER - SILKY HORIZONTAL SLIDER + MORPHING DOTS
 				 * ================================================================ */}
 				<section
 					className={`m4y-dynamic-banner is-accent-${activeSlide.accent}`}
@@ -750,7 +752,7 @@ const LandingPage = () => {
 
 												<p className='m4y-hero-desc mb-4'>{sl.desc}</p>
 
-												<div className='d-flex flex-wrap align-items-center gap-3 mb-4'>
+												<div className='d-flex flex-wrap align-items-center gap-3 mb-4 m4y-hero-actions'>
 													<button
 														type='button'
 														className='m4y-btn-white'
@@ -875,7 +877,7 @@ const LandingPage = () => {
 				</section>
 
 				{/* ================================================================
-				 * 2. INFINITE MARQUEE WIDGET — LAUREL AWARDS & MILESTONES RIBBON
+				 * 2. INFINITE MARQUEE WIDGET - LAUREL AWARDS & MILESTONES RIBBON
 				 * ================================================================ */}
 				<section className='m4y-marquee-section'>
 					<div className='m4y-marquee-fade is-left' aria-hidden='true' />
@@ -897,7 +899,7 @@ const LandingPage = () => {
 				</section>
 
 				{/* ================================================================
-				 * 3. MASONRY BENTO SHOWCASE — BẢN SẮC & CHẤT LƯỢNG S88
+				 * 3. MASONRY BENTO SHOWCASE - BẢN SẮC & CHẤT LƯỢNG S88
 				 * ================================================================ */}
 				<section id='masonry' className='m4y-section'>
 					<div className='container-xxl px-3 px-lg-5'>
@@ -1096,7 +1098,7 @@ const LandingPage = () => {
 				</section>
 
 				{/* ================================================================
-				 * 4. MASONRY EXTENDED — 3 SIMPLE STEPS TO START WITH S88
+				 * 4. MASONRY EXTENDED - 3 SIMPLE STEPS TO START WITH S88
 				 * ================================================================ */}
 				<section id='steps' className='m4y-section'>
 					<div className='container-xxl px-3 px-lg-5'>
@@ -1168,7 +1170,7 @@ const LandingPage = () => {
 				</section>
 
 				{/* ================================================================
-				 * 5. PROMOTIONS WIDGET — RADIANT BONUS & TIER SPOTLIGHT
+				 * 5. PROMOTIONS WIDGET - RADIANT BONUS & TIER SPOTLIGHT
 				 * ================================================================ */}
 				<section id='promotions' className='m4y-section'>
 					<div className='container-xxl px-3 px-lg-5'>
@@ -1213,14 +1215,30 @@ const LandingPage = () => {
 										<ArrowCircle />
 									</button>
 								</div>
-								<div className='col-lg-5 text-center'>
-									<div className='m4y-promo-giant-num'>
-										{bonusPct > 0 ? `+${bonusPct}%` : '-10%'}
-									</div>
-									<div className='small text-white-50 fw-semibold'>
-										{bonusPct > 0
-											? 'Tự động cộng thưởng khi nạp VietQR'
-											: 'Ưu đãi Nhà Phân Phối trọn đời'}
+								<div className='col-lg-5'>
+									<div className='m4y-promo-pct-stage'>
+										<div className='m4y-promo-pct-glow' aria-hidden='true' />
+										<span className='m4y-promo-pct-kicker'>
+											<Icon icon='AutoAwesome' size='sm' />
+											<span>
+												{bonusPct > 0
+													? 'THƯỞNG NẠP TỰ ĐỘNG'
+													: 'CHIẾT KHẤU TỐI ĐA'}
+											</span>
+										</span>
+										<div className='m4y-promo-giant-num s88-num'>
+											{bonusPct > 0 ? `+${bonusPct}%` : '-10%'}
+										</div>
+										<div className='m4y-promo-pct-sub'>
+											{bonusPct > 0
+												? 'Tự động cộng thưởng ngay khi nạp VietQR'
+												: 'Ưu đãi Nhà Phân Phối trọn đời'}
+										</div>
+										<div className='m4y-promo-pct-foot'>
+											<span>Áp dụng mọi dịch vụ</span>
+											<span>•</span>
+											<span>Nâng hạng tự động</span>
+										</div>
 									</div>
 								</div>
 							</div>
@@ -1234,10 +1252,15 @@ const LandingPage = () => {
 									style={{ transitionDelay: `${idx * 80}ms` }}
 									key={t.key}>
 									<div
-										className={classNames('m4y-tier-card h-100', {
-											'is-featured': t.key === 'agency' || t.key === 'npp',
-										})}>
-										<div>
+										className={classNames(
+											'm4y-tier-card h-100',
+											`is-tier-${idx}`,
+											{
+												'is-featured':
+													t.key === 'agency' || t.key === 'npp',
+											},
+										)}>
+										<div className='d-flex flex-column h-100'>
 											<div className='d-flex align-items-center justify-content-between mb-3'>
 												<UserAvatar
 													user={{
@@ -1263,10 +1286,33 @@ const LandingPage = () => {
 													{formatVnd(t.minDeposit)}
 												</strong>
 											</div>
-											<div className='m4y-tier-pct mb-3'>
-												-{t.discountPercent}%
+											<div className='m4y-tier-pct-box mb-3'>
+												<div className='d-flex align-items-baseline justify-content-between gap-2'>
+													<span className='m4y-tier-pct s88-num'>
+														-{t.discountPercent}%
+													</span>
+													<span className='m4y-tier-pct-pill'>
+														{t.discountPercent > 0
+															? 'Giảm trực tiếp'
+															: 'Giá tiêu chuẩn'}
+													</span>
+												</div>
+												<div className='m4y-tier-meter mt-2'>
+													<span
+														className='m4y-tier-meter-fill'
+														style={{
+															width: `${Math.max(
+																14,
+																Math.min(
+																	100,
+																	(t.discountPercent / 10) * 100,
+																),
+															)}%`,
+														}}
+													/>
+												</div>
 											</div>
-											<div className='small m4y-muted'>
+											<div className='small m4y-muted mt-auto'>
 												Áp dụng tự động trên toàn bộ dịch vụ &amp; mở khóa
 												khung Avatar VIP riêng.
 											</div>
@@ -1279,7 +1325,7 @@ const LandingPage = () => {
 				</section>
 
 				{/* ================================================================
-				 * 6. PARTNERSHIP WIDGET — 5-LEVEL AFFILIATE (3% -> 12%)
+				 * 6. PARTNERSHIP WIDGET - 5-LEVEL AFFILIATE (3% -> 12%)
 				 * ================================================================ */}
 				<section id='partnership' className='m4y-section'>
 					<div className='container-xxl px-3 px-lg-5'>
@@ -1358,20 +1404,44 @@ const LandingPage = () => {
 								))}
 							</div>
 
-							{/* 5-Level Visual Strip */}
-							<div className='row row-cols-2 row-cols-sm-5 g-2'>
+							{/* 5-Level Escalating Visual Showcase (3% -> 12%) */}
+							<div className='row row-cols-2 row-cols-sm-5 g-3'>
 								{[
-									{ lv: 'LV.1', name: 'Khởi đầu', pct: '3%' },
-									{ lv: 'LV.2', name: 'Kết nối', pct: '5%' },
-									{ lv: 'LV.3', name: 'Cộng tác', pct: '7%' },
-									{ lv: 'LV.4', name: 'Đại sứ', pct: '9%' },
-									{ lv: 'LV.5', name: 'Kim Cương', pct: '12%' },
+									{ lv: 'LV.1', name: 'Khởi đầu', pct: '3%', fill: 25, cls: 'is-lv-1' },
+									{ lv: 'LV.2', name: 'Kết nối', pct: '5%', fill: 42, cls: 'is-lv-2' },
+									{ lv: 'LV.3', name: 'Cộng tác', pct: '7%', fill: 60, cls: 'is-lv-3' },
+									{ lv: 'LV.4', name: 'Đại sứ', pct: '9%', fill: 78, cls: 'is-lv-4' },
+									{
+										lv: 'LV.5',
+										name: 'Kim Cương',
+										pct: '12%',
+										fill: 100,
+										cls: 'is-lv-5',
+										isTop: true,
+									},
 								].map((lv) => (
 									<div className='col' key={lv.lv}>
-										<div className='m4y-lv-chip'>
-											<span className='m4y-lv-code'>{lv.lv}</span>
-											<span className='m4y-lv-pct'>{lv.pct}</span>
+										<div
+											className={classNames('m4y-lv-chip h-100', lv.cls, {
+												'is-top': lv.isTop,
+											})}>
+											<div className='d-flex align-items-center justify-content-between w-100 mb-2'>
+												<span className='m4y-lv-code'>{lv.lv}</span>
+												{lv.isTop && (
+													<span className='m4y-lv-max-badge'>
+														<Icon icon='EmojiEvents' size='sm' />
+														<span>MAX</span>
+													</span>
+												)}
+											</div>
+											<span className='m4y-lv-pct s88-num'>{lv.pct}</span>
 											<span className='m4y-lv-name'>{lv.name}</span>
+											<div className='m4y-lv-bar mt-2'>
+												<span
+													className='m4y-lv-bar-fill'
+													style={{ width: `${lv.fill}%` }}
+												/>
+											</div>
 										</div>
 									</div>
 								))}
@@ -1795,7 +1865,7 @@ const LandingPage = () => {
 				</section>
 
 				{/* ================================================================
-				 * 8. DEPOSIT-WITHDRAWAL BANNER — DUAL VERTICAL ANIMATED CARD COLUMNS!
+				 * 8. DEPOSIT-WITHDRAWAL BANNER - DUAL VERTICAL ANIMATED CARD COLUMNS!
 				 *    (EXACT SIGNATURE MARKETS4YOU ANIMATION!)
 				 * ================================================================ */}
 				<section className='m4y-section'>

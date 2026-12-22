@@ -104,7 +104,7 @@ function applyProviderDownTransition(provider, reasonText) {
 			}
 
 			if (curStatus !== 'maintenance') {
-				const note = 'Server đang tạm bảo trì nâng cấp — hệ thống S88 sẽ tự mở lại ngay khi ổn định.';
+				const note = 'Server đang tạm bảo trì nâng cấp - hệ thống S88 sẽ tự mở lại ngay khi ổn định.';
 				run(
 					`UPDATE services
 					 SET service_status = 'maintenance', status_note = ?, auto_status_locked = 1, updated_at = datetime('now')
@@ -148,7 +148,7 @@ function applyProviderUpTransition(provider, { isSlow = false, latencyMs = 0, re
 			// 1. Check if this specific service ID vanished from upstream `action=services`
 			if (remoteIdSet && remoteId && !remoteIdSet.has(remoteId)) {
 				if (!hasHealthyBackup(svc) && curStatus !== 'maintenance') {
-					const note = 'Gói này đang tạm bảo trì định kỳ — hệ thống S88 sẽ tự mở bán lại khi hoàn tất.';
+					const note = 'Gói này đang tạm bảo trì định kỳ - hệ thống S88 sẽ tự mở bán lại khi hoàn tất.';
 					run(
 						`UPDATE services
 						 SET service_status = 'maintenance', status_note = ?, auto_status_locked = 1, updated_at = datetime('now')
@@ -206,7 +206,7 @@ function applyProviderUpTransition(provider, { isSlow = false, latencyMs = 0, re
 					changeType: 'enabled',
 					oldValue: curStatus === 'maintenance' ? 'Tự động bảo trì' : 'Đang chậm',
 					newValue: 'Hoạt động tốt',
-					note: 'Server S88 đã ổn định trở lại — tự động mở bán bình thường.',
+					note: 'Server S88 đã ổn định trở lại - tự động mở bán bình thường.',
 					skipSave: true,
 				});
 				recovered += 1;
@@ -263,7 +263,7 @@ function applyMarginGuardForProvider(provider, remoteServices, cfg) {
 			if (netNppRevenue < newCostVnd * minRequiredFactor) {
 				if (cfg.marginGuardAction === 'pause') {
 					if ((svc.service_status || 'active') !== 'maintenance') {
-						const whiteNote = 'Server đang cập nhật bảng giá định kỳ — sẽ mở bán lại ngay khi hoàn tất.';
+						const whiteNote = 'Server đang cập nhật bảng giá định kỳ - sẽ mở bán lại ngay khi hoàn tất.';
 						run(
 							`UPDATE services
 							 SET provider_rate = ?, service_status = 'maintenance', status_note = ?,
@@ -561,8 +561,8 @@ function recordServiceOrderFailure({ service, provider, errorMessage }) {
 
 		if (shouldTrip && (currentRow.service_status || 'active') !== 'maintenance') {
 			const note = isLowBalance
-				? 'Server đang tạm quá tải — vui lòng chọn Server ổn định khác hoặc thử lại sau ít phút.'
-				: 'Server tạm đóng bảo trì tự động để đảm bảo tỷ lệ hoàn thành — vui lòng chọn Server ổn định khác.';
+				? 'Server đang tạm quá tải - vui lòng chọn Server ổn định khác hoặc thử lại sau ít phút.'
+				: 'Server tạm đóng bảo trì tự động để đảm bảo tỷ lệ hoàn thành - vui lòng chọn Server ổn định khác.';
 			run(
 				`UPDATE services
 				 SET service_status = 'maintenance', status_note = ?, auto_status_locked = 1,

@@ -115,7 +115,7 @@ const MODULE_CONTROLS: { key: keyof ISiteModules; title: string; desc: string }[
 	{
 		key: 'leaderboard',
 		title: 'Đua Top Chi Tiêu Tháng (Leaderboard)',
-		desc: 'Bảng xếp hạng chi tiêu thực theo tháng chống gian lận — kích thích đại lý gom đơn.',
+		desc: 'Bảng xếp hạng chi tiêu thực theo tháng chống gian lận - kích thích đại lý gom đơn.',
 	},
 	{
 		key: 'usdt',
@@ -125,7 +125,7 @@ const MODULE_CONTROLS: { key: keyof ISiteModules; title: string; desc: string }[
 	{
 		key: 'show_demo_login',
 		title: 'Nút "Đăng nhập nhanh Demo / Admin"',
-		desc: 'Bật khi đang thử nghiệm — hãy TẮT 1 chạm khi đưa web lên chạy thật!',
+		desc: 'Bật khi đang thử nghiệm - hãy TẮT 1 chạm khi đưa web lên chạy thật!',
 	},
 ];
 
@@ -239,7 +239,7 @@ const AdminCmsPage = () => {
 									</CardTitle>
 									<CardSubTitle>
 										Tắt bất kỳ tính năng nào bạn chưa dùng để giao diện khách
-										hàng siêu tinh gọn — bật lại bất cứ lúc nào trong 1 giây!
+										hàng siêu tinh gọn - bật lại bất cứ lúc nào trong 1 giây!
 									</CardSubTitle>
 								</CardLabel>
 							</CardHeader>
@@ -315,8 +315,8 @@ const AdminCmsPage = () => {
 											</label>
 											<Input
 												id='cms-domain'
-												placeholder='sub88.vn'
-												value={cms.site_domain || 'sub88.vn'}
+												placeholder='tenmien-cua-ban.vn'
+												value={cms.site_domain || ''}
 												onChange={(
 													e: React.ChangeEvent<HTMLInputElement>,
 												) => updateField('site_domain', e.target.value)}
@@ -760,7 +760,7 @@ const AdminCmsPage = () => {
 										6. Điều khoản &amp; Chính sách sử dụng (/terms)
 									</CardTitle>
 									<CardSubTitle>
-										Để trống sẽ dùng bộ 8 điều khoản chuẩn S88 (sub88.vn). Nhập
+										Để trống sẽ dùng bộ 9 điều khoản chuẩn S88 Social Media. Nhập
 										nội dung nếu bạn muốn tự viết lại.
 									</CardSubTitle>
 								</CardLabel>
@@ -778,7 +778,7 @@ const AdminCmsPage = () => {
 								<textarea
 									className='form-control'
 									rows={6}
-									placeholder='Để trống để hiển thị 8 điều khoản mặc định của S88 Social Media (sub88.vn)...'
+									placeholder='Để trống để hiển thị bộ điều khoản mặc định của S88 Social Media...'
 									value={cms.terms_content || ''}
 									onChange={(e) => updateField('terms_content', e.target.value)}
 								/>

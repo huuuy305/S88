@@ -61,9 +61,16 @@ export const financeAndSupportMenu = {
 		icon: 'AccountBalanceWallet',
 		subMenu: null,
 	},
+	freeTools: {
+		id: 'freeTools',
+		text: 'Tiện ích miễn phí',
+		path: 'free-tools',
+		icon: 'AutoAwesome',
+		subMenu: null,
+	},
 	tools: {
 		id: 'tools',
-		text: 'Tiện ích & Đại lý',
+		text: 'Đối tác & API',
 		path: 'tools',
 		icon: 'CardGiftcard',
 		subMenu: null,

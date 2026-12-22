@@ -117,7 +117,7 @@ function redeemWalletGiftcode({ code, userId }) {
 
 		if (voucher.type !== 'wallet_gift') {
 			throw Object.assign(
-				new Error('Mã này là mã giảm giá đơn hàng MXH — hãy áp dụng tại trang Tạo đơn mới!'),
+				new Error('Mã này là mã giảm giá đơn hàng MXH - hãy áp dụng tại trang Tạo đơn mới!'),
 				{ status: 400 },
 			);
 		}

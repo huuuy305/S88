@@ -270,10 +270,10 @@ const MassOrderPage = () => {
 													}`}>
 													Dòng #{r.line}:{' '}
 													{r.ok
-														? `Thành công — Mã đơn #${
+														? `Thành công - Mã đơn #${
 																r.order_id
 														  } (${formatVnd(r.charge)})`
-														: `Lỗi — ${r.error}`}
+														: `Lỗi - ${r.error}`}
 												</div>
 											))}
 										</div>

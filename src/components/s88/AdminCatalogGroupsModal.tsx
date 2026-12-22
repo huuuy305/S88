@@ -142,7 +142,7 @@ export const AdminCatalogGroupsModal: React.FC<IAdminCatalogGroupsModalProps> = 
 
 	const title =
 		scope === 'smm'
-			? 'Quản lý Nền tảng Mạng Xã Hội (100% động — không fix cứng)'
+			? 'Quản lý Nền tảng Mạng Xã Hội (100% động - không fix cứng)'
 			: 'Quản lý Nhóm ngành Cửa hàng Số (Proxy, Netflix, Marketing, Key...)';
 
 	return (
@@ -302,7 +302,7 @@ export const AdminCatalogGroupsModal: React.FC<IAdminCatalogGroupsModalProps> = 
 											</div>
 											<code className='small text-muted'>{g.slug}</code>
 										</td>
-										<td className='small text-muted'>{g.description || '—'}</td>
+										<td className='small text-muted'>{g.description || '-'}</td>
 										<td>
 											<Button
 												size='sm'

@@ -842,7 +842,7 @@ const AdminResourcesPage = () => {
 																				{p.provider_name} (
 																				<code>
 																					{p.remote_product_id ||
-																						'—'}
+																						'-'}
 																				</code>
 																				)
 																			</span>
@@ -873,7 +873,7 @@ const AdminResourcesPage = () => {
 													<td>
 														{isManual ? (
 															<span className='badge bg-l10-info text-info px-2 py-1'>
-																Nhận đơn 24/7
+																Nhận đơn liên tục
 															</span>
 														) : (
 															<div>
@@ -1239,8 +1239,8 @@ const AdminResourcesPage = () => {
 								{COUNTRY_OPTIONS.map((c) => (
 									<option key={c.code} value={c.code}>
 										{c.code === 'GLOBAL'
-											? 'Global — Quốc tế'
-											: `${c.code} — ${c.label}`}
+											? 'Global - Quốc tế'
+											: `${c.code} - ${c.label}`}
 									</option>
 								))}
 							</select>
@@ -1295,7 +1295,7 @@ const AdminResourcesPage = () => {
 												📦 Chỉ bán kho tự nhập (hết kho mình → báo hết)
 											</option>
 											<option value='hybrid'>
-												⚡ Kho Lai — Ưu tiên kho nhà trước, hết/thiếu tự mua
+												⚡ Kho Lai - Ưu tiên kho nhà trước, hết/thiếu tự mua
 												API ăn chênh
 											</option>
 											<option value='api_only'>
@@ -1814,7 +1814,7 @@ const AdminResourcesPage = () => {
 							<div className='small mb-2'>
 								<strong>Thông tin khách gửi:</strong>{' '}
 								<code className='fs-6 text-primary'>
-									{viewOrder.customer_input || '—'}
+									{viewOrder.customer_input || '-'}
 								</code>
 							</div>
 							<div className='mb-2'>

@@ -827,18 +827,18 @@ function seedInitialData() {
 		// Default settings
 		const defaultSettings = {
 			site_name: 'S88 Social Media',
-			site_tagline: 'Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7',
-			hero_badge: 'Hệ thống S88 tự động 24/7 • Tốc độ cao • Nạp VietQR cộng ví tức thì',
+			site_tagline: 'Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động',
+			hero_badge: 'Hệ thống S88 tự động • Tốc độ cao • Nạp VietQR cộng ví tức thì',
 			hero_title: 'Bùng Nổ Tương Tác cùng',
 			hero_highlight: 'S88 Social Media',
 			hero_description:
 				'Nền tảng S88 Social Media giúp chủ shop, creator và agency tăng Like, Follow, View, Mắt Livestream trên Facebook, TikTok, Instagram, YouTube, Telegram, Shopee và mua Kho Tài Nguyên Số tự động chỉ trong 30 giây.',
 			footer_text:
-				'S88 Social Media — Hệ sinh thái Dịch vụ Mạng Xã Hội & Kho Tài Nguyên Số tự động 24/7.',
+				'S88 Social Media - Hệ sinh thái Dịch vụ Mạng Xã Hội & Kho Tài Nguyên Số tự động.',
 			order_notice:
 				'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.\nKhông đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.\nKhông đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
 			deposit_notice:
-				'Nhập chính xác nội dung chuyển khoản để được cộng tiền nhanh nhất.\nSau khi chuyển khoản, bấm nút xác nhận để Admin duyệt tức thì.\nNếu quá 10 phút chưa thấy cộng tiền, gửi phiếu hỗ trợ kèm ảnh biên lai.',
+				'Nhập chính xác nội dung chuyển khoản để hệ thống tự động đối soát & cộng số dư trong 10 – 30 giây.\nHỗ trợ nạp từ 10.000 đ qua VietQR tất cả ngân hàng nội địa.\nNếu quá 3 phút chưa thấy cộng tiền, bấm mục báo đối soát nhanh hoặc gửi phiếu hỗ trợ.',
 			tiers_json: JSON.stringify([
 				{ key: 'member', label: 'Thành viên', discountPercent: 0, minDeposit: 0, color: 'secondary' },
 				{ key: 'ctv', label: 'Cộng tác viên', discountPercent: 3, minDeposit: 1000000, color: 'info' },
@@ -857,7 +857,7 @@ function seedInitialData() {
 			bank_account_name: 'S88 SOCIAL MEDIA',
 			deposit_prefix: 'S88',
 			deposit_bonus_percent: '0',
-			deposit_min_amount: '20000',
+			deposit_min_amount: '10000',
 			support_zalo: 'https://zalo.me/0988888888',
 			support_telegram: 'https://t.me/s88support',
 			support_facebook: 'https://facebook.com',
@@ -1026,7 +1026,7 @@ function seedInitialData() {
 			{
 				title: 'Chào mừng đến với hệ thống S88 Social Media!',
 				content:
-					'Hệ thống hỗ trợ tự động tăng tương tác Facebook, TikTok, Instagram, YouTube, Telegram, Shopee & Kho Tài Nguyên Số 24/7. Nạp tiền qua VietQR xử lý nhanh chóng, hỗ trợ kết nối S88 API V2 dành cho Đại lý.',
+					'Hệ thống hỗ trợ tự động tăng tương tác Facebook, TikTok, Instagram, YouTube, Telegram, Shopee & Kho Tài Nguyên Số tốc độ cao. Nạp tiền qua VietQR xử lý nhanh chóng, hỗ trợ kết nối S88 API V2 dành cho Đại lý.',
 				level: 'primary',
 				is_pinned: 1,
 			},
@@ -1582,7 +1582,7 @@ function migratePhase2Competitive() {
 				'enabled',
 				'Tạm bảo trì',
 				'Đang hoạt động',
-				'Server đã hoàn tất nâng cấp thuật toán chống tụt, hoạt động mượt 24/7.',
+				'Server đã hoàn tất nâng cấp thuật toán chống tụt, hoạt động mượt mà ổn định.',
 			],
 			[
 				9,
@@ -1592,7 +1592,7 @@ function migratePhase2Competitive() {
 				'price_down',
 				'48.000 đ',
 				'38.000 đ',
-				'Tối ưu giá tốt cho Đại lý & nâng cấp cụm máy chủ S88 hoạt động ổn định 24/7.',
+				'Tối ưu giá tốt cho Đại lý & nâng cấp cụm máy chủ S88 hoạt động ổn định.',
 			],
 		];
 		starterUpdates.forEach((row) => {
@@ -1690,7 +1690,7 @@ function migrateCombosAndTrial() {
 		free_trial_service_id: defaultTrialSvc ? String(defaultTrialSvc.id) : '1',
 		free_trial_quantity: '100',
 		free_trial_max_per_ip: '2',
-		free_trial_title: 'Quà Tặng Dùng Thử Miễn Phí 0đ — Kiểm Chứng Tốc Độ Thật',
+		free_trial_title: 'Quà Tặng Dùng Thử Miễn Phí 0đ - Kiểm Chứng Tốc Độ Thật',
 		free_trial_note:
 			'Mỗi tài khoản mới nhận ngay 1 lượt chạy miễn phí 0đ để kiểm chứng tốc độ lên thật trước khi nạp tiền!',
 		module_resources: '1',
@@ -1740,7 +1740,7 @@ function migrateCombosAndTrial() {
 				'tiktok',
 				'🔥 Combo Đẩy Xu Hướng TikTok (FYP Booster)',
 				'Bán chạy nhất',
-				'Tăng đồng thời View + Tim + Follow tự nhiên chỉ bằng 1 link video/kênh — giúp video dễ cắn đề xuất FYP hơn 3 lần.',
+				'Tăng đồng thời View + Tim + Follow tự nhiên chỉ bằng 1 link video/kênh - giúp video dễ cắn đề xuất FYP hơn 3 lần.',
 				[
 					[tk[0], 1000],
 					[tk[1], 5000],
@@ -1842,7 +1842,7 @@ function migrateGlobalProvidersAndCatalog() {
 	const starterProviders = [
 		{
 			key: 'smm_vn',
-			name: 'SMM.vn (Hybrid — Siêu rẻ TikTok & FB)',
+			name: 'SMM.vn (Hybrid - Siêu rẻ TikTok & FB)',
 			api_url: 'https://smm.vn/api/v2',
 			currency: 'USD',
 			exchange_rate: 25800,
@@ -1852,7 +1852,7 @@ function migrateGlobalProvidersAndCatalog() {
 		},
 		{
 			key: 'smmflare',
-			name: 'SMMFlare (Quốc tế — 5.900+ gói siêu rẻ)',
+			name: 'SMMFlare (Quốc tế - 5.900+ gói siêu rẻ)',
 			api_url: 'https://smmflare.com/api/v2',
 			currency: 'USD',
 			exchange_rate: 25800,
@@ -1862,7 +1862,7 @@ function migrateGlobalProvidersAndCatalog() {
 		},
 		{
 			key: 'smmglobe',
-			name: 'SMMGlobe (Quốc tế — YouTube Ads & FB)',
+			name: 'SMMGlobe (Quốc tế - YouTube Ads & FB)',
 			api_url: 'https://smmglobe.com/api/v2',
 			currency: 'USD',
 			exchange_rate: 25800,
@@ -1872,13 +1872,13 @@ function migrateGlobalProvidersAndCatalog() {
 		},
 		{
 			key: '1mm_me',
-			name: '1MM.me (tên mới 1DG.me — Đa nền tảng)',
+			name: '1MM.me (tên mới 1DG.me - Đa nền tảng)',
 			api_url: 'https://1mm.me/api/v2',
 			currency: 'USD',
 			exchange_rate: 25800,
 			default_markup: 25,
 			last_balance: 220,
-			note: 'Nguồn kiểm chứng sống (437ms — nhanh nhất): Mạnh Livestream, 4.000h YouTube, Spotify & Twitch. Dán API Key để bật LIVE.',
+			note: 'Nguồn kiểm chứng sống (437ms - nhanh nhất): Mạnh Livestream, 4.000h YouTube, Spotify & Twitch. Dán API Key để bật LIVE.',
 		},
 	];
 
@@ -3093,9 +3093,9 @@ function migrateMonthlyLeaderboard() {
 
 	const defaults = {
 		module_leaderboard: '1',
-		leaderboard_title: 'Đua Top Tháng S88 — Săn Tiền Mặt & Quà Tặng Độc Quyền',
+		leaderboard_title: 'Đua Top Tháng S88 - Săn Tiền Mặt & Quà Tặng Độc Quyền',
 		leaderboard_subtitle:
-			'3 đường đua riêng biệt mỗi tháng (Chi Tiêu • Cày Đơn • Giới Thiệu). Chỉ tính đơn hoàn thành thật & nạp duyệt thật — chống gian lận 100%!',
+			'3 đường đua riêng biệt mỗi tháng (Chi Tiêu • Cày Đơn • Giới Thiệu). Chỉ tính đơn hoàn thành thật & nạp duyệt thật - chống gian lận 100%!',
 		leaderboard_exclude_demo: '0',
 		leaderboard_rules_json: JSON.stringify(defaultCategories.spend.tiers),
 		leaderboard_categories_json: JSON.stringify(defaultCategories),
@@ -3376,6 +3376,692 @@ function migrateHybridResourceProviders() {
 	`);
 }
 
+function migrateBrandCopyCleanup() {
+	try {
+		// Clean legacy seeded '24/7' & 'sub88.vn' strings from existing databases idempotently
+		const settingsRows = all("SELECT key, value FROM settings WHERE value LIKE '%24/7%' OR LOWER(value) LIKE '%sub88%'");
+		settingsRows.forEach((row) => {
+			if (row.key === 'site_domain' && String(row.value || '').trim().toLowerCase() === 'sub88.vn') {
+				run('UPDATE settings SET value = ? WHERE key = ?', ['', row.key], { skipSave: true });
+				return;
+			}
+			const cleaned = String(row.value || '')
+				.replace(/\s*\(sub88\.vn\)/gi, '')
+				.replace(/sub88\.vn/gi, 'S88 Social Media')
+				.replace(/\s*24\/7/g, '')
+				.replace(/\s{2,}/g, ' ')
+				.trim();
+			if (cleaned !== row.value) {
+				run('UPDATE settings SET value = ? WHERE key = ?', [cleaned, row.key], {
+					skipSave: true,
+				});
+			}
+		});
+
+		const annRows = all(
+			"SELECT id, title, content FROM announcements WHERE title LIKE '%24/7%' OR content LIKE '%24/7%' OR LOWER(content) LIKE '%sub88%'",
+		);
+		annRows.forEach((row) => {
+			const cleanTitle = String(row.title || '')
+				.replace(/\s*24\/7/g, '')
+				.replace(/sub88\.vn/gi, 'S88 Social Media')
+				.trim();
+			const cleanContent = String(row.content || '')
+				.replace(/\s*\(sub88\.vn\)/gi, '')
+				.replace(/sub88\.vn/gi, 'S88 Social Media')
+				.replace(/\s*24\/7/g, '')
+				.trim();
+			run('UPDATE announcements SET title = ?, content = ? WHERE id = ?', [
+				cleanTitle,
+				cleanContent,
+				row.id,
+			], { skipSave: true });
+		});
+
+		const updRows = all("SELECT id, note FROM service_updates WHERE note LIKE '%24/7%'");
+		updRows.forEach((row) => {
+			const cleanNote = String(row.note || '')
+				.replace(/\s*24\/7/g, '')
+				.trim();
+			run('UPDATE service_updates SET note = ? WHERE id = ?', [cleanNote, row.id], {
+				skipSave: true,
+			});
+		});
+
+		// Align legacy 20.000đ min deposit default down to 10.000đ
+		const minDep = get("SELECT value FROM settings WHERE key = 'deposit_min_amount'");
+		if (minDep && String(minDep.value).trim() === '20000') {
+			run("UPDATE settings SET value = '10000' WHERE key = 'deposit_min_amount'", [], {
+				skipSave: true,
+			});
+		}
+
+		// Soften legacy manual-confirm deposit notice for Auto-Bank UX
+		const depNotice = get("SELECT value FROM settings WHERE key = 'deposit_notice'");
+		if (depNotice && String(depNotice.value || '').includes('bấm nút xác nhận để Admin duyệt tức thì')) {
+			run(
+				"UPDATE settings SET value = ? WHERE key = 'deposit_notice'",
+				[
+					'Nhập chính xác nội dung chuyển khoản để hệ thống tự động đối soát & cộng số dư trong 10 – 30 giây.\nHỗ trợ nạp từ 10.000 đ qua VietQR tất cả ngân hàng nội địa.\nNếu quá 3 phút chưa thấy cộng tiền, bấm mục báo đối soát nhanh hoặc gửi phiếu hỗ trợ.',
+				],
+				{ skipSave: true },
+			);
+		}
+	} catch (_err) {
+		// non-fatal cleanup
+	}
+}
+
+function migrateExpandedDiverseCatalog() {
+	try {
+		const extraServices = [
+			// Facebook (diverse tiers & formats)
+			{
+				provider_service_id: '112',
+				platform: 'facebook',
+				category: 'Facebook - Like bài viết',
+				name: 'SV12 - Like bài viết Facebook Việt Nam Giá Rẻ [Tốc độ cao]',
+				description: 'Tài khoản Việt Nam tự nhiên, tiết kiệm chi phí cho bài bán hàng & seeding số lượng lớn.',
+				cost_rate: 8500,
+				sell_rate: 12000,
+				min_qty: 50,
+				max_qty: 100000,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 1,
+				average_time: '5 - 15 phút',
+			},
+			{
+				provider_service_id: '113',
+				platform: 'facebook',
+				category: 'Facebook - Like bài viết',
+				name: 'SV13 - Like bài viết Facebook VIP Việt [Bảo hành 30 ngày]',
+				description: 'Nick Việt tương tác thật, độ ổn định cao, có nút bảo hành 30 ngày nếu tụt.',
+				cost_rate: 22000,
+				sell_rate: 29500,
+				min_qty: 50,
+				max_qty: 50000,
+				refill: 1,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '10 - 20 phút',
+			},
+			{
+				provider_service_id: '114',
+				platform: 'facebook',
+				category: 'Facebook - Like bài viết',
+				name: 'SV14 - Like Bình luận (Comment) Facebook Việt Nam [Nhanh]',
+				description: 'Tăng lượt thích cho bình luận chỉ định giúp đẩy top bình luận trên bài viết hoặc fanpage.',
+				cost_rate: 24000,
+				sell_rate: 32000,
+				min_qty: 20,
+				max_qty: 20000,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 0,
+				average_time: '10 - 30 phút',
+			},
+			{
+				provider_service_id: '115',
+				platform: 'facebook',
+				category: 'Facebook - Tăng Follow cá nhân',
+				name: 'SV15 - Follow Facebook Việt Nam Siêu Tốc [Bảo hành 60 ngày]',
+				description: 'Follow từ tài khoản Việt hoạt động thật, ít tụt, bảo hành tự động 60 ngày.',
+				cost_rate: 44000,
+				sell_rate: 58000,
+				min_qty: 100,
+				max_qty: 100000,
+				refill: 1,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '15 - 45 phút',
+			},
+			{
+				provider_service_id: '116',
+				platform: 'facebook',
+				category: 'Facebook - Tăng Follow cá nhân',
+				name: 'SV16 - Follow Facebook Việt Nam Giá Tiết Kiệm [Ổn định]',
+				description: 'Lựa chọn tối ưu chi phí cho tài khoản cá nhân mới xây dựng độ uy tín ban đầu.',
+				cost_rate: 24000,
+				sell_rate: 33000,
+				min_qty: 100,
+				max_qty: 200000,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 1,
+				average_time: '10 - 30 phút',
+			},
+			{
+				provider_service_id: '117',
+				platform: 'facebook',
+				category: 'Facebook - Like & Follow Fanpage',
+				name: 'SV17 - Like + Follow Fanpage Việt Cao Cấp [Bảo hành 90 ngày]',
+				description: 'Phù hợp Fanpage thương hiệu & cửa hàng cần độ tin cậy lâu dài, bảo hành 90 ngày.',
+				cost_rate: 52000,
+				sell_rate: 69000,
+				min_qty: 100,
+				max_qty: 100000,
+				refill: 1,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '15 - 40 phút',
+			},
+			{
+				provider_service_id: '118',
+				platform: 'facebook',
+				category: 'Facebook - Like & Follow Fanpage',
+				name: 'SV18 - Đánh giá Fanpage 5 Sao kèm nội dung [Việt Nam]',
+				description: 'Tăng đánh giá đề xuất tích cực cho Fanpage bán hàng với nội dung tự chọn.',
+				cost_rate: 210000,
+				sell_rate: 275000,
+				min_qty: 5,
+				max_qty: 500,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 0,
+				average_time: '30 - 90 phút',
+			},
+			{
+				provider_service_id: '119',
+				platform: 'facebook',
+				category: 'Facebook - Thành viên Group',
+				name: 'SV19 - Thành viên (Member) Group Facebook Việt [Bảo hành 30 ngày]',
+				description: 'Tăng thành viên nhóm Facebook công khai từ tài khoản Việt, giúp cộng đồng phát triển nhanh.',
+				cost_rate: 42000,
+				sell_rate: 56000,
+				min_qty: 100,
+				max_qty: 100000,
+				refill: 1,
+				cancel: 1,
+				dripfeed: 1,
+				average_time: '20 - 60 phút',
+			},
+			{
+				provider_service_id: '120',
+				platform: 'facebook',
+				category: 'Facebook - Thành viên Group',
+				name: 'SV20 - Thành viên (Member) Group Facebook Quốc Tế [Giá sỉ]',
+				description: 'Tốc độ nạp nhanh, chi phí thấp cho các cộng đồng quốc tế.',
+				cost_rate: 16000,
+				sell_rate: 23000,
+				min_qty: 100,
+				max_qty: 200000,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 0,
+				average_time: '15 - 45 phút',
+			},
+			{
+				provider_service_id: '121',
+				platform: 'facebook',
+				category: 'Facebook - View Video & Reels',
+				name: 'SV21 - View Story Facebook Việt Nam [Lên nhanh]',
+				description: 'Tăng lượt xem tin Story Facebook tự nhiên, kích hoạt ngay sau vài phút.',
+				cost_rate: 12000,
+				sell_rate: 17500,
+				min_qty: 100,
+				max_qty: 50000,
+				refill: 0,
+				cancel: 0,
+				dripfeed: 0,
+				average_time: '5 - 15 phút',
+			},
+			{
+				provider_service_id: '122',
+				platform: 'facebook',
+				category: 'Facebook - Mắt Livestream',
+				name: 'SV22 - Mắt xem Livestream Facebook (60 phút) [Ổn định cao]',
+				description: 'Duy trì lượng mắt xem ổn định suốt 60 phút livestream bán hàng.',
+				cost_rate: 54000,
+				sell_rate: 72000,
+				min_qty: 50,
+				max_qty: 10000,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 0,
+				average_time: '1 - 3 phút',
+			},
+			{
+				provider_service_id: '123',
+				platform: 'facebook',
+				category: 'Facebook - Bình luận & Chia sẻ',
+				name: 'SV23 - Chia sẻ bài viết Facebook Công khai [Siêu tốc - Giá rẻ]',
+				description: 'Tăng lượt chia sẻ công khai giúp mở rộng độ phủ bài viết bán hàng.',
+				cost_rate: 11000,
+				sell_rate: 16000,
+				min_qty: 50,
+				max_qty: 50000,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 1,
+				average_time: '10 - 25 phút',
+			},
+
+			// TikTok (rich variety)
+			{
+				provider_service_id: '212',
+				platform: 'tiktok',
+				category: 'TikTok - Tăng Tim (Like Video)',
+				name: 'SV12 - Tim Video TikTok Quốc Tế Siêu Rẻ [Lên ngay]',
+				description: 'Chi phí cực thấp, phù hợp đẩy số lượng tim lớn cho video ngắn.',
+				cost_rate: 3200,
+				sell_rate: 4900,
+				min_qty: 50,
+				max_qty: 500000,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 1,
+				average_time: '3 - 10 phút',
+			},
+			{
+				provider_service_id: '213',
+				platform: 'tiktok',
+				category: 'TikTok - Tăng Tim (Like Video)',
+				name: 'SV13 - Tim Video TikTok Việt Nam Cao Cấp [Bảo hành 60 ngày]',
+				description: 'Tài khoản Việt Nam thật, lên đều tự nhiên kèm bảo hành dài hạn 60 ngày.',
+				cost_rate: 18500,
+				sell_rate: 25500,
+				min_qty: 50,
+				max_qty: 100000,
+				refill: 1,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '5 - 15 phút',
+			},
+			{
+				provider_service_id: '214',
+				platform: 'tiktok',
+				category: 'TikTok - Tăng Follow kênh',
+				name: 'SV14 - Follow TikTok Việt Nam Thật [Mở Live - BH 30 ngày]',
+				description: 'Follow từ người dùng Việt Nam giúp đủ điều kiện mở Live & gắn giỏ hàng TikTok Shop.',
+				cost_rate: 62000,
+				sell_rate: 82000,
+				min_qty: 100,
+				max_qty: 100000,
+				refill: 1,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '15 - 45 phút',
+			},
+			{
+				provider_service_id: '215',
+				platform: 'tiktok',
+				category: 'TikTok - Tăng Follow kênh',
+				name: 'SV15 - Follow TikTok VIP Ít Tụt [Bảo hành 90 ngày]',
+				description: 'Server chất lượng cao độ bền tốt nhất cho kênh thương hiệu và KOL.',
+				cost_rate: 76000,
+				sell_rate: 99000,
+				min_qty: 100,
+				max_qty: 200000,
+				refill: 1,
+				cancel: 1,
+				dripfeed: 1,
+				average_time: '15 - 40 phút',
+			},
+			{
+				provider_service_id: '216',
+				platform: 'tiktok',
+				category: 'TikTok - Tăng View Video',
+				name: 'SV16 - View Video TikTok Việt Nam Tự Nhiên [Đề xuất FYP]',
+				description: 'Lượt xem từ IP Việt Nam giúp hỗ trợ phân phối video đúng tệp khán giả nội địa.',
+				cost_rate: 1900,
+				sell_rate: 2900,
+				min_qty: 500,
+				max_qty: 5000000,
+				refill: 1,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '2 - 10 phút',
+			},
+			{
+				provider_service_id: '217',
+				platform: 'tiktok',
+				category: 'TikTok - Bình luận Video',
+				name: 'SV17 - Bình luận TikTok Tùy Chỉnh Nội Dung [Việt Nam]',
+				description: 'Nhập danh sách bình luận tự soạn (mỗi dòng 1 bình luận) từ tài khoản Việt.',
+				cost_rate: 220000,
+				sell_rate: 295000,
+				min_qty: 10,
+				max_qty: 5000,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 0,
+				average_time: '15 - 45 phút',
+			},
+			{
+				provider_service_id: '218',
+				platform: 'tiktok',
+				category: 'TikTok - Lưu & Chia sẻ Video',
+				name: 'SV18 - Chia sẻ (Share) Video TikTok Siêu Tốc [Giá đáy]',
+				description: 'Tăng nhanh chỉ số chia sẻ video để cải thiện tín hiệu thuật toán.',
+				cost_rate: 900,
+				sell_rate: 1600,
+				min_qty: 100,
+				max_qty: 500000,
+				refill: 0,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '5 - 15 phút',
+			},
+			{
+				provider_service_id: '219',
+				platform: 'tiktok',
+				category: 'TikTok - Mắt Livestream',
+				name: 'SV19 - Mắt xem Livestream TikTok (90 phút) [Bán hàng VIP]',
+				description: 'Giữ mắt xem đều trong 90 phút phiên Live bán hàng, kèm tương tác thả tim.',
+				cost_rate: 62000,
+				sell_rate: 84000,
+				min_qty: 50,
+				max_qty: 10000,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 0,
+				average_time: '1 - 3 phút',
+			},
+
+			// Instagram
+			{
+				provider_service_id: '309',
+				platform: 'instagram',
+				category: 'Instagram - Tăng Follow',
+				name: 'SV9 - Follow Instagram Việt Nam Thật [Bảo hành 30 ngày]',
+				description: 'Tài khoản Instagram người dùng Việt, có avatar và bài đăng tự nhiên.',
+				cost_rate: 48000,
+				sell_rate: 64000,
+				min_qty: 100,
+				max_qty: 50000,
+				refill: 1,
+				cancel: 1,
+				dripfeed: 1,
+				average_time: '15 - 45 phút',
+			},
+			{
+				provider_service_id: '310',
+				platform: 'instagram',
+				category: 'Instagram - Tăng Like bài viết',
+				name: 'SV10 - Like bài viết / Reels Instagram Việt Nam [Ổn định]',
+				description: 'Tăng tim từ tài khoản Việt Nam, phù hợp local brand & thời trang.',
+				cost_rate: 24000,
+				sell_rate: 32000,
+				min_qty: 50,
+				max_qty: 50000,
+				refill: 1,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '10 - 25 phút',
+			},
+			{
+				provider_service_id: '311',
+				platform: 'instagram',
+				category: 'Instagram - Bình luận & Tương tác',
+				name: 'SV11 - Bình luận Instagram Tùy Chỉnh [Việt Nam]',
+				description: 'Seeding bình luận theo nội dung mong muốn cho bài viết và Reels Instagram.',
+				cost_rate: 230000,
+				sell_rate: 310000,
+				min_qty: 10,
+				max_qty: 2000,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 0,
+				average_time: '20 - 60 phút',
+			},
+			{
+				provider_service_id: '312',
+				platform: 'instagram',
+				category: 'Instagram - View Reels & Story',
+				name: 'SV12 - Chia sẻ (Share) + Reach Reels Instagram [Đẩy Explore]',
+				description: 'Tăng lượt tiếp cận & chia sẻ giúp Reels dễ vào tab Khám phá.',
+				cost_rate: 4500,
+				sell_rate: 6900,
+				min_qty: 100,
+				max_qty: 500000,
+				refill: 0,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '5 - 15 phút',
+			},
+
+			// YouTube
+			{
+				provider_service_id: '408',
+				platform: 'youtube',
+				category: 'YouTube - Tăng Subscribe kênh',
+				name: 'SV8 - Subscribe YouTube Giá Rẻ [Tốc độ ổn định - BH 30 ngày]',
+				description: 'Lựa chọn tối ưu chi phí để đạt mốc 1.000 người đăng ký kênh.',
+				cost_rate: 165000,
+				sell_rate: 215000,
+				min_qty: 50,
+				max_qty: 20000,
+				refill: 1,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '1 - 3 giờ',
+			},
+			{
+				provider_service_id: '409',
+				platform: 'youtube',
+				category: 'YouTube - Bình luận & Chia sẻ',
+				name: 'SV9 - Bình luận Video YouTube Tùy Chỉnh [Việt Nam]',
+				description: 'Bình luận nội dung tự soạn giúp tăng tương tác và độ tin cậy dưới video.',
+				cost_rate: 240000,
+				sell_rate: 320000,
+				min_qty: 10,
+				max_qty: 2000,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 0,
+				average_time: '30 - 90 phút',
+			},
+			{
+				provider_service_id: '410',
+				platform: 'youtube',
+				category: 'YouTube - Mắt Livestream',
+				name: 'SV10 - Mắt xem Livestream YouTube (30 phút) [Lên tức thì]',
+				description: 'Tăng mắt xem trực tiếp cho sự kiện hoặc buổi phát sóng trên YouTube.',
+				cost_rate: 42000,
+				sell_rate: 56000,
+				min_qty: 50,
+				max_qty: 10000,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 0,
+				average_time: '2 - 5 phút',
+			},
+
+			// Telegram
+			{
+				provider_service_id: '507',
+				platform: 'telegram',
+				category: 'Telegram - Member Channel / Group',
+				name: 'SV7 - Member Telegram Không Tụt Cao Cấp [Bảo hành 60 ngày]',
+				description: 'Thành viên Channel/Group Telegram công khai độ bền cực cao, bảo hành 60 ngày.',
+				cost_rate: 32000,
+				sell_rate: 44000,
+				min_qty: 100,
+				max_qty: 200000,
+				refill: 1,
+				cancel: 1,
+				dripfeed: 1,
+				average_time: '10 - 30 phút',
+			},
+			{
+				provider_service_id: '508',
+				platform: 'telegram',
+				category: 'Telegram - View & Cảm xúc bài viết',
+				name: 'SV8 - Cảm xúc (Reaction 👍🔥❤️) Bài viết Telegram [Nhanh]',
+				description: 'Tăng tương tác biểu cảm tích cực cho bài đăng trên Channel Telegram.',
+				cost_rate: 3500,
+				sell_rate: 5500,
+				min_qty: 50,
+				max_qty: 100000,
+				refill: 0,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '2 - 10 phút',
+			},
+			{
+				provider_service_id: '509',
+				platform: 'telegram',
+				category: 'Telegram - View & Cảm xúc bài viết',
+				name: 'SV9 - View 10 bài viết gần nhất Channel Telegram [Tự nhiên]',
+				description: 'Phân bổ lượt xem đều cho 10 bài đăng mới nhất của kênh.',
+				cost_rate: 6500,
+				sell_rate: 9500,
+				min_qty: 100,
+				max_qty: 200000,
+				refill: 0,
+				cancel: 0,
+				dripfeed: 0,
+				average_time: '5 - 15 phút',
+			},
+
+			// Shopee
+			{
+				provider_service_id: '605',
+				platform: 'shopee',
+				category: 'Shopee - Follow & Tim sản phẩm',
+				name: 'SV5 - Follow Gian hàng Shopee Việt Nam [Bảo hành 30 ngày]',
+				description: 'Tăng lượt theo dõi gian hàng Shopee từ tài khoản Việt thật giúp tăng độ uy tín shop.',
+				cost_rate: 38000,
+				sell_rate: 52000,
+				min_qty: 100,
+				max_qty: 50000,
+				refill: 1,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '15 - 45 phút',
+			},
+			{
+				provider_service_id: '606',
+				platform: 'shopee',
+				category: 'Shopee - Mắt Shopee Live',
+				name: 'SV6 - Mắt xem Shopee Live (30 phút) [Việt Nam - Lên nhanh]',
+				description: 'Tăng mắt xem trực tiếp cho phiên Shopee Live bán hàng, kích hoạt nhanh.',
+				cost_rate: 36000,
+				sell_rate: 49000,
+				min_qty: 50,
+				max_qty: 5000,
+				refill: 0,
+				cancel: 1,
+				dripfeed: 0,
+				average_time: '2 - 5 phút',
+			},
+
+			// Threads, X (Twitter), Spotify, Discord
+			{
+				provider_service_id: '705',
+				platform: 'threads',
+				category: 'Threads - Follow & Tương tác',
+				name: 'SV5 - Follow Threads Việt Nam Thật [Bảo hành 30 ngày]',
+				description: 'Tăng người theo dõi Threads từ tài khoản Việt Nam hoạt động ổn định.',
+				cost_rate: 46000,
+				sell_rate: 62000,
+				min_qty: 50,
+				max_qty: 50000,
+				refill: 1,
+				cancel: 1,
+				dripfeed: 1,
+				average_time: '15 - 45 phút',
+			},
+			{
+				provider_service_id: '706',
+				platform: 'threads',
+				category: 'Threads - Follow & Tương tác',
+				name: 'SV6 - Tim (Like) Bài viết Threads [Nhanh - Giá tốt]',
+				description: 'Tăng tim bài viết trên Threads giúp bài nổi bật trên bảng tin.',
+				cost_rate: 14000,
+				sell_rate: 19500,
+				min_qty: 50,
+				max_qty: 50000,
+				refill: 0,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '5 - 15 phút',
+			},
+			{
+				provider_service_id: '805',
+				platform: 'twitter',
+				category: 'X (Twitter) - Follow & Retweet',
+				name: 'SV5 - Like + Retweet Bài viết X (Twitter) [Nhanh - Ổn định]',
+				description: 'Tăng lượt thích và chia sẻ lại cho bài đăng trên X (Twitter).',
+				cost_rate: 22000,
+				sell_rate: 31000,
+				min_qty: 50,
+				max_qty: 50000,
+				refill: 1,
+				cancel: 1,
+				dripfeed: 1,
+				average_time: '10 - 30 phút',
+			},
+			{
+				provider_service_id: '904',
+				platform: 'spotify',
+				category: 'Spotify - Play & Follow Nghệ sĩ',
+				name: 'SV4 - Lượt Nghe (Plays) Bài hát Spotify [Ổn định - Không tụt]',
+				description: 'Tăng lượt phát nhạc Spotify giúp cải thiện chỉ số bài hát & playlist.',
+				cost_rate: 24000,
+				sell_rate: 34000,
+				min_qty: 500,
+				max_qty: 500000,
+				refill: 1,
+				cancel: 0,
+				dripfeed: 1,
+				average_time: '1 - 6 giờ',
+			},
+			{
+				provider_service_id: '953',
+				platform: 'discord',
+				category: 'Discord - Thành viên Server',
+				name: 'SV3 - Thành viên Online Server Discord [Bảo hành 30 ngày]',
+				description: 'Thành viên hiển thị trạng thái Online giúp Server Discord trông sôi động hơn.',
+				cost_rate: 58000,
+				sell_rate: 78000,
+				min_qty: 50,
+				max_qty: 20000,
+				refill: 1,
+				cancel: 1,
+				dripfeed: 0,
+				average_time: '15 - 45 phút',
+			},
+		];
+
+		extraServices.forEach((svc) => {
+			const exists = get('SELECT id FROM services WHERE provider_service_id = ?', [
+				svc.provider_service_id,
+			]);
+			if (!exists) {
+				const isCustomComments =
+					/tùy chỉnh|tùy chọn|đánh giá/i.test(svc.name) &&
+					/bình luận|comment|đánh giá/i.test(svc.name);
+				run(
+					`INSERT INTO services (provider_id, remote_service_id, provider_service_id, platform, category, name, description, type, provider_rate, sell_rate, min_qty, max_qty, refill, cancel, dripfeed, average_time, is_active)
+					 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+					[
+						svc.provider_service_id,
+						svc.provider_service_id,
+						svc.platform,
+						svc.category,
+						svc.name,
+						svc.description,
+						isCustomComments ? 'Custom Comments' : 'Default',
+						svc.cost_rate,
+						svc.sell_rate,
+						svc.min_qty,
+						svc.max_qty,
+						svc.refill ? 1 : 0,
+						svc.cancel ? 1 : 0,
+						svc.dripfeed ? 1 : 0,
+						svc.average_time,
+					],
+					{ skipSave: true },
+				);
+			}
+		});
+	} catch (_err) {
+		// non-fatal migration
+	}
+}
+
 async function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
@@ -3417,6 +4103,8 @@ async function initDb() {
 		migratePromoAnnouncements();
 		migrateMonthlyLeaderboard();
 		migrateHybridResourceProviders();
+		migrateBrandCopyCleanup();
+		migrateExpandedDiverseCatalog();
 		saveDb();
 		return db;
 	})();

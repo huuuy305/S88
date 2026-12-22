@@ -229,10 +229,10 @@ function getLeaderboardConfig() {
 	const categories = parseCategoriesMap(s.leaderboard_categories_json);
 	return {
 		enabled: s.module_leaderboard !== '0',
-		title: s.leaderboard_title || 'Đua Top Tháng S88 — Săn Tiền Mặt & Quà Tặng Độc Quyền',
+		title: s.leaderboard_title || 'Đua Top Tháng S88 - Săn Tiền Mặt & Quà Tặng Độc Quyền',
 		subtitle:
 			s.leaderboard_subtitle ||
-			'3 đường đua riêng biệt mỗi tháng (Chi Tiêu • Cày Đơn • Giới Thiệu). Chỉ tính đơn hoàn thành thật & nạp duyệt thật — chống gian lận 100%!',
+			'3 đường đua riêng biệt mỗi tháng (Chi Tiêu • Cày Đơn • Giới Thiệu). Chỉ tính đơn hoàn thành thật & nạp duyệt thật - chống gian lận 100%!',
 		exclude_demo: s.leaderboard_exclude_demo === '1',
 		categories,
 		tiers: categories.spend.tiers,
@@ -326,7 +326,7 @@ function clearDemoSampleData({ adminUser, ipAddress = '' }) {
 
 	return {
 		deleted_users: ids.length,
-		message: `Đã dọn sạch ${ids.length} tài khoản test mẫu Đua Top — hệ thống sẵn sàng chạy dữ liệu khách thật 100%!`,
+		message: `Đã dọn sạch ${ids.length} tài khoản test mẫu Đua Top - hệ thống sẵn sàng chạy dữ liệu khách thật 100%!`,
 	};
 }
 

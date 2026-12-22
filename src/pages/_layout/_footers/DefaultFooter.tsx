@@ -10,8 +10,8 @@ const DefaultFooter = () => {
 					<div className='col'>
 						<span className='fw-light text-muted'>
 							© {Math.max(2027, new Date().getFullYear())}{' '}
-							<strong className='text-primary'>S88 Social Media</strong> — Hệ sinh
-							thái Tăng Tương Tác MXH & Kho Tài Nguyên Số tự động 24/7.
+							<strong className='text-primary'>S88 Social Media</strong> - Hệ sinh
+							thái Tăng Tương Tác MXH &amp; Kho Tài Nguyên Số tự động.
 						</span>
 					</div>
 					<div className='col-auto d-flex gap-3'>

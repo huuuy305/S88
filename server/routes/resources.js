@@ -224,7 +224,7 @@ router.post('/orders/:orderId/warranty', requireAuth, (req, res) => {
 
 		const claim = get('SELECT * FROM resource_warranty_claims WHERE id = ?', [r.lastInsertRowid]);
 		telegramService.sendTelegramMessage(
-			`🛡️ <b>YÊU CẦU ĐỔI LỖI TÀI NGUYÊN #${claim.id}</b>\nKhách: <code>@${req.user.username}</code>\nĐơn: <code>${order.order_code}</code> — ${order.product_name}\nLý do: ${reason}`,
+			`🛡️ <b>YÊU CẦU ĐỔI LỖI TÀI NGUYÊN #${claim.id}</b>\nKhách: <code>@${req.user.username}</code>\nĐơn: <code>${order.order_code}</code> - ${order.product_name}\nLý do: ${reason}`,
 		);
 
 		return res.status(201).json({

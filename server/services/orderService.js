@@ -423,7 +423,7 @@ async function placeOrder({
 				});
 				throw Object.assign(
 					new Error(
-						'Server này hiện đang tạm bận hoặc liên kết chưa hợp lệ. Hệ thống đã hoàn tiền 100% về ví — vui lòng kiểm tra lại link hoặc chọn Server khác!',
+						'Server này hiện đang tạm bận hoặc liên kết chưa hợp lệ. Hệ thống đã hoàn tiền 100% về ví - vui lòng kiểm tra lại link hoặc chọn Server khác!',
 					),
 					{ status: 502 },
 				);
@@ -659,7 +659,7 @@ async function requestOrderCancel(order) {
 	}
 	if (Number(order.cancel_requested) === 1) {
 		throw Object.assign(
-			new Error('Đơn hàng này đã gửi yêu cầu hủy trước đó — hệ thống đang xử lý.'),
+			new Error('Đơn hàng này đã gửi yêu cầu hủy trước đó - hệ thống đang xử lý.'),
 			{ status: 400 },
 		);
 	}
@@ -673,7 +673,7 @@ async function requestOrderCancel(order) {
 				`UPDATE orders
 				 SET status = 'Canceled', cancel_requested = 1, awaiting_funding = 0,
 				     refunded_on_cancel = 1, remains = quantity,
-				     note = CASE WHEN note != '' THEN note || ' | Khách hủy đơn' ELSE 'Khách hủy đơn — đã hoàn tiền 100%' END,
+				     note = CASE WHEN note != '' THEN note || ' | Khách hủy đơn' ELSE 'Khách hủy đơn - đã hoàn tiền 100%' END,
 				     updated_at = datetime('now')
 				 WHERE id = ?`,
 				[order.id],

@@ -171,7 +171,7 @@ const CombosPage = () => {
 							Combo 1 Chạm Theo Mục Tiêu &amp; Quà Dùng Thử 0đ
 						</div>
 						<div className='small text-muted'>
-							Dán 1 đường link chạy đồng thời nhiều tương tác chuẩn thuật toán — tiết
+							Dán 1 đường link chạy đồng thời nhiều tương tác chuẩn thuật toán - tiết
 							kiệm đến 15% + kiểm chứng tốc độ thật miễn phí 0đ!
 						</div>
 					</div>
@@ -221,7 +221,7 @@ const CombosPage = () => {
 												{trial.note}
 											</div>
 											<div className='small fw-semibold text-primary'>
-												Gói áp dụng: #{trial.service.provider_service_id} —{' '}
+												Gói áp dụng: #{trial.service.provider_service_id} -{' '}
 												{trial.service.name}
 											</div>
 										</div>
@@ -535,7 +535,7 @@ const CombosPage = () => {
 						if (!open) setActiveCombo(null);
 					}}>
 					<ModalTitle id='combo-checkout-modal'>
-						Đặt Combo 1 chạm — {activeCombo?.name}
+						Đặt Combo 1 chạm - {activeCombo?.name}
 					</ModalTitle>
 				</ModalHeader>
 				<form onSubmit={handlePlaceCombo}>

@@ -34,6 +34,7 @@ const DefaultAside = () => {
 			deposit: financeAndSupportMenu.deposit,
 		};
 		if (modules.tools) {
+			m.freeTools = financeAndSupportMenu.freeTools;
 			m.tools = financeAndSupportMenu.tools;
 		}
 		m.tickets = financeAndSupportMenu.tickets;
@@ -47,39 +48,27 @@ const DefaultAside = () => {
 			</AsideHead>
 			<AsideBody>
 				{asideStatus && currentUser && (
-					<div className='px-3 mb-3'>
+					<div className='px-2 mb-3'>
 						<div
 							role='presentation'
 							onClick={() => navigate('/deposit')}
 							className='s88-aside-wallet cursor-pointer'>
-							<div className='d-flex align-items-center justify-content-between mb-1'>
-								<span
-									className='text-white-50 fw-semibold text-uppercase'
-									style={{ fontSize: '0.68rem', letterSpacing: '0.06em' }}>
-									Số dư khả dụng
-								</span>
-								<span
-									className='badge rounded-pill'
-									style={{
-										backgroundColor: 'rgba(245, 158, 11, 0.2)',
-										color: '#fbbf24',
-										fontSize: '0.68rem',
-									}}>
-									{currentUser.tier_label}
-								</span>
-							</div>
-							<div className='fs-5 fw-bold text-white s88-num'>
-								{formatVnd(currentUser.balance)}
+							<div className='s88-aside-wallet-label'>
+								<Icon icon='AccountBalanceWallet' size='sm' />
+								<span>Số dư ví</span>
 							</div>
 							<div
-								className='mt-2 d-flex align-items-center justify-content-between pt-2'
-								style={{
-									borderTop: '1px solid rgba(148, 163, 184, 0.14)',
-									fontSize: '0.78rem',
-									color: '#38bdf8',
-								}}>
-								<span className='d-inline-flex align-items-center gap-1 fw-semibold'>
-									<Icon icon='AccountBalanceWallet' size='sm' />
+								className='s88-aside-wallet-amount s88-num'
+								title={formatVnd(currentUser.balance)}>
+								{formatVnd(currentUser.balance)}
+							</div>
+							<div className='s88-aside-wallet-tier'>
+								<Icon icon='Stars' size='sm' />
+								<span className='text-truncate'>{currentUser.tier_label}</span>
+							</div>
+							<div className='s88-aside-wallet-cta'>
+								<span className='d-inline-flex align-items-center gap-1'>
+									<Icon icon='QrCode2' size='sm' />
 									<span>Nạp VietQR / USDT</span>
 								</span>
 								<Icon icon='ArrowForward' size='sm' />

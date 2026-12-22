@@ -508,7 +508,7 @@ router.post('/trial/claim', requireAuth, promoLimiter, async (req, res) => {
 		return res.status(201).json({
 			order: get('SELECT * FROM orders WHERE id = ?', [createdOrderId]),
 			claim: get('SELECT * FROM free_trial_claims WHERE user_id = ?', [req.user.id]),
-			message: `Kích hoạt Dùng thử 0đ thành công (Đơn #${createdOrderId} — ${qty.toLocaleString(
+			message: `Kích hoạt Dùng thử 0đ thành công (Đơn #${createdOrderId} - ${qty.toLocaleString(
 				'vi-VN',
 			)} lượt)! Theo dõi tiến độ ngay tại Lịch sử đơn hàng.`,
 		});

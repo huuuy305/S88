@@ -50,7 +50,7 @@ const AdminAside = () => {
 								style={{ fontSize: '0.74rem', lineHeight: 1.45 }}>
 								{isAdmin
 									? 'Quản trị tập trung nguồn API, giá bán, đơn hàng & giao diện web.'
-									: 'Khu vực Nhân viên CSKH — xử lý đơn nâng cấp, bảo hành & hỗ trợ khách.'}
+									: 'Khu vực Nhân viên CSKH - xử lý đơn nâng cấp, bảo hành & hỗ trợ khách.'}
 							</div>
 						</div>
 					</div>

@@ -19,6 +19,7 @@ const VIP_SUBSCRIPTIONS = lazy(() => import('../pages/s88/VipSubscriptionsPage')
 const RESOURCES_STORE = lazy(() => import('../pages/s88/ResourcesStorePage'));
 const MY_RESOURCES = lazy(() => import('../pages/s88/ResourceOrdersPage'));
 const DEPOSIT = lazy(() => import('../pages/s88/DepositPage'));
+const FREE_TOOLS = lazy(() => import('../pages/s88/FreeToolsPage'));
 const TOOLS_AFFILIATE = lazy(() => import('../pages/s88/ToolsAndAffiliatePage'));
 const SERVICE_UPDATES = lazy(() => import('../pages/s88/ServiceUpdatesPage'));
 const LEADERBOARD = lazy(() => import('../pages/s88/LeaderboardPage'));
@@ -74,7 +75,7 @@ const contents = [
 	{ path: demoPagesMenu.adminLogin.path, element: <ADMIN_LOGIN /> },
 	{ path: demoPagesMenu.page404.path, element: <PAGE_404 /> },
 
-	// User Portal (Cấu trúc tinh gọn — mọi sub-module vẫn truy cập trực tiếp qua URL/Tab)
+	// User Portal (Cấu trúc tinh gọn - mọi sub-module vẫn truy cập trực tiếp qua URL/Tab)
 	{ path: dashboardPagesMenu.dashboard.path, element: <USER_DASHBOARD /> },
 	{ path: dashboardPagesMenu.newOrder.path, element: <NEW_ORDER /> },
 	{ path: 'combos', element: <COMBOS /> },
@@ -83,6 +84,7 @@ const contents = [
 	{ path: resourcesStoreMenu.resources.path, element: <RESOURCES_STORE /> },
 	{ path: resourcesStoreMenu.myResources.path, element: <MY_RESOURCES /> },
 	{ path: financeAndSupportMenu.deposit.path, element: <DEPOSIT /> },
+	{ path: financeAndSupportMenu.freeTools.path, element: <FREE_TOOLS /> },
 	{ path: financeAndSupportMenu.tools.path, element: <TOOLS_AFFILIATE /> },
 	{ path: 'updates', element: <SERVICE_UPDATES /> },
 	{ path: 'leaderboard', element: <LEADERBOARD /> },

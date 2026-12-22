@@ -67,6 +67,16 @@ const DepositPage = () => {
 
 	const [amount, setAmount] = useState<number>(100000);
 	const [note, setNote] = useState<string>('');
+	const [showManualCheck, setShowManualCheck] = useState<boolean>(false);
+	const [cooldownSec, setCooldownSec] = useState<number>(() => {
+		try {
+			const until = Number(sessionStorage.getItem('s88_dep_cooldown_until') || 0);
+			return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
+		} catch (_e) {
+			return 0;
+		}
+	});
+	const [justSubmittedAmt, setJustSubmittedAmt] = useState<number>(0);
 	const [giftcode, setGiftcode] = useState<string>('');
 	const [redeemingGift, setRedeemingGift] = useState<boolean>(false);
 	const [activeTab, setActiveTab] = useState<'deposits' | 'transactions'>('deposits');
@@ -95,6 +105,24 @@ const DepositPage = () => {
 	useEffect(() => {
 		loadData();
 	}, [loadData]);
+
+	useEffect(() => {
+		if (cooldownSec <= 0) return undefined;
+		const timer = window.setInterval(() => {
+			setCooldownSec((prev) => {
+				if (prev <= 1) {
+					try {
+						sessionStorage.removeItem('s88_dep_cooldown_until');
+					} catch (_e) {
+						// ignore
+					}
+					return 0;
+				}
+				return prev - 1;
+			});
+		}, 1000);
+		return () => window.clearInterval(timer);
+	}, [cooldownSec > 0]);
 
 	const visibleChannels: IPaymentChannel[] = useMemo(() => {
 		if (!bank) return [];
@@ -229,6 +257,14 @@ const DepositPage = () => {
 			);
 			return;
 		}
+		if (!demoInstant && cooldownSec > 0) {
+			showNotification(
+				'Đang đối soát tự động',
+				`Giao dịch trước của bạn đang được xử lý. Vui lòng đợi ${cooldownSec} giây trước khi gửi lại.`,
+				'info',
+			);
+			return;
+		}
 		setSubmitting(true);
 		try {
 			const res = await apiRequest<{ deposit: IDeposit; user: ISmmUser; message: string }>(
@@ -245,11 +281,41 @@ const DepositPage = () => {
 				},
 			);
 			if (res.user) setCurrentUser(res.user);
-			showNotification('Yêu cầu nạp tiền', res.message, 'success');
+			showNotification(
+				demoInstant ? 'Nạp thử thành công' : 'Đã tiếp nhận giao dịch',
+				res.message,
+				'success',
+			);
+			if (!demoInstant) {
+				const lockSec = 60;
+				setCooldownSec(lockSec);
+				setJustSubmittedAmt(amount);
+				setShowManualCheck(false);
+				try {
+					sessionStorage.setItem(
+						's88_dep_cooldown_until',
+						String(Date.now() + lockSec * 1000),
+					);
+				} catch (_e) {
+					// ignore
+				}
+			}
 			setNote('');
 			await loadData();
 		} catch (err: any) {
-			showNotification('Lỗi tạo yêu cầu nạp', err.message, 'danger');
+			const retryAfter = Number(err?.retry_after || 0);
+			if (retryAfter > 0) {
+				setCooldownSec(retryAfter);
+				try {
+					sessionStorage.setItem(
+						's88_dep_cooldown_until',
+						String(Date.now() + retryAfter * 1000),
+					);
+				} catch (_e) {
+					// ignore
+				}
+			}
+			showNotification('Thông báo đối soát', err.message, 'warning');
 		} finally {
 			setSubmitting(false);
 		}
@@ -461,19 +527,6 @@ const DepositPage = () => {
 													)}
 													Xác nhận đã chuyển {usdtAmount} USDT
 												</Button>
-												{bank?.provider_mode === 'demo' && (
-													<Button
-														color='primary'
-														isLight
-														size='lg'
-														icon='Bolt'
-														isDisable={submitting}
-														onClick={() =>
-															handleSubmitUsdtDeposit(true)
-														}>
-														Nạp thử USDT tức thì (Demo)
-													</Button>
-												)}
 											</div>
 										</CardBody>
 									</Card>
@@ -489,7 +542,7 @@ const DepositPage = () => {
 										<CardBody className='d-flex flex-column justify-content-between'>
 											{usdtQrUrl && (
 												<div className='text-center mb-3'>
-													<div className='p-2 bg-white rounded-3 d-inline-block shadow-sm border'>
+													<div className='p-2 s88-qr-paper rounded-3 d-inline-block shadow-sm border'>
 														<img
 															src={usdtQrUrl}
 															alt={`QR ví USDT ${usdtNetwork}`}
@@ -577,7 +630,7 @@ const DepositPage = () => {
 											<CardLabel icon='AccountBalance' iconColor='success'>
 												<CardTitle>Chuyển khoản VietQR</CardTitle>
 												<CardSubTitle>
-													Tối thiểu {formatVnd(bank?.min_amount || 10000)}
+													Hỗ trợ nạp từ {formatVnd(bank?.min_amount || 10000)}
 													{bank && bank.bonus_percent > 0
 														? ` • Thưởng nạp +${bank.bonus_percent}%`
 														: ''}
@@ -586,7 +639,7 @@ const DepositPage = () => {
 											{bank?.webhook_enabled && (
 												<span className='badge bg-l10-success text-success px-3 py-2'>
 													<Icon icon='Bolt' size='sm' className='me-1' />
-													Auto-Bank 24/7 (
+													Auto-Bank Tự động (
 													{(
 														bank.webhook_provider || 'SePay'
 													).toUpperCase()}
@@ -802,46 +855,100 @@ const DepositPage = () => {
 												</div>
 											</div>
 
-											<div className='mb-3'>
-												<label
-													htmlFor='deposit-note'
-													className='form-label small fw-semibold'>
-													Ghi chú / Mã giao dịch ngân hàng (tùy chọn)
-												</label>
-												<Input
-													id='deposit-note'
-													placeholder='Ví dụ: Đã chuyển lúc 15:30 từ Vietcombank...'
-													value={note}
-													onChange={(
-														e: React.ChangeEvent<HTMLInputElement>,
-													) => setNote(e.target.value)}
-												/>
-											</div>
+											<div className='s88-autobank-box'>
+												<div className='d-flex align-items-start gap-2'>
+													<span className='s88-autobank-ico flex-shrink-0'>
+														<Icon
+															icon='Bolt'
+															size='sm'
+															color='success'
+														/>
+													</span>
+													<div className='small flex-grow-1'>
+														<div className='fw-bold text-body mb-1'>
+															Hệ thống tự động đối soát &amp; cộng số
+															dư (10 - 30 giây)
+														</div>
+														<div className='text-muted'>
+															Quét mã VietQR hoặc chuyển khoản đúng
+															nội dung{' '}
+															<strong className='text-danger'>
+																{bank?.transfer_code}
+															</strong>
+															, sau đó bấm{' '}
+															<strong className='text-body'>
+																Xác nhận đã chuyển khoản
+															</strong>{' '}
+															bên dưới để kích hoạt đối soát nhanh
+															nhất.
+														</div>
+													</div>
+												</div>
 
-											<div className='d-flex flex-wrap gap-2'>
-												<Button
-													color='success'
-													size='lg'
-													icon='CheckCircle'
-													className='flex-grow-1 fw-bold'
-													isDisable={submitting}
-													onClick={() => handleSubmitDeposit(false)}>
-													{submitting && (
-														<Spinner isSmall inButton isGrow />
-													)}
-													Tôi đã chuyển khoản ({formatVnd(amount)})
-												</Button>
-												{bank?.provider_mode === 'demo' && (
-													<Button
-														color='primary'
-														isLight
-														size='lg'
-														icon='Bolt'
-														isDisable={submitting}
-														onClick={() => handleSubmitDeposit(true)}>
-														Nạp thử tức thì (Demo)
-													</Button>
+												{justSubmittedAmt > 0 && cooldownSec > 0 && (
+													<div className='mt-3 px-3 py-2 rounded-3 bg-l10-success text-success small fw-semibold d-flex align-items-center gap-2'>
+														<Icon icon='Verified' size='sm' />
+														<span>
+															Đã tiếp nhận giao dịch{' '}
+															{formatVnd(justSubmittedAmt)} - hệ thống
+															đang tự động đối soát và cộng ví cho
+															bạn.
+														</span>
+													</div>
 												)}
+
+												{showManualCheck && (
+													<div className='mt-3 pt-2 border-top'>
+														<label
+															htmlFor='deposit-note'
+															className='form-label small fw-semibold mb-1'>
+															Mã giao dịch / Ghi chú bổ sung (tùy
+															chọn)
+														</label>
+														<Input
+															id='deposit-note'
+															placeholder='VD: Chuyển lúc 15:30 từ Vietcombank...'
+															value={note}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) => setNote(e.target.value)}
+														/>
+													</div>
+												)}
+
+												<div className='d-flex flex-wrap align-items-center gap-2 mt-3 pt-2 border-top'>
+													<Button
+														color='success'
+														icon={
+															cooldownSec > 0
+																? 'Schedule'
+																: 'CheckCircle'
+														}
+														className='flex-grow-1 fw-bold py-2'
+														isDisable={submitting || cooldownSec > 0}
+														onClick={() => handleSubmitDeposit(false)}>
+														{submitting && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														{cooldownSec > 0
+															? `Đang đối soát tự động... (${cooldownSec}s)`
+															: `Xác nhận đã chuyển khoản (${formatVnd(
+																	amount,
+															  )})`}
+													</Button>
+
+													<Button
+														color='light'
+														isLight={!darkModeStatus}
+														className='border fw-semibold py-2'
+														onClick={() =>
+															setShowManualCheck((v) => !v)
+														}>
+														{showManualCheck
+															? 'Ẩn ghi chú'
+															: '+ Ghi chú'}
+													</Button>
+												</div>
 											</div>
 										</CardBody>
 									</Card>
@@ -868,51 +975,83 @@ const DepositPage = () => {
 												</CardTitle>
 											</CardLabel>
 										</CardHeader>
-										<CardBody className='text-center d-flex flex-column justify-content-between'>
-											<div>
-												<div className='p-3 bg-white rounded-3 d-inline-block shadow-sm border mb-3'>
+										<CardBody className='d-flex flex-column justify-content-between'>
+											<div className='text-center'>
+												<div className='p-3 s88-qr-paper rounded-4 d-inline-block shadow-sm border mb-3'>
 													{qrUrl ? (
 														<img
 															src={qrUrl}
 															alt='Mã QR chuyển khoản S88'
 															style={{
-																maxWidth: 260,
+																maxWidth: 248,
 																width: '100%',
 																height: 'auto',
+																display: 'block',
 															}}
 														/>
 													) : (
 														<Spinner color='primary' />
 													)}
 												</div>
-												<div className='small text-muted mb-3'>
-													{activeChannel?.type === 'momo'
-														? 'Mở ứng dụng MoMo → Chọn '
-														: 'Mở App Ngân hàng → Chọn '}
-													<strong>Quét QR</strong> → Kiểm tra đúng nội
-													dung{' '}
-													<strong className='text-danger'>
-														{bank?.transfer_code}
-													</strong>{' '}
-													và số tiền{' '}
-													<strong className='text-primary'>
-														{formatVnd(amount)}
-													</strong>
-													.
+
+												{/* Ordered 3-Step Transfer Guide */}
+												<div className='s88-qr-steps text-start mb-3'>
+													<div className='s88-qr-step'>
+														<span className='s88-qr-step-num'>1</span>
+														<span>
+															{activeChannel?.type === 'momo'
+																? 'Mở ứng dụng MoMo và chọn '
+																: 'Mở ứng dụng Ngân hàng và chọn '}
+															<strong>Quét mã QR</strong>.
+														</span>
+													</div>
+													<div className='s88-qr-step'>
+														<span className='s88-qr-step-num'>2</span>
+														<span>
+															Kiểm tra đúng nội dung{' '}
+															<strong className='text-danger'>
+																{bank?.transfer_code}
+															</strong>{' '}
+															và số tiền{' '}
+															<strong className='text-primary'>
+																{formatVnd(amount)}
+															</strong>{' '}
+															rồi chuyển khoản.
+														</span>
+													</div>
+													<div className='s88-qr-step'>
+														<span className='s88-qr-step-num'>3</span>
+														<span>
+															Bấm{' '}
+															<strong>
+																Xác nhận đã chuyển khoản
+															</strong>{' '}
+															bên trái để hệ thống đối soát &amp; cộng
+															số dư.
+														</span>
+													</div>
 												</div>
 											</div>
-											<div className='p-3 rounded-3 bg-l10-warning text-start small'>
-												<div className='fw-bold mb-1'>Lưu ý nạp tiền:</div>
-												<ul className='mb-0 ps-3'>
+
+											<div className='s88-deposit-guide-box text-start small'>
+												<div className='d-flex align-items-center gap-2 fw-bold mb-2'>
+													<Icon
+														icon='Info'
+														size='sm'
+														color='warning'
+													/>
+													<span>Lưu ý nạp tiền</span>
+												</div>
+												<ul className='mb-0 ps-3 d-flex flex-column gap-1'>
 													{(bank?.deposit_notice
 														? bank.deposit_notice
 																.split('\n')
 																.map((l) => l.trim())
 																.filter(Boolean)
 														: [
-																'Nhập chính xác nội dung chuyển khoản để được cộng tiền nhanh nhất.',
-																'Sau khi chuyển khoản, bấm nút xác nhận để Admin duyệt tức thì.',
-																'Nếu quá 10 phút chưa thấy cộng tiền, gửi phiếu hỗ trợ kèm ảnh biên lai.',
+																'Nhập chính xác nội dung chuyển khoản để hệ thống đối soát nhanh nhất.',
+																'Hỗ trợ nạp từ 10.000 đ qua VietQR tất cả ngân hàng nội địa.',
+																'Nếu quá 3 phút chưa thấy cộng tiền, vui lòng gửi phiếu hỗ trợ kèm biên lai.',
 														  ]
 													).map((line) => (
 														<li key={line}>{line}</li>
@@ -1054,7 +1193,7 @@ const DepositPage = () => {
 																)}
 															</td>
 															<td className='small text-muted'>
-																{d.note || '—'}
+																{d.note || '-'}
 															</td>
 															<td className='small text-muted'>
 																{formatDateTime(d.created_at)}

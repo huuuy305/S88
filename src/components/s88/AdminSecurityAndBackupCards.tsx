@@ -331,7 +331,7 @@ export const AdminSecurityAndBackupCards = () => {
 							<CardLabel icon='Backup' iconColor='primary'>
 								<CardTitle>Tự động Sao lưu Database (Auto-Backup)</CardTitle>
 								<CardSubTitle>
-									Sao lưu toàn bộ số dư ví khách, đơn hàng &amp; API Key — tự gửi
+									Sao lưu toàn bộ số dư ví khách, đơn hàng &amp; API Key - tự gửi
 									thẳng file về Telegram Admin
 								</CardSubTitle>
 							</CardLabel>
@@ -620,7 +620,7 @@ export const AdminSecurityAndBackupCards = () => {
 							<div>
 								<p className='small text-muted mb-3'>
 									Tải miễn phí app <strong>Google Authenticator</strong> (iOS /
-									Android), bấm nút bên dưới để tạo mã QR và quét trong 10 giây —{' '}
+									Android), bấm nút bên dưới để tạo mã QR và quét trong 10 giây -{' '}
 									<strong>không cần đăng ký tài khoản hay API bên ngoài</strong>.
 								</p>
 								<Button
@@ -690,13 +690,13 @@ export const AdminSecurityAndBackupCards = () => {
 											Tắt (Báo mã OTP qua Telegram Admin dự phòng)
 										</option>
 										<option value='smtp'>
-											Gmail / SMTP (Miễn phí — dùng App Password 16 ký tự)
+											Gmail / SMTP (Miễn phí - dùng App Password 16 ký tự)
 										</option>
 										<option value='brevo'>
-											Brevo API (Miễn phí 300 mail/ngày — dùng được Gmail)
+											Brevo API (Miễn phí 300 mail/ngày - dùng được Gmail)
 										</option>
 										<option value='resend'>
-											Resend API (Miễn phí 3.000 mail/tháng — có domain riêng)
+											Resend API (Miễn phí 3.000 mail/tháng - có domain riêng)
 										</option>
 									</select>
 								</div>
@@ -911,7 +911,7 @@ export const AdminSecurityAndBackupCards = () => {
 								Kênh / Nhóm Telegram Khuyến mãi Khách hàng (Dùng chung 1 Bot)
 							</CardTitle>
 							<CardSubTitle>
-								Tách biệt 100% với tin nội bộ Admin — chỉ đăng Khuyến mãi, Giftcode
+								Tách biệt 100% với tin nội bộ Admin - chỉ đăng Khuyến mãi, Giftcode
 								&amp; Ưu đãi cho khách bằng chính Bot hiện tại!
 							</CardSubTitle>
 						</CardLabel>
@@ -946,11 +946,11 @@ export const AdminSecurityAndBackupCards = () => {
 							</div>
 							<div className='col-md-5'>
 								<label htmlFor='tg-promo-url' className='form-label small fw-bold'>
-									Link nút bấm trong bài đăng (tùy chọn, VD: https://sub88.vn)
+									Link nút bấm trong bài đăng (tùy chọn, VD: https://tenmien.com)
 								</label>
 								<Input
 									id='tg-promo-url'
-									placeholder='https://sub88.vn'
+									placeholder='https://tenmien.com'
 									value={promoCtaUrl}
 									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
 										setPromoCtaUrl(e.target.value)

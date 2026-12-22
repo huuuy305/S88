@@ -1117,7 +1117,7 @@ const ProfilePage = () => {
 												</strong>
 											</div>
 											<div>
-												IP: <code>{currentUser?.last_login_ip || '—'}</code>
+												IP: <code>{currentUser?.last_login_ip || '-'}</code>
 											</div>
 										</div>
 										<Button

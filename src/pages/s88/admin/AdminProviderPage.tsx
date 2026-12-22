@@ -118,7 +118,7 @@ const VERIFIED_PROVIDER_PRESETS: IVerifiedProviderPreset[] = [
 		currency: 'USD',
 		exchange_rate: 25800,
 		default_markup: 25,
-		note: 'Đã kiểm chứng sống (437ms — nhanh nhất). Nguồn sỉ đa nền tảng VN + Quốc tế, hỗ trợ Bank & USDT.',
+		note: 'Đã kiểm chứng sống (437ms - nhanh nhất). Nguồn sỉ đa nền tảng VN + Quốc tế, hỗ trợ Bank & USDT.',
 	},
 	{
 		key: 'baostar',
@@ -190,11 +190,11 @@ const VERIFIED_PROVIDER_PRESETS: IVerifiedProviderPreset[] = [
 		default_markup: 25,
 		note: 'Đã kiểm chứng sống. Chuẩn API V2.',
 	},
-	// Nhóm Quốc tế (USD — Giá tận gốc, kho 3.000–6.000+ dịch vụ, nạp USDT)
+	// Nhóm Quốc tế (USD - Giá tận gốc, kho 3.000–6.000+ dịch vụ, nạp USDT)
 	{
 		key: 'smmflare',
 		group: 'global',
-		name: 'SMMFlare (Quốc tế — 5.900+ gói siêu rẻ)',
+		name: 'SMMFlare (Quốc tế - 5.900+ gói siêu rẻ)',
 		api_url: 'https://smmflare.com/api/v2',
 		currency: 'USD',
 		exchange_rate: 25800,
@@ -204,7 +204,7 @@ const VERIFIED_PROVIDER_PRESETS: IVerifiedProviderPreset[] = [
 	{
 		key: 'smmglobe',
 		group: 'global',
-		name: 'SMMGlobe (Quốc tế — YouTube Ads & FB rẻ)',
+		name: 'SMMGlobe (Quốc tế - YouTube Ads & FB rẻ)',
 		api_url: 'https://smmglobe.com/api/v2',
 		currency: 'USD',
 		exchange_rate: 25800,
@@ -214,7 +214,7 @@ const VERIFIED_PROVIDER_PRESETS: IVerifiedProviderPreset[] = [
 	{
 		key: 'smmkings',
 		group: 'global',
-		name: 'SMMKings (Quốc tế — IG rẻ, nạp USDT từ $1)',
+		name: 'SMMKings (Quốc tế - IG rẻ, nạp USDT từ $1)',
 		api_url: 'https://smmkings.com/api/v2',
 		currency: 'USD',
 		exchange_rate: 25800,
@@ -224,12 +224,12 @@ const VERIFIED_PROVIDER_PRESETS: IVerifiedProviderPreset[] = [
 	{
 		key: 'peakerr',
 		group: 'global',
-		name: 'Peakerr (Quốc tế — API cực nhanh)',
+		name: 'Peakerr (Quốc tế - API cực nhanh)',
 		api_url: 'https://peakerr.com/api/v2',
 		currency: 'USD',
 		exchange_rate: 25800,
 		default_markup: 30,
-		note: 'Đã kiểm chứng sống (1.17s — nhanh nhất nhóm Global). Nguồn sỉ gốc cho Reseller, giá sàn từ $0.01/1k.',
+		note: 'Đã kiểm chứng sống (1.17s - nhanh nhất nhóm Global). Nguồn sỉ gốc cho Reseller, giá sàn từ $0.01/1k.',
 	},
 	{
 		key: 'jap',
@@ -254,7 +254,7 @@ const VERIFIED_PROVIDER_PRESETS: IVerifiedProviderPreset[] = [
 	{
 		key: 'smmraja',
 		group: 'global',
-		name: 'SMMRaja (Quốc tế — từ 2014, USDT $1 +5%)',
+		name: 'SMMRaja (Quốc tế - từ 2014, USDT $1 +5%)',
 		api_url: 'https://www.smmraja.com/api/v2',
 		currency: 'USD',
 		exchange_rate: 25800,
@@ -264,7 +264,7 @@ const VERIFIED_PROVIDER_PRESETS: IVerifiedProviderPreset[] = [
 	{
 		key: 'smmheaven',
 		group: 'global',
-		name: 'SMMHeaven (Quốc tế — Ổn định, ít tụt R30)',
+		name: 'SMMHeaven (Quốc tế - Ổn định, ít tụt R30)',
 		api_url: 'https://smm-heaven.net/api/v2',
 		currency: 'USD',
 		exchange_rate: 25800,
@@ -274,7 +274,7 @@ const VERIFIED_PROVIDER_PRESETS: IVerifiedProviderPreset[] = [
 	{
 		key: 'smmfollows',
 		group: 'global',
-		name: 'SMMFollows (Quốc tế — Giá sàn từ $0.01)',
+		name: 'SMMFollows (Quốc tế - Giá sàn từ $0.01)',
 		api_url: 'https://smmfollows.com/api/v2',
 		currency: 'USD',
 		exchange_rate: 25800,
@@ -284,7 +284,7 @@ const VERIFIED_PROVIDER_PRESETS: IVerifiedProviderPreset[] = [
 	{
 		key: 'yoyomedia',
 		group: 'global',
-		name: 'YoYoMedia (Ấn Độ / Quốc tế — Giá cực rẻ)',
+		name: 'YoYoMedia (Ấn Độ / Quốc tế - Giá cực rẻ)',
 		api_url: 'https://yoyomedia.in/api/v2',
 		currency: 'USD',
 		exchange_rate: 25800,
@@ -537,7 +537,7 @@ const AdminProviderPage = () => {
 				`Số dư ${p.name}`,
 				`${Number(res.balance).toLocaleString('vi-VN')} ${
 					res.currency
-				} (${res.mode.toUpperCase()}) — ${res.message}`,
+				} (${res.mode.toUpperCase()}) - ${res.message}`,
 				'success',
 			);
 			await loadAll();
@@ -846,7 +846,7 @@ const AdminProviderPage = () => {
 						bank_name: 'Ví MoMo',
 						account_no: '',
 						account_name: defaultOwner,
-						note: 'Dự phòng 24/7 khi ngân hàng bảo trì',
+						note: 'Dự phòng khi ngân hàng bảo trì',
 						qr_image_url: '',
 						is_active: true,
 				  }
@@ -978,7 +978,7 @@ const AdminProviderPage = () => {
 							Trung tâm Kết nối Đa Nguồn API SMM & Ngân hàng VietQR
 						</div>
 						<div className='small text-muted'>
-							Gắn không giới hạn nhà cung cấp chuẩn API V2 — so sánh giá gốc, chọn gói
+							Gắn không giới hạn nhà cung cấp chuẩn API V2 - so sánh giá gốc, chọn gói
 							rẻ nhất nhập về bán tự động
 						</div>
 					</div>
@@ -1335,7 +1335,7 @@ const AdminProviderPage = () => {
 														🛡️ Chống bán lỗ tự động (Auto-Margin Guard):
 													</span>
 													<span className='text-muted'>
-														Tự kiểm tra giá gốc nguồn mỗi lần quét — bảo
+														Tự kiểm tra giá gốc nguồn mỗi lần quét - bảo
 														vệ biên lãi ngay cả sau chiết khấu NPP
 														(-10%).
 													</span>
@@ -1439,7 +1439,7 @@ const AdminProviderPage = () => {
 																: 'warning'
 														}>
 														<CardTitle className='fs-5'>
-															#{p.id} — {p.name}
+															#{p.id} - {p.name}
 														</CardTitle>
 														<CardSubTitle>
 															<code>{p.api_url}</code>
@@ -1695,11 +1695,11 @@ const AdminProviderPage = () => {
 														setImportMarkup(found.default_markup || 25);
 												}}>
 												<option value={0}>
-													⚡ TẤT CẢ NGUỒN — So sánh chéo tìm gói rẻ nhất
+													⚡ TẤT CẢ NGUỒN - So sánh chéo tìm gói rẻ nhất
 												</option>
 												{providers.map((p) => (
 													<option key={p.id} value={p.id}>
-														#{p.id} — {p.name} (
+														#{p.id} - {p.name} (
 														{p.mode === 'live' && p.has_key
 															? 'LIVE'
 															: 'DEMO'}
@@ -2011,7 +2011,7 @@ const AdminProviderPage = () => {
 													</CardTitle>
 													<CardSubTitle>
 														Kênh chưa điền STK hoặc đang tắt sẽ tự ẩn
-														với khách — thêm nhiều bank dự phòng khi 1
+														với khách - thêm nhiều bank dự phòng khi 1
 														bank bảo trì
 													</CardSubTitle>
 												</CardLabel>
@@ -2208,7 +2208,7 @@ const AdminProviderPage = () => {
 																							value={
 																								b.id
 																							}>
-																							{b.id} —{' '}
+																							{b.id} -{' '}
 																							{b.name}
 																						</option>
 																					),
@@ -2344,7 +2344,7 @@ const AdminProviderPage = () => {
 																		<Input
 																			id={`ch-note-${ch.id}`}
 																			size='sm'
-																			placeholder='VD: Dự phòng 24/7, Auto 5 giây...'
+																			placeholder='VD: Dự phòng khi bảo trì, Auto 5 giây...'
 																			value={ch.note || ''}
 																			onChange={(
 																				e: React.ChangeEvent<HTMLInputElement>,
@@ -2800,7 +2800,7 @@ const AdminProviderPage = () => {
 													<strong>
 														{activePreviewChannel?.bank_name || 'Kênh'}
 													</strong>{' '}
-													— mẫu <strong>100.000 đ</strong> • nội dung{' '}
+													- mẫu <strong>100.000 đ</strong> • nội dung{' '}
 													<code>
 														{bankSettings.deposit_prefix.trim()
 															? `${bankSettings.deposit_prefix
@@ -2827,7 +2827,7 @@ const AdminProviderPage = () => {
 												<CardHeader borderSize={1}>
 													<CardLabel icon='Bolt' iconColor='success'>
 														<CardTitle>
-															Auto-Bank Webhook (SePay / Casso 24/7)
+															Auto-Bank Webhook (SePay / Casso)
 														</CardTitle>
 														<CardSubTitle>
 															Tự động nhận thông báo biến động số dư
@@ -2885,7 +2885,7 @@ const AdminProviderPage = () => {
 																)
 															}>
 															<option value='sepay'>
-																SePay (Khuyên dùng — Miễn phí)
+																SePay (Khuyên dùng - Miễn phí)
 															</option>
 															<option value='casso'>Casso.vn</option>
 															<option value='generic'>
@@ -3079,7 +3079,7 @@ const AdminProviderPage = () => {
 												<CardHeader borderSize={1}>
 													<CardLabel icon='Send' iconColor='info'>
 														<CardTitle>
-															Bot Telegram Cảnh báo 24/7
+															Bot Telegram Cảnh báo tức thì
 														</CardTitle>
 														<CardSubTitle>
 															Nhận tin nhắn ngay khi có nạp tiền, đơn
@@ -3988,7 +3988,7 @@ const AdminProviderPage = () => {
 											}));
 										}}>
 										<option value=''>
-											— Chọn mẫu nguồn rẻ (hoặc tự nhập tay bên dưới) —
+											- Chọn mẫu nguồn rẻ (hoặc tự nhập tay bên dưới) -
 										</option>
 										<optgroup label='🇻🇳 Việt Nam & Hybrid (Mạnh Via Việt / Bank VN)'>
 											{VERIFIED_PROVIDER_PRESETS.filter(
@@ -3999,7 +3999,7 @@ const AdminProviderPage = () => {
 												</option>
 											))}
 										</optgroup>
-										<optgroup label='🌍 Quốc Tế (USD — Giá tận gốc, nạp USDT)'>
+										<optgroup label='🌍 Quốc Tế (USD - Giá tận gốc, nạp USDT)'>
 											{VERIFIED_PROVIDER_PRESETS.filter(
 												(p) => p.group === 'global',
 											).map((p) => (

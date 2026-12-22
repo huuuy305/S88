@@ -255,7 +255,7 @@ export const AdminUser360Modal: React.FC<IAdminUser360ModalProps> = ({
 					{u ? (
 						<span className='d-flex align-items-center gap-2 flex-wrap'>
 							<UserAvatar user={u} size={34} />
-							<span>Hồ sơ 360° — @{u.username}</span>
+							<span>Hồ sơ 360° - @{u.username}</span>
 							<span className={`badge bg-l10-${u.tier_color || 'primary'} text-dark`}>
 								{u.tier_label}
 							</span>
@@ -286,7 +286,7 @@ export const AdminUser360Modal: React.FC<IAdminUser360ModalProps> = ({
 									</div>
 									<div>
 										<span className='text-muted'>Email:</span>{' '}
-										<strong>{u.email || '—'}</strong>
+										<strong>{u.email || '-'}</strong>
 									</div>
 									<div>
 										<span className='text-muted'>SĐT:</span>{' '}
@@ -404,7 +404,7 @@ export const AdminUser360Modal: React.FC<IAdminUser360ModalProps> = ({
 														size='sm'
 														color='primary'
 													/>
-													Sửa thông tin định danh (Email / SĐT / Họ tên) —
+													Sửa thông tin định danh (Email / SĐT / Họ tên) -
 													Chỉ Admin
 												</div>
 												{u.totp_enabled && (
@@ -1007,7 +1007,7 @@ export const AdminUser360Modal: React.FC<IAdminUser360ModalProps> = ({
 														{t.subject}
 													</td>
 													<td className='small'>
-														{t.order_id ? `#${t.order_id}` : '—'}
+														{t.order_id ? `#${t.order_id}` : '-'}
 													</td>
 													<td>
 														<span className='badge bg-l10-info text-info'>

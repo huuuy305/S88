@@ -369,140 +369,161 @@ const ResourcesStorePage = () => {
 											'border-0 shadow-sm mb-0 s88-card-hover',
 											{ 'opacity-75': isMaint },
 										)}>
-										<CardHeader borderSize={1} className='py-3'>
-											<div className='d-flex align-items-center justify-content-between gap-2 w-100 flex-wrap'>
-												<div className='d-flex align-items-center gap-2 min-w-0'>
-													<BrandLogo brand={brandKey} size={32} />
-													<div className='min-w-0 lh-sm'>
-														<div className='fw-bold small text-truncate'>
-															{p.category}
-														</div>
-														<div className='mt-1'>
-															<CountryBadge
-																code={p.country}
-																compact
-															/>
-														</div>
-													</div>
+										<div className='s88-res-card-head'>
+											<div className='d-flex align-items-center gap-2 min-w-0'>
+												<div className='s88-res-brand-box'>
+													<BrandLogo brand={brandKey} size={26} />
 												</div>
-												<div className='d-flex gap-1 align-items-center flex-wrap'>
-													<span
-														className={`badge bg-l10-${op.color} text-${op.color}`}>
-														{op.dot} {op.shortLabel}
-													</span>
-													{p.badge && (
-														<span className='badge bg-l10-warning text-warning'>
-															{p.badge}
-														</span>
-													)}
+												<div className='min-w-0 lh-sm'>
+													<div className='fw-bold small text-truncate'>
+														{p.category}
+													</div>
+													<div className='mt-1'>
+														<CountryBadge code={p.country} compact />
+													</div>
 												</div>
 											</div>
-										</CardHeader>
-										<CardBody className='d-flex flex-column justify-content-between'>
+											<div className='d-flex align-items-center gap-1 flex-shrink-0'>
+												{p.badge && (
+													<span className='s88-res-badge is-hot'>
+														{p.badge}
+													</span>
+												)}
+												{op.key !== 'active' && (
+													<span
+														className={`s88-res-badge is-${
+															isMaint ? 'danger' : 'warning'
+														}`}>
+														{op.dot} {op.shortLabel}
+													</span>
+												)}
+											</div>
+										</div>
+
+										<CardBody className='d-flex flex-column justify-content-between pt-3'>
 											<div>
-												<h5 className='fw-bold mb-2'>{p.name}</h5>
+												<h5
+													className='fw-bold mb-2 lh-snug'
+													style={{ fontSize: '1.02rem' }}>
+													{p.name}
+												</h5>
 												{(isMaint || op.key === 'slow') && (
 													<div
-														className={`alert ${
-															isMaint
-																? 'alert-danger'
-																: 'alert-warning'
-														} py-1 px-2 small mb-2`}>
-														<strong>
-															{op.dot} {op.label}:
-														</strong>{' '}
-														{p.status_note ||
-															(isMaint
-																? 'Sản phẩm hiện đang tạm bảo trì.'
-																: 'Số lượng có hạn / cập nhật chậm.')}
+														className={`s88-res-status-strip mb-2 ${
+															isMaint ? 'is-maint' : 'is-slow'
+														}`}>
+														<Icon
+															icon={
+																isMaint ? 'ErrorOutline' : 'Schedule'
+															}
+															size='sm'
+															className='flex-shrink-0'
+														/>
+														<span>
+															{p.status_note ||
+																(isMaint
+																	? 'Sản phẩm hiện đang tạm bảo trì.'
+																	: 'Số lượng có hạn, cập nhật chậm hơn bình thường.')}
+														</span>
 													</div>
 												)}
-												<p className='small text-muted mb-3'>
+												<p
+													className='small text-muted mb-3 s88-line-clamp-2'
+													style={{ lineHeight: 1.55 }}>
 													{p.description}
 												</p>
 
-												<div
-													className={classNames(
-														'p-3 rounded-3 small mb-3',
-														{
-															'bg-light': !darkModeStatus,
-															'bg-dark border border-secondary':
-																darkModeStatus,
-														},
-													)}>
-													<div className='d-flex justify-content-between mb-1'>
-														<span className='text-muted'>
-															Hình thức giao:
+												<div className='s88-res-spec-box mb-3'>
+													<div className='s88-res-spec-row'>
+														<span className='s88-res-spec-lbl'>
+															Định dạng
 														</span>
-														<span className='fw-semibold'>
+														<span className='s88-res-spec-val'>
 															{isManual ? (
-																<span className='text-info'>
-																	🛠️ Nâng cấp / Cấp thủ công
+																<span className='text-info fw-semibold'>
+																	Nâng cấp / Cấp thủ công
 																</span>
 															) : (
-																<code className='fw-semibold'>
+																<code
+																	className='s88-res-format-code'
+																	title={p.format_hint}>
 																	{p.format_hint}
 																</code>
 															)}
 														</span>
 													</div>
+
 													{Number(p.duration_days || 0) > 0 && (
-														<div className='d-flex justify-content-between mb-1'>
-															<span className='text-muted'>
-																Thời hạn sử dụng:
+														<div className='s88-res-spec-row'>
+															<span className='s88-res-spec-lbl'>
+																Thời hạn
 															</span>
-															<span className='fw-bold text-primary'>
+															<span className='s88-res-spec-val fw-bold text-primary'>
 																{p.duration_days} ngày
 															</span>
 														</div>
 													)}
-													<div className='d-flex justify-content-between mb-1'>
-														<span className='text-muted'>
-															Bảo hành:
+
+													<div className='s88-res-spec-row is-warranty'>
+														<span className='s88-res-spec-lbl'>
+															<Icon
+																icon='VerifiedUser'
+																size='sm'
+																color='success'
+															/>
+															<span>Bảo hành</span>
 														</span>
-														<span className='text-end fw-semibold text-success'>
+														<span className='s88-res-spec-val text-success fw-semibold'>
 															{p.warranty}
 														</span>
 													</div>
-													<div className='d-flex justify-content-between'>
-														<span className='text-muted'>
+
+													<div className='s88-res-stock-bar'>
+														<span
+															className={`s88-res-stock-pill ${
+																isManual || inStock
+																	? 'is-ok'
+																	: 'is-out'
+															}`}>
 															{isManual
-																? 'Trạng thái / Đã bán:'
-																: 'Tồn kho / Đã bán:'}
+																? 'Nhận đơn liên tục'
+																: inStock
+																? `Còn ${formatNumber(p.stock_count)}`
+																: 'Tạm hết hàng'}
 														</span>
-														<span>
-															{isManual ? (
-																<strong className='text-success'>
-																	Nhận đơn 24/7
-																</strong>
-															) : (
-																<strong
-																	className={
-																		inStock
-																			? 'text-success'
-																			: 'text-danger'
-																	}>
-																	{inStock
-																		? `Còn ${formatNumber(
-																				p.stock_count,
-																		  )}`
-																		: 'Hết hàng'}
-																</strong>
-															)}{' '}
-															• Đã bán {formatNumber(p.sold_count)}
+														<span className='text-muted fw-medium'>
+															Đã bán {formatNumber(p.sold_count)}
 														</span>
 													</div>
 												</div>
 											</div>
 
-											<div className='d-flex align-items-center justify-content-between pt-2 border-top'>
-												<div>
-													<div className='h4 fw-bold text-primary mb-0'>
-														{formatVnd(p.effective_price || p.price)}
+											<div className='s88-res-card-foot'>
+												<div className='min-w-0'>
+													<div className='d-flex align-items-baseline gap-2 flex-wrap'>
+														<span className='s88-res-price s88-num'>
+															{formatVnd(p.effective_price || p.price)}
+														</span>
+														{p.original_price >
+															(p.effective_price || p.price) && (
+															<span className='s88-res-save-tag'>
+																-
+																{Math.round(
+																	((p.original_price -
+																		(p.effective_price ||
+																			p.price)) /
+																		p.original_price) *
+																		100,
+																)}
+																%
+															</span>
+														)}
 													</div>
 													{p.original_price >
 														(p.effective_price || p.price) && (
-														<div className='small text-muted text-decoration-line-through'>
+														<div
+															className='text-muted text-decoration-line-through'
+															style={{ fontSize: '0.76rem' }}>
 															{formatVnd(p.original_price)}
 														</div>
 													)}
@@ -517,15 +538,16 @@ const ResourcesStorePage = () => {
 													}
 													isLight={isMaint}
 													icon={isMaint ? 'Block' : 'ShoppingCart'}
+													className='rounded-pill px-3 fw-semibold flex-shrink-0'
 													isDisable={!canBuy}
 													onClick={() => openBuyModal(p)}>
 													{isMaint
-														? 'Đang bảo trì'
+														? 'Bảo trì'
 														: isManual
 														? 'Đặt nâng cấp'
 														: inStock
 														? 'Mua ngay'
-														: 'Tạm hết hàng'}
+														: 'Hết hàng'}
 												</Button>
 											</div>
 										</CardBody>
@@ -547,7 +569,7 @@ const ResourcesStorePage = () => {
 				<ModalHeader setIsOpen={setBuyModalOpen}>
 					<ModalTitle id='buy-res-modal'>
 						{deliveredOrder ? (
-							`Giao tài nguyên thành công — ${deliveredOrder.order_code}`
+							`Giao tài nguyên thành công - ${deliveredOrder.order_code}`
 						) : (
 							<span className='d-inline-flex align-items-center gap-2 flex-wrap'>
 								{selectedProduct && (
@@ -597,7 +619,7 @@ const ResourcesStorePage = () => {
 							) : (
 								<>
 									<div className='small fw-bold mb-1'>
-										Dữ liệu bàn giao ({deliveredItems.length} dòng) — Định dạng:{' '}
+										Dữ liệu bàn giao ({deliveredItems.length} dòng) - Định dạng:{' '}
 										<code>{selectedProduct?.format_hint}</code>
 									</div>
 									<textarea

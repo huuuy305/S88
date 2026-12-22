@@ -259,6 +259,51 @@ router.post('/deposits', requireAuth, (req, res) => {
 			bonus = Math.round((amount * bonusPromo.effective_percent) / 100);
 		}
 
+		// Anti-spam guard for pending deposit notifications (prevents Telegram flooding!)
+		if (!isDemoInstant) {
+			const recentPending = get(
+				`SELECT id, amount, created_at FROM deposits
+				 WHERE user_id = ? AND status = 'pending'
+				 ORDER BY id DESC LIMIT 1`,
+				[req.user.id],
+			);
+			if (recentPending && recentPending.created_at) {
+				const createdMs = new Date(
+					String(recentPending.created_at).includes('T')
+						? recentPending.created_at
+						: `${String(recentPending.created_at).replace(' ', 'T')}Z`,
+				).getTime();
+				const elapsedSec = Number.isNaN(createdMs)
+					? 999
+					: Math.floor((Date.now() - createdMs) / 1000);
+				if (elapsedSec < 60) {
+					const waitSec = Math.max(1, 60 - elapsedSec);
+					return res.status(429).json({
+						error: `Yêu cầu nạp trước của bạn đang được đối soát tự động. Vui lòng chờ ${waitSec} giây trước khi gửi lại.`,
+						retry_after: waitSec,
+					});
+				}
+				// Prevent duplicate pending spam of exact same amount within 10 minutes
+				if (elapsedSec < 600 && Number(recentPending.amount) === amount) {
+					return res.status(429).json({
+						error: `Giao dịch nạp ${amount.toLocaleString('vi-VN')} đ của bạn đang trong hàng đợi đối soát. Hệ thống sẽ tự động cộng số dư ngay khi hoàn tất.`,
+						retry_after: 60,
+					});
+				}
+			}
+
+			const pendingCountRow = get(
+				"SELECT COUNT(*) AS cnt FROM deposits WHERE user_id = ? AND status = 'pending'",
+				[req.user.id],
+			);
+			if (Number(pendingCountRow?.cnt || 0) >= 2) {
+				return res.status(429).json({
+					error: 'Bạn đang có giao dịch nạp chờ đối soát. Vui lòng đợi hệ thống xử lý xong trước khi gửi thêm yêu cầu mới.',
+					retry_after: 60,
+				});
+			}
+		}
+
 		const depositId = execTransaction(() => {
 			const status = isDemoInstant ? 'approved' : 'pending';
 			const depNote =
@@ -357,10 +402,10 @@ router.post('/deposits', requireAuth, (req, res) => {
 			message: isDemoInstant
 				? `Đã cộng ${(amount + bonus).toLocaleString('vi-VN')} đ vào ví (chế độ Demo)!`
 				: method === 'usdt'
-				? `Đã gửi xác nhận nạp ${usdtAmount} USDT (${network}) ≈ ${(amount + bonus).toLocaleString(
+				? `Đã tiếp nhận giao dịch nạp ${usdtAmount} USDT (${network}) ≈ ${(amount + bonus).toLocaleString(
 						'vi-VN',
-				  )} đ. Hệ thống sẽ duyệt ngay sau khi xác nhận trên Blockchain!`
-				: `Đã tạo yêu cầu nạp ${amount.toLocaleString('vi-VN')} đ. Hệ thống/Admin sẽ duyệt ngay sau khi nhận được giao dịch!`,
+				  )} đ. Hệ thống đang tự động đối soát trên Blockchain!`
+				: `Đã tiếp nhận giao dịch nạp ${amount.toLocaleString('vi-VN')} đ. Hệ thống đang tự động đối soát và cộng số dư vào ví của bạn!`,
 		});
 	} catch (err) {
 		return res.status(500).json({ error: err.message });

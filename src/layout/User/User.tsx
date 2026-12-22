@@ -2,19 +2,25 @@ import React, { useState, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import { demoPagesMenu } from '../../menu';
-import useDarkMode from '../../hooks/useDarkMode';
 import Collapse from '../../components/bootstrap/Collapse';
 import { NavigationLine } from '../Navigation/Navigation';
 import Icon from '../../components/icon/Icon';
 import useNavigationItemHandle from '../../hooks/useNavigationItemHandle';
 import AuthContext from '../../contexts/authContext';
+import AppearanceContext from '../../contexts/appearanceContext';
 import UserAvatar from '../../components/s88/UserAvatar';
+
+const EFFECT_BADGE_MAP: Record<string, string> = {
+	tet: 'Tết',
+	noel: 'Noel',
+	trungthu: 'Trung Thu',
+};
 
 const User = () => {
 	const { currentUser, logout } = useContext(AuthContext);
+	const { settings: appearance, openSettingsModal } = useContext(AppearanceContext);
 	const navigate = useNavigate();
 	const handleItem = useNavigationItemHandle();
-	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
 	const [collapseStatus, setCollapseStatus] = useState<boolean>(false);
 
 	if (!currentUser) return null;
@@ -72,22 +78,27 @@ const User = () => {
 							role='presentation'
 							className='navigation-item cursor-pointer'
 							onClick={() => {
-								setDarkModeStatus(!darkModeStatus);
+								openSettingsModal();
 								handleItem();
 							}}>
 							<span className='navigation-link navigation-link-pill'>
 								<span className='navigation-link-info'>
 									<Icon
-										icon={darkModeStatus ? 'DarkMode' : 'LightMode'}
-										color={darkModeStatus ? 'info' : 'warning'}
+										icon='AutoAwesome'
+										color='warning'
 										className='navigation-icon'
 									/>
 									<span className='navigation-text'>
-										{darkModeStatus
-											? 'Chế độ tối (Dark)'
-											: 'Chế độ sáng (Light)'}
+										Giao diện &amp; Hiệu ứng
 									</span>
 								</span>
+								{appearance.effect !== 'default' && (
+									<span className='navigation-link-extra'>
+										<span className='badge bg-warning text-dark rounded-pill'>
+											{EFFECT_BADGE_MAP[appearance.effect] || 'Mới'}
+										</span>
+									</span>
+								)}
 							</span>
 						</div>
 					</div>

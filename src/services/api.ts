@@ -1374,18 +1374,19 @@ export function formatServiceDisplayName(raw?: string | null): string {
 	s = s.replace(/^(?:SV|Server)\s*\d+\s*[-:|–—]\s*/i, '');
 	// Remove stale hardcoded price strings like "Chỉ 550đ/1k -"
 	s = s.replace(/chỉ\s*[\d.,]+\s*đ\s*\/\s*1k\s*[-–—|•]?\s*/gi, '');
-	// Convert [tag1 - tag2] into clean " — tag1, tag2"
+	// Convert [tag1 - tag2] into clean " - tag1, tag2"
 	s = s.replace(/\s*\[([^\]]+)\]/g, (_, inner: string) => {
 		const cleaned = inner
 			.replace(/\s*[-–—|]+\s*/g, ', ')
 			.replace(/^,\s*|,\s*$/g, '')
 			.trim();
-		return cleaned ? ` — ${cleaned}` : '';
+		return cleaned ? ` - ${cleaned}` : '';
 	});
 	// Normalize spacing & stray punctuation
 	s = s
 		.replace(/\s*\(\s*\)\s*/g, ' ')
-		.replace(/\s+—\s+—\s+/g, ' — ')
+		.replace(/\s+[—–]\s+/g, ' - ')
+		.replace(/\s+-\s+-\s+/g, ' - ')
 		.replace(/\s{2,}/g, ' ')
 		.replace(/^[-–—•,\s]+|[-–—•,\s]+$/g, '')
 		.trim();
@@ -1395,13 +1396,13 @@ export function formatServiceDisplayName(raw?: string | null): string {
 export function formatCategoryDisplayName(raw?: string | null): string {
 	return String(raw || '')
 		.replace(/[\uD83C][\uDDE6-\uDDFF][\uD83C][\uDDE6-\uDDFF]/g, '')
-		.replace(/\s+-\s+/g, ' — ')
+		.replace(/\s+[—–]\s+/g, ' - ')
 		.replace(/\s{2,}/g, ' ')
 		.trim();
 }
 
 export function formatDateTime(iso: string | undefined | null): string {
-	if (!iso) return '—';
+	if (!iso) return '-';
 	const normalized = iso.includes('T') ? iso : `${iso.replace(' ', 'T')}Z`;
 	const d = new Date(normalized);
 	if (Number.isNaN(d.getTime())) return iso;

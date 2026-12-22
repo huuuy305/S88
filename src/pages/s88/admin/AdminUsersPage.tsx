@@ -2348,7 +2348,7 @@ const AdminUsersPage = () => {
 															</td>
 															<td className='small'>{log.summary}</td>
 															<td className='small font-monospace text-muted'>
-																{log.ip || '—'}
+																{log.ip || '-'}
 															</td>
 															<td className='small text-muted'>
 																{formatDateTime(log.created_at)}

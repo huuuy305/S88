@@ -6,12 +6,15 @@ import Button from '../../../components/bootstrap/Button';
 import useDarkMode from '../../../hooks/useDarkMode';
 import Icon from '../../../components/icon/Icon';
 import AuthContext from '../../../contexts/authContext';
+import AppearanceContext from '../../../contexts/appearanceContext';
 import Popovers from '../../../components/bootstrap/Popovers';
+import LanguageToggleButton from '../../../components/s88/LanguageToggleButton';
 import { formatVnd } from '../../../services/api';
 
 const DashboardHeader = () => {
 	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
 	const { currentUser, isAdmin } = useContext(AuthContext);
+	const { settings: appearance, openSettingsModal } = useContext(AppearanceContext);
 	const navigate = useNavigate();
 	const location = useLocation();
 	const { setIsOpen, setCurrentStep } = useTour();
@@ -37,9 +40,10 @@ const DashboardHeader = () => {
 			<HeaderLeft>
 				<div className='d-flex align-items-center gap-2 flex-wrap'>
 					<Button
-						color='primary'
+						color='light'
+						isLight={!darkModeStatus}
 						icon='AddShoppingCart'
-						className='d-none d-md-inline-flex fw-semibold s88-hdr-btn'
+						className='d-none d-md-inline-flex border fw-semibold s88-hdr-btn'
 						onClick={() => navigate('/new-order')}>
 						Tạo đơn MXH
 					</Button>
@@ -97,6 +101,27 @@ const DashboardHeader = () => {
 								aria-label='Hướng dẫn thao tác'>
 								<Icon icon='HelpOutline' size='sm' />
 								<span className='d-none d-sm-inline'>Hướng dẫn</span>
+							</button>
+						</Popovers>
+					</div>
+
+					<LanguageToggleButton variant='header' />
+
+					<div data-tour='s88-appearance-trigger'>
+						<Popovers
+							trigger='hover'
+							desc='Hiệu ứng giao diện theo mùa (Tết, Noel, Trung Thu...)'>
+							<button
+								type='button'
+								className={`s88-hdr-icon-btn position-relative ${
+									darkModeStatus ? 'is-dark' : ''
+								}`}
+								onClick={openSettingsModal}
+								aria-label='Hiệu ứng giao diện'>
+								<Icon icon='AutoAwesome' size='sm' />
+								{appearance.effect !== 'default' && (
+									<span className='s88-hdr-effect-dot' aria-hidden='true' />
+								)}
 							</button>
 						</Popovers>
 					</div>

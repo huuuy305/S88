@@ -721,7 +721,7 @@ const AdminServicesPage = () => {
 													}>
 													{allServicesForCombo.map((s) => (
 														<option key={s.id} value={s.id}>
-															#{s.provider_service_id} — {s.name}{' '}
+															#{s.provider_service_id} - {s.name}{' '}
 															(Vốn: {formatVnd(s.provider_rate || 0)}
 															/1k)
 														</option>
@@ -929,7 +929,7 @@ const AdminServicesPage = () => {
 									<option value='all'>Tất cả Nguồn API</option>
 									{providers.map((p) => (
 										<option key={p.id} value={String(p.id)}>
-											#{p.id} — {p.name}
+											#{p.id} - {p.name}
 										</option>
 									))}
 								</select>
@@ -1270,7 +1270,7 @@ const AdminServicesPage = () => {
 											{allServicesForCombo.map((s) => (
 												<option key={s.id} value={s.id}>
 													[{s.platform.toUpperCase()}] #
-													{s.provider_service_id} — {s.name} (
+													{s.provider_service_id} - {s.name} (
 													{formatVnd(s.sell_rate)}/1k)
 												</option>
 											))}
@@ -1417,7 +1417,7 @@ const AdminServicesPage = () => {
 								}>
 								{providers.map((p) => (
 									<option key={p.id} value={p.id}>
-										#{p.id} — {p.name} ({p.mode.toUpperCase()})
+										#{p.id} - {p.name} ({p.mode.toUpperCase()})
 									</option>
 								))}
 							</select>
@@ -1626,7 +1626,7 @@ const AdminServicesPage = () => {
 							<div className='p-3 rounded-3 border bg-l10-warning'>
 								<div className='small fw-bold text-warning mb-2 d-flex align-items-center gap-1'>
 									<Icon icon='Bolt' size='sm' />
-									Nguồn dự phòng (Auto-Failover — tự chuyển nguồn khi nguồn chính
+									Nguồn dự phòng (Auto-Failover - tự chuyển nguồn khi nguồn chính
 									bảo trì/hết tiền)
 								</div>
 								<div className='row g-2'>
@@ -1648,10 +1648,10 @@ const AdminServicesPage = () => {
 														: null,
 												}))
 											}>
-											<option value=''>— Không dùng nguồn dự phòng —</option>
+											<option value=''>- Không dùng nguồn dự phòng -</option>
 											{providers.map((p) => (
 												<option key={p.id} value={p.id}>
-													#{p.id} — {p.name} ({p.mode.toUpperCase()})
+													#{p.id} - {p.name} ({p.mode.toUpperCase()})
 												</option>
 											))}
 										</select>

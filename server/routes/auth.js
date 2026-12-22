@@ -133,6 +133,42 @@ function trackDeviceAndAlertLogin(user, req, clientIp) {
 	}
 }
 
+router.get('/check-referral', (req, res) => {
+	try {
+		const code = String(req.query.code || '')
+			.trim()
+			.toLowerCase();
+		if (!code) {
+			return res.json({ valid: true, empty: true });
+		}
+		if (!/^[a-z0-9_]{3,24}$/.test(code)) {
+			return res.json({
+				valid: false,
+				error: 'Mã giới thiệu không hợp lệ hoặc không tồn tại trên hệ thống.',
+			});
+		}
+		const refRow = get(
+			'SELECT id, username, full_name FROM users WHERE LOWER(username) = ? AND is_active = 1',
+			[code],
+		);
+		if (!refRow) {
+			return res.json({
+				valid: false,
+				error: 'Mã giới thiệu không tồn tại trên hệ thống.',
+			});
+		}
+		return res.json({
+			valid: true,
+			referrer: {
+				username: refRow.username,
+				full_name: refRow.full_name || refRow.username,
+			},
+		});
+	} catch (err) {
+		return res.status(500).json({ valid: false, error: 'Không thể kiểm tra mã giới thiệu.' });
+	}
+});
+
 router.post('/register', registerLimiter, (req, res) => {
 	try {
 		const username = String(req.body.username || '')
@@ -166,11 +202,21 @@ router.post('/register', registerLimiter, (req, res) => {
 		}
 
 		let referredById = null;
-		if (refUsername && refUsername !== username) {
+		if (refUsername) {
+			if (refUsername === username) {
+				return res.status(400).json({
+					error: 'Bạn không thể tự sử dụng tên đăng nhập của mình làm mã giới thiệu.',
+				});
+			}
 			const refRow = get('SELECT id FROM users WHERE LOWER(username) = ? AND is_active = 1', [
 				refUsername,
 			]);
-			if (refRow) referredById = refRow.id;
+			if (!refRow) {
+				return res.status(400).json({
+					error: 'Mã giới thiệu không tồn tại trên hệ thống. Vui lòng kiểm tra lại hoặc để trống.',
+				});
+			}
+			referredById = refRow.id;
 		}
 
 		const passwordHash = bcrypt.hashSync(password, 10);
@@ -492,7 +538,7 @@ router.post('/reset-password', otpLimiter, (req, res) => {
 		if (Number(otpRow.attempts || 0) >= 5) {
 			run('UPDATE password_reset_otps SET used = 1 WHERE id = ?', [otpRow.id]);
 			return res.status(400).json({
-				error: 'Bạn đã nhập sai OTP quá 5 lần. Mã đã bị hủy — vui lòng yêu cầu mã OTP mới.',
+				error: 'Bạn đã nhập sai OTP quá 5 lần. Mã đã bị hủy - vui lòng yêu cầu mã OTP mới.',
 			});
 		}
 

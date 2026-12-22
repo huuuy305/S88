@@ -214,8 +214,8 @@ const VipSubscriptionsPage = () => {
 							Gói VIP Tự Động Theo Tháng (Auto-Like / Auto-View)
 						</div>
 						<div className='small text-muted'>
-							Cài 1 lần duy nhất — mỗi khi đăng bài/video mới hệ thống tự bơm tương
-							tác 24/7 + Giảm thêm {vipDiscountPct}% giá gói tháng!
+							Cài 1 lần duy nhất - mỗi khi đăng bài/video mới hệ thống tự bơm tương
+							tác tự động + Giảm thêm {vipDiscountPct}% giá gói tháng!
 						</div>
 					</div>
 				</SubHeaderLeft>
@@ -296,7 +296,7 @@ const VipSubscriptionsPage = () => {
 												}>
 												{filteredServices.map((s) => (
 													<option key={s.id} value={s.id}>
-														#{s.provider_service_id} — {s.name} (
+														#{s.provider_service_id} - {s.name} (
 														{formatVnd(
 															Math.round(
 																(s.effective_rate *
@@ -494,7 +494,7 @@ const VipSubscriptionsPage = () => {
 												}>
 												{submitting && <Spinner isSmall inButton isGrow />}
 												{isMaint
-													? 'Server đang bảo trì — Chọn Server khác'
+													? 'Server đang bảo trì - Chọn Server khác'
 													: `Kích hoạt gói VIP ngay (${formatVnd(
 															totalCharge,
 													  )})`}
@@ -550,7 +550,7 @@ const VipSubscriptionsPage = () => {
 																		size={22}
 																	/>
 																	<span>
-																		#{s.id} — {s.target_label}
+																		#{s.id} - {s.target_label}
 																	</span>
 																</div>
 																<div
@@ -568,7 +568,7 @@ const VipSubscriptionsPage = () => {
 																		: 'bg-l10-danger text-danger'
 																}`}>
 																{s.status === 'active'
-																	? 'Đang quét 24/7'
+																	? 'Đang quét tự động'
 																	: s.status === 'paused'
 																	? 'Tạm dừng'
 																	: s.status}

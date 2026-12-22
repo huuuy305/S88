@@ -12,8 +12,10 @@ import Spinner from '../../../components/bootstrap/Spinner';
 import Icon from '../../../components/icon/Icon';
 import BrandLogo from '../../../components/s88/BrandLogo';
 import AnniversaryCrest from '../../../components/s88/AnniversaryCrest';
+import LanguageToggleButton from '../../../components/s88/LanguageToggleButton';
 import showNotification from '../../../components/extras/showNotification';
 import { apiRequest } from '../../../services/api';
+import { TOUR_SEEN_KEY } from '../../../steps';
 
 interface ILoginProps {
 	isSignUp?: boolean;
@@ -58,6 +60,10 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	const [refFromLink, setRefFromLink] = useState<boolean>(() =>
 		Boolean((searchParams.get('ref') || '').trim() || localStorage.getItem('s88_ref_code')),
 	);
+	const [refCheckStatus, setRefCheckStatus] = useState<'idle' | 'checking' | 'valid' | 'invalid'>(
+		'idle',
+	);
+	const [refCheckMessage, setRefCheckMessage] = useState<string>('');
 
 	// Login state
 	const [loginUsername, setLoginUsername] = useState<string>('');
@@ -105,6 +111,50 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 			navigate(isAdmin ? '/admin' : '/dashboard', { replace: true });
 		}
 	}, [isAuthenticated, isAdmin, navigate]);
+
+	// Live validate referral code against backend database whenever user types or arrives with ?ref=
+	useEffect(() => {
+		if (!signUpMode) return undefined;
+		const trimmed = refCode.trim();
+		if (!trimmed) {
+			setRefCheckStatus('idle');
+			setRefCheckMessage('');
+			return undefined;
+		}
+
+		let cancelled = false;
+		setRefCheckStatus('checking');
+		setRefCheckMessage('Đang kiểm tra mã giới thiệu...');
+
+		const timer = window.setTimeout(async () => {
+			try {
+				const res = await apiRequest<{
+					valid: boolean;
+					error?: string;
+					referrer?: { username: string; full_name: string };
+				}>(`/api/auth/check-referral?code=${encodeURIComponent(trimmed)}`, {
+					token: null,
+				});
+				if (cancelled) return;
+				if (res.valid && res.referrer) {
+					setRefCheckStatus('valid');
+					setRefCheckMessage(`Hợp lệ • Người giới thiệu: @${res.referrer.username}`);
+				} else {
+					setRefCheckStatus('invalid');
+					setRefCheckMessage(res.error || 'Mã giới thiệu không tồn tại trên hệ thống.');
+				}
+			} catch (_err) {
+				if (cancelled) return;
+				setRefCheckStatus('invalid');
+				setRefCheckMessage('Không thể xác minh mã giới thiệu lúc này.');
+			}
+		}, 360);
+
+		return () => {
+			cancelled = true;
+			window.clearTimeout(timer);
+		};
+	}, [refCode, signUpMode]);
 
 	const handleLoginSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -226,6 +276,22 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 			setErrorMsg('Mật khẩu cần có tối thiểu 6 ký tự.');
 			return;
 		}
+		const trimmedRef = refCode.trim();
+		if (trimmedRef) {
+			if (trimmedRef.toLowerCase() === regUsername.trim().toLowerCase()) {
+				setRefCheckStatus('invalid');
+				setRefCheckMessage('Không thể dùng tên đăng nhập của chính mình làm mã giới thiệu.');
+				setErrorMsg('Bạn không thể tự sử dụng tên đăng nhập của mình làm mã giới thiệu.');
+				return;
+			}
+			if (refCheckStatus === 'invalid') {
+				setErrorMsg(
+					refCheckMessage ||
+						'Mã giới thiệu không tồn tại trên hệ thống. Vui lòng kiểm tra lại hoặc để trống.',
+				);
+				return;
+			}
+		}
 		setIsLoading(true);
 		try {
 			const user = await register({
@@ -234,9 +300,11 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 				full_name: regFullName.trim(),
 				phone: regPhone.trim(),
 				password: regPassword,
-				ref: refCode.trim() || undefined,
+				ref: trimmedRef || undefined,
 			});
 			localStorage.removeItem('s88_ref_code');
+			// Ensure brand-new account sees the Onboarding Tour cleanly first (before Promo Modal)
+			localStorage.removeItem(TOUR_SEEN_KEY);
 			showNotification(
 				'Tạo tài khoản thành công',
 				`Xin chào ${user.full_name}! Chào mừng đến với S88 Social Media.`,
@@ -244,7 +312,12 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 			);
 			navigate('/dashboard', { replace: true });
 		} catch (err: any) {
-			setErrorMsg(err.message || 'Đăng ký thất bại.');
+			const msg = err.message || 'Đăng ký thất bại.';
+			if (msg.toLowerCase().includes('mã giới thiệu')) {
+				setRefCheckStatus('invalid');
+				setRefCheckMessage(msg);
+			}
+			setErrorMsg(msg);
 		} finally {
 			setIsLoading(false);
 		}
@@ -292,7 +365,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 							</Link>
 						</div>
 
-						{/* Center Visual Content (Crisp, natural copy — zero vertical bounce!) */}
+						{/* Center Visual Content (Crisp, natural copy - zero vertical bounce!) */}
 						<div className='position-relative my-auto py-4' style={{ maxWidth: 540 }}>
 							<h1
 								className='s88-lux-headline mb-3'
@@ -342,35 +415,41 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 
 									<div className='row g-2 pt-3 border-top text-center'>
 										<div className='col-4'>
-											<div className='d-inline-flex align-items-center justify-content-center gap-1 fw-bold fs-5 text-primary'>
-												<Icon icon='WorkspacePremium' size='sm' />
+											<div className='d-inline-flex align-items-center justify-content-center gap-2 fw-bold fs-5 text-primary'>
+												<span className='s88-lux-stat-ico is-crimson'>
+													<Icon icon='EmojiEvents' size='lg' />
+												</span>
 												<span>6+ Năm</span>
 											</div>
 											<div
 												className='text-muted mt-1'
-												style={{ fontSize: '0.73rem' }}>
+												style={{ fontSize: '0.74rem' }}>
 												Kinh nghiệm vận hành
 											</div>
 										</div>
 										<div className='col-4 border-start border-end'>
-											<div className='d-inline-flex align-items-center justify-content-center gap-1 fw-bold fs-5'>
-												<Icon icon='Autorenew' size='sm' color='warning' />
+											<div className='d-inline-flex align-items-center justify-content-center gap-2 fw-bold fs-5'>
+												<span className='s88-lux-stat-ico is-amber'>
+													<Icon icon='Autorenew' size='lg' />
+												</span>
 												<span>Refill</span>
 											</div>
 											<div
 												className='text-muted mt-1'
-												style={{ fontSize: '0.73rem' }}>
+												style={{ fontSize: '0.74rem' }}>
 												Bảo hành 1 chạm
 											</div>
 										</div>
 										<div className='col-4'>
-											<div className='d-inline-flex align-items-center justify-content-center gap-1 fw-bold fs-5 text-success'>
-												<Icon icon='VerifiedUser' size='sm' />
+											<div className='d-inline-flex align-items-center justify-content-center gap-2 fw-bold fs-5 text-success'>
+												<span className='s88-lux-stat-ico is-emerald'>
+													<Icon icon='VerifiedUser' size='lg' />
+												</span>
 												<span>2FA</span>
 											</div>
 											<div
 												className='text-muted mt-1'
-												style={{ fontSize: '0.73rem' }}>
+												style={{ fontSize: '0.74rem' }}>
 												Bảo mật đa lớp
 											</div>
 										</div>
@@ -378,9 +457,12 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 								</div>
 
 								<div className='s88-lux-float-chip'>
-									<Icon icon='VerifiedUser' size='sm' color='success' />
+									<span className='s88-lux-float-ico'>
+										<Icon icon='VerifiedUser' size='lg' color='success' />
+									</span>
 									<span>
-										Chỉ cần dán link công khai • An toàn cho kênh của bạn
+										Giải pháp xây dựng uy tín MXH - Đồng hành nâng tầm thương
+										hiệu số bền vững
 									</span>
 								</div>
 							</div>
@@ -417,6 +499,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 										{darkModeStatus ? 'Nền trắng' : 'Nền tối'}
 									</span>
 								</button>
+								<LanguageToggleButton variant='login' />
 								<button
 									type='button'
 									className='s88-lux-top-btn'
@@ -582,7 +665,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 												</label>
 												<div className='s88-input-wrap has-icon'>
 													<span className='s88-input-ico'>
-														<Icon icon='LockOutline' size='sm' />
+														<Icon icon='Lock' size='sm' />
 													</span>
 													<Input
 														id='reset-new-pass'
@@ -763,6 +846,13 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 												<Input
 													id='reg-ref'
 													placeholder='Nhập mã (nếu có)'
+													className={
+														refCheckStatus === 'invalid'
+															? 'is-invalid'
+															: refCheckStatus === 'valid'
+															? 'is-valid'
+															: ''
+													}
 													value={refCode}
 													onChange={(
 														e: React.ChangeEvent<HTMLInputElement>,
@@ -771,10 +861,36 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 														if (!e.target.value.trim()) {
 															localStorage.removeItem('s88_ref_code');
 															setRefFromLink(false);
+															setRefCheckStatus('idle');
+															setRefCheckMessage('');
 														}
 													}}
 												/>
 											</div>
+											{refCheckStatus !== 'idle' && refCheckMessage && (
+												<div
+													className={`d-flex align-items-center gap-1 mt-1 fw-semibold ${
+														refCheckStatus === 'valid'
+															? 'text-success'
+															: refCheckStatus === 'invalid'
+															? 'text-danger'
+															: 'text-muted'
+													}`}
+													style={{ fontSize: '0.73rem', lineHeight: 1.35 }}>
+													<Icon
+														icon={
+															refCheckStatus === 'valid'
+																? 'CheckCircle'
+																: refCheckStatus === 'invalid'
+																? 'ErrorOutline'
+																: 'AutoAwesome'
+														}
+														size='sm'
+														className='flex-shrink-0'
+													/>
+													<span>{refCheckMessage}</span>
+												</div>
+											)}
 										</div>
 
 										<div className='col-12'>
@@ -787,7 +903,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 											</label>
 											<div className='s88-input-wrap has-icon'>
 												<span className='s88-input-ico'>
-													<Icon icon='LockOutline' size='sm' />
+													<Icon icon='Lock' size='sm' />
 												</span>
 												<Input
 													id='reg-password'
@@ -921,7 +1037,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 											</label>
 											<div className='s88-input-wrap has-icon'>
 												<span className='s88-input-ico'>
-													<Icon icon='LockOutline' size='sm' />
+													<Icon icon='Lock' size='sm' />
 												</span>
 												<Input
 													id='login-password'

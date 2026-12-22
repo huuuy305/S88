@@ -181,7 +181,7 @@ const AdminTicketsPage = () => {
 													)}>
 													<div className='d-flex justify-content-between align-items-start gap-2 mb-1'>
 														<div className='fw-bold small'>
-															#{t.id} — {t.subject}
+															#{t.id} - {t.subject}
 														</div>
 														<span
 															className={`badge ${
@@ -222,7 +222,7 @@ const AdminTicketsPage = () => {
 								<CardLabel icon='ChatBubble' iconColor='success'>
 									<CardTitle>
 										{selected
-											? `Phiếu #${selected.id} (@${selected.username}) — ${selected.subject}`
+											? `Phiếu #${selected.id} (@${selected.username}) - ${selected.subject}`
 											: 'Chọn phiếu hỗ trợ để xử lý'}
 									</CardTitle>
 								</CardLabel>

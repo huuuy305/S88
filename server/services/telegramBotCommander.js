@@ -130,7 +130,7 @@ function handleFundingQueueCommand() {
 	const lines = ['🚨 <b>ĐƠN ĐANG CHỜ NẠP VỐN NGUỒN API</b>'];
 	groups.forEach((g) => {
 		lines.push(
-			`• <b>${escapeHtml(g.provider_name)}</b>: <b>${g.order_count} đơn</b> — cần nạp ~<b>${fmtVnd(
+			`• <b>${escapeHtml(g.provider_name)}</b>: <b>${g.order_count} đơn</b> - cần nạp ~<b>${fmtVnd(
 				g.total_cost,
 			)}</b> (khách đã trả ${fmtVnd(g.total_charge)})`,
 		);
@@ -155,7 +155,7 @@ function handlePendingDepositsList() {
 	rows.forEach((d) => {
 		const bonusTxt = Number(d.bonus || 0) > 0 ? ` (+${fmtVnd(d.bonus)} KM)` : '';
 		lines.push(
-			`• <b>#${d.id}</b> — <b>@${escapeHtml(d.username)}</b>: <b>${fmtVnd(
+			`• <b>#${d.id}</b> - <b>@${escapeHtml(d.username)}</b>: <b>${fmtVnd(
 				d.amount,
 			)}</b>${bonusTxt} | ND: <code>${escapeHtml(d.transfer_code)}</code>`,
 		);
@@ -168,14 +168,14 @@ function handleHelpCommand() {
 	return [
 		'🤖 <b>TRỢ LÝ QUẢN TRỊ S88 SOCIAL MEDIA</b>',
 		'Gõ hoặc bấm các lệnh bên dưới khi bạn cần kiểm tra:',
-		'• /duyet — Xem phiếu nạp chờ duyệt (hoặc <code>/duyet 12</code> để duyệt nhanh)',
-		'• /tuchoi 12 — Từ chối phiếu nạp #12 nếu chưa nhận được tiền',
-		'• /sodu — Kiểm tra số dư trực tiếp các nguồn API',
-		'• /baocao — Xem doanh thu, lợi nhuận & đơn hôm nay',
-		'• /thieuvon — Xem đơn khách đang chờ nạp vốn nguồn',
-		'• /backup — Tạo & gửi ngay file sao lưu <code>s88.sqlite</code>',
-		'• /help — Hiện lại hướng dẫn này',
-		'\n<i>Mọi cảnh báo số dư định kỳ đã tắt — bot chỉ chủ động báo khi có phiếu nạp, đơn mới, nguồn thiếu vốn lúc khách mua, chống bán lỗ hoặc backup hằng ngày.</i>',
+		'• /duyet - Xem phiếu nạp chờ duyệt (hoặc <code>/duyet 12</code> để duyệt nhanh)',
+		'• /tuchoi 12 - Từ chối phiếu nạp #12 nếu chưa nhận được tiền',
+		'• /sodu - Kiểm tra số dư trực tiếp các nguồn API',
+		'• /baocao - Xem doanh thu, lợi nhuận & đơn hôm nay',
+		'• /thieuvon - Xem đơn khách đang chờ nạp vốn nguồn',
+		'• /backup - Tạo & gửi ngay file sao lưu <code>s88.sqlite</code>',
+		'• /help - Hiện lại hướng dẫn này',
+		'\n<i>Mọi cảnh báo số dư định kỳ đã tắt - bot chỉ chủ động báo khi có phiếu nạp, đơn mới, nguồn thiếu vốn lúc khách mua, chống bán lỗ hoặc backup hằng ngày.</i>',
 	].join('\n');
 }
 
@@ -290,7 +290,7 @@ async function pollOnce() {
 			}
 		}
 	} catch (_err) {
-		// transient network/DNS error — retry on next poll tick
+		// transient network/DNS error - retry on next poll tick
 	} finally {
 		state.polling = false;
 	}
