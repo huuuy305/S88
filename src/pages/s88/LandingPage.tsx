@@ -13,6 +13,7 @@ import { CountryBadge, inferServiceOrigin } from '../../components/s88/CountryFl
 import UserAvatar from '../../components/s88/UserAvatar';
 import AnniversaryCrest from '../../components/s88/AnniversaryCrest';
 import PromoPercent3D from '../../components/s88/PromoPercent3D';
+import TrustRatingStrip from '../../components/s88/TrustRatingStrip';
 import LanguageToggleButton from '../../components/s88/LanguageToggleButton';
 import {
 	apiRequest,
@@ -2119,6 +2120,11 @@ const LandingPage = () => {
 							</div>
 						</div>
 
+						{/* Trustpilot-Style Verified Rating Strip */}
+						<div className='text-center mb-4 m4y-reveal'>
+							<TrustRatingStrip variant='bar' />
+						</div>
+
 						{/* 9 Verified Customer Reviews - Smooth Auto-Scrolling Horizontal Carousel */}
 						<div className='m4y-reviews-carousel mb-5 m4y-reveal'>
 							<div className='m4y-reviews-fade is-left' aria-hidden='true' />
@@ -2129,7 +2135,20 @@ const LandingPage = () => {
 										className='m4y-review-card is-slide'
 										key={`${r.name}-${idx}`}>
 										<div className='d-flex align-items-center justify-content-between mb-3'>
-											<div className='text-warning'>★★★★★</div>
+											<div className='m4y-tp-mini-stars' aria-label='5 sao'>
+												{[0, 1, 2, 3, 4].map((sIdx) => (
+													<span key={sIdx} className='m4y-tp-mini-tile'>
+														<svg
+															width='11'
+															height='11'
+															viewBox='0 0 24 24'
+															fill='#FFFFFF'
+															aria-hidden='true'>
+															<path d='M12 2.2l2.92 5.91 6.53.95-4.72 4.6 1.11 6.5L12 17.09l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.2z' />
+														</svg>
+													</span>
+												))}
+											</div>
 											<span className='m4y-soft-badge'>{r.rating} / 5.0</span>
 										</div>
 										<p className='m4y-card-p mb-4'>“{r.quote}”</p>
@@ -2222,6 +2241,9 @@ const LandingPage = () => {
 								onClick={() => navigate('/auth-pages/login')}>
 								Đăng nhập
 							</button>
+						</div>
+						<div className='mt-4'>
+							<TrustRatingStrip variant='compact' />
 						</div>
 					</div>
 				</section>
