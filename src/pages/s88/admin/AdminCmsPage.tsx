@@ -16,7 +16,23 @@ import Input from '../../../components/bootstrap/forms/Input';
 import Spinner from '../../../components/bootstrap/Spinner';
 import showNotification from '../../../components/extras/showNotification';
 import SiteConfigContext from '../../../contexts/siteConfigContext';
-import { apiRequest, DEFAULT_SITE_MODULES, ISiteModules, ITierInfo } from '../../../services/api';
+import Logo from '../../../components/Logo';
+import AnniversaryCrest from '../../../components/s88/AnniversaryCrest';
+import PromoPercent3D from '../../../components/s88/PromoPercent3D';
+import {
+	apiRequest,
+	DEFAULT_SITE_MODULES,
+	ISiteModules,
+	ITierInfo,
+	TBrandSeason,
+} from '../../../services/api';
+
+const BRAND_SEASON_OPTIONS: { id: TBrandSeason; label: string; desc: string }[] = [
+	{ id: 'default', label: 'Mặc định', desc: 'Logo S88 tiêu chuẩn' },
+	{ id: 'noel', label: 'Giáng Sinh (Noel)', desc: 'Mũ ông già Noel đỏ trắng' },
+	{ id: 'tet', label: 'Tết Nguyên Đán', desc: 'Hoa mai vàng ngày Tết' },
+	{ id: 'trungthu', label: 'Trung Thu', desc: 'Trăng vàng & đèn lồng' },
+];
 
 interface ICmsSettings {
 	site_name: string;
@@ -27,6 +43,7 @@ interface ICmsSettings {
 	hero_highlight: string;
 	hero_description: string;
 	hero_image: string;
+	brand_season: TBrandSeason;
 	landing_years_exp: string;
 	terms_content: string;
 	footer_text: string;
@@ -141,6 +158,7 @@ const AdminCmsPage = () => {
 			const res = await apiRequest<{ cms: ICmsSettings }>('/api/admin/cms');
 			setCms({
 				...res.cms,
+				brand_season: (res.cms.brand_season || 'default') as TBrandSeason,
 				modules: { ...DEFAULT_SITE_MODULES, ...(res.cms.modules || {}) },
 			});
 		} catch (err: any) {
@@ -326,11 +344,13 @@ const AdminCmsPage = () => {
 											<label
 												htmlFor='cms-years'
 												className='form-label s88-field-label'>
-												<span>Kinh nghiệm vận hành</span>
+												<span>
+													Kinh nghiệm vận hành (tự đổi 6+, 7+, 8+, 10+...)
+												</span>
 											</label>
 											<Input
 												id='cms-years'
-												placeholder='6+ Năm'
+												placeholder='VD: 6+ Năm, 7+ Năm, 10+ Năm'
 												value={cms.landing_years_exp || '6+ Năm'}
 												onChange={(
 													e: React.ChangeEvent<HTMLInputElement>,
@@ -338,6 +358,66 @@ const AdminCmsPage = () => {
 													updateField('landing_years_exp', e.target.value)
 												}
 											/>
+											<div className='mt-2 d-flex align-items-center gap-2'>
+												<span className='small text-muted'>Xem trước:</span>
+												<AnniversaryCrest
+													yearsText={cms.landing_years_exp || '6+ Năm'}
+													variant='pill'
+												/>
+											</div>
+										</div>
+										<div className='col-12'>
+											<div className='form-label s88-field-label mb-2'>
+												<span>
+													Phong cách Logo thương hiệu theo mùa lễ hội
+													(Noel / Tết / Trung Thu)
+												</span>
+											</div>
+											<div className='row g-2'>
+												{BRAND_SEASON_OPTIONS.map((opt) => {
+													const isActive =
+														(cms.brand_season || 'default') === opt.id;
+													return (
+														<div
+															className='col-sm-6 col-xl-3'
+															key={opt.id}>
+															<button
+																type='button'
+																className={`s88-cms-season-card w-100 text-start ${
+																	isActive ? 'is-active' : ''
+																}`}
+																onClick={() =>
+																	updateField(
+																		'brand_season',
+																		opt.id,
+																	)
+																}>
+																<div className='mb-2 pt-2'>
+																	<Logo
+																		height={28}
+																		seasonOverride={opt.id}
+																	/>
+																</div>
+																<div className='fw-bold small d-flex align-items-center justify-content-between'>
+																	<span>{opt.label}</span>
+																	{isActive && (
+																		<Icon
+																			icon='CheckCircle'
+																			size='sm'
+																			color='primary'
+																		/>
+																	)}
+																</div>
+																<div
+																	className='text-muted'
+																	style={{ fontSize: '0.73rem' }}>
+																	{opt.desc}
+																</div>
+															</button>
+														</div>
+													);
+												})}
+											</div>
 										</div>
 										<div className='col-12'>
 											<label
@@ -669,10 +749,22 @@ const AdminCmsPage = () => {
 										đơn)
 									</CardTitle>
 									<CardSubTitle>
-										Tùy chỉnh tên cấp bậc, phần trăm giảm giá và mốc tổng nạp tự
-										động lên hạng
+										Tùy chỉnh tên cấp bậc, % giảm giá (tự động đổi số 3D Vàng
+										Kim trên Landing Page) và mốc tổng nạp lên hạng
 									</CardSubTitle>
 								</CardLabel>
+								<div className='d-none d-md-flex align-items-center gap-2 px-3 py-2 rounded-3 bg-dark'>
+									<span className='small text-white-50 fw-semibold'>
+										Xem trước Landing:
+									</span>
+									<PromoPercent3D
+										value={Math.max(
+											0,
+											...cms.tiers.map((t) => Number(t.discountPercent || 0)),
+										)}
+										compact
+									/>
+								</div>
 							</CardHeader>
 							<CardBody>
 								<div className='row g-3'>
@@ -760,8 +852,8 @@ const AdminCmsPage = () => {
 										6. Điều khoản &amp; Chính sách sử dụng (/terms)
 									</CardTitle>
 									<CardSubTitle>
-										Để trống sẽ dùng bộ 9 điều khoản chuẩn S88 Social Media. Nhập
-										nội dung nếu bạn muốn tự viết lại.
+										Để trống sẽ dùng bộ 9 điều khoản chuẩn S88 Social Media.
+										Nhập nội dung nếu bạn muốn tự viết lại.
 									</CardSubTitle>
 								</CardLabel>
 								<Button

@@ -66,6 +66,7 @@ router.get('/public/overview', (_req, res) => {
 				settings.hero_description ||
 				'Hơn 6 năm đồng hành cùng chủ shop, creator và đại lý tại S88 Social Media - nâng cấp hoàn toàn hạ tầng thế hệ mới, xử lý tự động siêu tốc và bảo hành minh bạch.',
 			hero_image: settings.hero_image || '',
+			brand_season: settings.brand_season || 'default',
 			landing_years_exp: settings.landing_years_exp || '6+ Năm',
 			terms_content: settings.terms_content || '',
 			footer_text:

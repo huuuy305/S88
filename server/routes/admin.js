@@ -278,6 +278,7 @@ router.get('/cms', (_req, res) => {
 				s.hero_description ||
 				'Hơn 6 năm đồng hành cùng chủ shop, creator và đại lý tại S88 Social Media - nâng cấp hoàn toàn hạ tầng thế hệ mới, xử lý tự động siêu tốc và bảo hành minh bạch.',
 			hero_image: s.hero_image || '',
+			brand_season: s.brand_season || 'default',
 			landing_years_exp: s.landing_years_exp || '6+ Năm',
 			terms_content: s.terms_content || '',
 			footer_text:
@@ -333,11 +334,20 @@ router.put('/cms', (req, res) => {
 	];
 
 	execTransaction(() => {
+		const validBrandSeasons = new Set(['default', 'noel', 'tet', 'trungthu']);
 		textKeys.forEach((k) => {
 			if (req.body[k] !== undefined) {
 				setSetting(k, String(req.body[k]), { skipSave: true });
 			}
 		});
+		if (req.body.brand_season !== undefined) {
+			const cleanSeason = String(req.body.brand_season || 'default').trim().toLowerCase();
+			setSetting(
+				'brand_season',
+				validBrandSeasons.has(cleanSeason) ? cleanSeason : 'default',
+				{ skipSave: true },
+			);
+		}
 		if (Array.isArray(req.body.tiers) && req.body.tiers.length > 0) {
 			const sanitizedTiers = req.body.tiers.map((t) => ({
 				key: String(t.key),

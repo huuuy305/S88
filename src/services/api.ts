@@ -542,6 +542,8 @@ export interface IProfitAnalytics {
 	}[];
 }
 
+export type TBrandSeason = 'default' | 'noel' | 'tet' | 'trungthu';
+
 export interface IPublicOverview {
 	site: {
 		name: string;
@@ -552,6 +554,7 @@ export interface IPublicOverview {
 		hero_highlight: string;
 		hero_description: string;
 		hero_image?: string;
+		brand_season?: TBrandSeason;
 		landing_years_exp?: string;
 		terms_content?: string;
 		footer_text: string;

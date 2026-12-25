@@ -7,11 +7,20 @@ import React, {
 	useMemo,
 	useState,
 } from 'react';
-import { apiRequest, DEFAULT_SITE_MODULES, ICatalogGroup, ISiteModules } from '../services/api';
+import {
+	apiRequest,
+	DEFAULT_SITE_MODULES,
+	ICatalogGroup,
+	ISiteModules,
+	TBrandSeason,
+} from '../services/api';
+
+const VALID_BRAND_SEASONS: TBrandSeason[] = ['default', 'noel', 'tet', 'trungthu'];
 
 export interface ISiteConfigContextProps {
 	modules: ISiteModules;
 	siteName: string;
+	brandSeason: TBrandSeason;
 	smmGroups: ICatalogGroup[];
 	resourceGroups: ICatalogGroup[];
 	loaded: boolean;
@@ -21,6 +30,7 @@ export interface ISiteConfigContextProps {
 const SiteConfigContext = createContext<ISiteConfigContextProps>({
 	modules: DEFAULT_SITE_MODULES,
 	siteName: 'S88 Social Media',
+	brandSeason: 'default',
 	smmGroups: [],
 	resourceGroups: [],
 	loaded: false,
@@ -34,6 +44,7 @@ interface ISiteConfigProviderProps {
 export const SiteConfigProvider: FC<ISiteConfigProviderProps> = ({ children }) => {
 	const [modules, setModules] = useState<ISiteModules>(DEFAULT_SITE_MODULES);
 	const [siteName, setSiteName] = useState<string>('S88 Social Media');
+	const [brandSeason, setBrandSeason] = useState<TBrandSeason>('default');
 	const [smmGroups, setSmmGroups] = useState<ICatalogGroup[]>([]);
 	const [resourceGroups, setResourceGroups] = useState<ICatalogGroup[]>([]);
 	const [loaded, setLoaded] = useState<boolean>(false);
@@ -41,7 +52,7 @@ export const SiteConfigProvider: FC<ISiteConfigProviderProps> = ({ children }) =
 	const refreshSiteConfig = useCallback(async () => {
 		try {
 			const res = await apiRequest<{
-				site?: { name?: string };
+				site?: { name?: string; brand_season?: TBrandSeason };
 				modules?: Partial<ISiteModules>;
 				catalog_groups?: {
 					smm?: ICatalogGroup[];
@@ -53,6 +64,11 @@ export const SiteConfigProvider: FC<ISiteConfigProviderProps> = ({ children }) =
 			}
 			if (res?.site?.name) {
 				setSiteName(res.site.name);
+			}
+			if (res?.site?.brand_season && VALID_BRAND_SEASONS.includes(res.site.brand_season)) {
+				setBrandSeason(res.site.brand_season);
+			} else {
+				setBrandSeason('default');
 			}
 			if (res?.catalog_groups?.smm) {
 				setSmmGroups(res.catalog_groups.smm);
@@ -75,12 +91,13 @@ export const SiteConfigProvider: FC<ISiteConfigProviderProps> = ({ children }) =
 		() => ({
 			modules,
 			siteName,
+			brandSeason,
 			smmGroups,
 			resourceGroups,
 			loaded,
 			refreshSiteConfig,
 		}),
-		[modules, siteName, smmGroups, resourceGroups, loaded, refreshSiteConfig],
+		[modules, siteName, brandSeason, smmGroups, resourceGroups, loaded, refreshSiteConfig],
 	);
 
 	return <SiteConfigContext.Provider value={value}>{children}</SiteConfigContext.Provider>;
