@@ -1263,27 +1263,18 @@ const LandingPage = () => {
 								</div>
 								<div className='col-lg-5'>
 									<div className='m4y-promo-pct-stage'>
-										<div className='m4y-promo-pct-glow' aria-hidden='true' />
-										<span className='m4y-promo-pct-kicker'>
-											<Icon icon='Stars' size='sm' />
-											<span>
-												{bonusPct > 0
-													? 'THƯỞNG NẠP TỰ ĐỘNG'
-													: 'ƯU ĐÃI CẤP BẬC VIP'}
-											</span>
+										<span className='m4y-promo-eyebrow'>
+											{bonusPct > 0
+												? 'THƯỞNG NẠP TỰ ĐỘNG'
+												: 'CHIẾT KHẤU TỐI ĐA'}
 										</span>
-										<div className='m4y-promo-3d-wrap'>
-											<span className='m4y-promo-prefix'>
-												{bonusPct > 0 ? 'CỘNG THÊM' : 'GIẢM TỚI'}
-											</span>
-											<PromoPercent3D
-												value={bonusPct > 0 ? bonusPct : maxDiscountPct}
-												showPlus={bonusPct > 0}
-											/>
-										</div>
+										<PromoPercent3D
+											value={bonusPct > 0 ? bonusPct : maxDiscountPct}
+											showPlus={bonusPct > 0}
+										/>
 										<div className='m4y-promo-pct-sub'>
 											{bonusPct > 0
-												? 'Tự động cộng thưởng ngay khi nạp VietQR'
+												? 'Tự động cộng thưởng khi nạp VietQR'
 												: 'Ưu đãi Nhà Phân Phối trọn đời'}
 										</div>
 										<div className='m4y-promo-mini-ladder'>

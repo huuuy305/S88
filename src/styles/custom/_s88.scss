@@ -7234,15 +7234,16 @@ body {
 	gap: 1.5rem;
 }
 
-// 5. PROMOTIONS RADIANT SPOTLIGHT CARD
+// 5. PROMOTIONS CALM MATTE-OBSIDIAN SPOTLIGHT CARD
 .m4y-promo-hero-card {
+	position: relative;
+	overflow: hidden;
 	padding: 2.5rem;
 	border-radius: 1.65rem;
-	background: radial-gradient(circle at 85% 45%, rgba(225, 29, 46, 0.45), transparent 55%),
-		radial-gradient(circle at 20% 90%, rgba(245, 158, 11, 0.26), transparent 50%),
-		#181416;
-	border: 1px solid rgba(255, 255, 255, 0.14);
-	box-shadow: 0 28px 64px -24px rgba(225, 29, 46, 0.35);
+	background: radial-gradient(circle at 86% 24%, rgba(212, 164, 69, 0.14), transparent 52%),
+		#12141a;
+	border: 1px solid rgba(255, 255, 255, 0.1);
+	box-shadow: 0 24px 56px -24px rgba(15, 23, 42, 0.42);
 }
 
 .m4y-promo-h3 {
@@ -7301,27 +7302,26 @@ body {
 
 .m4y-promo-pct-stage {
 	position: relative;
-	overflow: hidden;
-	padding: 2rem 1.5rem 1.7rem;
-	border-radius: 1.45rem;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 2.25rem 1.75rem 1.9rem;
+	border-radius: 1.4rem;
 	text-align: center;
-	background: radial-gradient(circle at 50% 35%, rgba(251, 191, 36, 0.2), transparent 64%),
-		linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, rgba(15, 12, 16, 0.55) 100%);
-	border: 1px solid rgba(251, 191, 36, 0.36);
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 22px 46px -18px rgba(0, 0, 0, 0.55);
+	background: radial-gradient(circle at 50% 0%, rgba(255, 232, 179, 0.06), transparent 58%),
+		#0e1015;
+	border: 1px solid rgba(255, 255, 255, 0.1);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
 
-	&::after {
-		content: '';
-		position: absolute;
-		top: 0;
-		left: -65%;
-		width: 55%;
-		height: 100%;
-		background: linear-gradient(90deg, transparent, rgba(254, 240, 138, 0.12), transparent);
-		transform: skewX(-22deg);
-		animation: s88CrestShimmer 5.2s ease-in-out infinite;
-		pointer-events: none;
-	}
+.m4y-promo-eyebrow {
+	font-size: 0.72rem;
+	font-weight: 700;
+	letter-spacing: 0.16em;
+	color: rgba(245, 226, 176, 0.8);
+	text-transform: uppercase;
+	margin-bottom: 0.55rem;
 }
 
 .m4y-promo-pct-glow {
@@ -11669,22 +11669,9 @@ html[data-s88-font-scale='large'] {
 	transform: translate3d(0, -6px, 0) scale(1.012);
 }
 
-.m4y-promo-hero-card {
-	position: relative;
-	overflow: hidden;
-
-	&::before {
-		content: '';
-		position: absolute;
-		width: 480px;
-		height: 480px;
-		top: -160px;
-		right: -120px;
-		border-radius: 999px;
-		background: radial-gradient(circle, rgba(251, 191, 36, 0.2) 0%, transparent 68%);
-		pointer-events: none;
-		animation: s88OrbDrift 10s ease-in-out infinite;
-	}
+// Remove distracting floating orb on Promo Card (keep calm satin matte obsidian)
+.m4y-promo-hero-card::before {
+	display: none;
 }
 
 .m4y-chip-tag.is-live {
@@ -12808,95 +12795,49 @@ html[data-s88-font-scale='large'] {
 	}
 }
 
-// Luxury Champagne-Gold Orbital Dial & Brushed-Foil Numeral (`PromoPercent3D.tsx`)
-.s88-gold-dial {
-	position: relative;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 212px;
-	height: 212px;
-	margin: 0.35rem auto 0.15rem;
-	transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-
-	&:hover {
-		transform: scale(1.05);
-	}
-}
-
-.s88-gold-dial-ring {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	pointer-events: none;
-	will-change: transform;
-	animation: s88DialSpin 22s linear infinite;
-}
-
-@keyframes s88DialSpin {
-	from {
-		transform: rotate(0deg);
-	}
-	to {
-		transform: rotate(360deg);
-	}
-}
-
-.s88-gold-dial-core {
-	position: relative;
-	z-index: 2;
-	display: inline-flex;
-	align-items: flex-start;
-	justify-content: center;
-	line-height: 0.88;
-}
-
-// Sharp Brushed 24K Champagne-Gold Typography
-.s88-gold-dyn-wrap {
-	position: relative;
+// Clean, Calm Champagne-Gold Metric Numeral (`PromoPercent3D.tsx`)
+.s88-promo-metric {
 	display: inline-flex;
 	align-items: flex-start;
 	justify-content: center;
 	line-height: 0.92;
-	padding: 0.25rem 0.4rem;
+	margin: 0.2rem 0 0.55rem;
 
 	&.is-compact {
-		padding: 0 0.2rem;
+		margin: 0;
 
-		.s88-gold-dyn-num {
-			font-size: 1.95rem;
+		.s88-promo-metric-num {
+			font-size: 1.85rem;
 		}
-		.s88-gold-dyn-pct {
-			font-size: 1.05rem;
-			margin-top: 0.1rem;
+		.s88-promo-metric-pct {
+			font-size: 0.98rem;
+			margin-top: 0.08rem;
 		}
 	}
 }
 
-.s88-gold-dyn-num {
+.s88-promo-metric-num {
 	font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
-	font-size: clamp(4.2rem, 6.2vw, 5.2rem);
+	font-size: clamp(4.6rem, 7vw, 6.2rem);
 	font-weight: 900;
 	letter-spacing: -0.055em;
-	background: linear-gradient(175deg, #fffdf4 0%, #fde68a 28%, #e5a93c 62%, #b87918 100%);
+	background: linear-gradient(180deg, #ffffff 0%, #f5e2b0 56%, #d4a445 100%);
 	-webkit-background-clip: text;
 	background-clip: text;
 	color: transparent;
-	filter: drop-shadow(0 8px 20px rgba(234, 179, 8, 0.36));
 }
 
-.s88-gold-dyn-pct {
+.s88-promo-metric-pct {
 	font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
-	font-size: clamp(1.9rem, 2.7vw, 2.4rem);
-	font-weight: 800;
-	margin-top: 0.32rem;
-	margin-left: 0.12rem;
-	background: linear-gradient(165deg, #fff8d6 0%, #f5c249 52%, #d97706 100%);
+	font-size: clamp(2rem, 3vw, 2.7rem);
+	font-weight: 700;
+	line-height: 1;
+	margin-top: 0.42rem;
+	margin-left: 0.14rem;
+	background: linear-gradient(180deg, #f5e2b0 0%, #d4a445 100%);
 	-webkit-background-clip: text;
 	background-clip: text;
 	color: transparent;
-	filter: drop-shadow(0 4px 12px rgba(217, 119, 6, 0.34));
 }
 
 // ============================================================================
@@ -13031,11 +12972,7 @@ html[data-s88-font-scale='large'] {
 	margin-top: 0.28rem;
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.s88-gold-dial-ring {
-		animation: none !important;
-	}
-}
+
 
 // Admin CMS Seasonal Logo Selector Cards
 .s88-cms-season-card {
