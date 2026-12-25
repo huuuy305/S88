@@ -7,7 +7,6 @@ import Logo from '../../components/Logo';
 import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import AuthContext from '../../contexts/authContext';
-import AppearanceContext from '../../contexts/appearanceContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import BrandLogo, { inferResourceBrand } from '../../components/s88/BrandLogo';
 import { CountryBadge, inferServiceOrigin } from '../../components/s88/CountryFlag';
@@ -292,7 +291,6 @@ const S88VectorIcon: React.FC<{ name: S88IconName; size?: number }> = ({ name, s
 const LandingPage = () => {
 	const { isAuthenticated, isAdmin } = useContext(AuthContext);
 	const { darkModeStatus } = useDarkMode();
-	const { openSettingsModal } = useContext(AppearanceContext);
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 	const rootRef = useRef<HTMLDivElement | null>(null);
@@ -626,12 +624,12 @@ const LandingPage = () => {
 				 * 0. FLOATING GLASS NAVBAR (Exact 40px aligned controls)
 				 * ================================================================ */}
 				<header className='m4y-navbar sticky-top'>
-					<div className='container-xxl px-3 px-lg-5 h-100 d-flex align-items-center justify-content-between gap-3'>
+					<div className='container-xxl px-3 px-lg-5 h-100 d-flex align-items-center justify-content-between gap-2 gap-xl-3'>
 						<div
 							role='presentation'
-							className='cursor-pointer d-flex align-items-center gap-2'
+							className='cursor-pointer d-flex align-items-center gap-2 flex-shrink-0'
 							onClick={() => navigate('/')}>
-							<Logo height={36} />
+							<Logo height={35} />
 							<AnniversaryCrest
 								yearsText={yearsExp}
 								variant='pill'
@@ -639,7 +637,7 @@ const LandingPage = () => {
 							/>
 						</div>
 
-						<nav className='d-none d-lg-flex align-items-center gap-4 m4y-nav-links'>
+						<nav className='d-none d-lg-flex align-items-center m4y-nav-links'>
 							<a href='#masonry'>Dịch vụ</a>
 							<a href='#steps'>Cách bắt đầu</a>
 							<a href='#promotions'>Ưu đãi</a>
@@ -648,17 +646,8 @@ const LandingPage = () => {
 							<Link to='/terms'>Điều khoản</Link>
 						</nav>
 
-						<div className='d-flex align-items-center gap-2'>
-							<LanguageToggleButton variant='landing' />
-							<button
-								type='button'
-								className='m4y-theme-btn'
-								title='Giao diện Sáng/Tối, Tông màu & Hiệu ứng'
-								aria-label='Tùy chỉnh giao diện và hiệu ứng'
-								onClick={openSettingsModal}>
-								<Icon icon='Palette' size='sm' />
-								<span className='d-none d-xl-inline'>Giao diện</span>
-							</button>
+						<div className='d-flex align-items-center gap-2 flex-shrink-0'>
+							<LanguageToggleButton variant='landing' includeAppearance />
 							{isAuthenticated ? (
 								<>
 									{isAdmin && (

@@ -313,24 +313,22 @@ const UserDashboardPage = () => {
 							<span className='s88-bell-count ms-1'>{popupCount}</span>
 						</Button>
 					)}
-					<span data-tour='s88-btn-deposit'>
+					{modules.leaderboard && (
 						<Button
 							color='light'
-							icon='QrCode2'
+							icon='EmojiEvents'
 							className='border fw-semibold s88-subheader-btn'
-							onClick={() => navigate('/deposit')}>
-							Nạp tiền
+							onClick={() => navigate('/leaderboard')}>
+							Bảng xếp hạng
 						</Button>
-					</span>
-					<span data-tour='s88-btn-new-order'>
-						<Button
-							color='primary'
-							icon='AddShoppingCart'
-							className='fw-semibold s88-subheader-btn'
-							onClick={() => navigate('/new-order')}>
-							Tạo đơn mới
-						</Button>
-					</span>
+					)}
+					<Button
+						color='light'
+						icon='ReceiptLong'
+						className='border fw-semibold s88-subheader-btn'
+						onClick={() => navigate('/orders')}>
+						Lịch sử đơn
+					</Button>
 				</SubHeaderRight>
 			</SubHeader>
 
@@ -346,7 +344,7 @@ const UserDashboardPage = () => {
 						 * ============================================================ */}
 						<div className='row g-3 mb-4'>
 							{/* KPI 1: Available Balance */}
-							<div className='col-6 col-xl-3'>
+							<div className='col-6 col-xl-3' data-tour='s88-btn-deposit'>
 								<div
 									role='presentation'
 									className='s88-stat-card cursor-pointer'

@@ -4,7 +4,7 @@ import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
 import Page from '../../layout/Page/Page';
-import Card, { CardBody, CardHeader } from '../../components/bootstrap/Card';
+import Card, { CardBody } from '../../components/bootstrap/Card';
 import Button from '../../components/bootstrap/Button';
 import Icon from '../../components/icon/Icon';
 import Input from '../../components/bootstrap/forms/Input';
@@ -17,7 +17,6 @@ import Modal, {
 } from '../../components/bootstrap/Modal';
 import showNotification from '../../components/extras/showNotification';
 import AuthContext from '../../contexts/authContext';
-import useDarkMode from '../../hooks/useDarkMode';
 import BrandLogo, { inferResourceBrand } from '../../components/s88/BrandLogo';
 import {
 	CountryBadge,
@@ -40,7 +39,6 @@ import {
 
 const ResourcesStorePage = () => {
 	const { currentUser, setCurrentUser } = useContext(AuthContext);
-	const { darkModeStatus } = useDarkMode();
 	const navigate = useNavigate();
 
 	const [products, setProducts] = useState<IResourceProduct[]>([]);
@@ -210,17 +208,17 @@ const ResourcesStorePage = () => {
 				<SubHeaderRight>
 					<Button
 						color='light'
-						icon='ReceiptLong'
+						icon='Refresh'
 						className='border fw-semibold'
-						onClick={() => navigate('/my-resources')}>
-						Tài nguyên đã mua
+						onClick={loadProducts}>
+						Làm mới kho
 					</Button>
 					<Button
 						color='primary'
-						icon='QrCode2'
+						icon='ReceiptLong'
 						className='fw-semibold'
-						onClick={() => navigate('/deposit')}>
-						Nạp tiền VietQR
+						onClick={() => navigate('/my-resources')}>
+						Tài nguyên đã mua
 					</Button>
 				</SubHeaderRight>
 			</SubHeader>
@@ -414,7 +412,9 @@ const ResourcesStorePage = () => {
 														}`}>
 														<Icon
 															icon={
-																isMaint ? 'ErrorOutline' : 'Schedule'
+																isMaint
+																	? 'ErrorOutline'
+																	: 'Schedule'
 															}
 															size='sm'
 															className='flex-shrink-0'
@@ -488,7 +488,9 @@ const ResourcesStorePage = () => {
 															{isManual
 																? 'Nhận đơn liên tục'
 																: inStock
-																? `Còn ${formatNumber(p.stock_count)}`
+																? `Còn ${formatNumber(
+																		p.stock_count,
+																  )}`
 																: 'Tạm hết hàng'}
 														</span>
 														<span className='text-muted fw-medium'>
@@ -502,7 +504,9 @@ const ResourcesStorePage = () => {
 												<div className='min-w-0'>
 													<div className='d-flex align-items-baseline gap-2 flex-wrap'>
 														<span className='s88-res-price s88-num'>
-															{formatVnd(p.effective_price || p.price)}
+															{formatVnd(
+																p.effective_price || p.price,
+															)}
 														</span>
 														{p.original_price >
 															(p.effective_price || p.price) && (

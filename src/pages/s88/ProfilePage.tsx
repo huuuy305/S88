@@ -372,8 +372,12 @@ const ProfilePage = () => {
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<Button color='primary' icon='QrCode2' onClick={() => navigate('/deposit')}>
-						Nạp tiền
+					<Button
+						color='light'
+						icon='SupportAgent'
+						className='border fw-semibold'
+						onClick={() => navigate('/tickets')}>
+						Hỗ trợ &amp; Đổi thông tin
 					</Button>
 				</SubHeaderRight>
 			</SubHeader>

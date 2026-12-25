@@ -39,14 +39,16 @@ const DashboardHeader = () => {
 		<Header>
 			<HeaderLeft>
 				<div className='d-flex align-items-center gap-2 flex-wrap'>
-					<Button
-						color='light'
-						isLight={!darkModeStatus}
-						icon='AddShoppingCart'
-						className='d-none d-md-inline-flex border fw-semibold s88-hdr-btn'
-						onClick={() => navigate('/new-order')}>
-						Tạo đơn MXH
-					</Button>
+					<span data-tour='s88-btn-new-order' className='d-none d-md-inline-flex'>
+						<Button
+							color='light'
+							isLight={!darkModeStatus}
+							icon='AddShoppingCart'
+							className='border fw-semibold s88-hdr-btn'
+							onClick={() => navigate('/new-order')}>
+							Tạo đơn MXH
+						</Button>
+					</span>
 					<Button
 						color='light'
 						isLight={!darkModeStatus}
@@ -108,27 +110,20 @@ const DashboardHeader = () => {
 					<LanguageToggleButton variant='header' />
 
 					<div data-tour='s88-appearance-trigger'>
-						<Popovers
-							trigger='hover'
-							desc='Giao diện Sáng/Tối, Tông màu & Hiệu ứng theo mùa'>
+						<Popovers trigger='hover' desc='Giao diện Sáng/Tối, Tông màu & Hiệu ứng'>
 							<button
 								type='button'
-								className={`s88-hdr-pill-btn position-relative ${
+								className={`s88-hdr-icon-btn position-relative ${
 									darkModeStatus ? 'is-dark' : ''
 								}`}
 								onClick={openSettingsModal}
 								aria-label='Tùy chỉnh giao diện và hiệu ứng'>
 								<Icon
 									icon={
-										appearance.effect !== 'default'
-											? 'AutoAwesome'
-											: darkModeStatus
-											? 'DarkMode'
-											: 'Palette'
+										appearance.effect !== 'default' ? 'AutoAwesome' : 'Palette'
 									}
 									size='sm'
 								/>
-								<span className='d-none d-lg-inline'>Giao diện</span>
 								{(appearance.effect !== 'default' ||
 									appearance.accent !== 'crimson') && (
 									<span className='s88-hdr-effect-dot' aria-hidden='true' />

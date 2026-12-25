@@ -188,10 +188,11 @@ const OrdersPage = () => {
 						Đồng bộ tiến độ
 					</Button>
 					<Button
-						color='primary'
-						icon='AddShoppingCart'
-						onClick={() => navigate('/new-order')}>
-						Tạo đơn mới
+						color='light'
+						icon='SupportAgent'
+						className='border fw-semibold'
+						onClick={() => navigate('/tickets')}>
+						Gửi bảo hành
 					</Button>
 				</SubHeaderRight>
 			</SubHeader>
@@ -279,7 +280,9 @@ const OrdersPage = () => {
 														o.status,
 													);
 
-												const dtParts = formatDateTime(o.created_at).split(' ');
+												const dtParts = formatDateTime(o.created_at).split(
+													' ',
+												);
 												const timePart = dtParts[0] || '';
 												const datePart = dtParts.slice(1).join(' ');
 
@@ -303,7 +306,11 @@ const OrdersPage = () => {
 																#{o.id}
 															</button>
 														</td>
-														<td style={{ minWidth: 260, maxWidth: 340 }}>
+														<td
+															style={{
+																minWidth: 260,
+																maxWidth: 340,
+															}}>
 															<div className='d-flex align-items-start gap-2'>
 																<div className='flex-shrink-0 mt-1'>
 																	<BrandLogo
@@ -318,9 +325,8 @@ const OrdersPage = () => {
 																				o.service_name,
 																			)}
 																		</span>
-																		{Number(
-																			o.drip_runs || 1,
-																		) > 1 && (
+																		{Number(o.drip_runs || 1) >
+																			1 && (
 																			<span className='badge bg-l10-info text-info'>
 																				Drip {o.drip_runs}x
 																			</span>
@@ -366,7 +372,9 @@ const OrdersPage = () => {
 															</div>
 														</td>
 														<td style={{ minWidth: 165 }}>
-															<div className='d-flex justify-content-between align-items-center mb-1' style={{ fontSize: '0.78rem' }}>
+															<div
+																className='d-flex justify-content-between align-items-center mb-1'
+																style={{ fontSize: '0.78rem' }}>
 																<span className='fw-semibold s88-num'>
 																	{formatNumber(o.quantity)}
 																</span>
@@ -411,7 +419,8 @@ const OrdersPage = () => {
 																<div
 																	className='text-success mt-1'
 																	style={{ fontSize: '0.72rem' }}>
-																	BH: {o.refill_status || 'Đã gửi'}
+																	BH:{' '}
+																	{o.refill_status || 'Đã gửi'}
 																</div>
 															)}
 															{Boolean(o.cancel_requested) &&
@@ -482,11 +491,10 @@ const OrdersPage = () => {
 																	aria-label='Thao tác khác'
 																	title='Thao tác khác'
 																	onClick={() =>
-																		setOpenMenuOrderId(
-																			(prev) =>
-																				prev === o.id
-																					? null
-																					: o.id,
+																		setOpenMenuOrderId((prev) =>
+																			prev === o.id
+																				? null
+																				: o.id,
 																		)
 																	}>
 																	<Icon

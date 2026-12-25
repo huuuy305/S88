@@ -335,9 +335,11 @@ const DepositPage = () => {
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<div className='px-3 py-2 rounded-pill border bg-light fw-bold small'>
+					<div className='s88-balance-chip'>
 						<span className='text-muted me-1'>Số dư hiện tại:</span>
-						<span className='text-primary'>{formatVnd(currentUser?.balance)}</span>
+						<span className='text-primary s88-num'>
+							{formatVnd(currentUser?.balance)}
+						</span>
 					</div>
 				</SubHeaderRight>
 			</SubHeader>

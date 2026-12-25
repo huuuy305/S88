@@ -490,11 +490,11 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 							<div className='d-flex align-items-center gap-2 ms-auto'>
 								<button
 									type='button'
-									className='s88-lux-top-btn'
+									className='s88-lux-top-btn is-icon'
 									onClick={openSettingsModal}
+									title='Giao diện Sáng/Tối & Hiệu ứng'
 									aria-label='Tùy chỉnh giao diện và hiệu ứng'>
 									<Icon icon='Palette' size='sm' />
-									<span className='d-none d-sm-inline'>Giao diện</span>
 								</button>
 								<LanguageToggleButton variant='login' />
 								<button

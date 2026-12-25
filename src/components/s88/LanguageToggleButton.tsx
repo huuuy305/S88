@@ -1,20 +1,24 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import classNames from 'classnames';
 import LanguageContext, { SUPPORTED_LANGUAGES, TAppLanguage } from '../../contexts/languageContext';
+import AppearanceContext from '../../contexts/appearanceContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import { CountryFlag } from './CountryFlag';
 import Icon from '../icon/Icon';
 
 interface ILanguageToggleButtonProps {
 	variant?: 'header' | 'landing' | 'login' | 'compact';
+	includeAppearance?: boolean;
 	className?: string;
 }
 
 const LanguageToggleButton: React.FC<ILanguageToggleButtonProps> = ({
 	variant = 'header',
+	includeAppearance = false,
 	className,
 }) => {
 	const { language, setLanguage } = useContext(LanguageContext);
+	const { openSettingsModal } = useContext(AppearanceContext);
 	const { darkModeStatus } = useDarkMode();
 	const [open, setOpen] = useState(false);
 	const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -45,6 +49,11 @@ const LanguageToggleButton: React.FC<ILanguageToggleButtonProps> = ({
 		setOpen(false);
 	};
 
+	const handleOpenAppearance = () => {
+		setOpen(false);
+		openSettingsModal();
+	};
+
 	const triggerClass =
 		variant === 'landing'
 			? classNames('m4y-theme-btn', className)
@@ -64,7 +73,11 @@ const LanguageToggleButton: React.FC<ILanguageToggleButtonProps> = ({
 			<button
 				type='button'
 				className={triggerClass}
-				title='Chọn ngôn ngữ hiển thị'
+				title={
+					includeAppearance
+						? 'Ngôn ngữ hiển thị & Tùy chỉnh giao diện'
+						: 'Chọn ngôn ngữ hiển thị'
+				}
 				aria-label='Chọn ngôn ngữ hiển thị'
 				aria-expanded={open}
 				aria-haspopup='listbox'
@@ -101,6 +114,24 @@ const LanguageToggleButton: React.FC<ILanguageToggleButtonProps> = ({
 							</button>
 						);
 					})}
+
+					{includeAppearance && (
+						<>
+							<div className='s88-lang-menu-divider' />
+							<button
+								type='button'
+								className='s88-lang-option s88-lang-theme-btn'
+								onClick={handleOpenAppearance}>
+								<Icon icon='Palette' size='sm' />
+								<span className='flex-grow-1 text-start'>
+									Giao diện &amp; Hiệu ứng
+								</span>
+								<span className='s88-lang-theme-tag'>
+									{darkModeStatus ? 'Tối' : 'Sáng'}
+								</span>
+							</button>
+						</>
+					)}
 				</div>
 			)}
 		</div>
