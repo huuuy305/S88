@@ -72,7 +72,7 @@ export const financeAndSupportMenu = {
 		id: 'freeTools',
 		text: 'Tiện ích MMO',
 		path: 'free-tools',
-		icon: 'AutoAwesome',
+		icon: 'Handyman',
 		subMenu: null,
 	},
 	tools: {

@@ -14,7 +14,7 @@ const FreeToolsPage = () => {
 		<PageWrapper title='Tiện ích MMO'>
 			<SubHeader>
 				<SubHeaderLeft>
-					<Icon icon='AutoAwesome' size='2x' color='primary' className='me-2' />
+					<Icon icon='Handyman' size='2x' color='primary' className='me-2' />
 					<div>
 						<div className='fw-bold fs-5'>Tiện ích MMO</div>
 						<div className='small text-muted'>

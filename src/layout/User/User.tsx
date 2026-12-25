@@ -84,7 +84,7 @@ const User = () => {
 							<span className='navigation-link navigation-link-pill'>
 								<span className='navigation-link-info'>
 									<Icon
-										icon='AutoAwesome'
+										icon='Palette'
 										color='warning'
 										className='navigation-icon'
 									/>
