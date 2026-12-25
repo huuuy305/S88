@@ -13,7 +13,6 @@ import { CountryBadge, inferServiceOrigin } from '../../components/s88/CountryFl
 import UserAvatar from '../../components/s88/UserAvatar';
 import AnniversaryCrest from '../../components/s88/AnniversaryCrest';
 import PromoPercent3D from '../../components/s88/PromoPercent3D';
-import TrustRatingStrip from '../../components/s88/TrustRatingStrip';
 import LanguageToggleButton from '../../components/s88/LanguageToggleButton';
 import {
 	apiRequest,
@@ -1264,11 +1263,7 @@ const LandingPage = () => {
 								</div>
 								<div className='col-lg-5'>
 									<div className='m4y-promo-pct-stage'>
-										<div className='m4y-promo-ring' aria-hidden='true' />
 										<div className='m4y-promo-pct-glow' aria-hidden='true' />
-										<span className='m4y-promo-spark is-1' aria-hidden='true' />
-										<span className='m4y-promo-spark is-2' aria-hidden='true' />
-										<span className='m4y-promo-spark is-3' aria-hidden='true' />
 										<span className='m4y-promo-pct-kicker'>
 											<Icon icon='Stars' size='sm' />
 											<span>
@@ -1278,7 +1273,7 @@ const LandingPage = () => {
 											</span>
 										</span>
 										<div className='m4y-promo-3d-wrap'>
-											<span className='m4y-promo-prefix mb-1'>
+											<span className='m4y-promo-prefix'>
 												{bonusPct > 0 ? 'CỘNG THÊM' : 'GIẢM TỚI'}
 											</span>
 											<PromoPercent3D
@@ -2101,28 +2096,103 @@ const LandingPage = () => {
 				 * ================================================================ */}
 				<section id='reviews' className='m4y-section'>
 					<div className='container-xxl px-3 px-lg-5'>
-						<div className='m4y-trust-crest-row m4y-reveal mb-5'>
-							<AnniversaryCrest yearsText={yearsExp} variant='hero' />
-							<div className='flex-grow-1'>
-								<h2 className='m4y-h2 mb-2'>
-									Hơn 6 năm phát triển cùng cộng đồng kinh doanh online Việt Nam
+						{/* Full-Width 2-Column Executive Heritage Showcase */}
+						<div className='m4y-heritage-banner m4y-reveal mb-5'>
+							<div className='m4y-heritage-left'>
+								<div className='d-flex align-items-center gap-3 mb-3 flex-wrap'>
+									{/^\s*6\+?\s*(năm|years?)?\s*$/i.test(yearsExp) ? (
+										<img
+											src={`${publicBase}/assets/s88/crest-6plus.png?v=1`}
+											alt={`${yearsExp} phát triển`}
+											className='m4y-heritage-emblem-img'
+										/>
+									) : (
+										<AnniversaryCrest yearsText={yearsExp} variant='pill' />
+									)}
+									<div>
+										<span className='m4y-heritage-eyebrow'>
+											HÀNH TRÌNH PHÁT TRIỂN • S88 SOCIAL MEDIA
+										</span>
+										<div className='m4y-heritage-sub-kicker'>
+											Nền tảng tăng tương tác &amp; tài nguyên số bền vững
+										</div>
+									</div>
+								</div>
+
+								<h2 className='m4y-heritage-title mb-3'>
+									Hơn {yearsExp.replace(/năm/i, '').trim()} năm đồng hành cùng
+									cộng đồng kinh doanh online Việt Nam
 								</h2>
-								<p className='m4y-sub mb-3' style={{ maxWidth: 640 }}>
+								<p className='m4y-heritage-desc mb-4'>
 									Từ những chủ Shop mới khởi đầu đến các Agency chạy hàng nghìn
-									đơn mỗi ngày - S88 luôn đặt sự ổn định và trách nhiệm bảo hành
-									lên hàng đầu
+									đơn mỗi ngày - S88 luôn đặt sự ổn định, minh bạch và trách nhiệm
+									bảo hành lên hàng đầu.
 								</p>
 								<div className='d-flex flex-wrap gap-2'>
-									<span className='m4y-soft-badge'>✓ Đặt đơn tự động</span>
-									<span className='m4y-soft-badge'>✓ Bảo hành Refill 1 chạm</span>
-									<span className='m4y-soft-badge'>✓ Hỗ trợ tận tâm</span>
+									<span className='m4y-heritage-tag'>
+										<Icon icon='Bolt' size='sm' />
+										<span>Đặt đơn tự động</span>
+									</span>
+									<span className='m4y-heritage-tag'>
+										<Icon icon='VerifiedUser' size='sm' />
+										<span>Bảo hành Refill 1 chạm</span>
+									</span>
+									<span className='m4y-heritage-tag'>
+										<Icon icon='SupportAgent' size='sm' />
+										<span>Hỗ trợ tận tâm</span>
+									</span>
 								</div>
 							</div>
-						</div>
 
-						{/* Trustpilot-Style Verified Rating Strip */}
-						<div className='text-center mb-4 m4y-reveal'>
-							<TrustRatingStrip variant='bar' />
+							<div className='m4y-heritage-stats'>
+								<div className='m4y-heritage-stat is-wide'>
+									<div className='d-flex align-items-center justify-content-between gap-3 flex-wrap'>
+										<div>
+											<div className='m4y-heritage-stat-num s88-num'>
+												{formatNumber(
+													Math.max(
+														5840,
+														(overview?.stats.users || 0) + 5200,
+													),
+												)}
+												+
+											</div>
+											<div className='m4y-heritage-stat-lbl'>
+												Thành viên, chủ Shop &amp; Agency đang đồng hành
+											</div>
+										</div>
+										<div className='m4y-avatar-stack'>
+											{[1, 4, 2, 5, 3].map((n, i) => (
+												<img
+													key={n}
+													src={`${publicBase}/assets/s88/avatars/user-av-${n}.jpg`}
+													alt={`Thành viên S88 ${i + 1}`}
+													className='m4y-stack-av-img'
+													style={{ zIndex: 6 - i }}
+												/>
+											))}
+										</div>
+									</div>
+								</div>
+
+								<div className='m4y-heritage-stat'>
+									<div className='m4y-heritage-stat-num is-emerald s88-num'>
+										99.9%
+									</div>
+									<div className='m4y-heritage-stat-lbl'>
+										Vận hành ổn định tự động
+									</div>
+								</div>
+
+								<div className='m4y-heritage-stat'>
+									<div className='m4y-heritage-stat-num is-amber s88-num'>
+										4.9 / 5.0
+									</div>
+									<div className='m4y-heritage-stat-lbl'>
+										Đánh giá hài lòng từ khách hàng
+									</div>
+								</div>
+							</div>
 						</div>
 
 						{/* 9 Verified Customer Reviews - Smooth Auto-Scrolling Horizontal Carousel */}
@@ -2135,20 +2205,7 @@ const LandingPage = () => {
 										className='m4y-review-card is-slide'
 										key={`${r.name}-${idx}`}>
 										<div className='d-flex align-items-center justify-content-between mb-3'>
-											<div className='m4y-tp-mini-stars' aria-label='5 sao'>
-												{[0, 1, 2, 3, 4].map((sIdx) => (
-													<span key={sIdx} className='m4y-tp-mini-tile'>
-														<svg
-															width='11'
-															height='11'
-															viewBox='0 0 24 24'
-															fill='#FFFFFF'
-															aria-hidden='true'>
-															<path d='M12 2.2l2.92 5.91 6.53.95-4.72 4.6 1.11 6.5L12 17.09l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.2z' />
-														</svg>
-													</span>
-												))}
-											</div>
+											<div className='text-warning'>★★★★★</div>
 											<span className='m4y-soft-badge'>{r.rating} / 5.0</span>
 										</div>
 										<p className='m4y-card-p mb-4'>“{r.quote}”</p>
@@ -2241,9 +2298,6 @@ const LandingPage = () => {
 								onClick={() => navigate('/auth-pages/login')}>
 								Đăng nhập
 							</button>
-						</div>
-						<div className='mt-4'>
-							<TrustRatingStrip variant='compact' />
 						</div>
 					</div>
 				</section>
