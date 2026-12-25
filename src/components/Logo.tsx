@@ -15,7 +15,7 @@ const Logo: FC<ILogoProps> = ({ width, height }) => {
 
 	return (
 		<span
-			className='d-inline-flex align-items-center text-reset user-select-none'
+			className='d-inline-flex align-items-center text-reset user-select-none notranslate'
 			style={{ gap: Math.max(8, Math.round(base * 0.24)), lineHeight: 1 }}
 			aria-label='S88 Social Media'>
 			{/* Authentic Transparent 3D S88 Brand Emblem - No Box, No Border */}

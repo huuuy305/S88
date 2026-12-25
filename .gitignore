@@ -461,6 +461,9 @@ $RECYCLE.BIN/
 
 # S88 runtime database and local secrets
 server/data/
+server/.env
+server/.env.local
+server/.env.*.local
 *.sqlite
 *.sqlite.*
 

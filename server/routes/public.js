@@ -3,6 +3,7 @@ const { all, get, getAllSettings, hasActiveLiveProvider } = require('../db');
 const { optionalAuth, getEffectiveRate, getTierConfigMap } = require('../middleware/auth');
 const { getServiceHealthMap, getDefaultHealth } = require('../services/healthMetricsService');
 const { getEffectiveDepositBonus } = require('../services/walletService');
+const { getAffiliateLevels } = require('../services/affiliateService');
 const { getActiveProviderMap, computeProductStockInfo } = require('../services/resourceFulfillmentService');
 
 const router = express.Router();
@@ -103,6 +104,8 @@ router.get('/public/overview', (_req, res) => {
 			show_demo_login: settings.show_demo_login !== '0',
 		},
 		tiers: Object.values(getTierConfigMap()),
+		affiliate_levels: getAffiliateLevels(),
+		child_panel_price_monthly: Number(settings.child_panel_price_monthly || 299000),
 		platforms,
 		catalog_groups: {
 			smm: smmGroups,

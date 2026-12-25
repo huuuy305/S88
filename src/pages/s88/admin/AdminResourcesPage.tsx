@@ -527,7 +527,7 @@ const AdminResourcesPage = () => {
 										activeTab === 'providers' ? 'is-active' : ''
 									}`}
 									onClick={() => setActiveTab('providers')}>
-									<Icon icon='Hub' size='sm' />
+									<Icon icon='SyncAlt' size='sm' />
 									<span>Nguồn API Tài Nguyên ({providers.length})</span>
 								</button>
 							</>

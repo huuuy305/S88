@@ -68,10 +68,22 @@ const Item: FC<IItemProps> = ({
 	const ANCHOR_LINK_PATTERN = /^#/i;
 	const location = useLocation();
 
-	// For aside menu
-	const here = typeof to === 'string' && to !== '/' && location.pathname.includes(to);
+	// Exact path matching for leaf items; segment-prefix matching only for parent submenus
+	const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
+	const normalizedTo =
+		typeof to === 'string' && to !== '/' && !ANCHOR_LINK_PATTERN.test(to)
+			? `/${to.replace(/^\/+|\/+$/g, '')}`
+			: to;
+	const here =
+		typeof normalizedTo === 'string' &&
+		normalizedTo !== '/' &&
+		!ANCHOR_LINK_PATTERN.test(normalizedTo) &&
+		(children
+			? normalizedPath === normalizedTo || normalizedPath.startsWith(`${normalizedTo}/`)
+			: normalizedPath === normalizedTo);
 	// For top menu
-	const match = to !== '/' && location.pathname === to;
+	const match =
+		typeof normalizedTo === 'string' && normalizedTo !== '/' && normalizedPath === normalizedTo;
 
 	const { t } = useTranslation('menu');
 
@@ -117,8 +129,7 @@ const Item: FC<IItemProps> = ({
 		)) || (
 			<NavLink
 				end
-				// @ts-ignore
-				className={classNames(LINK_CLASS, ({ isActive }) => (isActive ? 'active' : ''))}
+				className={({ isActive }) => classNames(LINK_CLASS, { active: isActive })}
 				to={`../${to}`}
 				onClick={linkHandleClick}>
 				{INNER}

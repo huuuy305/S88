@@ -16,7 +16,6 @@ import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import showNotification from '../../components/extras/showNotification';
 import AuthContext from '../../contexts/authContext';
-import useDarkMode from '../../hooks/useDarkMode';
 import {
 	apiRequest,
 	copyTextToClipboard,
@@ -54,7 +53,7 @@ const DEFAULT_AFFILIATE_LEVELS: IAffiliateLevel[] = [
 		percent: 7,
 		min_active_refs: 10,
 		min_f1_deposited: 10000000,
-		badge_color: 'primary',
+		badge_color: 'success',
 	},
 	{
 		level: 4,
@@ -63,7 +62,7 @@ const DEFAULT_AFFILIATE_LEVELS: IAffiliateLevel[] = [
 		percent: 9,
 		min_active_refs: 25,
 		min_f1_deposited: 35000000,
-		badge_color: 'warning',
+		badge_color: 'danger',
 	},
 	{
 		level: 5,
@@ -72,16 +71,18 @@ const DEFAULT_AFFILIATE_LEVELS: IAffiliateLevel[] = [
 		percent: 12,
 		min_active_refs: 60,
 		min_f1_deposited: 100000000,
-		badge_color: 'danger',
+		badge_color: 'warning',
 	},
 ];
+
+const AFF_RANK_ICONS = ['FlashOn', 'Share', 'Stars', 'MilitaryTech', 'EmojiEvents'];
+const SIM_REF_PRESETS = [5, 15, 30, 60];
 
 type TApiLang = 'curl' | 'node' | 'python' | 'php';
 type TApiAction = 'add' | 'buy_resource' | 'services' | 'balance';
 
 const ToolsAndAffiliatePage = () => {
 	const { currentUser, setCurrentUser, refreshUser } = useContext(AuthContext);
-	const { darkModeStatus } = useDarkMode();
 
 	const [activeTab, setActiveTab] = useState<'affiliate' | 'childpanel' | 'api'>('affiliate');
 	const [affiliate, setAffiliate] = useState<IAffiliateSummary | null>(null);
@@ -350,192 +351,244 @@ const ToolsAndAffiliatePage = () => {
 						</div>
 					) : (
 						<>
-							{/* Partner Hero Card */}
-							<Card className='mb-4 s88-profile-hero-card'>
-								<CardBody className='p-4'>
-									<div className='row g-4 align-items-center'>
-										<div className='col-lg-7'>
-											<div className='d-flex flex-wrap align-items-center gap-2 mb-2'>
-												<span className='badge bg-dark text-white px-3 py-2 rounded-pill'>
+							{/* Partner Command Hero Banner (Flagship Obsidian-Crimson-Gold) */}
+							<div className='s88-partner-hero mb-4'>
+								<div className='s88-partner-hero-orb' aria-hidden='true' />
+								<div className='row g-4 align-items-center position-relative'>
+									<div className='col-lg-7'>
+										<div className='d-flex flex-wrap align-items-center gap-2 mb-3'>
+											<span className='s88-partner-rank-pill'>
+												<Icon
+													icon={
+														AFF_RANK_ICONS[
+															Math.min(
+																Math.max(
+																	0,
+																	currentAffLevel.level - 1,
+																),
+																AFF_RANK_ICONS.length - 1,
+															)
+														]
+													}
+													size='sm'
+												/>
+												<span>
 													Level {currentAffLevel.level} •{' '}
 													{currentAffLevel.name}
 												</span>
-												<span className='badge bg-l10-success text-success px-3 py-2 rounded-pill fw-bold'>
+											</span>
+											<span className='s88-partner-live-pill'>
+												<span className='s88-pulse-dot' />
+												<span>
 													Đang hưởng {currentAffLevel.percent}% trọn đời
 												</span>
-											</div>
-											<h3 className='fw-bold mb-2'>
-												Mời bạn bè lên cấp - Nhận tới{' '}
-												<span className='text-primary'>
-													{affiliate?.max_commission_percent || 12}% hoa
-													hồng
-												</span>
-											</h3>
-											<p className='text-muted small mb-3'>
-												Mỗi khi bạn bè đăng ký qua link của bạn và nạp tiền,
-												hoa hồng cộng thẳng vào ví chính. Càng nhiều F1 nạp,
-												cấp đối tác tự động tăng vĩnh viễn.
-											</p>
-
-											{affiliate && !affiliate.enabled && (
-												<div className='alert alert-warning small py-2 mb-3'>
-													Chương trình hoa hồng hiện đang tạm tắt bởi quản
-													trị viên.
-												</div>
-											)}
-
-											<label
-												htmlFor='aff-ref-link'
-												className='form-label s88-field-label'>
-												<span>Link giới thiệu riêng của bạn</span>
-											</label>
-											<div className='d-flex gap-2 flex-wrap'>
-												<Input
-													id='aff-ref-link'
-													className='flex-grow-1 font-monospace'
-													value={referralLink}
-													readOnly
-												/>
-												<Button
-													color='primary'
-													icon='ContentCopy'
-													className='fw-bold px-3'
-													onClick={() =>
-														handleCopy(
-															'Đã sao chép link giới thiệu',
-															referralLink,
-														)
-													}>
-													Copy Link
-												</Button>
-												<Button
-													color='dark'
-													isOutline={!darkModeStatus}
-													icon='Share'
-													className='fw-semibold'
-													onClick={() =>
-														handleCopy(
-															'Đã sao chép mẫu bài đăng chia sẻ',
-															shareCaption,
-														)
-													}>
-													Copy mẫu bài đăng
-												</Button>
-											</div>
+											</span>
 										</div>
+										<h3 className='s88-partner-hero-title mb-2'>
+											Mời bạn bè lên cấp - Nhận tới{' '}
+											<span className='s88-partner-gold-text'>
+												{affiliate?.max_commission_percent || 12}% hoa hồng
+											</span>
+										</h3>
+										<p className='s88-partner-hero-sub mb-3'>
+											Mỗi khi bạn bè đăng ký qua link của bạn và nạp tiền, hoa
+											hồng cộng thẳng vào ví chính. Càng nhiều F1 nạp, cấp đối
+											tác tự động thăng hạng vĩnh viễn.
+										</p>
 
-										<div className='col-lg-5'>
-											<div className='row g-3'>
-												<div className='col-6'>
-													<div className='s88-profile-stat-pill'>
-														<div className='s88-profile-stat-label'>
-															F1 đã mời / đã nạp
-														</div>
-														<div className='s88-profile-stat-value text-info'>
-															{affiliate?.referred_count || 0}{' '}
-															<span className='small text-muted fw-normal'>
-																({activeRefs} nạp)
-															</span>
-														</div>
+										{affiliate && !affiliate.enabled && (
+											<div className='alert alert-warning small py-2 mb-3'>
+												Chương trình hoa hồng hiện đang tạm tắt bởi quản trị
+												viên.
+											</div>
+										)}
+
+										<label
+											htmlFor='aff-ref-link'
+											className='s88-partner-ref-label'>
+											Link giới thiệu riêng của bạn
+										</label>
+										<div className='s88-partner-ref-box'>
+											<Input
+												id='aff-ref-link'
+												className='s88-partner-ref-input font-monospace'
+												value={referralLink}
+												readOnly
+											/>
+											<button
+												type='button'
+												className='s88-partner-copy-btn'
+												onClick={() =>
+													handleCopy(
+														'Đã sao chép link giới thiệu',
+														referralLink,
+													)
+												}>
+												<Icon icon='ContentCopy' size='sm' />
+												<span>Copy Link</span>
+											</button>
+											<button
+												type='button'
+												className='s88-partner-share-btn'
+												onClick={() =>
+													handleCopy(
+														'Đã sao chép mẫu bài đăng chia sẻ',
+														shareCaption,
+													)
+												}>
+												<Icon icon='Share' size='sm' />
+												<span className='d-none d-sm-inline'>
+													Mẫu bài đăng
+												</span>
+											</button>
+										</div>
+									</div>
+
+									<div className='col-lg-5'>
+										<div className='row g-3'>
+											<div className='col-6'>
+												<div className='s88-partner-kpi'>
+													<span className='s88-partner-kpi-ico is-cyan'>
+														<Icon icon='People' size='sm' />
+													</span>
+													<div className='s88-partner-kpi-label'>
+														F1 đã mời / đã nạp
+													</div>
+													<div className='s88-partner-kpi-val is-cyan s88-num'>
+														{affiliate?.referred_count || 0}{' '}
+														<span className='s88-partner-kpi-unit'>
+															({activeRefs} nạp)
+														</span>
 													</div>
 												</div>
-												<div className='col-6'>
-													<div className='s88-profile-stat-pill'>
-														<div className='s88-profile-stat-label'>
-															Tổng F1 đã nạp
-														</div>
-														<div className='s88-profile-stat-value text-primary'>
-															{formatVnd(totalF1Dep)}
-														</div>
+											</div>
+											<div className='col-6'>
+												<div className='s88-partner-kpi'>
+													<span className='s88-partner-kpi-ico is-amber'>
+														<Icon icon='Savings' size='sm' />
+													</span>
+													<div className='s88-partner-kpi-label'>
+														Tổng F1 đã nạp
+													</div>
+													<div className='s88-partner-kpi-val is-amber s88-num'>
+														{formatVnd(totalF1Dep)}
 													</div>
 												</div>
-												<div className='col-12'>
-													<div className='s88-profile-stat-pill d-flex justify-content-between align-items-center'>
-														<div>
-															<div className='s88-profile-stat-label'>
-																Tổng hoa hồng đã nhận về ví
-															</div>
-															<div className='fs-4 fw-bold text-success mt-1'>
-																+
-																{formatVnd(
-																	affiliate?.total_earned || 0,
-																)}
-															</div>
+											</div>
+											<div className='col-12'>
+												<div className='s88-partner-kpi is-featured d-flex justify-content-between align-items-center'>
+													<div>
+														<div className='s88-partner-kpi-label'>
+															Tổng hoa hồng đã nhận về ví
 														</div>
+														<div className='s88-partner-kpi-hero s88-num'>
+															+
+															{formatVnd(
+																affiliate?.total_earned || 0,
+															)}
+														</div>
+													</div>
+													<span className='s88-partner-kpi-ico is-emerald is-lg'>
 														<Icon
 															icon='AccountBalanceWallet'
-															size='2x'
-															color='success'
+															size='lg'
 														/>
-													</div>
+													</span>
 												</div>
 											</div>
 										</div>
 									</div>
+								</div>
 
-									{/* Progress to Next Level */}
-									<div className='mt-4 pt-3 border-top'>
-										<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 small mb-2'>
-											<span className='fw-bold'>
-												Tiến độ nâng cấp Hoa hồng
-											</span>
-											<span className='text-muted'>
-												{nextAffLevel ? (
-													<>
-														Đạt{' '}
-														<strong className='text-body'>
-															{nextAffLevel.min_active_refs} F1 nạp
-														</strong>{' '}
-														hoặc{' '}
-														<strong className='text-body'>
-															{formatVnd(
-																nextAffLevel.min_f1_deposited,
-															)}
-														</strong>{' '}
-														để mở khóa{' '}
-														<strong className='text-primary'>
-															Level {nextAffLevel.level} (
-															{nextAffLevel.percent}%)
-														</strong>
-													</>
-												) : (
-													<strong className='text-success'>
-														Bạn đã đạt cấp Kim Cương cao nhất!
+								{/* Progress to Next Level */}
+								<div className='s88-partner-progress-wrap mt-4 pt-3'>
+									<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 small mb-2'>
+										<span className='fw-bold text-white d-inline-flex align-items-center gap-1'>
+											<Icon icon='TrendingUp' size='sm' color='warning' />
+											<span>Tiến độ nâng cấp Hoa hồng</span>
+										</span>
+										<span className='s88-partner-progress-hint'>
+											{nextAffLevel ? (
+												<>
+													Đạt{' '}
+													<strong className='text-white'>
+														{nextAffLevel.min_active_refs} F1 nạp
+													</strong>{' '}
+													hoặc{' '}
+													<strong className='text-white'>
+														{formatVnd(nextAffLevel.min_f1_deposited)}
+													</strong>{' '}
+													để mở khóa{' '}
+													<strong className='s88-partner-gold-text'>
+														Level {nextAffLevel.level} (
+														{nextAffLevel.percent}%)
 													</strong>
-												)}
-											</span>
-										</div>
-										<div
-											className='progress'
-											style={{ height: 8, borderRadius: 999 }}>
-											<div
-												className='progress-bar bg-primary'
-												style={{ width: `${levelProgressPct}%` }}
-											/>
-										</div>
+												</>
+											) : (
+												<strong className='s88-partner-gold-text'>
+													Bạn đã đạt cấp Kim Cương cao nhất!
+												</strong>
+											)}
+										</span>
 									</div>
-								</CardBody>
-							</Card>
+									<div className='s88-partner-progress-track'>
+										<div
+											className='s88-partner-progress-fill'
+											style={{ width: `${levelProgressPct}%` }}
+										/>
+									</div>
+								</div>
+							</div>
 
-							{/* 5-Level Affiliate Ladder */}
+							{/* 5-Level Escalating Metallic Affiliate Ladder */}
 							<div className='row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mb-4'>
-								{affLevels.map((lv) => {
+								{affLevels.map((lv, idx) => {
 									const isCurrent = lv.level === currentAffLevel.level;
 									const isUnlocked = lv.level <= currentAffLevel.level;
+									const isTop = idx === affLevels.length - 1;
+									const maxPctVal = Math.max(
+										12,
+										...affLevels.map((item) => item.percent),
+									);
+									const fillPct = Math.max(
+										20,
+										Math.min(100, Math.round((lv.percent / maxPctVal) * 100)),
+									);
 									return (
 										<div className='col' key={lv.level}>
 											<div
-												className={classNames('s88-aff-level-card h-100', {
-													'is-current': isCurrent,
-													'is-unlocked': isUnlocked && !isCurrent,
-												})}>
-												<div className='d-flex justify-content-between align-items-center mb-2'>
-													<span className='badge bg-dark text-white'>
-														LV.{lv.level}
+												className={classNames(
+													's88-aff-rank-card h-100',
+													`is-lv-${Math.min(5, idx + 1)}`,
+													{
+														'is-current': isCurrent,
+														'is-unlocked': isUnlocked && !isCurrent,
+														'is-top': isTop,
+													},
+												)}>
+												<div className='d-flex justify-content-between align-items-center mb-3'>
+													<span className='s88-aff-rank-emblem'>
+														<Icon
+															icon={
+																AFF_RANK_ICONS[
+																	Math.min(
+																		idx,
+																		AFF_RANK_ICONS.length - 1,
+																	)
+																]
+															}
+															size='sm'
+														/>
 													</span>
 													{isCurrent ? (
-														<span className='badge bg-primary rounded-pill'>
-															Hiện tại
+														<span className='s88-aff-now-badge'>
+															<span className='s88-pulse-dot is-sm' />
+															<span>Hiện tại</span>
+														</span>
+													) : isTop ? (
+														<span className='m4y-lv-max-badge'>
+															<Icon icon='EmojiEvents' size='sm' />
+															<span>MAX</span>
 														</span>
 													) : isUnlocked ? (
 														<Icon
@@ -544,16 +597,19 @@ const ToolsAndAffiliatePage = () => {
 															color='success'
 														/>
 													) : (
-														<Icon icon='Lock' size='sm' color='light' />
+														<span className='s88-aff-lv-tag'>
+															LV.{lv.level}
+														</span>
 													)}
 												</div>
-												<div className='fw-bold mb-1'>{lv.name}</div>
-												<div className='fs-3 fw-bold text-primary mb-2'>
+
+												<div className='s88-aff-rank-pct s88-num'>
 													{lv.percent}%
 												</div>
-												<div
-													className='text-muted'
-													style={{ fontSize: '0.75rem' }}>
+												<div className='s88-aff-rank-name mb-2'>
+													LV.{lv.level} • {lv.name}
+												</div>
+												<div className='s88-aff-rank-req mt-auto mb-2'>
 													{lv.level === 1 ? (
 														'Mở sẵn khi đăng ký'
 													) : (
@@ -564,6 +620,12 @@ const ToolsAndAffiliatePage = () => {
 														</>
 													)}
 												</div>
+												<div className='m4y-lv-bar'>
+													<span
+														className='m4y-lv-bar-fill'
+														style={{ width: `${fillPct}%` }}
+													/>
+												</div>
 											</div>
 										</div>
 									);
@@ -571,30 +633,44 @@ const ToolsAndAffiliatePage = () => {
 							</div>
 
 							{/* Interactive Passive Income Simulator */}
-							<Card className='mb-4'>
+							<Card className='mb-4 s88-sim-card'>
 								<CardHeader borderSize={1}>
 									<CardLabel icon='Calculate' iconColor='success'>
 										<CardTitle>Ước tính thu nhập thụ động hàng tháng</CardTitle>
 										<CardSubTitle>
-											Kéo thanh trượt để tính nhanh mức hoa hồng theo cấp bậc
+											Kéo thanh trượt hoặc chọn nhanh số lượng F1 để tính hoa
+											hồng tự động
 										</CardSubTitle>
 									</CardLabel>
+									<div className='d-flex flex-wrap gap-1'>
+										{SIM_REF_PRESETS.map((n) => (
+											<button
+												key={n}
+												type='button'
+												className={classNames('s88-sim-preset-btn', {
+													'is-active': simRefs === n,
+												})}
+												onClick={() => setSimRefs(n)}>
+												{n} F1
+											</button>
+										))}
+									</div>
 								</CardHeader>
 								<CardBody>
 									<div className='row g-4 align-items-center'>
-										<div className='col-lg-7 d-flex flex-column gap-3'>
+										<div className='col-lg-7 d-flex flex-column gap-4'>
 											<div>
-												<div className='d-flex justify-content-between small mb-1'>
+												<div className='d-flex justify-content-between align-items-center small mb-2'>
 													<span className='fw-semibold'>
 														Số bạn bè nạp tiền mỗi tháng
 													</span>
-													<strong className='text-primary'>
+													<span className='s88-sim-val-pill s88-num'>
 														{simRefs} người
-													</strong>
+													</span>
 												</div>
 												<input
 													type='range'
-													className='form-range'
+													className='form-range s88-range-slider'
 													min={1}
 													max={80}
 													step={1}
@@ -605,17 +681,17 @@ const ToolsAndAffiliatePage = () => {
 												/>
 											</div>
 											<div>
-												<div className='d-flex justify-content-between small mb-1'>
+												<div className='d-flex justify-content-between align-items-center small mb-2'>
 													<span className='fw-semibold'>
 														Mức nạp trung bình / người / tháng
 													</span>
-													<strong className='text-primary'>
+													<span className='s88-sim-val-pill s88-num'>
 														{formatVnd(simAvgDeposit)}
-													</strong>
+													</span>
 												</div>
 												<input
 													type='range'
-													className='form-range'
+													className='form-range s88-range-slider'
 													min={200000}
 													max={5000000}
 													step={200000}
@@ -628,26 +704,38 @@ const ToolsAndAffiliatePage = () => {
 										</div>
 										<div className='col-lg-5'>
 											<div className='s88-sim-result-box'>
-												<div className='small text-muted mb-1'>
-													Mở khóa{' '}
-													<strong className='text-body'>
+												<div className='s88-sim-result-badge mb-2'>
+													<Icon icon='Stars' size='sm' />
+													<span>
 														Level {simResult.level.level} (
 														{simResult.level.name}) •{' '}
 														{simResult.level.percent}%
-													</strong>
+													</span>
 												</div>
-												<div className='fs-2 fw-bold text-success mb-1'>
+												<div className='s88-sim-result-money s88-num'>
 													+{formatVnd(simResult.monthlyIncome)}
-													<span className='fs-6 fw-normal text-muted'>
+													<span className='s88-sim-result-unit'>
 														{' '}
 														/ tháng
 													</span>
 												</div>
-												<div className='small text-muted'>
-													Tổng doanh số F1:{' '}
-													<strong>
-														{formatVnd(simResult.monthlyVol)}
-													</strong>
+												<div className='s88-sim-result-meta mt-2'>
+													<span>
+														Doanh số F1:{' '}
+														<strong>
+															{formatVnd(simResult.monthlyVol)}
+														</strong>
+													</span>
+													<span>•</span>
+													<span>
+														≈{' '}
+														<strong>
+															{formatVnd(
+																simResult.monthlyIncome * 12,
+															)}
+														</strong>
+														/năm
+													</span>
 												</div>
 											</div>
 										</div>
@@ -791,54 +879,80 @@ const ToolsAndAffiliatePage = () => {
 				{/* ==================== TAB 2: WHITE-LABEL CHILD PANEL (INVESTOR FRIENDLY) ==================== */}
 				{activeTab === 'childpanel' && (
 					<>
+						{/* Turnkey Reseller Hero Strip */}
+						<div className='s88-reseller-hero mb-4'>
+							<div className='row g-3 align-items-center'>
+								<div className='col-lg-8'>
+									<span className='s88-partner-rank-pill mb-2'>
+										<Icon icon='Public' size='sm' />
+										<span>WHITE-LABEL CHILD PANEL</span>
+									</span>
+									<h3 className='s88-partner-hero-title mb-1'>
+										Sở hữu Website dịch vụ MXH mang thương hiệu riêng
+									</h3>
+									<div className='s88-partner-hero-sub'>
+										Tự cài giá bán &amp; nhận tiền trực tiếp về ngân hàng của
+										bạn — đồng bộ 100% kho dịch vụ và tự động xử lý từ S88.
+									</div>
+								</div>
+								<div className='col-lg-4 text-lg-end'>
+									<div className='s88-reseller-price-tag'>
+										<span className='small text-white-50'>
+											Phí hạ tầng trọn gói
+										</span>
+										<div className='fs-2 fw-bold s88-partner-gold-text s88-num'>
+											{formatVnd(cpPrice)}
+											<span className='fs-6 fw-normal text-white-50'>
+												/tháng
+											</span>
+										</div>
+									</div>
+								</div>
+							</div>
+						</div>
+
 						{/* 4-Pillar Value Proposition */}
 						<div className='row g-3 mb-4'>
 							{[
 								{
 									icon: 'Public',
-									color: 'primary',
+									cls: 'is-crimson',
 									title: 'Tên miền & Thương hiệu riêng',
 									desc: 'Chạy 100% trên tên miền, logo và thông tin liên hệ của riêng bạn.',
 								},
 								{
 									icon: 'TrendingUp',
-									color: 'success',
+									cls: 'is-emerald',
 									title: 'Tự đặt bảng giá & Lợi nhuận',
 									desc: 'Tự chỉnh % chênh lệch từng dịch vụ, thu tiền trực tiếp về ngân hàng bạn.',
 								},
 								{
 									icon: 'SyncAlt',
-									color: 'info',
+									cls: 'is-cyan',
 									title: 'Đồng bộ trọn gói kho S88',
 									desc: 'Kế thừa ngay toàn bộ dịch vụ MXH & Kho Tài Nguyên sẵn có tự động.',
 								},
 								{
 									icon: 'Bolt',
-									color: 'warning',
+									cls: 'is-amber',
 									title: 'Không cần biết lập trình',
 									desc: 'Trỏ DNS xong là đội kỹ thuật S88 bàn giao website hoàn chỉnh.',
 								},
 							].map((item) => (
 								<div className='col-sm-6 col-xl-3' key={item.title}>
-									<Card stretch className='mb-0'>
-										<CardBody className='p-3'>
-											<div className='d-flex align-items-center gap-2 mb-2'>
-												<Icon
-													icon={item.icon as any}
-													size='lg'
-													color={item.color as any}
-												/>
-												<span className='fw-bold small'>{item.title}</span>
-											</div>
-											<div className='small text-muted'>{item.desc}</div>
-										</CardBody>
-									</Card>
+									<div className={classNames('s88-pillar-card h-100', item.cls)}>
+										<span className='s88-pillar-ico mb-3'>
+											<Icon icon={item.icon as any} size='lg' />
+										</span>
+										<div className='fw-bold small mb-1'>{item.title}</div>
+										<div className='small text-muted'>{item.desc}</div>
+									</div>
 								</div>
 							))}
 						</div>
 
 						{/* Interactive Investor Profit Simulator */}
-						<Card className='mb-4'>
+						<Card className='mb-4 s88-sim-card'>
 							<CardHeader borderSize={1}>
 								<CardLabel icon='Calculate' iconColor='warning'>
 									<CardTitle>Ước tính lợi nhuận khi mở Web Con S88</CardTitle>
@@ -850,19 +964,19 @@ const ToolsAndAffiliatePage = () => {
 							</CardHeader>
 							<CardBody>
 								<div className='row g-4 align-items-center'>
-									<div className='col-lg-7 d-flex flex-column gap-3'>
+									<div className='col-lg-7 d-flex flex-column gap-4'>
 										<div>
-											<div className='d-flex justify-content-between small mb-1'>
+											<div className='d-flex justify-content-between align-items-center small mb-2'>
 												<span className='fw-semibold'>
 													Doanh số bán hàng dự kiến / tháng
 												</span>
-												<strong className='text-primary'>
+												<span className='s88-sim-val-pill s88-num'>
 													{formatVnd(roiRevenue)}
-												</strong>
+												</span>
 											</div>
 											<input
 												type='range'
-												className='form-range'
+												className='form-range s88-range-slider'
 												min={5000000}
 												max={200000000}
 												step={5000000}
@@ -873,17 +987,17 @@ const ToolsAndAffiliatePage = () => {
 											/>
 										</div>
 										<div>
-											<div className='d-flex justify-content-between small mb-1'>
+											<div className='d-flex justify-content-between align-items-center small mb-2'>
 												<span className='fw-semibold'>
 													Biên lợi nhuận bạn tự cài đặt (%)
 												</span>
-												<strong className='text-primary'>
+												<span className='s88-sim-val-pill s88-num'>
 													{roiMargin}%
-												</strong>
+												</span>
 											</div>
 											<input
 												type='range'
-												className='form-range'
+												className='form-range s88-range-slider'
 												min={10}
 												max={60}
 												step={5}
@@ -896,19 +1010,22 @@ const ToolsAndAffiliatePage = () => {
 									</div>
 									<div className='col-lg-5'>
 										<div className='s88-sim-result-box'>
-											<div className='small text-muted mb-1'>
-												Lãi ròng dự kiến (đã trừ phí {formatVnd(cpPrice)})
+											<div className='s88-sim-result-badge mb-2'>
+												<Icon icon='TrendingUp' size='sm' />
+												<span>Lãi ròng sau phí {formatVnd(cpPrice)}</span>
 											</div>
-											<div className='fs-2 fw-bold text-success mb-1'>
+											<div className='s88-sim-result-money s88-num'>
 												+{formatVnd(roiProfit.net)}
-												<span className='fs-6 fw-normal text-muted'>
+												<span className='s88-sim-result-unit'>
 													{' '}
 													/ tháng
 												</span>
 											</div>
-											<div className='small text-muted'>
-												Lợi nhuận gộp:{' '}
-												<strong>{formatVnd(roiProfit.gross)}</strong>
+											<div className='s88-sim-result-meta mt-2'>
+												<span>
+													Lợi nhuận gộp:{' '}
+													<strong>{formatVnd(roiProfit.gross)}</strong>
+												</span>
 											</div>
 										</div>
 									</div>
@@ -928,7 +1045,7 @@ const ToolsAndAffiliatePage = () => {
 										</span>
 									</CardHeader>
 									<CardBody>
-										<div className='p-3 rounded-3 border bg-light mb-3 small'>
+										<div className='s88-ns-box mb-3 small'>
 											<div className='fw-bold mb-1'>
 												Bước 1: Trỏ Nameservers tên miền về S88 Cloud
 											</div>
@@ -1133,7 +1250,8 @@ const ToolsAndAffiliatePage = () => {
 								<CardLabel icon='Code' iconColor='primary'>
 									<CardTitle>Kết nối API V2 - S88 Social Media</CardTitle>
 									<CardSubTitle>
-										Tích hợp đặt đơn MXH &amp; mua Kho Tài Nguyên tự động tốc độ cao
+										Tích hợp đặt đơn MXH &amp; mua Kho Tài Nguyên tự động tốc độ
+										cao
 									</CardSubTitle>
 								</CardLabel>
 								<span className='badge bg-l10-success text-success px-3 py-2 rounded-pill'>
@@ -1232,7 +1350,7 @@ const ToolsAndAffiliatePage = () => {
 							<div className='col-lg-7'>
 								<Card stretch className='mb-0'>
 									<CardHeader borderSize={1}>
-										<CardLabel icon='Terminal' iconColor='info'>
+										<CardLabel icon='Code' iconColor='info'>
 											<CardTitle>Mã nguồn tích hợp mẫu</CardTitle>
 										</CardLabel>
 										<div className='s88-pill-switch'>
@@ -1299,15 +1417,27 @@ const ToolsAndAffiliatePage = () => {
 											</Button>
 										</div>
 
-										<pre
-											className='p-3 rounded-3 bg-dark text-light small mb-0 font-monospace'
-											style={{
-												minHeight: 190,
-												overflowX: 'auto',
-												lineHeight: 1.55,
-											}}>
-											{apiCodeSnippet}
-										</pre>
+										<div className='s88-dev-terminal'>
+											<div className='s88-dev-terminal-bar'>
+												<div className='d-flex align-items-center gap-1'>
+													<span className='s88-term-dot is-red' />
+													<span className='s88-term-dot is-amber' />
+													<span className='s88-term-dot is-green' />
+												</div>
+												<span className='s88-term-title'>
+													POST /api/v2 • {apiLang.toUpperCase()}
+												</span>
+											</div>
+											<pre
+												className='p-3 text-light small mb-0 font-monospace'
+												style={{
+													minHeight: 190,
+													overflowX: 'auto',
+													lineHeight: 1.55,
+												}}>
+												{apiCodeSnippet}
+											</pre>
+										</div>
 									</CardBody>
 								</Card>
 							</div>
@@ -1319,6 +1449,9 @@ const ToolsAndAffiliatePage = () => {
 										<CardLabel icon='Bolt' iconColor='success'>
 											<CardTitle>Kiểm tra API trực tiếp</CardTitle>
 										</CardLabel>
+										<span className='badge bg-l10-success text-success rounded-pill'>
+											Live 99.9%
+										</span>
 									</CardHeader>
 									<CardBody>
 										<div className='d-flex flex-wrap gap-2 mb-3'>
@@ -1349,18 +1482,30 @@ const ToolsAndAffiliatePage = () => {
 												Test Kho Tài Nguyên
 											</Button>
 										</div>
-										<pre
-											className='p-3 rounded-3 bg-dark text-light small mb-0 font-monospace'
-											style={{
-												minHeight: 190,
-												maxHeight: 240,
-												overflowY: 'auto',
-											}}>
-											{apiTestLoading
-												? 'Đang gọi API S88...'
-												: apiTestOutput ||
-												  '// Bấm nút bên trên để nhận phản hồi JSON trực tiếp từ máy chủ S88'}
-										</pre>
+										<div className='s88-dev-terminal'>
+											<div className='s88-dev-terminal-bar'>
+												<div className='d-flex align-items-center gap-1'>
+													<span className='s88-term-dot is-red' />
+													<span className='s88-term-dot is-amber' />
+													<span className='s88-term-dot is-green' />
+												</div>
+												<span className='s88-term-title'>
+													JSON Response
+												</span>
+											</div>
+											<pre
+												className='p-3 text-light small mb-0 font-monospace'
+												style={{
+													minHeight: 190,
+													maxHeight: 240,
+													overflowY: 'auto',
+												}}>
+												{apiTestLoading
+													? 'Đang gọi API S88...'
+													: apiTestOutput ||
+													  '// Bấm nút bên trên để nhận phản hồi JSON trực tiếp từ máy chủ S88'}
+											</pre>
+										</div>
 									</CardBody>
 								</Card>
 							</div>

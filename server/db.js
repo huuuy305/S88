@@ -3,6 +3,7 @@ const path = require('path');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const initSqlJs = require('sql.js');
+const { syncEnvSettingsToDb } = require('./config/env');
 const {
 	SENSITIVE_SETTING_KEYS,
 	isEncrypted,
@@ -4105,6 +4106,7 @@ async function initDb() {
 		migrateHybridResourceProviders();
 		migrateBrandCopyCleanup();
 		migrateExpandedDiverseCatalog();
+		syncEnvSettingsToDb({ getSetting, setSetting, get, run });
 		saveDb();
 		return db;
 	})();

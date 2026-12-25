@@ -305,6 +305,13 @@ const AdminProviderPage = () => {
 	const [watchdog, setWatchdog] = useState<IWatchdogStatus | null>(null);
 	const [busyWatchdog, setBusyWatchdog] = useState<boolean>(false);
 	const [integrations, setIntegrations] = useState<IIntegrationsConfig | null>(null);
+	const [envStatus, setEnvStatus] = useState<{
+		env_file_exists: boolean;
+		override_db: boolean;
+		configured_count: number;
+		total_count: number;
+		keys: { key: string; label: string; configured: boolean }[];
+	} | null>(null);
 	const [telegramTokenInput, setTelegramTokenInput] = useState<string>('');
 	const [savingIntegrations, setSavingIntegrations] = useState<boolean>(false);
 	const [testingTelegram, setTestingTelegram] = useState<boolean>(false);
@@ -341,12 +348,21 @@ const AdminProviderPage = () => {
 	const loadAll = useCallback(async () => {
 		setLoading(true);
 		try {
-			const [pRes, bRes, aRes, wRes, iRes] = await Promise.all([
+			const [pRes, bRes, aRes, wRes, iRes, eRes] = await Promise.all([
 				apiRequest<{ providers: IApiProvider[] }>('/api/admin/providers'),
 				apiRequest<{ settings: IBankSettings }>('/api/admin/provider'),
 				apiRequest<{ automation: IAutomationStatus }>('/api/admin/automation'),
 				apiRequest<{ watchdog: IWatchdogStatus }>('/api/admin/watchdog'),
 				apiRequest<{ integrations: IIntegrationsConfig }>('/api/admin/integrations'),
+				apiRequest<{
+					env: {
+						env_file_exists: boolean;
+						override_db: boolean;
+						configured_count: number;
+						total_count: number;
+						keys: { key: string; label: string; configured: boolean }[];
+					};
+				}>('/api/admin/env-status').catch(() => ({ env: null })),
 			]);
 			const pList = pRes.providers || [];
 			setProviders(pList);
@@ -354,6 +370,7 @@ const AdminProviderPage = () => {
 			setAutomation(aRes.automation || null);
 			setWatchdog(wRes.watchdog || null);
 			setIntegrations(iRes.integrations || null);
+			setEnvStatus(eRes.env || null);
 		} catch (err: any) {
 			showNotification('Lỗi tải dữ liệu nguồn API', err.message, 'danger');
 		} finally {
@@ -2819,6 +2836,64 @@ const AdminProviderPage = () => {
 						{/* TAB 4: AUTO-BANK WEBHOOK (SEPAY / CASSO), TELEGRAM BOT & AFFILIATE */}
 						{activeTab === 'integrations' && integrations && (
 							<>
+								{envStatus && (
+									<div className='s88-env-strip mb-4'>
+										<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2'>
+											<div className='d-flex align-items-center gap-2'>
+												<Icon
+													icon='VpnKey'
+													size='sm'
+													color={
+														envStatus.env_file_exists
+															? 'success'
+															: 'warning'
+													}
+												/>
+												<span className='fw-bold small'>
+													Trạng thái kết nối qua <code>server/.env</code>
+												</span>
+												<span
+													className={`badge rounded-pill ${
+														envStatus.env_file_exists
+															? 'bg-l10-success text-success'
+															: 'bg-l10-warning text-warning'
+													}`}>
+													{envStatus.env_file_exists
+														? `Đã nạp ${envStatus.configured_count}/${envStatus.total_count} khóa`
+														: 'Chưa tạo file server/.env'}
+												</span>
+												<span className='badge bg-l10-info text-info rounded-pill'>
+													{envStatus.override_db
+														? 'Chế độ: .env ghi đè DB'
+														: 'Chế độ: Ưu tiên Admin UI'}
+												</span>
+											</div>
+											<span className='small text-muted'>
+												Tham khảo mẫu tại <code>server/.env.example</code>
+											</span>
+										</div>
+										<div className='d-flex flex-wrap gap-2'>
+											{envStatus.keys.map((item) => (
+												<span
+													key={item.key}
+													className={`s88-env-pill ${
+														item.configured ? 'is-set' : ''
+													}`}
+													title={item.key}>
+													<Icon
+														icon={
+															item.configured
+																? 'CheckCircle'
+																: 'RadioButtonUnchecked'
+														}
+														size='sm'
+													/>
+													<span>{item.label}</span>
+												</span>
+											))}
+										</div>
+									</div>
+								)}
 								<form onSubmit={handleSaveIntegrations}>
 									<div className='row g-4'>
 										{/* Bank Webhook Card */}
@@ -3559,7 +3634,7 @@ const AdminProviderPage = () => {
 											<Card stretch className='border-0 shadow-sm mb-0'>
 												<CardHeader borderSize={1}>
 													<CardLabel
-														icon='CurrencyExchange'
+														icon='MonetizationOn'
 														iconColor='info'>
 														<CardTitle>
 															Cổng nạp USDT Crypto (TRC20 / BEP20)

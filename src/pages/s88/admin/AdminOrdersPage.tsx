@@ -367,7 +367,7 @@ const AdminOrdersPage = () => {
 									activeTab === 'subscriptions' ? 'is-active' : ''
 								}`}
 								onClick={() => setActiveTab('subscriptions')}>
-								<Icon icon='WorkspacePremium' size='sm' />
+								<Icon icon='Stars' size='sm' />
 								<span>Gói VIP Tự động tháng ({subscriptions.length})</span>
 							</button>
 						)}
@@ -377,7 +377,7 @@ const AdminOrdersPage = () => {
 				{activeTab === 'subscriptions' ? (
 					<Card className='border-0 shadow-sm'>
 						<CardHeader borderSize={1}>
-							<CardLabel icon='WorkspacePremium' iconColor='warning'>
+							<CardLabel icon='Stars' iconColor='warning'>
 								<CardTitle>
 									Danh sách Gói VIP Tự động theo tháng ({subscriptions.length})
 								</CardTitle>

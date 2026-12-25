@@ -26,8 +26,11 @@ const DefaultAside = () => {
 			m.resources = dashboardPagesMenu.resources;
 		}
 		m.orders = dashboardPagesMenu.orders;
+		if (modules.leaderboard) {
+			m.leaderboard = dashboardPagesMenu.leaderboard;
+		}
 		return m;
-	}, [modules.resources]);
+	}, [modules.resources, modules.leaderboard]);
 
 	const financeNavMenu = useMemo(() => {
 		const m: Record<string, any> = {

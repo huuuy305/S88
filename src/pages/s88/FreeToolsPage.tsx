@@ -11,14 +11,14 @@ const FreeToolsPage = () => {
 	const navigate = useNavigate();
 
 	return (
-		<PageWrapper title='Tiện ích miễn phí'>
+		<PageWrapper title='Tiện ích MMO'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='AutoAwesome' size='2x' color='primary' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>Tiện ích &amp; Công cụ MMO Miễn phí</div>
+						<div className='fw-bold fs-5'>Tiện ích MMO</div>
 						<div className='small text-muted'>
-							Bộ 9 công cụ hỗ trợ quản lý tài khoản, 2FA, tách UID, tạo Bio &amp; QR
+							Bộ công cụ hỗ trợ quản lý tài khoản, 2FA, tách UID, tạo Bio &amp; QR
 							miễn phí 100%
 						</div>
 					</div>

@@ -1,5 +1,8 @@
 import React, { useContext, useEffect, useRef } from 'react';
-import AppearanceContext, { TEffectIntensity, TSeasonalEffect } from '../../contexts/appearanceContext';
+import AppearanceContext, {
+	TEffectIntensity,
+	TSeasonalEffect,
+} from '../../contexts/appearanceContext';
 
 interface IParticle {
 	x: number;
@@ -238,8 +241,8 @@ const SeasonalEffectsOverlay: React.FC = () => {
 		const sprites = buildSprites(effect);
 		let width = window.innerWidth;
 		let height = window.innerHeight;
-		// Cap DPR at 1.5 to keep GPU fill-rate effortless on Retina / 4K displays
-		const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+		// Crisp HiDPI rendering up to 2x DPR at native display refresh rate (120Hz / 144Hz+)
+		const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
 		const resize = () => {
 			width = window.innerWidth;
@@ -261,7 +264,8 @@ const SeasonalEffectsOverlay: React.FC = () => {
 				return {
 					x: Math.random() * width,
 					y: randomY ? Math.random() * height : -28 - Math.random() * 60,
-					scale: spriteIdx === 2 ? 0.45 + Math.random() * 0.55 : 0.45 + Math.random() * 0.52,
+					scale:
+						spriteIdx === 2 ? 0.45 + Math.random() * 0.55 : 0.45 + Math.random() * 0.52,
 					speedY: spriteIdx === 2 ? 18 + Math.random() * 26 : 32 + Math.random() * 52,
 					speedX: -14 + Math.random() * 28,
 					angle: Math.random() * Math.PI * 2,
@@ -271,7 +275,8 @@ const SeasonalEffectsOverlay: React.FC = () => {
 					swayAmp: spriteIdx === 2 ? 12 : 24 + Math.random() * 44,
 					swayFreq: 0.7 + Math.random() * 0.85,
 					phase: Math.random() * Math.PI * 2,
-					opacity: spriteIdx === 2 ? 0.6 + Math.random() * 0.32 : 0.72 + Math.random() * 0.25,
+					opacity:
+						spriteIdx === 2 ? 0.6 + Math.random() * 0.32 : 0.72 + Math.random() * 0.25,
 					spriteIdx,
 				};
 			}
@@ -331,7 +336,6 @@ const SeasonalEffectsOverlay: React.FC = () => {
 		let frameId = 0;
 		let lastTime = performance.now();
 		let elapsed = 0;
-		const MIN_FRAME_MS = 22; // ~45fps cap: silky smooth visuals, minimal CPU/battery load
 
 		const render = (now: number) => {
 			frameId = window.requestAnimationFrame(render);
@@ -339,9 +343,9 @@ const SeasonalEffectsOverlay: React.FC = () => {
 				lastTime = now;
 				return;
 			}
+			// Unlocked native refresh rate (120fps / 144fps / 240fps) with smooth dt normalization
 			const deltaMs = now - lastTime;
-			if (deltaMs < MIN_FRAME_MS) return;
-			const dt = Math.min(deltaMs / 1000, 0.06);
+			const dt = Math.min(Math.max(deltaMs / 1000, 0.001), 0.05);
 			lastTime = now;
 			elapsed += dt;
 
@@ -351,7 +355,9 @@ const SeasonalEffectsOverlay: React.FC = () => {
 			for (let i = 0; i < particles.length; i += 1) {
 				const p = particles[i];
 				p.y += p.speedY * dt;
-				p.x += (p.speedX + windGust + Math.sin(elapsed * p.swayFreq + p.phase) * p.swayAmp) * dt;
+				p.x +=
+					(p.speedX + windGust + Math.sin(elapsed * p.swayFreq + p.phase) * p.swayAmp) *
+					dt;
 				p.angle += p.spin * dt;
 				p.tilt += p.tiltSpeed * dt;
 
@@ -368,7 +374,10 @@ const SeasonalEffectsOverlay: React.FC = () => {
 				const drawH = sprite.height * p.scale;
 
 				let alpha = p.opacity;
-				if ((effect === 'trungthu' && p.spriteIdx === 1) || (effect === 'tet' && p.spriteIdx === 2)) {
+				if (
+					(effect === 'trungthu' && p.spriteIdx === 1) ||
+					(effect === 'tet' && p.spriteIdx === 2)
+				) {
 					alpha *= 0.52 + 0.48 * Math.sin(elapsed * 3.8 + p.phase);
 				}
 
@@ -404,32 +413,86 @@ const SeasonalEffectsOverlay: React.FC = () => {
 
 			{effect === 'tet' && (
 				<div className='s88-tet-decor d-none d-md-block' aria-hidden='true'>
-					<svg className='s88-tet-lantern is-left' width='44' height='84' viewBox='0 0 44 84' fill='none'>
+					<svg
+						className='s88-tet-lantern is-left'
+						width='44'
+						height='84'
+						viewBox='0 0 44 84'
+						fill='none'>
 						<line x1='22' y1='0' x2='22' y2='14' stroke='#D97706' strokeWidth='1.6' />
 						<rect x='14' y='13' width='16' height='4' rx='2' fill='#F59E0B' />
 						<ellipse cx='22' cy='34' rx='17' ry='18' fill='url(#tetLanternL)' />
-						<ellipse cx='22' cy='34' rx='9' ry='17.5' stroke='#FDE047' strokeOpacity='0.5' strokeWidth='1' />
+						<ellipse
+							cx='22'
+							cy='34'
+							rx='9'
+							ry='17.5'
+							stroke='#FDE047'
+							strokeOpacity='0.5'
+							strokeWidth='1'
+						/>
 						<rect x='15' y='51' width='14' height='4' rx='2' fill='#F59E0B' />
-						<line x1='22' y1='55' x2='22' y2='79' stroke='#EF4444' strokeWidth='2.2' strokeLinecap='round' />
+						<line
+							x1='22'
+							y1='55'
+							x2='22'
+							y2='79'
+							stroke='#EF4444'
+							strokeWidth='2.2'
+							strokeLinecap='round'
+						/>
 						<circle cx='22' cy='60' r='2.5' fill='#FBBF24' />
 						<defs>
-							<radialGradient id='tetLanternL' cx='0' cy='0' r='1' gradientUnits='userSpaceOnUse' gradientTransform='translate(22 32) rotate(90) scale(20 18)'>
+							<radialGradient
+								id='tetLanternL'
+								cx='0'
+								cy='0'
+								r='1'
+								gradientUnits='userSpaceOnUse'
+								gradientTransform='translate(22 32) rotate(90) scale(20 18)'>
 								<stop stopColor='#FCA5A5' />
 								<stop offset='0.45' stopColor='#DC2626' />
 								<stop offset='1' stopColor='#991B1B' />
 							</radialGradient>
 						</defs>
 					</svg>
-					<svg className='s88-tet-lantern is-right' width='40' height='76' viewBox='0 0 44 84' fill='none'>
+					<svg
+						className='s88-tet-lantern is-right'
+						width='40'
+						height='76'
+						viewBox='0 0 44 84'
+						fill='none'>
 						<line x1='22' y1='0' x2='22' y2='14' stroke='#D97706' strokeWidth='1.6' />
 						<rect x='14' y='13' width='16' height='4' rx='2' fill='#F59E0B' />
 						<ellipse cx='22' cy='34' rx='17' ry='18' fill='url(#tetLanternR)' />
-						<ellipse cx='22' cy='34' rx='9' ry='17.5' stroke='#FDE047' strokeOpacity='0.5' strokeWidth='1' />
+						<ellipse
+							cx='22'
+							cy='34'
+							rx='9'
+							ry='17.5'
+							stroke='#FDE047'
+							strokeOpacity='0.5'
+							strokeWidth='1'
+						/>
 						<rect x='15' y='51' width='14' height='4' rx='2' fill='#F59E0B' />
-						<line x1='22' y1='55' x2='22' y2='79' stroke='#EF4444' strokeWidth='2.2' strokeLinecap='round' />
+						<line
+							x1='22'
+							y1='55'
+							x2='22'
+							y2='79'
+							stroke='#EF4444'
+							strokeWidth='2.2'
+							strokeLinecap='round'
+						/>
 						<circle cx='22' cy='60' r='2.5' fill='#FBBF24' />
 						<defs>
-							<radialGradient id='tetLanternR' cx='0' cy='0' r='1' gradientUnits='userSpaceOnUse' gradientTransform='translate(22 32) rotate(90) scale(20 18)'>
+							<radialGradient
+								id='tetLanternR'
+								cx='0'
+								cy='0'
+								r='1'
+								gradientUnits='userSpaceOnUse'
+								gradientTransform='translate(22 32) rotate(90) scale(20 18)'>
 								<stop stopColor='#FDE68A' />
 								<stop offset='0.4' stopColor='#EA580C' />
 								<stop offset='1' stopColor='#B91C1C' />
@@ -457,11 +520,7 @@ const SeasonalEffectsOverlay: React.FC = () => {
 			)}
 
 			{!reducedMotion && (
-				<canvas
-					ref={canvasRef}
-					className='s88-seasonal-canvas'
-					aria-hidden='true'
-				/>
+				<canvas ref={canvasRef} className='s88-seasonal-canvas' aria-hidden='true' />
 			)}
 		</>
 	);

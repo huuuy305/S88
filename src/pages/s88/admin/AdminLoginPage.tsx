@@ -137,7 +137,7 @@ const AdminLoginPage = () => {
 									</label>
 									<div className='s88-input-wrap has-icon'>
 										<span className='s88-input-ico'>
-											<Icon icon='LockOutline' size='sm' />
+											<Icon icon='Lock' size='sm' />
 										</span>
 										<Input
 											id='admin-password'

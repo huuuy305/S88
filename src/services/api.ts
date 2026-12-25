@@ -571,6 +571,8 @@ export interface IPublicOverview {
 		uptime: string;
 	};
 	tiers: ITierInfo[];
+	affiliate_levels?: IAffiliateLevel[];
+	child_panel_price_monthly?: number;
 	platforms: { platform: string; service_count: number; min_rate: number }[];
 	promo_bonus?: IDepositBonusPromo;
 	announcements?: IAnnouncement[];

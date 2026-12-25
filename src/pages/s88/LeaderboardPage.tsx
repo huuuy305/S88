@@ -726,7 +726,7 @@ const LeaderboardPage = () => {
 								{data.hall_of_fame.length > 0 && (
 									<Card className='mb-0'>
 										<CardHeader borderSize={1} className='py-3'>
-											<CardLabel icon='WorkspacePremium' iconColor='success'>
+											<CardLabel icon='Stars' iconColor='success'>
 												<CardTitle className='fs-6'>
 													Bảng Vàng Vinh Danh
 												</CardTitle>

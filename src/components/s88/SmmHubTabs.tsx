@@ -48,7 +48,7 @@ export const SmmHubTabs = () => {
 						aria-selected={isVip}
 						className={classNames('s88-hub-tab', { active: isVip })}
 						onClick={() => navigate('/vip')}>
-						<Icon icon='WorkspacePremium' size='md' />
+						<Icon icon='Stars' size='md' />
 						<span>Gói VIP tháng</span>
 					</button>
 				)}

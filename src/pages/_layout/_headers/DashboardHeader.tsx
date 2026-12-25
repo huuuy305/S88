@@ -12,7 +12,7 @@ import LanguageToggleButton from '../../../components/s88/LanguageToggleButton';
 import { formatVnd } from '../../../services/api';
 
 const DashboardHeader = () => {
-	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
+	const { darkModeStatus } = useDarkMode();
 	const { currentUser, isAdmin } = useContext(AuthContext);
 	const { settings: appearance, openSettingsModal } = useContext(AppearanceContext);
 	const navigate = useNavigate();
@@ -110,34 +110,29 @@ const DashboardHeader = () => {
 					<div data-tour='s88-appearance-trigger'>
 						<Popovers
 							trigger='hover'
-							desc='Hiệu ứng giao diện theo mùa (Tết, Noel, Trung Thu...)'>
+							desc='Giao diện Sáng/Tối, Tông màu & Hiệu ứng theo mùa'>
 							<button
 								type='button'
-								className={`s88-hdr-icon-btn position-relative ${
+								className={`s88-hdr-pill-btn position-relative ${
 									darkModeStatus ? 'is-dark' : ''
 								}`}
 								onClick={openSettingsModal}
-								aria-label='Hiệu ứng giao diện'>
-								<Icon icon='AutoAwesome' size='sm' />
-								{appearance.effect !== 'default' && (
+								aria-label='Tùy chỉnh giao diện và hiệu ứng'>
+								<Icon
+									icon={
+										appearance.effect !== 'default'
+											? 'AutoAwesome'
+											: darkModeStatus
+											? 'DarkMode'
+											: 'Palette'
+									}
+									size='sm'
+								/>
+								<span className='d-none d-lg-inline'>Giao diện</span>
+								{(appearance.effect !== 'default' ||
+									appearance.accent !== 'crimson') && (
 									<span className='s88-hdr-effect-dot' aria-hidden='true' />
 								)}
-							</button>
-						</Popovers>
-					</div>
-
-					<div data-tour='s88-dark-mode'>
-						<Popovers
-							trigger='hover'
-							desc={
-								darkModeStatus ? 'Chuyển giao diện Sáng' : 'Chuyển giao diện Tối'
-							}>
-							<button
-								type='button'
-								className={`s88-hdr-icon-btn ${darkModeStatus ? 'is-dark' : ''}`}
-								onClick={() => setDarkModeStatus(!darkModeStatus)}
-								aria-label='Đổi chế độ sáng tối'>
-								<Icon icon={darkModeStatus ? 'LightMode' : 'DarkMode'} size='sm' />
 							</button>
 						</Popovers>
 					</div>

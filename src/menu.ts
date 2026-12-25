@@ -27,6 +27,13 @@ export const dashboardPagesMenu = {
 		icon: 'ReceiptLong',
 		subMenu: null,
 	},
+	leaderboard: {
+		id: 'leaderboard',
+		text: 'Bảng xếp hạng',
+		path: 'leaderboard',
+		icon: 'EmojiEvents',
+		subMenu: null,
+	},
 	/* =========================================================================
 	 * [TINH GỌN SIDEBAR]
 	 * - Combo 1 chạm & 0đ (/combos) và Gói VIP Tự động (/vip) đã gộp thành Tab
@@ -63,7 +70,7 @@ export const financeAndSupportMenu = {
 	},
 	freeTools: {
 		id: 'freeTools',
-		text: 'Tiện ích miễn phí',
+		text: 'Tiện ích MMO',
 		path: 'free-tools',
 		icon: 'AutoAwesome',
 		subMenu: null,

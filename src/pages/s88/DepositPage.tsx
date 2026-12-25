@@ -106,8 +106,9 @@ const DepositPage = () => {
 		loadData();
 	}, [loadData]);
 
+	const isCooldownActive = cooldownSec > 0;
 	useEffect(() => {
-		if (cooldownSec <= 0) return undefined;
+		if (!isCooldownActive) return undefined;
 		const timer = window.setInterval(() => {
 			setCooldownSec((prev) => {
 				if (prev <= 1) {
@@ -122,7 +123,7 @@ const DepositPage = () => {
 			});
 		}, 1000);
 		return () => window.clearInterval(timer);
-	}, [cooldownSec > 0]);
+	}, [isCooldownActive]);
 
 	const visibleChannels: IPaymentChannel[] = useMemo(() => {
 		if (!bank) return [];
@@ -367,7 +368,7 @@ const DepositPage = () => {
 											payMethod === 'usdt' ? 'is-active' : ''
 										}`}
 										onClick={() => setPayMethod('usdt')}>
-										<Icon icon='CurrencyExchange' size='sm' />
+										<Icon icon='MonetizationOn' size='sm' />
 										<span>
 											USDT (
 											{hasTrc20 && hasBep20
@@ -392,7 +393,7 @@ const DepositPage = () => {
 								<div className='col-lg-7'>
 									<Card stretch className='border-0 shadow-sm mb-0'>
 										<CardHeader borderSize={1}>
-											<CardLabel icon='CurrencyExchange' iconColor='info'>
+											<CardLabel icon='MonetizationOn' iconColor='info'>
 												<CardTitle>
 													Nạp USDT Crypto ({usdtNetwork})
 												</CardTitle>
@@ -630,7 +631,8 @@ const DepositPage = () => {
 											<CardLabel icon='AccountBalance' iconColor='success'>
 												<CardTitle>Chuyển khoản VietQR</CardTitle>
 												<CardSubTitle>
-													Hỗ trợ nạp từ {formatVnd(bank?.min_amount || 10000)}
+													Hỗ trợ nạp từ{' '}
+													{formatVnd(bank?.min_amount || 10000)}
 													{bank && bank.bonus_percent > 0
 														? ` • Thưởng nạp +${bank.bonus_percent}%`
 														: ''}
@@ -1035,11 +1037,7 @@ const DepositPage = () => {
 
 											<div className='s88-deposit-guide-box text-start small'>
 												<div className='d-flex align-items-center gap-2 fw-bold mb-2'>
-													<Icon
-														icon='Info'
-														size='sm'
-														color='warning'
-													/>
+													<Icon icon='Info' size='sm' color='warning' />
 													<span>Lưu ý nạp tiền</span>
 												</div>
 												<ul className='mb-0 ps-3 d-flex flex-column gap-1'>

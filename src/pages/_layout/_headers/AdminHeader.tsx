@@ -1,14 +1,16 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header, { HeaderLeft, HeaderRight } from '../../../layout/Header/Header';
 import Button, { IButtonProps } from '../../../components/bootstrap/Button';
 import useDarkMode from '../../../hooks/useDarkMode';
+import AppearanceContext from '../../../contexts/appearanceContext';
 import Icon from '../../../components/icon/Icon';
 import Popovers from '../../../components/bootstrap/Popovers';
 import LanguageToggleButton from '../../../components/s88/LanguageToggleButton';
 
 const AdminHeader = () => {
-	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
+	const { darkModeStatus } = useDarkMode();
+	const { openSettingsModal } = useContext(AppearanceContext);
 	const navigate = useNavigate();
 
 	const styledBtn: IButtonProps = {
@@ -72,16 +74,14 @@ const AdminHeader = () => {
 					<div className='col-auto'>
 						<Popovers
 							trigger='hover'
-							desc={
-								darkModeStatus ? 'Chuyển giao diện Sáng' : 'Chuyển giao diện Tối'
-							}>
+							desc='Giao diện Sáng/Tối, Tông màu & Hiệu ứng theo mùa'>
 							<Button
 								// eslint-disable-next-line react/jsx-props-no-spreading
 								{...styledBtn}
 								size='sm'
-								icon={darkModeStatus ? 'LightMode' : 'DarkMode'}
-								onClick={() => setDarkModeStatus(!darkModeStatus)}
-								aria-label='Đổi chế độ sáng tối'
+								icon='Palette'
+								onClick={openSettingsModal}
+								aria-label='Tùy chỉnh giao diện'
 							/>
 						</Popovers>
 					</div>

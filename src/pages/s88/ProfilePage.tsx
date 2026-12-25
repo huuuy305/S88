@@ -480,7 +480,7 @@ const ProfilePage = () => {
 										color='light'
 										isLight
 										className='border fw-semibold'
-										icon='RestartAlt'
+										icon='Refresh'
 										isDisable={uploadingAvatar}
 										onClick={handleRemoveAvatar}>
 										Gỡ ảnh
@@ -1141,7 +1141,7 @@ const ProfilePage = () => {
 				{/* Tier Roadmap + VIP Avatar Frame Showcase */}
 				<Card className='mb-0'>
 					<CardHeader borderSize={1}>
-						<CardLabel icon='WorkspacePremium' iconColor='warning'>
+						<CardLabel icon='Stars' iconColor='warning'>
 							<CardTitle>Cấp bậc chiết khấu &amp; Khung Avatar VIP</CardTitle>
 						</CardLabel>
 						<div className='small text-muted'>

@@ -11,6 +11,7 @@ const {
 	getDbHealthStats,
 } = require('../db');
 const { requireStaff, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
+const { getEnvIntegrationStatus } = require('../config/env');
 const { getClientIp } = require('../middleware/rateLimit');
 const { encryptSecret, decryptSecret } = require('../services/cryptoVault');
 const { recordAuditLog, listAuditLogs } = require('../services/auditService');
@@ -4043,6 +4044,11 @@ router.post('/leaderboard/broadcast', async (req, res) => {
 	} catch (err) {
 		return res.status(400).json({ error: err.message });
 	}
+});
+
+// Env Integration Status (masked booleans only — never exposes secret values)
+router.get('/env-status', (_req, res) => {
+	return res.json({ env: getEnvIntegrationStatus() });
 });
 
 module.exports = router;

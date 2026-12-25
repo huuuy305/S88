@@ -7,6 +7,7 @@ import Logo from '../../components/Logo';
 import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import AuthContext from '../../contexts/authContext';
+import AppearanceContext from '../../contexts/appearanceContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import BrandLogo, { inferResourceBrand } from '../../components/s88/BrandLogo';
 import { CountryBadge, inferServiceOrigin } from '../../components/s88/CountryFlag';
@@ -84,28 +85,28 @@ const CLIENT_REVIEWS = [
 	{
 		name: 'Minh Quân',
 		role: 'Chủ Shop TikTok • Hà Nội',
-		avatar: '/assets/s88/avatars/av-1.jpg',
+		avatar: '/assets/s88/avatars/user-av-1.jpg',
 		rating: '5.0',
 		quote: 'Mình chạy seeding bán hàng ở S88 mấy năm nay rồi. Ưng nhất là chế độ nhỏ giọt lên đều như người thật, video dễ vào đề xuất mà không lo bị bóp kênh.',
 	},
 	{
 		name: 'Thu Hà',
 		role: 'Quản lý Agency • TP.HCM',
-		avatar: '/assets/s88/avatars/av-2.jpg',
+		avatar: '/assets/s88/avatars/user-av-4.jpg',
 		rating: '5.0',
 		quote: 'Bên mình nhận dự án cho nhiều thương hiệu nên rất cần nơi làm việc rõ ràng. Ở S88 gói nào có bảo hành ghi rất cụ thể, bấm Refill một chạm là bù ngay.',
 	},
 	{
 		name: 'Quốc Khánh',
 		role: 'Team Leader MMO • Đà Nẵng',
-		avatar: '/assets/s88/avatars/av-3.jpg',
+		avatar: '/assets/s88/avatars/user-av-2.jpg',
 		rating: '5.0',
 		quote: 'Mua tài nguyên thanh toán xong tải file .TXT trong 1 giây không phải chờ duyệt tay. Có sẵn bộ công cụ miễn phí và hoa hồng giới thiệu 12% quá hợp lý.',
 	},
 	{
 		name: 'Ngọc Ánh',
 		role: 'Kinh doanh Mỹ phẩm • Hải Phòng',
-		avatar: '/assets/s88/avatars/av-4.jpg',
+		avatar: '/assets/s88/avatars/user-av-5.jpg',
 		rating: '5.0',
 		quote: 'Mỗi lần livestream hoặc ra bài bán hàng mới mình đều chạy tăng mắt và tương tác trên S88. Khách vào thấy bài sôi nổi là chốt đơn nhanh hơn hẳn.',
 	},
@@ -119,7 +120,7 @@ const CLIENT_REVIEWS = [
 	{
 		name: 'Lan Phương',
 		role: 'Nhà sáng tạo nội dung • TP.HCM',
-		avatar: '/assets/s88/avatars/av-6.jpg',
+		avatar: '/assets/s88/avatars/user-av-3.jpg',
 		rating: '5.0',
 		quote: 'Giao diện mới dễ dùng hơn nhiều, tìm gói theo cờ Việt Nam hay Quốc tế cực nhanh. Thích nhất là tính năng lưu link khách quen đỡ phải copy đi copy lại.',
 	},
@@ -157,7 +158,7 @@ const SHORT_FAQS = [
 	},
 	{
 		q: 'Phiên bản nâng cấp mới của S88 Social Media có những tiện ích nổi bật nào?',
-		a: 'Ngoài hệ thống đặt đơn tự động siêu tốc, bạn có sẵn Lưu Link Khách Quen, Chạy nhỏ giọt Drip-Feed, Kho Tài Nguyên giao trong 1 giây, Bảo mật 2FA (Email / Google Authenticator), Cảnh báo thiết bị lạ và bộ 6 công cụ MMO miễn phí.',
+		a: 'Ngoài hệ thống đặt đơn tự động siêu tốc, bạn có sẵn Lưu Link Khách Quen, Chạy nhỏ giọt Drip-Feed, Kho Tài Nguyên giao trong 1 giây, Bảo mật 2FA (Email / Google Authenticator), Cảnh báo thiết bị lạ và bộ công cụ MMO miễn phí.',
 	},
 	{
 		q: 'Tôi muốn hợp tác nhận hoa hồng 5 cấp hoặc mở Web Con thương hiệu riêng thì bắt đầu ra sao?',
@@ -290,7 +291,8 @@ const S88VectorIcon: React.FC<{ name: S88IconName; size?: number }> = ({ name, s
 
 const LandingPage = () => {
 	const { isAuthenticated, isAdmin } = useContext(AuthContext);
-	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
+	const { darkModeStatus } = useDarkMode();
+	const { openSettingsModal } = useContext(AppearanceContext);
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 	const rootRef = useRef<HTMLDivElement | null>(null);
@@ -555,6 +557,65 @@ const LandingPage = () => {
 				},
 		  ];
 
+	const maxDiscountPct = Math.max(10, ...tiers.map((t) => Number(t.discountPercent || 0)));
+
+	const landingAffLevels = overview?.affiliate_levels?.length
+		? overview.affiliate_levels.slice(0, 5)
+		: [
+				{
+					level: 1,
+					key: 'starter',
+					name: 'Khởi đầu',
+					percent: 3,
+					min_active_refs: 0,
+					min_f1_deposited: 0,
+					badge_color: 'secondary',
+				},
+				{
+					level: 2,
+					key: 'connector',
+					name: 'Kết nối',
+					percent: 5,
+					min_active_refs: 3,
+					min_f1_deposited: 2000000,
+					badge_color: 'info',
+				},
+				{
+					level: 3,
+					key: 'partner',
+					name: 'Cộng tác',
+					percent: 7,
+					min_active_refs: 10,
+					min_f1_deposited: 10000000,
+					badge_color: 'success',
+				},
+				{
+					level: 4,
+					key: 'ambassador',
+					name: 'Đại sứ',
+					percent: 9,
+					min_active_refs: 25,
+					min_f1_deposited: 35000000,
+					badge_color: 'danger',
+				},
+				{
+					level: 5,
+					key: 'diamond',
+					name: 'Kim Cương',
+					percent: 12,
+					min_active_refs: 60,
+					min_f1_deposited: 100000000,
+					badge_color: 'warning',
+				},
+		  ];
+
+	const maxAffPct = Math.max(12, ...landingAffLevels.map((lv) => Number(lv.percent || 0)));
+
+	const childPanelPriceK = Math.round((overview?.child_panel_price_monthly || 299000) / 1000);
+
+	const affRankIcons = ['FlashOn', 'Share', 'Stars', 'MilitaryTech', 'EmojiEvents'];
+	const tierRankIcons = ['PersonOutline', 'StarHalf', 'Stars', 'EmojiEvents'];
+
 	return (
 		<PageWrapper
 			isProtected={false}
@@ -592,17 +653,11 @@ const LandingPage = () => {
 							<button
 								type='button'
 								className='m4y-theme-btn'
-								title={
-									darkModeStatus
-										? 'Chuyển sang giao diện Trắng (Sáng)'
-										: 'Chuyển sang giao diện Đen Carbon (Tối)'
-								}
-								aria-label='Đổi giao diện Sáng / Tối'
-								onClick={() => setDarkModeStatus(!darkModeStatus)}>
-								<Icon icon={darkModeStatus ? 'LightMode' : 'DarkMode'} size='sm' />
-								<span className='d-none d-xl-inline'>
-									{darkModeStatus ? 'Nền trắng' : 'Nền tối'}
-								</span>
+								title='Giao diện Sáng/Tối, Tông màu & Hiệu ứng'
+								aria-label='Tùy chỉnh giao diện và hiệu ứng'
+								onClick={openSettingsModal}>
+								<Icon icon='Palette' size='sm' />
+								<span className='d-none d-xl-inline'>Giao diện</span>
 							</button>
 							{isAuthenticated ? (
 								<>
@@ -1072,7 +1127,7 @@ const LandingPage = () => {
 												</h4>
 												<p className='m4y-card-p mb-3'>
 													Lưu sẵn link khách quen, bảo mật 2FA chống mất
-													tài khoản và dùng miễn phí 6 công cụ MMO ngay
+													tài khoản và dùng miễn phí bộ công cụ MMO ngay
 													trên hệ thống.
 												</p>
 											</div>
@@ -1153,7 +1208,8 @@ const LandingPage = () => {
 									Bắt đầu hành trình tăng trưởng của bạn ngay hôm nay
 								</h3>
 								<div className='small m4y-muted'>
-									Miễn phí đăng ký • Tự động giảm giá tới 10% theo tổng nạp
+									Miễn phí đăng ký • Tự động giảm giá tới {maxDiscountPct}% theo
+									tổng nạp
 								</div>
 							</div>
 							<button
@@ -1188,7 +1244,7 @@ const LandingPage = () => {
 									<h3 className='m4y-promo-h3 mb-3'>
 										{bonusPct > 0
 											? `Thưởng Nạp Tiền +${bonusPct}% & Chiết Khấu Trọn Đời`
-											: 'Ưu Đãi Chiết Khấu Tới 10% Theo Cấp Bậc'}
+											: `Ưu Đãi Chiết Khấu Tới ${maxDiscountPct}% Theo Cấp Bậc`}
 									</h3>
 									<div className='d-flex flex-wrap gap-2 mb-3'>
 										<span className='m4y-promo-pill'>Chiết khấu tự động</span>
@@ -1217,22 +1273,46 @@ const LandingPage = () => {
 								</div>
 								<div className='col-lg-5'>
 									<div className='m4y-promo-pct-stage'>
+										<div className='m4y-promo-ring' aria-hidden='true' />
 										<div className='m4y-promo-pct-glow' aria-hidden='true' />
+										<span className='m4y-promo-spark is-1' aria-hidden='true' />
+										<span className='m4y-promo-spark is-2' aria-hidden='true' />
+										<span className='m4y-promo-spark is-3' aria-hidden='true' />
 										<span className='m4y-promo-pct-kicker'>
-											<Icon icon='AutoAwesome' size='sm' />
+											<Icon icon='Stars' size='sm' />
 											<span>
 												{bonusPct > 0
 													? 'THƯỞNG NẠP TỰ ĐỘNG'
-													: 'CHIẾT KHẤU TỐI ĐA'}
+													: 'ƯU ĐÃI CẤP BẬC VIP'}
 											</span>
 										</span>
-										<div className='m4y-promo-giant-num s88-num'>
-											{bonusPct > 0 ? `+${bonusPct}%` : '-10%'}
+										<div className='m4y-promo-number-wrap'>
+											<span className='m4y-promo-prefix'>
+												{bonusPct > 0 ? 'CỘNG THÊM' : 'GIẢM TỚI'}
+											</span>
+											<div className='m4y-promo-giant-num s88-num'>
+												{bonusPct > 0
+													? `+${bonusPct}%`
+													: `${maxDiscountPct}%`}
+											</div>
 										</div>
 										<div className='m4y-promo-pct-sub'>
 											{bonusPct > 0
 												? 'Tự động cộng thưởng ngay khi nạp VietQR'
 												: 'Ưu đãi Nhà Phân Phối trọn đời'}
+										</div>
+										<div className='m4y-promo-mini-ladder'>
+											{tiers.slice(0, 4).map((t, i) => (
+												<span
+													key={t.key}
+													className={classNames('m4y-promo-step-pill', {
+														'is-max': i === tiers.length - 1,
+													})}>
+													{t.discountPercent > 0
+														? `-${t.discountPercent}%`
+														: '0%'}
+												</span>
+											))}
 										</div>
 										<div className='m4y-promo-pct-foot'>
 											<span>Áp dụng mọi dịch vụ</span>
@@ -1272,11 +1352,26 @@ const LandingPage = () => {
 															t.minDeposit,
 														),
 													}}
-													size={46}
+													size={48}
 													showTierRing
 												/>
-												<span className='m4y-tier-rank-tag'>
-													Hạng #{idx + 1}
+												<span className='m4y-tier-rank-tag d-inline-flex align-items-center gap-1'>
+													<Icon
+														icon={
+															tierRankIcons[
+																Math.min(
+																	idx,
+																	tierRankIcons.length - 1,
+																)
+															]
+														}
+														size='sm'
+													/>
+													<span>
+														{idx === tiers.length - 1
+															? 'TOP VIP'
+															: `Hạng #${idx + 1}`}
+													</span>
 												</span>
 											</div>
 											<h5 className='fw-bold m4y-ink mb-1'>{t.label}</h5>
@@ -1305,7 +1400,12 @@ const LandingPage = () => {
 																14,
 																Math.min(
 																	100,
-																	(t.discountPercent / 10) * 100,
+																	(t.discountPercent /
+																		Math.max(
+																			1,
+																			maxDiscountPct,
+																		)) *
+																		100,
 																),
 															)}%`,
 														}}
@@ -1340,11 +1440,11 @@ const LandingPage = () => {
 									</h2>
 									<div className='d-flex align-items-center gap-3 flex-wrap'>
 										<div className='m4y-avatar-stack'>
-											{[1, 2, 3, 4, 5].map((n, i) => (
+											{[1, 4, 2, 5, 3].map((n, i) => (
 												<img
 													key={n}
-													src={`${publicBase}/assets/s88/avatars/av-${n}.jpg`}
-													alt={`Đối tác S88 ${n}`}
+													src={`${publicBase}/assets/s88/avatars/user-av-${n}.jpg`}
+													alt={`Đối tác S88 ${i + 1}`}
 													className='m4y-stack-av-img'
 													style={{ zIndex: 6 - i }}
 												/>
@@ -1369,7 +1469,7 @@ const LandingPage = () => {
 												isAuthenticated ? '/tools' : '/auth-pages/sign-up',
 											)
 										}>
-										<span>Trở thành Đối tác (Tới 12%)</span>
+										<span>Trở thành Đối tác (Tới {maxAffPct}%)</span>
 										<ArrowCircle />
 									</button>
 								</div>
@@ -1390,8 +1490,8 @@ const LandingPage = () => {
 									},
 									{
 										n: '03',
-										t: 'Nhận tới 12%',
-										d: 'Hoa hồng tự động nâng 5 cấp (3% → 12%) và cộng thẳng ví chính',
+										t: `Nhận tới ${maxAffPct}%`,
+										d: `Hoa hồng tự động nâng 5 cấp (${landingAffLevels[0].percent}% → ${maxAffPct}%) và cộng thẳng ví chính`,
 									},
 								].map((s) => (
 									<div className='col-md-4' key={s.n}>
@@ -1404,47 +1504,69 @@ const LandingPage = () => {
 								))}
 							</div>
 
-							{/* 5-Level Escalating Visual Showcase (3% -> 12%) */}
-							<div className='row row-cols-2 row-cols-sm-5 g-3'>
-								{[
-									{ lv: 'LV.1', name: 'Khởi đầu', pct: '3%', fill: 25, cls: 'is-lv-1' },
-									{ lv: 'LV.2', name: 'Kết nối', pct: '5%', fill: 42, cls: 'is-lv-2' },
-									{ lv: 'LV.3', name: 'Cộng tác', pct: '7%', fill: 60, cls: 'is-lv-3' },
-									{ lv: 'LV.4', name: 'Đại sứ', pct: '9%', fill: 78, cls: 'is-lv-4' },
-									{
-										lv: 'LV.5',
-										name: 'Kim Cương',
-										pct: '12%',
-										fill: 100,
-										cls: 'is-lv-5',
-										isTop: true,
-									},
-								].map((lv) => (
-									<div className='col' key={lv.lv}>
-										<div
-											className={classNames('m4y-lv-chip h-100', lv.cls, {
-												'is-top': lv.isTop,
-											})}>
-											<div className='d-flex align-items-center justify-content-between w-100 mb-2'>
-												<span className='m4y-lv-code'>{lv.lv}</span>
-												{lv.isTop && (
-													<span className='m4y-lv-max-badge'>
-														<Icon icon='EmojiEvents' size='sm' />
-														<span>MAX</span>
+							{/* 5-Level Escalating Visual Showcase (Dynamic from Admin) */}
+							<div className='row row-cols-2 row-cols-md-3 row-cols-lg-5 g-3'>
+								{landingAffLevels.map((lv, idx) => {
+									const isTop = idx === landingAffLevels.length - 1;
+									const fill = Math.max(
+										20,
+										Math.min(
+											100,
+											Math.round((lv.percent / Math.max(1, maxAffPct)) * 100),
+										),
+									);
+									const reqText =
+										lv.level === 1 ? 'Mở sẵn' : `Từ ${lv.min_active_refs} F1`;
+									return (
+										<div className='col' key={lv.key || lv.level}>
+											<div
+												className={classNames(
+													'm4y-lv-chip h-100',
+													`is-lv-${Math.min(5, idx + 1)}`,
+													{ 'is-top': isTop },
+												)}>
+												<div className='d-flex align-items-center justify-content-between w-100 mb-3'>
+													<span className='m4y-lv-emblem'>
+														<Icon
+															icon={
+																affRankIcons[
+																	Math.min(
+																		idx,
+																		affRankIcons.length - 1,
+																	)
+																]
+															}
+															size='sm'
+														/>
 													</span>
-												)}
-											</div>
-											<span className='m4y-lv-pct s88-num'>{lv.pct}</span>
-											<span className='m4y-lv-name'>{lv.name}</span>
-											<div className='m4y-lv-bar mt-2'>
-												<span
-													className='m4y-lv-bar-fill'
-													style={{ width: `${lv.fill}%` }}
-												/>
+													{isTop ? (
+														<span className='m4y-lv-max-badge'>
+															<Icon icon='EmojiEvents' size='sm' />
+															<span>MAX</span>
+														</span>
+													) : (
+														<span className='m4y-lv-code'>
+															LV.{lv.level}
+														</span>
+													)}
+												</div>
+												<span className='m4y-lv-pct s88-num'>
+													{lv.percent}%
+												</span>
+												<div className='d-flex align-items-center justify-content-between w-100 mt-1'>
+													<span className='m4y-lv-name'>{lv.name}</span>
+													<span className='m4y-lv-req'>{reqText}</span>
+												</div>
+												<div className='m4y-lv-bar mt-2'>
+													<span
+														className='m4y-lv-bar-fill'
+														style={{ width: `${fill}%` }}
+													/>
+												</div>
 											</div>
 										</div>
-									</div>
-								))}
+									);
+								})}
 							</div>
 						</div>
 					</div>
@@ -1465,12 +1587,21 @@ const LandingPage = () => {
 
 						{/* Full-Width Platform Card 1: Interactive Live Price & Stock Explorer */}
 						<div className='m4y-platform-big-card mb-4 m4y-reveal'>
-							<div className='d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4'>
+							<div className='d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3'>
 								<div>
-									<span className='m4y-chip-tag mb-2'>BẢNG GIÁ TRỰC TIẾP</span>
+									<div className='d-flex align-items-center gap-2 mb-2'>
+										<span className='m4y-chip-tag is-live'>
+											<span className='s88-pulse-dot' />
+											<span>BẢNG GIÁ TRỰC TIẾP</span>
+										</span>
+									</div>
 									<h3 className='fw-bold m4y-ink mb-0'>
-										Bảng Giá Dịch Vụ Trực Tiếp - Rõ Ràng Từng Gói
+										Bảng Giá Dịch Vụ Trực Tiếp
 									</h3>
+									<p className='small m4y-muted mb-0 mt-1'>
+										Tra cứu đơn giá theo nền tảng &amp; ước tính chi phí ngay
+										tức thì
+									</p>
 								</div>
 								<div className='m4y-dark-switch'>
 									<button
@@ -1492,42 +1623,50 @@ const LandingPage = () => {
 								</div>
 							</div>
 
-							{/* Inline Quick Cost Estimator */}
+							{/* Inline Quick Cost Estimator (Signature Obsidian-Glass Terminal) */}
 							{catalogTab === 'smm' && services.length > 0 && (
-								<div className='m4y-dark-calc mb-4'>
+								<div className='m4y-dark-calc mb-3'>
 									<div className='row g-3 align-items-end'>
 										<div className='col-lg-5'>
 											<label
 												htmlFor='m4y-calc-svc'
-												className='form-label m4y-muted'>
+												className='form-label m4y-calc-label'>
 												Ước tính nhanh chi phí dịch vụ
 											</label>
 											<select
 												id='m4y-calc-svc'
-												className='form-select m4y-dark-input'
+												className='form-select m4y-calc-input'
 												value={calcServiceId}
 												onChange={(e) =>
 													setCalcServiceId(Number(e.target.value))
 												}>
-												{services.slice(0, 35).map((s) => (
-													<option key={s.id} value={s.id}>
-														#{s.provider_service_id} -{' '}
-														{formatServiceDisplayName(s.name)} (
-														{formatVnd(s.effective_rate)}/1k)
-													</option>
-												))}
+												{services.slice(0, 35).map((s) => {
+													const cleanName = formatServiceDisplayName(
+														s.name,
+													);
+													const shortName =
+														cleanName.length > 42
+															? `${cleanName.slice(0, 42)}…`
+															: cleanName;
+													return (
+														<option key={s.id} value={s.id}>
+															#{s.provider_service_id} • {shortName} (
+															{formatVnd(s.effective_rate)}/1k)
+														</option>
+													);
+												})}
 											</select>
 										</div>
-										<div className='col-sm-6 col-lg-3'>
+										<div className='col-sm-5 col-lg-3'>
 											<label
 												htmlFor='m4y-calc-qty'
-												className='form-label m4y-muted'>
+												className='form-label m4y-calc-label'>
 												Số lượng dự kiến
 											</label>
 											<Input
 												id='m4y-calc-qty'
 												type='number'
-												className='m4y-dark-input'
+												className='m4y-calc-input'
 												min={100}
 												step={100}
 												value={calcQty}
@@ -1536,18 +1675,18 @@ const LandingPage = () => {
 												) => setCalcQty(Number(e.target.value))}
 											/>
 										</div>
-										<div className='col-sm-6 col-lg-4 d-flex align-items-center justify-content-between gap-2'>
+										<div className='col-sm-7 col-lg-4 d-flex align-items-center justify-content-between gap-2'>
 											<div>
-												<div className='small m4y-muted'>
+												<div className='m4y-calc-label mb-0'>
 													Chi phí ước tính
 												</div>
-												<div className='fs-3 fw-bold m4y-ink s88-num'>
+												<div className='m4y-calc-price s88-num'>
 													{formatVnd(estimatedCost)}
 												</div>
 											</div>
 											<button
 												type='button'
-												className='m4y-btn-white is-sm'
+												className='m4y-calc-cta flex-shrink-0'
 												onClick={() =>
 													navigate(
 														isAuthenticated
@@ -1556,56 +1695,54 @@ const LandingPage = () => {
 													)
 												}>
 												<span>Đặt ngay</span>
-												<ArrowCircle />
+												<Icon icon='ArrowForward' size='sm' />
 											</button>
 										</div>
 									</div>
 								</div>
 							)}
 
-							{/* Platform Filter + Search */}
-							<div className='row g-2 align-items-center mb-3'>
-								<div className='col-lg-7'>
-									<div className='d-flex flex-wrap gap-2'>
-										{catalogTab === 'smm' ? (
-											PLATFORM_LIST.map((p) => (
+							{/* Compact Platform Dock + Search Toolbar */}
+							<div className='m4y-plat-toolbar mb-3'>
+								<div className='m4y-plat-dock'>
+									{catalogTab === 'smm' ? (
+										PLATFORM_LIST.map((p) => (
+											<button
+												key={p.key}
+												type='button'
+												className={classNames('m4y-plat-pill', {
+													'is-active': selectedPlatform === p.key,
+												})}
+												onClick={() => setSelectedPlatform(p.key)}>
+												<BrandLogo brand={p.key} size={16} />
+												<span>{p.label}</span>
+											</button>
+										))
+									) : (
+										<>
+											{resourceCategories.map((c) => (
 												<button
-													key={p.key}
+													key={c}
 													type='button'
 													className={classNames('m4y-plat-pill', {
-														'is-active': selectedPlatform === p.key,
+														'is-active': selectedResCategory === c,
 													})}
-													onClick={() => setSelectedPlatform(p.key)}>
-													<BrandLogo brand={p.key} size={17} />
-													<span>{p.label}</span>
+													onClick={() => setSelectedResCategory(c)}>
+													{c}
 												</button>
-											))
-										) : (
-											<>
-												{resourceCategories.map((c) => (
-													<button
-														key={c}
-														type='button'
-														className={classNames('m4y-plat-pill', {
-															'is-active': selectedResCategory === c,
-														})}
-														onClick={() => setSelectedResCategory(c)}>
-														{c}
-													</button>
-												))}
-												<button
-													type='button'
-													className={classNames('m4y-plat-pill', {
-														'is-active': selectedResCategory === 'all',
-													})}
-													onClick={() => setSelectedResCategory('all')}>
-													Tất cả
-												</button>
-											</>
-										)}
-									</div>
+											))}
+											<button
+												type='button'
+												className={classNames('m4y-plat-pill', {
+													'is-active': selectedResCategory === 'all',
+												})}
+												onClick={() => setSelectedResCategory('all')}>
+												Tất cả
+											</button>
+										</>
+									)}
 								</div>
-								<div className='col-lg-5 d-flex gap-2'>
+								<div className='m4y-plat-search'>
 									<Input
 										className='m4y-dark-input'
 										placeholder={
@@ -1626,7 +1763,8 @@ const LandingPage = () => {
 												{ 'is-active': refillOnly },
 											)}
 											onClick={() => setRefillOnly((v) => !v)}>
-											Có BH
+											<Icon icon='VerifiedUser' size='sm' />
+											<span>Có BH</span>
 										</button>
 									)}
 								</div>
@@ -1807,7 +1945,7 @@ const LandingPage = () => {
 								<div className='m4y-platform-sub-card is-webcon h-100'>
 									<div>
 										<span className='m4y-chip-tag is-gold mb-3'>
-											CHILD PANEL • CHỈ 299K / THÁNG
+											CHILD PANEL • CHỈ {childPanelPriceK}K / THÁNG
 										</span>
 										<h3 className='m4y-card-h3 mb-2'>
 											Thuê Web Con thương hiệu riêng
@@ -1836,14 +1974,14 @@ const LandingPage = () => {
 								<div className='m4y-platform-sub-card is-api h-100'>
 									<div>
 										<span className='m4y-chip-tag is-cyan mb-3'>
-											JSON API V2 &amp; 6 CÔNG CỤ MMO MIỄN PHÍ
+											JSON API V2 &amp; TIỆN ÍCH MMO MIỄN PHÍ
 										</span>
 										<h3 className='m4y-card-h3 mb-2'>
 											API Chuẩn Đại Lý &amp; Tiện Ích MMO
 										</h3>
 										<p className='m4y-card-p mb-4'>
 											Tích hợp trực tiếp vào tool nuôi nick hoặc web đại lý
-											với tốc độ phản hồi tức thì, kèm bộ 6 công cụ 2FA, tách
+											với tốc độ phản hồi tức thì, kèm bộ công cụ 2FA, tách
 											UID, tạo mật khẩu &amp; mã QR miễn phí 100%.
 										</p>
 									</div>

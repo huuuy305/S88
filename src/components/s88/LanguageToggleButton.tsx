@@ -1,8 +1,9 @@
-import React, { useContext } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import classNames from 'classnames';
-import LanguageContext from '../../contexts/languageContext';
+import LanguageContext, { SUPPORTED_LANGUAGES, TAppLanguage } from '../../contexts/languageContext';
 import useDarkMode from '../../hooks/useDarkMode';
-import CountryFlag from './CountryFlag';
+import { CountryFlag } from './CountryFlag';
+import Icon from '../icon/Icon';
 
 interface ILanguageToggleButtonProps {
 	variant?: 'header' | 'landing' | 'login' | 'compact';
@@ -13,60 +14,96 @@ const LanguageToggleButton: React.FC<ILanguageToggleButtonProps> = ({
 	variant = 'header',
 	className,
 }) => {
-	const { language, toggleLanguage } = useContext(LanguageContext);
+	const { language, setLanguage } = useContext(LanguageContext);
 	const { darkModeStatus } = useDarkMode();
+	const [open, setOpen] = useState(false);
+	const wrapRef = useRef<HTMLDivElement | null>(null);
 
-	const nextLabel =
-		language === 'vi' ? 'Switch to English (EN)' : 'Chuyển sang Tiếng Việt (VI)';
+	const activeMeta =
+		SUPPORTED_LANGUAGES.find((l) => l.code === language) || SUPPORTED_LANGUAGES[0];
 
-	if (variant === 'landing') {
-		return (
-			<button
-				type='button'
-				data-no-translate='true'
-				className={classNames('m4y-theme-btn', className)}
-				title={nextLabel}
-				aria-label={nextLabel}
-				onClick={toggleLanguage}>
-				<CountryFlag code={language === 'vi' ? 'VN' : 'US'} width={18} />
-				<span>{language === 'vi' ? 'VI' : 'EN'}</span>
-			</button>
-		);
-	}
+	useEffect(() => {
+		if (!open) return undefined;
+		const onDocClick = (e: MouseEvent) => {
+			if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+				setOpen(false);
+			}
+		};
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') setOpen(false);
+		};
+		document.addEventListener('mousedown', onDocClick);
+		document.addEventListener('keydown', onKey);
+		return () => {
+			document.removeEventListener('mousedown', onDocClick);
+			document.removeEventListener('keydown', onKey);
+		};
+	}, [open]);
 
-	if (variant === 'login') {
-		return (
-			<button
-				type='button'
-				data-no-translate='true'
-				className={classNames('s88-lux-top-btn', className)}
-				title={nextLabel}
-				aria-label={nextLabel}
-				onClick={toggleLanguage}>
-				<CountryFlag code={language === 'vi' ? 'VN' : 'US'} width={18} />
-				<span>{language === 'vi' ? 'VI' : 'EN'}</span>
-			</button>
-		);
-	}
+	const handleSelect = (code: TAppLanguage) => {
+		setLanguage(code);
+		setOpen(false);
+	};
+
+	const triggerClass =
+		variant === 'landing'
+			? classNames('m4y-theme-btn', className)
+			: variant === 'login'
+			? classNames('s88-lux-top-btn', className)
+			: classNames(
+					's88-lang-btn',
+					{
+						'is-dark': darkModeStatus,
+						'is-compact': variant === 'compact',
+					},
+					className,
+			  );
 
 	return (
-		<button
-			type='button'
-			data-no-translate='true'
-			className={classNames(
-				's88-lang-btn',
-				{
-					'is-dark': darkModeStatus,
-					'is-compact': variant === 'compact',
-				},
-				className,
+		<div ref={wrapRef} className='s88-lang-wrap notranslate' data-no-translate='true'>
+			<button
+				type='button'
+				className={triggerClass}
+				title='Chọn ngôn ngữ hiển thị'
+				aria-label='Chọn ngôn ngữ hiển thị'
+				aria-expanded={open}
+				aria-haspopup='listbox'
+				onClick={() => setOpen((v) => !v)}>
+				<CountryFlag code={activeMeta.flag} width={18} />
+				<span>{activeMeta.short}</span>
+				<Icon icon='ExpandMore' size='sm' className='opacity-75' />
+			</button>
+
+			{open && (
+				<div
+					role='listbox'
+					aria-label='Chọn ngôn ngữ hiển thị'
+					className={classNames('s88-lang-menu', { 'is-dark': darkModeStatus })}>
+					<div className='s88-lang-menu-head'>
+						<Icon icon='Language' size='sm' />
+						<span>Ngôn ngữ hiển thị</span>
+					</div>
+					{SUPPORTED_LANGUAGES.map((opt) => {
+						const isActive = opt.code === language;
+						return (
+							<button
+								key={opt.code}
+								type='button'
+								role='option'
+								aria-selected={isActive}
+								className={classNames('s88-lang-option', {
+									'is-active': isActive,
+								})}
+								onClick={() => handleSelect(opt.code)}>
+								<CountryFlag code={opt.flag} width={18} />
+								<span className='flex-grow-1 text-start'>{opt.label}</span>
+								{isActive && <Icon icon='Check' size='sm' />}
+							</button>
+						);
+					})}
+				</div>
 			)}
-			title={nextLabel}
-			aria-label={nextLabel}
-			onClick={toggleLanguage}>
-			<CountryFlag code={language === 'vi' ? 'VN' : 'US'} width={18} />
-			<span>{language === 'vi' ? 'VI' : 'EN'}</span>
-		</button>
+		</div>
 	);
 };
 

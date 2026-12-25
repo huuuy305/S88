@@ -215,7 +215,7 @@ export const AdminResourceProvidersTab: React.FC<IProps> = ({ providers, onRefre
 		<>
 			<Card className='border-0 shadow-sm'>
 				<CardHeader borderSize={1}>
-					<CardLabel icon='Hub' iconColor='info'>
+					<CardLabel icon='SyncAlt' iconColor='info'>
 						<CardTitle>
 							Nguồn API Tài Nguyên ngoài ({providers.length}) - Ăn chênh lệch &amp;
 							Kho Lai

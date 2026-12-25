@@ -208,7 +208,7 @@ const VipSubscriptionsPage = () => {
 		<PageWrapper title='Gói VIP Tự động theo tháng'>
 			<SubHeader>
 				<SubHeaderLeft>
-					<Icon icon='WorkspacePremium' size='2x' color='warning' className='me-2' />
+					<Icon icon='Stars' size='2x' color='warning' className='me-2' />
 					<div>
 						<div className='fw-bold fs-5'>
 							Gói VIP Tự Động Theo Tháng (Auto-Like / Auto-View)

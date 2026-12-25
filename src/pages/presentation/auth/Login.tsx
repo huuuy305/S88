@@ -5,8 +5,8 @@ import PageWrapper from '../../../layout/PageWrapper/PageWrapper';
 import Page from '../../../layout/Page/Page';
 import Input from '../../../components/bootstrap/forms/Input';
 import Logo from '../../../components/Logo';
-import useDarkMode from '../../../hooks/useDarkMode';
 import AuthContext from '../../../contexts/authContext';
+import AppearanceContext from '../../../contexts/appearanceContext';
 import SiteConfigContext from '../../../contexts/siteConfigContext';
 import Spinner from '../../../components/bootstrap/Spinner';
 import Icon from '../../../components/icon/Icon';
@@ -38,7 +38,7 @@ const getPasswordStrength = (pw: string): { score: number; label: string; color:
 const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	const { login, register, isAuthenticated, isAdmin } = useContext(AuthContext);
 	const { modules } = useContext(SiteConfigContext);
-	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
+	const { openSettingsModal } = useContext(AppearanceContext);
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 
@@ -280,7 +280,9 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 		if (trimmedRef) {
 			if (trimmedRef.toLowerCase() === regUsername.trim().toLowerCase()) {
 				setRefCheckStatus('invalid');
-				setRefCheckMessage('Không thể dùng tên đăng nhập của chính mình làm mã giới thiệu.');
+				setRefCheckMessage(
+					'Không thể dùng tên đăng nhập của chính mình làm mã giới thiệu.',
+				);
 				setErrorMsg('Bạn không thể tự sử dụng tên đăng nhập của mình làm mã giới thiệu.');
 				return;
 			}
@@ -489,15 +491,10 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 								<button
 									type='button'
 									className='s88-lux-top-btn'
-									onClick={() => setDarkModeStatus(!darkModeStatus)}
-									aria-label='Đổi chế độ sáng tối'>
-									<Icon
-										icon={darkModeStatus ? 'LightMode' : 'DarkMode'}
-										size='sm'
-									/>
-									<span className='d-none d-sm-inline'>
-										{darkModeStatus ? 'Nền trắng' : 'Nền tối'}
-									</span>
+									onClick={openSettingsModal}
+									aria-label='Tùy chỉnh giao diện và hiệu ứng'>
+									<Icon icon='Palette' size='sm' />
+									<span className='d-none d-sm-inline'>Giao diện</span>
 								</button>
 								<LanguageToggleButton variant='login' />
 								<button
@@ -876,7 +873,10 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 															? 'text-danger'
 															: 'text-muted'
 													}`}
-													style={{ fontSize: '0.73rem', lineHeight: 1.35 }}>
+													style={{
+														fontSize: '0.73rem',
+														lineHeight: 1.35,
+													}}>
 													<Icon
 														icon={
 															refCheckStatus === 'valid'

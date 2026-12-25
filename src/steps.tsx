@@ -139,9 +139,7 @@ const TourStepCard = ({
 						{description}
 					</p>
 					{tip && (
-						<div
-							className='s88-tour-tip mt-2'
-							style={{ color: t.color }}>
+						<div className='s88-tour-tip mt-2' style={{ color: t.color }}>
 							<span className='s88-tour-tip-ico'>
 								<Icon icon='Verified' size='sm' />
 							</span>
@@ -271,14 +269,14 @@ const steps = [
 		),
 	},
 	{
-		selector: getTargetName('s88-dark-mode'),
+		selector: getTargetName('s88-appearance-trigger'),
 		content: () => (
 			<TourStepCard
 				stepIndex={4}
-				iconName='DarkMode'
+				iconName='Palette'
 				tone='cyan'
-				title='Đổi nền Sáng / Tối & Hiệu ứng'
-				description='Bấm nút này để chuyển nhanh giao diện Sáng / Tối, hoặc bấm nút Hiệu ứng ngay bên cạnh để bật không khí Tết, Noel, Trung Thu.'
+				title='Giao diện Sáng/Tối, Tông màu & Hiệu ứng'
+				description='Bấm nút Giao diện để chuyển nền Sáng / Tối, đổi tông màu chủ đạo, chọn hiệu ứng Tết, Noel, Trung Thu hoặc đổi ngôn ngữ.'
 			/>
 		),
 	},
