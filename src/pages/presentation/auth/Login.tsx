@@ -6,7 +6,6 @@ import Page from '../../../layout/Page/Page';
 import Input from '../../../components/bootstrap/forms/Input';
 import Logo from '../../../components/Logo';
 import AuthContext from '../../../contexts/authContext';
-import AppearanceContext from '../../../contexts/appearanceContext';
 import SiteConfigContext from '../../../contexts/siteConfigContext';
 import Spinner from '../../../components/bootstrap/Spinner';
 import Icon from '../../../components/icon/Icon';
@@ -38,7 +37,6 @@ const getPasswordStrength = (pw: string): { score: number; label: string; color:
 const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	const { login, register, isAuthenticated, isAdmin } = useContext(AuthContext);
 	const { modules } = useContext(SiteConfigContext);
-	const { openSettingsModal } = useContext(AppearanceContext);
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 
@@ -488,14 +486,6 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 								<Logo height={34} />
 							</Link>
 							<div className='d-flex align-items-center gap-2 ms-auto'>
-								<button
-									type='button'
-									className='s88-lux-top-btn is-icon'
-									onClick={openSettingsModal}
-									title='Giao diện Sáng/Tối & Hiệu ứng'
-									aria-label='Tùy chỉnh giao diện và hiệu ứng'>
-									<Icon icon='Palette' size='sm' />
-								</button>
 								<LanguageToggleButton variant='login' />
 								<button
 									type='button'

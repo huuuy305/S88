@@ -275,8 +275,8 @@ const steps = [
 				stepIndex={4}
 				iconName='Palette'
 				tone='cyan'
-				title='Giao diện Sáng/Tối, Tông màu & Hiệu ứng'
-				description='Bấm nút Giao diện để chuyển nền Sáng / Tối, đổi tông màu chủ đạo, chọn hiệu ứng Tết, Noel, Trung Thu hoặc đổi ngôn ngữ.'
+				title='Ngôn ngữ & Giao diện'
+				description='Bấm vào đây để đổi ngôn ngữ hoặc mở mục Giao diện (Sáng/Tối, Tông màu & Hiệu ứng mùa).'
 			/>
 		),
 	},

@@ -6,7 +6,6 @@ import Button from '../../../components/bootstrap/Button';
 import useDarkMode from '../../../hooks/useDarkMode';
 import Icon from '../../../components/icon/Icon';
 import AuthContext from '../../../contexts/authContext';
-import AppearanceContext from '../../../contexts/appearanceContext';
 import Popovers from '../../../components/bootstrap/Popovers';
 import LanguageToggleButton from '../../../components/s88/LanguageToggleButton';
 import { formatVnd } from '../../../services/api';
@@ -14,7 +13,6 @@ import { formatVnd } from '../../../services/api';
 const DashboardHeader = () => {
 	const { darkModeStatus } = useDarkMode();
 	const { currentUser, isAdmin } = useContext(AuthContext);
-	const { settings: appearance, openSettingsModal } = useContext(AppearanceContext);
 	const navigate = useNavigate();
 	const location = useLocation();
 	const { setIsOpen, setCurrentStep } = useTour();
@@ -107,29 +105,8 @@ const DashboardHeader = () => {
 						</Popovers>
 					</div>
 
-					<LanguageToggleButton variant='header' />
-
 					<div data-tour='s88-appearance-trigger'>
-						<Popovers trigger='hover' desc='Giao diện Sáng/Tối, Tông màu & Hiệu ứng'>
-							<button
-								type='button'
-								className={`s88-hdr-icon-btn position-relative ${
-									darkModeStatus ? 'is-dark' : ''
-								}`}
-								onClick={openSettingsModal}
-								aria-label='Tùy chỉnh giao diện và hiệu ứng'>
-								<Icon
-									icon={
-										appearance.effect !== 'default' ? 'AutoAwesome' : 'Palette'
-									}
-									size='sm'
-								/>
-								{(appearance.effect !== 'default' ||
-									appearance.accent !== 'crimson') && (
-									<span className='s88-hdr-effect-dot' aria-hidden='true' />
-								)}
-							</button>
-						</Popovers>
+						<LanguageToggleButton variant='header' />
 					</div>
 				</div>
 			</HeaderRight>

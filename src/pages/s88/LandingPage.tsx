@@ -1275,16 +1275,26 @@ const LandingPage = () => {
 													: 'ƯU ĐÃI CẤP BẬC VIP'}
 											</span>
 										</span>
-										<div className='m4y-promo-number-wrap'>
-											<span className='m4y-promo-prefix'>
-												{bonusPct > 0 ? 'CỘNG THÊM' : 'GIẢM TỚI'}
-											</span>
-											<div className='m4y-promo-giant-num s88-num'>
-												{bonusPct > 0
-													? `+${bonusPct}%`
-													: `${maxDiscountPct}%`}
+										{bonusPct === 0 && maxDiscountPct === 10 ? (
+											<div className='m4y-promo-3d-wrap'>
+												<img
+													src={`${publicBase}/assets/s88/promo-10-3d.png?v=1`}
+													alt='Chiết khấu tối đa 10%'
+													className='m4y-promo-3d-art'
+												/>
 											</div>
-										</div>
+										) : (
+											<div className='m4y-promo-number-wrap'>
+												<span className='m4y-promo-prefix'>
+													{bonusPct > 0 ? 'CỘNG THÊM' : 'GIẢM TỚI'}
+												</span>
+												<div className='m4y-promo-giant-num s88-num'>
+													{bonusPct > 0
+														? `+${bonusPct}%`
+														: `${maxDiscountPct}%`}
+												</div>
+											</div>
+										)}
 										<div className='m4y-promo-pct-sub'>
 											{bonusPct > 0
 												? 'Tự động cộng thưởng ngay khi nạp VietQR'
