@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
@@ -131,6 +131,62 @@ const DEFAULT_TERMS_SECTIONS: ITermClause[] = [
 	},
 ];
 
+const CLAUSE_ICONS = [
+	'Shield',
+	'Gavel',
+	'VerifiedUser',
+	'Security',
+	'AccountBalanceWallet',
+	'AddShoppingCart',
+	'Storefront',
+	'CardGiftcard',
+	'ReceiptLong',
+];
+
+function parseStructuredTerms(raw: string): ITermClause[] | null {
+	const trimmed = String(raw || '').trim();
+	if (!trimmed || !/^##\s+/m.test(trimmed)) return null;
+	const blocks = trimmed.split(/(?=^##\s+)/m).filter((b) => b.trim().startsWith('##'));
+	const clauses: ITermClause[] = [];
+
+	blocks.forEach((block, idx) => {
+		const lines = block.split('\n').map((l) => l.trim());
+		const headerLine = lines[0].replace(/^##\s+/, '').trim();
+		const codeMatch = headerLine.match(/^(\d{1,2})[.:)\-\s]+(.+)$/);
+		const code = codeMatch
+			? codeMatch[1].padStart(2, '0')
+			: String(idx + 1).padStart(2, '0');
+		const title = codeMatch ? codeMatch[2].trim() : headerLine;
+
+		let summary = '';
+		const points: string[] = [];
+		for (let i = 1; i < lines.length; i += 1) {
+			const line = lines[i];
+			if (!line) continue;
+			if (line.startsWith('>')) {
+				summary = line.replace(/^>\s*/, '').trim();
+			} else if (/^[-*•]\s+/.test(line)) {
+				points.push(line.replace(/^[-*•]\s+/, '').trim());
+			} else {
+				points.push(line);
+			}
+		}
+
+		if (title) {
+			clauses.push({
+				id: `dieu-${Number(code) || idx + 1}`,
+				code,
+				title,
+				icon: CLAUSE_ICONS[idx % CLAUSE_ICONS.length],
+				summary,
+				points,
+			});
+		}
+	});
+
+	return clauses.length > 0 ? clauses : null;
+}
+
 const TermsPage = () => {
 	const navigate = useNavigate();
 	const { darkModeStatus, setDarkModeStatus } = useDarkMode();
@@ -144,11 +200,19 @@ const TermsPage = () => {
 			.catch(() => {});
 	}, []);
 
+	const brandName = overview?.site?.name || 'S88 Social Media';
+	const customTerms = (overview?.site?.terms_content || '').trim();
+	const parsedClauses = useMemo(() => parseStructuredTerms(customTerms), [customTerms]);
+	const displaySections = parsedClauses || (customTerms ? null : DEFAULT_TERMS_SECTIONS);
+
 	useEffect(() => {
+		const list = displaySections;
+		if (!list || list.length === 0) return undefined;
+		setActiveId(list[0].id);
 		const onScroll = () => {
 			const offset = 135;
-			let current = DEFAULT_TERMS_SECTIONS[0].id;
-			DEFAULT_TERMS_SECTIONS.forEach((sec) => {
+			let current = list[0].id;
+			list.forEach((sec) => {
 				const el = document.getElementById(sec.id);
 				if (el && el.getBoundingClientRect().top <= offset) {
 					current = sec.id;
@@ -158,10 +222,7 @@ const TermsPage = () => {
 		};
 		window.addEventListener('scroll', onScroll, { passive: true });
 		return () => window.removeEventListener('scroll', onScroll);
-	}, []);
-
-	const brandName = overview?.site?.name || 'S88 Social Media';
-	const customTerms = (overview?.site?.terms_content || '').trim();
+	}, [displaySections]);
 
 	return (
 		<PageWrapper isProtected={false} title='Điều khoản & Chính sách sử dụng'>
@@ -287,7 +348,7 @@ const TermsPage = () => {
 
 				{/* Main Document Layout */}
 				<div className='container py-4 py-lg-5' style={{ maxWidth: 1140 }}>
-					{customTerms ? (
+					{!displaySections ? (
 						<div className='s88-terms-clause-card p-4 p-md-5'>
 							<div
 								style={{
@@ -305,11 +366,11 @@ const TermsPage = () => {
 								<div className='s88-terms-toc'>
 									<div className='d-flex align-items-center justify-content-between mb-3 px-2'>
 										<span className='fw-bold small text-uppercase text-muted'>
-											Mục lục ({DEFAULT_TERMS_SECTIONS.length} điều)
+											Mục lục ({displaySections.length} điều)
 										</span>
 									</div>
 									<div className='d-flex flex-column gap-1'>
-										{DEFAULT_TERMS_SECTIONS.map((sec) => (
+										{displaySections.map((sec) => (
 											<a
 												key={sec.id}
 												href={`#${sec.id}`}
@@ -365,7 +426,7 @@ const TermsPage = () => {
 									</div>
 								</div>
 
-								{DEFAULT_TERMS_SECTIONS.map((sec) => (
+								{displaySections.map((sec) => (
 									<article
 										key={sec.id}
 										id={sec.id}
@@ -378,9 +439,11 @@ const TermsPage = () => {
 														Điều {Number(sec.code)}: {sec.title}
 													</h5>
 												</div>
-												<div className='small text-muted mt-1'>
-													{sec.summary}
-												</div>
+												{sec.summary && (
+													<div className='small text-muted mt-1'>
+														{sec.summary}
+													</div>
+												)}
 											</div>
 											<span className='s88-terms-clause-ico d-none d-sm-inline-flex'>
 												<Icon icon={sec.icon} size='sm' />
@@ -388,8 +451,8 @@ const TermsPage = () => {
 										</div>
 
 										<ul className='s88-terms-clause-list mb-0'>
-											{sec.points.map((pt) => (
-												<li key={pt}>{pt}</li>
+											{sec.points.map((pt, pIdx) => (
+												<li key={`${sec.id}-pt-${pIdx}`}>{pt}</li>
 											))}
 										</ul>
 									</article>

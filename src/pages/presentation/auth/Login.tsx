@@ -36,7 +36,7 @@ const getPasswordStrength = (pw: string): { score: number; label: string; color:
 
 const Login: FC<ILoginProps> = ({ isSignUp }) => {
 	const { login, register, isAuthenticated, isAdmin } = useContext(AuthContext);
-	const { modules } = useContext(SiteConfigContext);
+	const { modules, siteName, loginSlogan } = useContext(SiteConfigContext);
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 
@@ -460,10 +460,7 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 									<span className='s88-lux-float-ico'>
 										<Icon icon='VerifiedUser' size='lg' color='success' />
 									</span>
-									<span>
-										Giải pháp xây dựng uy tín MXH - Đồng hành nâng tầm thương
-										hiệu số bền vững
-									</span>
+									<span>{loginSlogan}</span>
 								</div>
 							</div>
 						</div>
@@ -471,8 +468,8 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 						{/* Bottom-Left Copyright */}
 						<div className='position-relative small text-muted'>
 							© {Math.max(2027, new Date().getFullYear())}{' '}
-							<strong>S88 Social Media</strong> - Nền tảng tăng tương tác &amp; Tài
-							nguyên số
+							<strong>{siteName}</strong> - Nền tảng tăng tương tác &amp; Tài nguyên
+							số
 						</div>
 					</div>
 

@@ -420,9 +420,14 @@ const LandingPage = () => {
 				},
 			},
 			{
-				eyebrow: 'BẢO HÀNH RÕ RÀNG • ĐỒNG HÀNH LÂU DÀI',
-				title: 'Chạy Đủ Số - Bảo Hành Thật\nAn Tâm Từng Đơn Hàng',
-				desc: 'Công khai tốc độ và thời hạn bảo hành ngay trước khi đặt - tụt là bấm Refill bù lượt chỉ 1 chạm, tự động hoàn tiền nếu đơn phát sinh lỗi',
+				eyebrow:
+					overview?.site.hero_slide2_badge || 'BẢO HÀNH RÕ RÀNG • ĐỒNG HÀNH LÂU DÀI',
+				title:
+					overview?.site.hero_slide2_title ||
+					'Chạy Đủ Số - Bảo Hành Thật\nAn Tâm Từng Đơn Hàng',
+				desc:
+					overview?.site.hero_slide2_desc ||
+					'Công khai tốc độ và thời hạn bảo hành ngay trước khi đặt - tụt là bấm Refill bù lượt chỉ 1 chạm, tự động hoàn tiền nếu đơn phát sinh lỗi',
 				ctaLabel: 'Xem Gói Có Bảo Hành',
 				ctaAction: () => {
 					setCatalogTab('smm');
@@ -447,9 +452,14 @@ const LandingPage = () => {
 				},
 			},
 			{
-				eyebrow: 'ĐẶC QUYỀN ĐỐI TÁC • WEB CON & AFFILIATE',
-				title: 'Bán Hàng Nhàn Hơn\nThu Nhập Tăng Đều Mỗi Tháng',
-				desc: 'Kho tài nguyên sẵn hàng giao sau 1 giây, mở Web Con thương hiệu riêng chỉ 299K/tháng và nhận hoa hồng giới thiệu tới 12% trọn đời',
+				eyebrow:
+					overview?.site.hero_slide3_badge || 'ĐẶC QUYỀN ĐỐI TÁC • WEB CON & AFFILIATE',
+				title:
+					overview?.site.hero_slide3_title ||
+					'Bán Hàng Nhàn Hơn\nThu Nhập Tăng Đều Mỗi Tháng',
+				desc:
+					overview?.site.hero_slide3_desc ||
+					'Kho tài nguyên sẵn hàng giao sau 1 giây, mở Web Con thương hiệu riêng chỉ 299K/tháng và nhận hoa hồng giới thiệu tới 12% trọn đời',
 				ctaLabel: 'Trở Thành Đối Tác',
 				ctaAction: () =>
 					document.getElementById('partnership')?.scrollIntoView({ behavior: 'smooth' }),
@@ -1221,7 +1231,10 @@ const LandingPage = () => {
 				<section id='promotions' className='m4y-section'>
 					<div className='container-xxl px-3 px-lg-5'>
 						<div className='m4y-section-head m4y-reveal'>
-							<h2 className='m4y-h2'>Các ưu đãi đặc biệt cho thành công của bạn</h2>
+							<h2 className='m4y-h2'>
+								{overview?.site.promo_section_title ||
+									'Các ưu đãi đặc biệt cho thành công của bạn'}
+							</h2>
 						</div>
 
 						{/* Signature Radiant Promo Card (Markets4you Thưởng Nạp 100% style) */}
@@ -1243,9 +1256,8 @@ const LandingPage = () => {
 										<span className='m4y-promo-pill'>Mã giảm giá định kỳ</span>
 									</div>
 									<p className='m4y-card-p mb-4' style={{ maxWidth: 560 }}>
-										Tối ưu chi phí quảng bá mỗi ngày với bảng giá giảm tự động
-										theo tổng nạp, quà điểm danh hằng ngày và giải thưởng Đua
-										Top hàng tháng.
+										{overview?.site.promo_section_desc ||
+											'Tối ưu chi phí quảng bá mỗi ngày với bảng giá giảm tự động theo tổng nạp, quà điểm danh hằng ngày và giải thưởng Đua Top hàng tháng.'}
 									</p>
 									<button
 										type='button'
@@ -2222,7 +2234,10 @@ const LandingPage = () => {
 						<div className='mx-auto m4y-reveal' style={{ maxWidth: 860 }}>
 							<h3 className='fw-bold m4y-ink text-center mb-4'>Câu hỏi thường gặp</h3>
 							<div className='d-flex flex-column gap-2'>
-								{SHORT_FAQS.map((item, idx) => {
+								{(overview?.site.faqs && overview.site.faqs.length > 0
+									? overview.site.faqs
+									: SHORT_FAQS
+								).map((item, idx) => {
 									const isOpen = openFaqIdx === idx;
 									return (
 										<div
@@ -2360,11 +2375,10 @@ const LandingPage = () => {
 						</div>
 
 						<div className='m4y-legal-box mb-4'>
-							<strong>Tuyên bố tuân thủ pháp lý:</strong> {brandName} là nền tảng
-							trung gian kỹ thuật độc lập, không trực thuộc Meta (Facebook/Instagram),
-							TikTok, Google (YouTube), Telegram hay Shopee. Người dùng chịu hoàn toàn
-							trách nhiệm pháp lý đối với nội dung và mục đích sử dụng theo Luật An
-							ninh mạng và quy định của pháp luật Việt Nam. Đọc đầy đủ tại{' '}
+							<strong>Tuyên bố tuân thủ pháp lý:</strong>{' '}
+							{overview?.site.legal_disclaimer ||
+								`${brandName} là nền tảng trung gian kỹ thuật độc lập, không trực thuộc Meta (Facebook/Instagram), TikTok, Google (YouTube), Telegram hay Shopee. Người dùng chịu hoàn toàn trách nhiệm pháp lý đối với nội dung và mục đích sử dụng theo Luật An ninh mạng và quy định của pháp luật Việt Nam.`}{' '}
+							Đọc đầy đủ tại{' '}
 							<Link to='/terms' className='m4y-ink fw-semibold'>
 								Điều khoản &amp; Chính sách sử dụng
 							</Link>

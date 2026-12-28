@@ -5,6 +5,7 @@ const { getServiceHealthMap, getDefaultHealth } = require('../services/healthMet
 const { getEffectiveDepositBonus } = require('../services/walletService');
 const { getAffiliateLevels } = require('../services/affiliateService');
 const { getActiveProviderMap, computeProductStockInfo } = require('../services/resourceFulfillmentService');
+const { buildCmsPayload } = require('../config/cmsDefaults');
 
 const router = express.Router();
 
@@ -50,40 +51,41 @@ router.get('/public/overview', (_req, res) => {
 		 ORDER BY g.sort_order ASC, g.id ASC`,
 	);
 
+	const cms = buildCmsPayload(settings);
+
 	return res.json({
 		site: {
-			name: settings.site_name || 'S88 Social Media',
-			domain: settings.site_domain || '',
-			tagline:
-				settings.site_tagline ||
-				'Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động',
-			hero_badge:
-				settings.hero_badge ||
-				'S88 Social Media • 6+ Năm Vận Hành Uy Tín • Phiên Bản Nâng Cấp Mới',
-			hero_title: settings.hero_title || 'Nền tảng Tăng Tương Tác cùng',
-			hero_highlight: settings.hero_highlight || 'S88 Social Media',
-			hero_description:
-				settings.hero_description ||
-				'Hơn 6 năm đồng hành cùng chủ shop, creator và đại lý tại S88 Social Media - nâng cấp hoàn toàn hạ tầng thế hệ mới, xử lý tự động siêu tốc và bảo hành minh bạch.',
-			hero_image: settings.hero_image || '',
-			brand_season: settings.brand_season || 'default',
-			landing_years_exp: settings.landing_years_exp || '6+ Năm',
-			terms_content: settings.terms_content || '',
-			footer_text:
-				settings.footer_text ||
-				'S88 Social Media - Hơn 6 năm vận hành Dịch vụ MXH & Kho Tài Nguyên Số tự động.',
-			order_notice:
-				settings.order_notice ||
-				'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.\nKhông đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.\nKhông đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
-			deposit_notice:
-				settings.deposit_notice ||
-				'Nhập chính xác nội dung chuyển khoản để được cộng tiền nhanh nhất.\nSau khi chuyển khoản, bấm nút xác nhận để Admin duyệt tức thì.\nNếu quá 10 phút chưa thấy cộng tiền, gửi phiếu hỗ trợ kèm ảnh biên lai.',
+			name: cms.site_name,
+			domain: cms.site_domain,
+			tagline: cms.site_tagline,
+			login_slogan: cms.login_slogan,
+			hero_badge: cms.hero_badge,
+			hero_title: cms.hero_title,
+			hero_highlight: cms.hero_highlight,
+			hero_description: cms.hero_description,
+			hero_slide2_badge: cms.hero_slide2_badge,
+			hero_slide2_title: cms.hero_slide2_title,
+			hero_slide2_desc: cms.hero_slide2_desc,
+			hero_slide3_badge: cms.hero_slide3_badge,
+			hero_slide3_title: cms.hero_slide3_title,
+			hero_slide3_desc: cms.hero_slide3_desc,
+			hero_image: cms.hero_image,
+			brand_season: cms.brand_season,
+			landing_years_exp: cms.landing_years_exp,
+			promo_section_title: cms.promo_section_title,
+			promo_section_desc: cms.promo_section_desc,
+			terms_content: cms.terms_content,
+			faqs: cms.faqs,
+			footer_text: cms.footer_text,
+			legal_disclaimer: cms.legal_disclaimer,
+			order_notice: cms.order_notice,
+			deposit_notice: cms.deposit_notice,
 			provider_mode: hasActiveLiveProvider() ? 'live' : 'demo',
-			support_zalo: settings.support_zalo || '',
-			support_telegram: settings.support_telegram || '',
-			support_facebook: settings.support_facebook || '',
-			support_hotline: settings.support_hotline || '0988 888 888',
-			support_hours: settings.support_hours || '08:00 - 24:00 hằng ngày',
+			support_zalo: cms.support_zalo,
+			support_telegram: cms.support_telegram,
+			support_facebook: cms.support_facebook,
+			support_hotline: cms.support_hotline,
+			support_hours: cms.support_hours,
 		},
 		stats: {
 			services: serviceCount,
@@ -103,6 +105,8 @@ router.get('/public/overview', (_req, res) => {
 			leaderboard: settings.module_leaderboard !== '0',
 			usdt: settings.usdt_enabled === '1',
 			show_demo_login: settings.show_demo_login !== '0',
+			affiliate_withdraw: settings.affiliate_withdraw_enabled !== '0',
+			affiliate_rewards: settings.affiliate_rewards_enabled !== '0',
 		},
 		tiers: Object.values(getTierConfigMap()),
 		affiliate_levels: getAffiliateLevels(),

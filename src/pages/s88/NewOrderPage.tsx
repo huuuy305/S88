@@ -527,11 +527,18 @@ const NewOrderPage = () => {
 					</Button>
 					*/}
 					<Button
-						color='primary'
-						isLight
+						color='light'
 						icon='ReceiptLong'
+						className='border fw-semibold s88-subheader-btn'
 						onClick={() => navigate('/orders')}>
 						Lịch sử đơn hàng
+					</Button>
+					<Button
+						color='primary'
+						icon='QrCode2'
+						className='fw-semibold s88-subheader-btn'
+						onClick={() => navigate('/deposit')}>
+						Nạp tiền
 					</Button>
 				</SubHeaderRight>
 			</SubHeader>

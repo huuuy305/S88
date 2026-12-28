@@ -22,31 +22,43 @@ import PromoPercent3D from '../../../components/s88/PromoPercent3D';
 import {
 	apiRequest,
 	DEFAULT_SITE_MODULES,
+	IFaqItem,
 	ISiteModules,
 	ITierInfo,
 	TBrandSeason,
 } from '../../../services/api';
 
 const BRAND_SEASON_OPTIONS: { id: TBrandSeason; label: string; desc: string }[] = [
-	{ id: 'default', label: 'Mặc định', desc: 'Logo S88 tiêu chuẩn' },
-	{ id: 'noel', label: 'Giáng Sinh (Noel)', desc: 'Mũ ông già Noel đỏ trắng' },
-	{ id: 'tet', label: 'Tết Nguyên Đán', desc: 'Hoa mai vàng ngày Tết' },
-	{ id: 'trungthu', label: 'Trung Thu', desc: 'Trăng vàng & đèn lồng' },
+	{ id: 'default', label: 'Mặc định', desc: 'Logo S88 PRO tiêu chuẩn' },
+	{ id: 'noel', label: 'Giáng Sinh (Noel)', desc: 'Mũ ông già Noel trên chữ PRO' },
+	{ id: 'tet', label: 'Tết Nguyên Đán', desc: 'Hoa mai vàng trên chữ PRO' },
+	{ id: 'trungthu', label: 'Trung Thu', desc: 'Trăng vàng & đèn lồng trên chữ PRO' },
 ];
 
 interface ICmsSettings {
 	site_name: string;
 	site_domain: string;
 	site_tagline: string;
+	login_slogan: string;
 	hero_badge: string;
 	hero_title: string;
 	hero_highlight: string;
 	hero_description: string;
+	hero_slide2_badge: string;
+	hero_slide2_title: string;
+	hero_slide2_desc: string;
+	hero_slide3_badge: string;
+	hero_slide3_title: string;
+	hero_slide3_desc: string;
 	hero_image: string;
 	brand_season: TBrandSeason;
 	landing_years_exp: string;
+	promo_section_title: string;
+	promo_section_desc: string;
 	terms_content: string;
+	faqs: IFaqItem[];
 	footer_text: string;
+	legal_disclaimer: string;
 	order_notice: string;
 	deposit_notice: string;
 	support_zalo: string;
@@ -144,23 +156,43 @@ const MODULE_CONTROLS: { key: keyof ISiteModules; title: string; desc: string }[
 		title: 'Nút "Đăng nhập nhanh Demo / Admin"',
 		desc: 'Bật khi đang thử nghiệm - hãy TẮT 1 chạm khi đưa web lên chạy thật!',
 	},
+	{
+		key: 'affiliate_withdraw',
+		title: 'Rút tiền Hoa hồng về Ngân hàng',
+		desc: 'Cho phép đối tác gửi lệnh rút từ Ví Hoa hồng riêng (có phí đối soát 10%).',
+	},
+	{
+		key: 'affiliate_rewards',
+		title: 'Chương trình Tích điểm & Đổi quà S88',
+		desc: 'Hiển thị khu vực nhiệm vụ tích điểm & lưới 8 quà tặng 3D trong trang Đối tác.',
+	},
 ];
 
 const AdminCmsPage = () => {
 	const navigate = useNavigate();
 	const { refreshSiteConfig } = useContext(SiteConfigContext);
 	const [cms, setCms] = useState<ICmsSettings | null>(null);
+	const [cmsDefaults, setCmsDefaults] = useState<{
+		terms_content: string;
+		faqs: IFaqItem[];
+	} | null>(null);
+	const [heroTab, setHeroTab] = useState<1 | 2 | 3>(1);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [saving, setSaving] = useState<boolean>(false);
 
 	const loadCms = useCallback(async () => {
 		try {
-			const res = await apiRequest<{ cms: ICmsSettings }>('/api/admin/cms');
+			const res = await apiRequest<{
+				cms: ICmsSettings;
+				defaults?: { terms_content: string; faqs: IFaqItem[] };
+			}>('/api/admin/cms');
 			setCms({
 				...res.cms,
 				brand_season: (res.cms.brand_season || 'default') as TBrandSeason,
+				faqs: Array.isArray(res.cms.faqs) ? res.cms.faqs : [],
 				modules: { ...DEFAULT_SITE_MODULES, ...(res.cms.modules || {}) },
 			});
+			if (res.defaults) setCmsDefaults(res.defaults);
 		} catch (err: any) {
 			showNotification('Lỗi tải cấu hình CMS', err.message, 'danger');
 		} finally {
@@ -174,6 +206,38 @@ const AdminCmsPage = () => {
 
 	const updateField = <K extends keyof ICmsSettings>(key: K, value: ICmsSettings[K]) => {
 		setCms((prev) => (prev ? { ...prev, [key]: value } : prev));
+	};
+
+	const updateFaq = (index: number, field: keyof IFaqItem, value: string) => {
+		setCms((prev) => {
+			if (!prev) return prev;
+			const nextFaqs = prev.faqs.map((item, idx) =>
+				idx === index ? { ...item, [field]: value } : item,
+			);
+			return { ...prev, faqs: nextFaqs };
+		});
+	};
+
+	const addFaq = () => {
+		setCms((prev) =>
+			prev
+				? {
+						...prev,
+						faqs: [...prev.faqs, { q: '', a: '' }],
+				  }
+				: prev,
+		);
+	};
+
+	const removeFaq = (index: number) => {
+		setCms((prev) =>
+			prev
+				? {
+						...prev,
+						faqs: prev.faqs.filter((_, idx) => idx !== index),
+				  }
+				: prev,
+		);
 	};
 
 	const toggleModule = (key: keyof ISiteModules, enabled: boolean) => {
@@ -392,7 +456,7 @@ const AdminCmsPage = () => {
 																		opt.id,
 																	)
 																}>
-																<div className='mb-2 pt-2'>
+																<div className='mb-2 pt-3 pb-1'>
 																	<Logo
 																		height={28}
 																		seasonOverride={opt.id}
@@ -435,62 +499,243 @@ const AdminCmsPage = () => {
 										</div>
 										<div className='col-12'>
 											<label
-												htmlFor='cms-badge'
-												className='form-label small fw-bold'>
-												Nhãn nổi bật đầu trang (Hero Badge)
+												htmlFor='cms-login-slogan'
+												className='form-label s88-field-label'>
+												<span>
+													Khẩu hiệu trang Đăng nhập / Đăng ký (Login
+													Slogan)
+												</span>
 											</label>
 											<Input
-												id='cms-badge'
-												value={cms.hero_badge}
+												id='cms-login-slogan'
+												value={cms.login_slogan || ''}
 												onChange={(
 													e: React.ChangeEvent<HTMLInputElement>,
-												) => updateField('hero_badge', e.target.value)}
-											/>
-										</div>
-										<div className='col-sm-6'>
-											<label
-												htmlFor='cms-htitle'
-												className='form-label small fw-bold'>
-												Tiêu đề lớn Hero (phần 1)
-											</label>
-											<Input
-												id='cms-htitle'
-												value={cms.hero_title}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) => updateField('hero_title', e.target.value)}
-											/>
-										</div>
-										<div className='col-sm-6'>
-											<label
-												htmlFor='cms-hhigh'
-												className='form-label small fw-bold'>
-												Tiêu đề nhấn màu (phần 2)
-											</label>
-											<Input
-												id='cms-hhigh'
-												value={cms.hero_highlight}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) => updateField('hero_highlight', e.target.value)}
+												) => updateField('login_slogan', e.target.value)}
 											/>
 										</div>
 										<div className='col-12'>
-											<label
-												htmlFor='cms-hdesc'
-												className='form-label small fw-bold'>
-												Đoạn mô tả giới thiệu hệ thống
-											</label>
-											<textarea
-												id='cms-hdesc'
-												className='form-control'
-												rows={3}
-												value={cms.hero_description}
-												onChange={(e) =>
-													updateField('hero_description', e.target.value)
-												}
-											/>
+											<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2'>
+												<span className='form-label small fw-bold mb-0'>
+													Nội dung 3 Slide Banner Hero (Landing Page)
+												</span>
+												<div className='s88-hub-bar py-1 px-1'>
+													{([1, 2, 3] as const).map((n) => (
+														<button
+															key={n}
+															type='button'
+															className={`s88-hub-tab py-1 px-3 ${
+																heroTab === n ? 'is-active' : ''
+															}`}
+															onClick={() => setHeroTab(n)}>
+															<span>Slide {n}</span>
+														</button>
+													))}
+												</div>
+											</div>
 										</div>
+										{heroTab === 1 && (
+											<>
+												<div className='col-12'>
+													<label
+														htmlFor='cms-badge'
+														className='form-label small fw-bold'>
+														Nhãn nổi bật Slide 1 (Hero Badge)
+													</label>
+													<Input
+														id='cms-badge'
+														value={cms.hero_badge}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															updateField(
+																'hero_badge',
+																e.target.value,
+															)
+														}
+													/>
+												</div>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='cms-htitle'
+														className='form-label small fw-bold'>
+														Tiêu đề lớn Slide 1 (phần 1)
+													</label>
+													<Input
+														id='cms-htitle'
+														value={cms.hero_title}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															updateField(
+																'hero_title',
+																e.target.value,
+															)
+														}
+													/>
+												</div>
+												<div className='col-sm-6'>
+													<label
+														htmlFor='cms-hhigh'
+														className='form-label small fw-bold'>
+														Tiêu đề nhấn màu Slide 1 (phần 2)
+													</label>
+													<Input
+														id='cms-hhigh'
+														value={cms.hero_highlight}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															updateField(
+																'hero_highlight',
+																e.target.value,
+															)
+														}
+													/>
+												</div>
+												<div className='col-12'>
+													<label
+														htmlFor='cms-hdesc'
+														className='form-label small fw-bold'>
+														Đoạn mô tả Slide 1
+													</label>
+													<textarea
+														id='cms-hdesc'
+														className='form-control'
+														rows={3}
+														value={cms.hero_description}
+														onChange={(e) =>
+															updateField(
+																'hero_description',
+																e.target.value,
+															)
+														}
+													/>
+												</div>
+											</>
+										)}
+										{heroTab === 2 && (
+											<>
+												<div className='col-12'>
+													<label
+														htmlFor='cms-s2-badge'
+														className='form-label small fw-bold'>
+														Nhãn nổi bật Slide 2
+													</label>
+													<Input
+														id='cms-s2-badge'
+														value={cms.hero_slide2_badge || ''}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															updateField(
+																'hero_slide2_badge',
+																e.target.value,
+															)
+														}
+													/>
+												</div>
+												<div className='col-12'>
+													<label
+														htmlFor='cms-s2-title'
+														className='form-label small fw-bold'>
+														Tiêu đề Slide 2 (xuống dòng để tách 2 dòng)
+													</label>
+													<textarea
+														id='cms-s2-title'
+														className='form-control'
+														rows={2}
+														value={cms.hero_slide2_title || ''}
+														onChange={(e) =>
+															updateField(
+																'hero_slide2_title',
+																e.target.value,
+															)
+														}
+													/>
+												</div>
+												<div className='col-12'>
+													<label
+														htmlFor='cms-s2-desc'
+														className='form-label small fw-bold'>
+														Đoạn mô tả Slide 2
+													</label>
+													<textarea
+														id='cms-s2-desc'
+														className='form-control'
+														rows={3}
+														value={cms.hero_slide2_desc || ''}
+														onChange={(e) =>
+															updateField(
+																'hero_slide2_desc',
+																e.target.value,
+															)
+														}
+													/>
+												</div>
+											</>
+										)}
+										{heroTab === 3 && (
+											<>
+												<div className='col-12'>
+													<label
+														htmlFor='cms-s3-badge'
+														className='form-label small fw-bold'>
+														Nhãn nổi bật Slide 3
+													</label>
+													<Input
+														id='cms-s3-badge'
+														value={cms.hero_slide3_badge || ''}
+														onChange={(
+															e: React.ChangeEvent<HTMLInputElement>,
+														) =>
+															updateField(
+																'hero_slide3_badge',
+																e.target.value,
+															)
+														}
+													/>
+												</div>
+												<div className='col-12'>
+													<label
+														htmlFor='cms-s3-title'
+														className='form-label small fw-bold'>
+														Tiêu đề Slide 3 (xuống dòng để tách 2 dòng)
+													</label>
+													<textarea
+														id='cms-s3-title'
+														className='form-control'
+														rows={2}
+														value={cms.hero_slide3_title || ''}
+														onChange={(e) =>
+															updateField(
+																'hero_slide3_title',
+																e.target.value,
+															)
+														}
+													/>
+												</div>
+												<div className='col-12'>
+													<label
+														htmlFor='cms-s3-desc'
+														className='form-label small fw-bold'>
+														Đoạn mô tả Slide 3
+													</label>
+													<textarea
+														id='cms-s3-desc'
+														className='form-control'
+														rows={3}
+														value={cms.hero_slide3_desc || ''}
+														onChange={(e) =>
+															updateField(
+																'hero_slide3_desc',
+																e.target.value,
+															)
+														}
+													/>
+												</div>
+											</>
+										)}
 										<div className='col-12'>
 											<label
 												htmlFor='cms-hero-img'
@@ -499,16 +744,21 @@ const AdminCmsPage = () => {
 													Ảnh Hero Landing Page (Dán link ảnh hoặc Tải ảnh
 													từ máy)
 												</span>
-												{cms.hero_image && (
-													<button
-														type='button'
-														className='btn btn-link btn-sm p-0 text-danger text-decoration-none'
-														onClick={() =>
-															updateField('hero_image', '')
-														}>
-														Dùng ảnh mặc định
-													</button>
-												)}
+												{cms.hero_image &&
+													cms.hero_image !==
+														'/assets/s88/hero-showcase.jpg' && (
+														<button
+															type='button'
+															className='btn btn-link btn-sm p-0 text-danger text-decoration-none'
+															onClick={() =>
+																updateField(
+																	'hero_image',
+																	'/assets/s88/hero-showcase.jpg',
+																)
+															}>
+															Dùng ảnh mặc định
+														</button>
+													)}
 											</label>
 											<div className='d-flex gap-2 flex-wrap align-items-center'>
 												<Input
@@ -559,20 +809,65 @@ const AdminCmsPage = () => {
 													/>
 												</label>
 											</div>
-											{cms.hero_image && (
-												<div className='mt-2'>
-													<img
-														src={cms.hero_image}
-														alt='Xem trước ảnh Hero'
-														className='rounded-3 border'
-														style={{
-															maxHeight: 110,
-															maxWidth: '100%',
-															objectFit: 'cover',
-														}}
-													/>
-												</div>
-											)}
+											<div className='mt-2'>
+												<img
+													src={
+														(cms.hero_image || '').startsWith('/assets/')
+															? `${process.env.PUBLIC_URL || ''}${
+																	cms.hero_image
+															  }`
+															: cms.hero_image ||
+															  `${
+																	process.env.PUBLIC_URL || ''
+															  }/assets/s88/hero-showcase.jpg`
+													}
+													alt='Xem trước ảnh Hero'
+													className='rounded-3 border'
+													style={{
+														maxHeight: 110,
+														maxWidth: '100%',
+														objectFit: 'cover',
+													}}
+												/>
+											</div>
+										</div>
+										<div className='col-12'>
+											<label
+												htmlFor='cms-promo-title'
+												className='form-label small fw-bold'>
+												Tiêu đề mục Ưu đãi (Landing Page)
+											</label>
+											<Input
+												id='cms-promo-title'
+												value={cms.promo_section_title || ''}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) =>
+													updateField(
+														'promo_section_title',
+														e.target.value,
+													)
+												}
+											/>
+										</div>
+										<div className='col-12'>
+											<label
+												htmlFor='cms-promo-desc'
+												className='form-label small fw-bold'>
+												Mô tả mục Ưu đãi (Landing Page)
+											</label>
+											<textarea
+												id='cms-promo-desc'
+												className='form-control'
+												rows={2}
+												value={cms.promo_section_desc || ''}
+												onChange={(e) =>
+													updateField(
+														'promo_section_desc',
+														e.target.value,
+													)
+												}
+											/>
 										</div>
 										<div className='col-12'>
 											<label
@@ -586,6 +881,22 @@ const AdminCmsPage = () => {
 												onChange={(
 													e: React.ChangeEvent<HTMLInputElement>,
 												) => updateField('footer_text', e.target.value)}
+											/>
+										</div>
+										<div className='col-12'>
+											<label
+												htmlFor='cms-disclaimer'
+												className='form-label small fw-bold'>
+												Tuyên bố tuân thủ pháp lý (Footer)
+											</label>
+											<textarea
+												id='cms-disclaimer'
+												className='form-control'
+												rows={3}
+												value={cms.legal_disclaimer || ''}
+												onChange={(e) =>
+													updateField('legal_disclaimer', e.target.value)
+												}
 											/>
 										</div>
 									</CardBody>
@@ -844,33 +1155,129 @@ const AdminCmsPage = () => {
 							</CardBody>
 						</Card>
 
-						{/* 6. Terms of Service Editor */}
+						{/* 6. FAQ Editor (Landing Page) */}
+						<Card className='border-0 shadow-sm mb-4'>
+							<CardHeader borderSize={1}>
+								<CardLabel icon='HelpOutline' iconColor='success'>
+									<CardTitle>
+										6. Câu hỏi thường gặp trên Trang chủ (FAQ -{' '}
+										{cms.faqs.length} câu)
+									</CardTitle>
+									<CardSubTitle>
+										Đã soạn sẵn nội dung mẫu - sửa trực tiếp, thêm mới hoặc xóa
+										bất kỳ câu hỏi nào
+									</CardSubTitle>
+								</CardLabel>
+								<div className='d-flex gap-2'>
+									{cmsDefaults?.faqs && (
+										<Button
+											type='button'
+											size='sm'
+											color='light'
+											className='border fw-semibold'
+											icon='Restore'
+											onClick={() =>
+												updateField('faqs', cmsDefaults.faqs)
+											}>
+											Khôi phục mẫu
+										</Button>
+									)}
+									<Button
+										type='button'
+										size='sm'
+										color='primary'
+										icon='Add'
+										className='fw-semibold'
+										onClick={addFaq}>
+										Thêm câu hỏi
+									</Button>
+								</div>
+							</CardHeader>
+							<CardBody className='d-flex flex-column gap-3'>
+								{cms.faqs.map((item, idx) => (
+									<div
+										key={`faq-${idx}`}
+										className='p-3 rounded-3 border bg-light'>
+										<div className='d-flex align-items-center justify-content-between mb-2'>
+											<span className='badge bg-l10-primary text-primary fw-bold'>
+												Câu #{idx + 1}
+											</span>
+											<Button
+												type='button'
+												size='sm'
+												color='danger'
+												isLight
+												icon='DeleteOutline'
+												onClick={() => removeFaq(idx)}>
+												Xóa
+											</Button>
+										</div>
+										<div className='mb-2'>
+											<Input
+												placeholder='Nhập câu hỏi...'
+												value={item.q}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => updateFaq(idx, 'q', e.target.value)}
+											/>
+										</div>
+										<textarea
+											className='form-control'
+											rows={2}
+											placeholder='Nhập câu trả lời...'
+											value={item.a}
+											onChange={(e) => updateFaq(idx, 'a', e.target.value)}
+										/>
+									</div>
+								))}
+							</CardBody>
+						</Card>
+
+						{/* 7. Terms of Service Editor */}
 						<Card className='border-0 shadow-sm mb-4'>
 							<CardHeader borderSize={1}>
 								<CardLabel icon='Gavel' iconColor='info'>
 									<CardTitle>
-										6. Điều khoản &amp; Chính sách sử dụng (/terms)
+										7. Điều khoản &amp; Chính sách sử dụng (/terms)
 									</CardTitle>
 									<CardSubTitle>
-										Để trống sẽ dùng bộ 9 điều khoản chuẩn S88 Social Media.
-										Nhập nội dung nếu bạn muốn tự viết lại.
+										Định dạng hỗ trợ tự chia mục lục đẹp: <code>## 01. Tiêu đề</code>,{' '}
+										<code>&gt; Tóm tắt</code>, <code>- Nội dung</code>
 									</CardSubTitle>
 								</CardLabel>
-								<Button
-									type='button'
-									size='sm'
-									color='light'
-									className='border fw-semibold'
-									icon='OpenInNew'
-									onClick={() => navigate('/terms')}>
-									Xem trang /terms
-								</Button>
+								<div className='d-flex gap-2'>
+									{cmsDefaults?.terms_content && (
+										<Button
+											type='button'
+											size='sm'
+											color='light'
+											className='border fw-semibold'
+											icon='Restore'
+											onClick={() =>
+												updateField(
+													'terms_content',
+													cmsDefaults.terms_content,
+												)
+											}>
+											Khôi phục 9 điều khoản mẫu
+										</Button>
+									)}
+									<Button
+										type='button'
+										size='sm'
+										color='light'
+										className='border fw-semibold'
+										icon='OpenInNew'
+										onClick={() => navigate('/terms')}>
+										Xem trang /terms
+									</Button>
+								</div>
 							</CardHeader>
 							<CardBody>
 								<textarea
-									className='form-control'
-									rows={6}
-									placeholder='Để trống để hiển thị bộ điều khoản mặc định của S88 Social Media...'
+									className='form-control font-monospace small'
+									rows={14}
+									style={{ lineHeight: 1.65 }}
 									value={cms.terms_content || ''}
 									onChange={(e) => updateField('terms_content', e.target.value)}
 								/>

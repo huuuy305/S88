@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const initSqlJs = require('sql.js');
 const { syncEnvSettingsToDb } = require('./config/env');
+const { DEFAULT_CMS, DEFAULT_FAQS } = require('./config/cmsDefaults');
 const {
 	SENSITIVE_SETTING_KEYS,
 	isEncrypted,
@@ -825,21 +826,10 @@ function seedInitialData() {
 	if (userCount && userCount.count > 0) return;
 
 	execTransaction(() => {
-		// Default settings
+		// Default settings (pre-populated from canonical CMS defaults)
 		const defaultSettings = {
-			site_name: 'S88 Social Media',
-			site_tagline: 'Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động',
-			hero_badge: 'Hệ thống S88 tự động • Tốc độ cao • Nạp VietQR cộng ví tức thì',
-			hero_title: 'Bùng Nổ Tương Tác cùng',
-			hero_highlight: 'S88 Social Media',
-			hero_description:
-				'Nền tảng S88 Social Media giúp chủ shop, creator và agency tăng Like, Follow, View, Mắt Livestream trên Facebook, TikTok, Instagram, YouTube, Telegram, Shopee và mua Kho Tài Nguyên Số tự động chỉ trong 30 giây.',
-			footer_text:
-				'S88 Social Media - Hệ sinh thái Dịch vụ Mạng Xã Hội & Kho Tài Nguyên Số tự động.',
-			order_notice:
-				'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.\nKhông đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.\nKhông đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
-			deposit_notice:
-				'Nhập chính xác nội dung chuyển khoản để hệ thống tự động đối soát & cộng số dư trong 10 – 30 giây.\nHỗ trợ nạp từ 10.000 đ qua VietQR tất cả ngân hàng nội địa.\nNếu quá 3 phút chưa thấy cộng tiền, bấm mục báo đối soát nhanh hoặc gửi phiếu hỗ trợ.',
+			...DEFAULT_CMS,
+			faqs_json: JSON.stringify(DEFAULT_FAQS),
 			tiers_json: JSON.stringify([
 				{ key: 'member', label: 'Thành viên', discountPercent: 0, minDeposit: 0, color: 'secondary' },
 				{ key: 'ctv', label: 'Cộng tác viên', discountPercent: 3, minDeposit: 1000000, color: 'info' },
@@ -859,11 +849,6 @@ function seedInitialData() {
 			deposit_prefix: 'S88',
 			deposit_bonus_percent: '0',
 			deposit_min_amount: '10000',
-			support_zalo: 'https://zalo.me/0988888888',
-			support_telegram: 'https://t.me/s88support',
-			support_facebook: 'https://facebook.com',
-			support_hotline: '0988 888 888',
-			support_hours: '08:00 - 24:00 hằng ngày (kể cả T7, CN)',
 			webhook_provider: 'sepay',
 			webhook_secret: `s88_wh_${crypto.randomBytes(12).toString('hex')}`,
 			webhook_enabled: '1',
@@ -3383,7 +3368,9 @@ function migrateBrandCopyCleanup() {
 		const settingsRows = all("SELECT key, value FROM settings WHERE value LIKE '%24/7%' OR LOWER(value) LIKE '%sub88%'");
 		settingsRows.forEach((row) => {
 			if (row.key === 'site_domain' && String(row.value || '').trim().toLowerCase() === 'sub88.vn') {
-				run('UPDATE settings SET value = ? WHERE key = ?', ['', row.key], { skipSave: true });
+				run('UPDATE settings SET value = ? WHERE key = ?', [DEFAULT_CMS.site_domain, row.key], {
+					skipSave: true,
+				});
 				return;
 			}
 			const cleaned = String(row.value || '')
@@ -3437,19 +3424,282 @@ function migrateBrandCopyCleanup() {
 			});
 		}
 
-		// Soften legacy manual-confirm deposit notice for Auto-Bank UX
+		// Soften legacy manual-confirm or outdated deposit notice for Auto-Bank UX
 		const depNotice = get("SELECT value FROM settings WHERE key = 'deposit_notice'");
-		if (depNotice && String(depNotice.value || '').includes('bấm nút xác nhận để Admin duyệt tức thì')) {
+		const depVal = String(depNotice?.value || '');
+		if (
+			depNotice &&
+			(depVal.includes('bấm nút xác nhận để Admin duyệt tức thì') ||
+				depVal.includes('bấm mục báo đối soát nhanh'))
+		) {
 			run(
 				"UPDATE settings SET value = ? WHERE key = 'deposit_notice'",
-				[
-					'Nhập chính xác nội dung chuyển khoản để hệ thống tự động đối soát & cộng số dư trong 10 – 30 giây.\nHỗ trợ nạp từ 10.000 đ qua VietQR tất cả ngân hàng nội địa.\nNếu quá 3 phút chưa thấy cộng tiền, bấm mục báo đối soát nhanh hoặc gửi phiếu hỗ trợ.',
-				],
+				[DEFAULT_CMS.deposit_notice],
+				{ skipSave: true },
+			);
+		}
+
+		// Replace em-dash '—' in footer_text with short '-'
+		const footerRow = get("SELECT value FROM settings WHERE key = 'footer_text'");
+		if (footerRow && String(footerRow.value || '').includes('—')) {
+			run(
+				"UPDATE settings SET value = ? WHERE key = 'footer_text'",
+				[String(footerRow.value).replace(/\s*—\s*/g, ' - ')],
 				{ skipSave: true },
 			);
 		}
 	} catch (_err) {
 		// non-fatal cleanup
+	}
+}
+
+function migrateCmsPrepopulatedDefaults() {
+	try {
+		Object.entries(DEFAULT_CMS).forEach(([key, defaultValue]) => {
+			const row = get('SELECT value FROM settings WHERE key = ?', [key]);
+			if (!row || String(row.value || '').trim() === '') {
+				setSetting(key, defaultValue, { skipSave: true });
+			}
+		});
+		const faqsRow = get("SELECT value FROM settings WHERE key = 'faqs_json'");
+		if (!faqsRow || String(faqsRow.value || '').trim() === '') {
+			setSetting('faqs_json', JSON.stringify(DEFAULT_FAQS), { skipSave: true });
+		}
+	} catch (_err) {
+		// non-fatal CMS seeding
+	}
+}
+
+function migrateAffiliateWalletAndRewards() {
+	try {
+		ensureColumn('users', 'affiliate_balance', 'REAL NOT NULL DEFAULT 0');
+		ensureColumn('users', 'reward_points_spent', 'INTEGER NOT NULL DEFAULT 0');
+		ensureColumn('users', 'reward_points_bonus', 'INTEGER NOT NULL DEFAULT 0');
+
+		execSql(`
+			CREATE TABLE IF NOT EXISTS affiliate_withdrawals (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				code TEXT NOT NULL UNIQUE,
+				user_id INTEGER NOT NULL,
+				type TEXT NOT NULL DEFAULT 'bank_withdraw',
+				gross_amount REAL NOT NULL DEFAULT 0,
+				fee_percent REAL NOT NULL DEFAULT 0,
+				fee_amount REAL NOT NULL DEFAULT 0,
+				bonus_amount REAL NOT NULL DEFAULT 0,
+				net_amount REAL NOT NULL DEFAULT 0,
+				bank_name TEXT NOT NULL DEFAULT '',
+				bank_account_no TEXT NOT NULL DEFAULT '',
+				bank_account_name TEXT NOT NULL DEFAULT '',
+				note TEXT NOT NULL DEFAULT '',
+				fraud_flags TEXT NOT NULL DEFAULT '',
+				status TEXT NOT NULL DEFAULT 'pending',
+				admin_note TEXT NOT NULL DEFAULT '',
+				processed_at TEXT NOT NULL DEFAULT '',
+				created_at TEXT NOT NULL DEFAULT (datetime('now')),
+				updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+			);
+			CREATE INDEX IF NOT EXISTS idx_aff_wd_user ON affiliate_withdrawals(user_id);
+			CREATE INDEX IF NOT EXISTS idx_aff_wd_status ON affiliate_withdrawals(status);
+
+			CREATE TABLE IF NOT EXISTS reward_gifts (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				slug TEXT NOT NULL UNIQUE,
+				name TEXT NOT NULL,
+				description TEXT NOT NULL DEFAULT '',
+				badge_text TEXT NOT NULL DEFAULT '',
+				points_cost INTEGER NOT NULL DEFAULT 500,
+				stock_remaining INTEGER NOT NULL DEFAULT 10,
+				image_url TEXT NOT NULL DEFAULT '',
+				sort_order INTEGER NOT NULL DEFAULT 0,
+				is_active INTEGER NOT NULL DEFAULT 1,
+				created_at TEXT NOT NULL DEFAULT (datetime('now')),
+				updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+			);
+
+			CREATE TABLE IF NOT EXISTS reward_redemptions (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				code TEXT NOT NULL UNIQUE,
+				user_id INTEGER NOT NULL,
+				gift_id INTEGER NOT NULL,
+				gift_name TEXT NOT NULL,
+				points_cost INTEGER NOT NULL,
+				receiver_name TEXT NOT NULL DEFAULT '',
+				receiver_phone TEXT NOT NULL DEFAULT '',
+				shipping_address TEXT NOT NULL DEFAULT '',
+				customer_note TEXT NOT NULL DEFAULT '',
+				status TEXT NOT NULL DEFAULT 'pending',
+				tracking_code TEXT NOT NULL DEFAULT '',
+				admin_note TEXT NOT NULL DEFAULT '',
+				created_at TEXT NOT NULL DEFAULT (datetime('now')),
+				updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+			);
+			CREATE INDEX IF NOT EXISTS idx_rew_red_user ON reward_redemptions(user_id);
+			CREATE INDEX IF NOT EXISTS idx_rew_red_status ON reward_redemptions(status);
+		`);
+
+		// Seed 8 bespoke S88 physical rewards only when table is empty
+		const giftCount = get('SELECT COUNT(*) AS count FROM reward_gifts');
+		if (!giftCount || Number(giftCount.count || 0) === 0) {
+			const defaultGifts = [
+				{
+					slug: 'iphone-pro-max',
+					name: 'iPhone Pro Max',
+					description: 'Phiên bản Titanium Burgundy cao cấp nguyên seal chính hãng.',
+					badge_text: 'Cao cấp',
+					points_cost: 10000,
+					stock_remaining: 1,
+					image_url: '/assets/s88/rewards/iphone-pro-max.jpg',
+					sort_order: 1,
+				},
+				{
+					slug: 'airpods-pro',
+					name: 'AirPods Pro',
+					description: 'Tai nghe chống ồn chủ động chính hãng kèm hộp sạc không dây.',
+					badge_text: 'Cao cấp',
+					points_cost: 4500,
+					stock_remaining: 3,
+					image_url: '/assets/s88/rewards/airpods-pro.jpg',
+					sort_order: 2,
+				},
+				{
+					slug: 'jbl-speaker',
+					name: 'Loa Bluetooth JBL',
+					description: 'Loa di động âm thanh mạnh mẽ, pin bền bỉ chính hãng.',
+					badge_text: 'Cao cấp',
+					points_cost: 3500,
+					stock_remaining: 2,
+					image_url: '/assets/s88/rewards/jbl-speaker.jpg',
+					sort_order: 3,
+				},
+				{
+					slug: 's88-jacket',
+					name: 'Áo khoác Bomber S88',
+					description: 'Phiên bản giới hạn đen nhám thêu biểu tượng S88 tinh tế.',
+					badge_text: '',
+					points_cost: 600,
+					stock_remaining: 19,
+					image_url: '/assets/s88/rewards/s88-jacket.jpg',
+					sort_order: 4,
+				},
+				{
+					slug: 's88-backpack',
+					name: 'Ba lô Laptop S88',
+					description: 'Chống nước, cổng sạc USB tiện lợi, form đứng sang trọng.',
+					badge_text: '',
+					points_cost: 550,
+					stock_remaining: 15,
+					image_url: '/assets/s88/rewards/s88-backpack.jpg',
+					sort_order: 5,
+				},
+				{
+					slug: 's88-powerbank',
+					name: 'Sạc dự phòng 20W S88',
+					description: 'Sạc nhanh 20W màn hình LED % pin gọn nhẹ mang theo mọi nơi.',
+					badge_text: '',
+					points_cost: 450,
+					stock_remaining: 20,
+					image_url: '/assets/s88/rewards/s88-powerbank.jpg',
+					sort_order: 6,
+				},
+				{
+					slug: 's88-tumbler',
+					name: 'Bình giữ nhiệt S88',
+					description: 'Inox 304 vân xoắn sang trọng, giữ nhiệt nóng/lạnh vượt trội.',
+					badge_text: '',
+					points_cost: 300,
+					stock_remaining: 35,
+					image_url: '/assets/s88/rewards/s88-tumbler.jpg',
+					sort_order: 7,
+				},
+				{
+					slug: 's88-umbrella',
+					name: 'Ô dù S88 Black',
+					description: 'Thiết kế gấp gọn bấm mở tự động, chống tia UV & mưa lớn.',
+					badge_text: '',
+					points_cost: 200,
+					stock_remaining: 45,
+					image_url: '/assets/s88/rewards/s88-umbrella.jpg',
+					sort_order: 8,
+				},
+			];
+			defaultGifts.forEach((g) => {
+				run(
+					`INSERT OR IGNORE INTO reward_gifts (slug, name, description, badge_text, points_cost, stock_remaining, image_url, sort_order, is_active)
+					 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+					[
+						g.slug,
+						g.name,
+						g.description,
+						g.badge_text,
+						g.points_cost,
+						g.stock_remaining,
+						g.image_url,
+						g.sort_order,
+					],
+					{ skipSave: true },
+				);
+			});
+		}
+
+		// Default settings for Affiliate Wallet & Reward Quest
+		const defaults = {
+			affiliate_withdraw_enabled: '1',
+			affiliate_withdraw_min: '100000',
+			affiliate_withdraw_fee_percent: '10',
+			affiliate_withdraw_min_f1: '2',
+			affiliate_wallet_transfer_min: '10000',
+			affiliate_wallet_bonus_percent: '5',
+			affiliate_rewards_enabled: '1',
+			reward_quest_title: 'Giới thiệu tích điểm - Đổi quà S88',
+			reward_quest_subtitle:
+				'Hoàn thành nhiệm vụ mời bạn bè & doanh số F1 để tích lũy Điểm S88 và đổi bộ quà tặng công nghệ độc quyền.',
+			reward_quest_end_date: '2027-01-31T23:59:59+07:00',
+			reward_vnd_per_point: '100000',
+		};
+		Object.entries(defaults).forEach(([k, v]) => {
+			const row = get('SELECT value FROM settings WHERE key = ?', [k]);
+			if (!row || String(row.value || '').trim() === '') {
+				setSetting(k, v, { skipSave: true });
+			}
+		});
+
+		// Upgrade legacy default 3/5/7/9/12 affiliate ladder -> 5/8/10/12/15 ONLY if unchanged
+		const affLevelsRow = get("SELECT value FROM settings WHERE key = 'affiliate_levels_json'");
+		const shouldUpgradeLevels = (() => {
+			if (!affLevelsRow || !String(affLevelsRow.value || '').trim()) return true;
+			try {
+				const arr = JSON.parse(affLevelsRow.value);
+				if (Array.isArray(arr) && arr.length === 5) {
+					const pcts = arr.map((x) => Number(x.percent)).join(',');
+					return pcts === '3,5,7,9,12';
+				}
+			} catch (_err) {
+				return true;
+			}
+			return false;
+		})();
+		if (shouldUpgradeLevels) {
+			const newLadder = [
+				{ level: 1, key: 'starter', name: 'Khởi đầu', percent: 5, min_active_refs: 0, min_f1_deposited: 0, badge_color: 'secondary' },
+				{ level: 2, key: 'connector', name: 'Kết nối', percent: 8, min_active_refs: 2, min_f1_deposited: 1000000, badge_color: 'info' },
+				{ level: 3, key: 'partner', name: 'Cộng tác', percent: 10, min_active_refs: 5, min_f1_deposited: 5000000, badge_color: 'primary' },
+				{ level: 4, key: 'ambassador', name: 'Đại sứ', percent: 12, min_active_refs: 15, min_f1_deposited: 20000000, badge_color: 'warning' },
+				{ level: 5, key: 'diamond', name: 'Kim Cương', percent: 15, min_active_refs: 30, min_f1_deposited: 50000000, badge_color: 'danger' },
+			];
+			setSetting('affiliate_levels_json', JSON.stringify(newLadder), { skipSave: true });
+		}
+
+		// Update Terms Clause 08 automatically ONLY if still holding old legacy 2-bullet Clause 08
+		const termsRow = get("SELECT value FROM settings WHERE key = 'terms_content'");
+		if (
+			termsRow &&
+			String(termsRow.value || '').includes('## 08. Chương trình Affiliate 5 Cấp, Web Con & Kết nối API V2') &&
+			!String(termsRow.value || '').includes('Ví Hoa hồng riêng biệt')
+		) {
+			setSetting('terms_content', DEFAULT_CMS.terms_content, { skipSave: true });
+		}
+	} catch (err) {
+		console.error('[S88 DB] migrateAffiliateWalletAndRewards error:', err.message);
 	}
 }
 
@@ -4105,6 +4355,8 @@ async function initDb() {
 		migrateMonthlyLeaderboard();
 		migrateHybridResourceProviders();
 		migrateBrandCopyCleanup();
+		migrateCmsPrepopulatedDefaults();
+		migrateAffiliateWalletAndRewards();
 		migrateExpandedDiverseCatalog();
 		syncEnvSettingsToDb({ getSetting, setSetting, get, run });
 		saveDb();

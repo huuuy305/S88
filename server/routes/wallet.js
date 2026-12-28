@@ -10,6 +10,7 @@ const { creditReferralCommission } = require('../services/affiliateService');
 const { sanitizeOrderForCustomer } = require('../services/orderService');
 const { maskUsername } = require('../services/leaderboardService');
 const telegramService = require('../services/telegramService');
+const { DEFAULT_CMS } = require('../config/cmsDefaults');
 
 const router = express.Router();
 
@@ -146,8 +147,9 @@ router.get('/summary', requireAuth, (req, res) => {
 		bank: {
 			...bankInfo,
 			deposit_notice:
-				settings.deposit_notice ||
-				'Nhập chính xác nội dung chuyển khoản để được cộng tiền nhanh nhất.\nSau khi chuyển khoản, bấm nút xác nhận để Admin duyệt tức thì.\nNếu quá 10 phút chưa thấy cộng tiền, gửi phiếu hỗ trợ kèm ảnh biên lai.',
+				settings.deposit_notice && String(settings.deposit_notice).trim() !== ''
+					? settings.deposit_notice
+					: DEFAULT_CMS.deposit_notice,
 			default_qr_url: buildVietQrUrl({
 				bankId: bankInfo.bank_id,
 				accountNo: bankInfo.bank_account_no,

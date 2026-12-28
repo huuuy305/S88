@@ -208,17 +208,17 @@ const ResourcesStorePage = () => {
 				<SubHeaderRight>
 					<Button
 						color='light'
-						icon='Refresh'
-						className='border fw-semibold'
-						onClick={loadProducts}>
-						Làm mới kho
+						icon='ReceiptLong'
+						className='border fw-semibold s88-subheader-btn'
+						onClick={() => navigate('/my-resources')}>
+						Tài nguyên đã mua
 					</Button>
 					<Button
 						color='primary'
-						icon='ReceiptLong'
-						className='fw-semibold'
-						onClick={() => navigate('/my-resources')}>
-						Tài nguyên đã mua
+						icon='QrCode2'
+						className='fw-semibold s88-subheader-btn'
+						onClick={() => navigate('/deposit')}>
+						Nạp tiền
 					</Button>
 				</SubHeaderRight>
 			</SubHeader>

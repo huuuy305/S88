@@ -322,6 +322,15 @@ const UserDashboardPage = () => {
 							Bảng xếp hạng
 						</Button>
 					)}
+					<span data-tour='s88-btn-deposit'>
+						<Button
+							color='primary'
+							icon='QrCode2'
+							className='fw-semibold s88-subheader-btn'
+							onClick={() => navigate('/deposit')}>
+							Nạp tiền
+						</Button>
+					</span>
 					<Button
 						color='light'
 						icon='ReceiptLong'
@@ -344,7 +353,7 @@ const UserDashboardPage = () => {
 						 * ============================================================ */}
 						<div className='row g-3 mb-4'>
 							{/* KPI 1: Available Balance */}
-							<div className='col-6 col-xl-3' data-tour='s88-btn-deposit'>
+							<div className='col-6 col-xl-3'>
 								<div
 									role='presentation'
 									className='s88-stat-card cursor-pointer'

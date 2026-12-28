@@ -56,6 +56,8 @@ function sanitizeUser(user, { includeAdminMeta = false } = {}) {
 		tier_discount: tierInfo.discountPercent,
 		tier_color: tierInfo.color,
 		balance: Number(user.balance || 0),
+		affiliate_balance: Number(user.affiliate_balance || 0),
+		affiliate_earned: Number(user.affiliate_earned || 0),
 		total_deposited: Number(user.total_deposited || 0),
 		total_spent: Number(user.total_spent || 0),
 		api_key: includeAdminMeta ? '' : user.api_key,

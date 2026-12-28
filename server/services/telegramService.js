@@ -344,12 +344,66 @@ async function sendPromoBroadcast({
 	});
 }
 
+function notifyAffiliateWithdrawal({
+	code,
+	username,
+	grossAmount,
+	feeAmount,
+	netAmount,
+	bankName,
+	bankAccountNo,
+	bankAccountName,
+	activeF1 = 0,
+	totalF1Deposited = 0,
+	totalF1Spent = 0,
+	fraudFlags = '',
+}) {
+	const lines = [
+		`💸 <b>YÊU CẦU RÚT HOA HỒNG ${escapeHtml(code)}</b>`,
+		`• Đối tác: <b>@${escapeHtml(username)}</b>`,
+		`• Trừ Ví HH: <b>${fmtVnd(grossAmount)}</b> | Phí 10%: ${fmtVnd(feeAmount)}`,
+		`• Thực chuyển: <b>${fmtVnd(netAmount)}</b>`,
+		`• Ngân hàng: ${escapeHtml(bankName)} - <code>${escapeHtml(bankAccountNo)}</code>`,
+		`• Chủ TK: <b>${escapeHtml(bankAccountName)}</b>`,
+		`• Chỉ số F1: <b>${activeF1} F1</b> | Nạp: ${fmtVnd(totalF1Deposited)} | Tiêu thật: ${fmtVnd(totalF1Spent)}`,
+	];
+	if (fraudFlags) {
+		lines.push(`⚠️ <b>Cảnh báo kiểm tra:</b> <i>${escapeHtml(fraudFlags)}</i>`);
+	}
+	lines.push('👉 Mở <b>Admin → Thành viên → Rút HH &amp; Quà Đối tác</b> để đối soát và duyệt!');
+	fireSafe('telegram_notify_deposit', lines.join('\n'));
+}
+
+function notifyRewardRedemption({
+	code,
+	username,
+	giftName,
+	pointsCost,
+	receiverName,
+	receiverPhone,
+	shippingAddress,
+	totalF1Spent = 0,
+}) {
+	const text = [
+		`🎁 <b>YÊU CẦU ĐỔI QUÀ MỚI ${escapeHtml(code)}</b>`,
+		`• Đối tác: <b>@${escapeHtml(username)}</b>`,
+		`• Quà đổi: <b>${escapeHtml(giftName)}</b> (-${Number(pointsCost).toLocaleString('vi-VN')} Điểm)`,
+		`• Doanh số F1 tiêu thật: <b>${fmtVnd(totalF1Spent)}</b>`,
+		`• Người nhận: ${escapeHtml(receiverName)} - <code>${escapeHtml(receiverPhone)}</code>`,
+		`• Địa chỉ: ${escapeHtml(shippingAddress)}`,
+		'👉 Mở <b>Admin → Thành viên → Rút HH &amp; Quà Đối tác</b> để xử lý giao hàng!',
+	].join('\n');
+	fireSafe('telegram_notify_deposit', text);
+}
+
 module.exports = {
 	sendTelegramMessage,
 	sendTelegramDocument,
 	sendPromoBroadcast,
 	notifyDeposit,
 	notifyPendingDeposit,
+	notifyAffiliateWithdrawal,
+	notifyRewardRedemption,
 	notifyNewOrder,
 	notifyManualResourceOrder,
 	notifyTicket,

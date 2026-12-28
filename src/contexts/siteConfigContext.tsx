@@ -20,6 +20,7 @@ const VALID_BRAND_SEASONS: TBrandSeason[] = ['default', 'noel', 'tet', 'trungthu
 export interface ISiteConfigContextProps {
 	modules: ISiteModules;
 	siteName: string;
+	loginSlogan: string;
 	brandSeason: TBrandSeason;
 	smmGroups: ICatalogGroup[];
 	resourceGroups: ICatalogGroup[];
@@ -27,9 +28,13 @@ export interface ISiteConfigContextProps {
 	refreshSiteConfig: () => Promise<void>;
 }
 
+const DEFAULT_LOGIN_SLOGAN =
+	'Giải pháp xây dựng uy tín MXH - Đồng hành nâng tầm thương hiệu số bền vững';
+
 const SiteConfigContext = createContext<ISiteConfigContextProps>({
 	modules: DEFAULT_SITE_MODULES,
 	siteName: 'S88 Social Media',
+	loginSlogan: DEFAULT_LOGIN_SLOGAN,
 	brandSeason: 'default',
 	smmGroups: [],
 	resourceGroups: [],
@@ -44,6 +49,7 @@ interface ISiteConfigProviderProps {
 export const SiteConfigProvider: FC<ISiteConfigProviderProps> = ({ children }) => {
 	const [modules, setModules] = useState<ISiteModules>(DEFAULT_SITE_MODULES);
 	const [siteName, setSiteName] = useState<string>('S88 Social Media');
+	const [loginSlogan, setLoginSlogan] = useState<string>(DEFAULT_LOGIN_SLOGAN);
 	const [brandSeason, setBrandSeason] = useState<TBrandSeason>('default');
 	const [smmGroups, setSmmGroups] = useState<ICatalogGroup[]>([]);
 	const [resourceGroups, setResourceGroups] = useState<ICatalogGroup[]>([]);
@@ -52,7 +58,7 @@ export const SiteConfigProvider: FC<ISiteConfigProviderProps> = ({ children }) =
 	const refreshSiteConfig = useCallback(async () => {
 		try {
 			const res = await apiRequest<{
-				site?: { name?: string; brand_season?: TBrandSeason };
+				site?: { name?: string; login_slogan?: string; brand_season?: TBrandSeason };
 				modules?: Partial<ISiteModules>;
 				catalog_groups?: {
 					smm?: ICatalogGroup[];
@@ -64,6 +70,9 @@ export const SiteConfigProvider: FC<ISiteConfigProviderProps> = ({ children }) =
 			}
 			if (res?.site?.name) {
 				setSiteName(res.site.name);
+			}
+			if (res?.site?.login_slogan && String(res.site.login_slogan).trim()) {
+				setLoginSlogan(String(res.site.login_slogan).trim());
 			}
 			if (res?.site?.brand_season && VALID_BRAND_SEASONS.includes(res.site.brand_season)) {
 				setBrandSeason(res.site.brand_season);
@@ -91,13 +100,23 @@ export const SiteConfigProvider: FC<ISiteConfigProviderProps> = ({ children }) =
 		() => ({
 			modules,
 			siteName,
+			loginSlogan,
 			brandSeason,
 			smmGroups,
 			resourceGroups,
 			loaded,
 			refreshSiteConfig,
 		}),
-		[modules, siteName, brandSeason, smmGroups, resourceGroups, loaded, refreshSiteConfig],
+		[
+			modules,
+			siteName,
+			loginSlogan,
+			brandSeason,
+			smmGroups,
+			resourceGroups,
+			loaded,
+			refreshSiteConfig,
+		],
 	);
 
 	return <SiteConfigContext.Provider value={value}>{children}</SiteConfigContext.Provider>;

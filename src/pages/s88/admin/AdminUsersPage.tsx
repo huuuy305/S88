@@ -15,6 +15,7 @@ import Spinner from '../../../components/bootstrap/Spinner';
 import showNotification from '../../../components/extras/showNotification';
 import { AdminUser360Modal } from '../../../components/s88/AdminUser360Modal';
 import { AdminLeaderboardTab } from '../../../components/s88/AdminLeaderboardTab';
+import AdminAffiliateRewardsTab from '../../../components/s88/AdminAffiliateRewardsTab';
 import {
 	apiRequest,
 	downloadAdminCsv,
@@ -39,6 +40,7 @@ const AdminUsersPage = () => {
 		| 'announcements'
 		| 'vouchers'
 		| 'leaderboard'
+		| 'affiliate_rewards'
 		| 'childpanels'
 		| 'audit'
 	>('users');
@@ -549,6 +551,15 @@ const AdminUsersPage = () => {
 							onClick={() => setActiveTab('leaderboard')}>
 							<Icon icon='EmojiEvents' size='sm' />
 							<span>Đua Top Tháng</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${
+								activeTab === 'affiliate_rewards' ? 'is-active' : ''
+							}`}
+							onClick={() => setActiveTab('affiliate_rewards')}>
+							<Icon icon='CardGiftcard' size='sm' />
+							<span>Rút HH &amp; Quà Đối tác</span>
 						</button>
 						<button
 							type='button'
@@ -2392,6 +2403,7 @@ const AdminUsersPage = () => {
 						)}
 
 						{activeTab === 'leaderboard' && <AdminLeaderboardTab />}
+						{activeTab === 'affiliate_rewards' && <AdminAffiliateRewardsTab />}
 					</>
 				)}
 			</Page>

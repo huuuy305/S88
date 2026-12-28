@@ -12,10 +12,11 @@ const {
 } = require('../db');
 const { requireStaff, sanitizeUser, getTierConfigMap } = require('../middleware/auth');
 const { getEnvIntegrationStatus } = require('../config/env');
+const { DEFAULT_CMS, DEFAULT_FAQS, buildCmsPayload } = require('../config/cmsDefaults');
 const { getClientIp } = require('../middleware/rateLimit');
 const { encryptSecret, decryptSecret } = require('../services/cryptoVault');
 const { recordAuditLog, listAuditLogs } = require('../services/auditService');
-const { getAffiliateLevels } = require('../services/affiliateService');
+const { getAffiliateLevels, getAffiliateRewardConfig } = require('../services/affiliateService');
 const baostarClient = require('../services/baostarClient');
 const {
 	syncOrders,
@@ -262,39 +263,10 @@ router.get('/stats', (_req, res) => {
 // 1B. CMS Content, Branding, Contact & Tiers Settings
 router.get('/cms', (_req, res) => {
 	const s = getAllSettings();
+	const cmsData = buildCmsPayload(s);
 	return res.json({
 		cms: {
-			site_name: s.site_name || 'S88 Social Media',
-			site_domain: s.site_domain || '',
-			site_tagline:
-				s.site_tagline ||
-				'Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động',
-			hero_badge:
-				s.hero_badge ||
-				'S88 Social Media • 6+ Năm Vận Hành Uy Tín • Phiên Bản Nâng Cấp Mới',
-			hero_title: s.hero_title || 'Nền tảng Tăng Tương Tác cùng',
-			hero_highlight: s.hero_highlight || 'S88 Social Media',
-			hero_description:
-				s.hero_description ||
-				'Hơn 6 năm đồng hành cùng chủ shop, creator và đại lý tại S88 Social Media - nâng cấp hoàn toàn hạ tầng thế hệ mới, xử lý tự động siêu tốc và bảo hành minh bạch.',
-			hero_image: s.hero_image || '',
-			brand_season: s.brand_season || 'default',
-			landing_years_exp: s.landing_years_exp || '6+ Năm',
-			terms_content: s.terms_content || '',
-			footer_text:
-				s.footer_text ||
-				'S88 Social Media - Hơn 6 năm vận hành Dịch vụ MXH & Kho Tài Nguyên Số tự động.',
-			order_notice:
-				s.order_notice ||
-				'Bài viết, video hoặc tài khoản cần bật chế độ Công khai (Public) trước khi đặt đơn.\nKhông đặt trùng nhiều đơn cho cùng 1 link khi đơn trước chưa hoàn thành.\nKhông đổi Username / khóa riêng tư link trong suốt quá trình chạy và bảo hành.',
-			deposit_notice:
-				s.deposit_notice ||
-				'Nhập chính xác nội dung chuyển khoản để được cộng tiền nhanh nhất.\nSau khi chuyển khoản, bấm nút xác nhận để Admin duyệt tức thì.\nNếu quá 10 phút chưa thấy cộng tiền, gửi phiếu hỗ trợ kèm ảnh biên lai.',
-			support_zalo: s.support_zalo || '',
-			support_telegram: s.support_telegram || '',
-			support_facebook: s.support_facebook || '',
-			support_hotline: s.support_hotline || '0988 888 888',
-			support_hours: s.support_hours || '08:00 - 24:00 hằng ngày (kể cả T7, CN)',
+			...cmsData,
 			modules: {
 				resources: s.module_resources !== '0',
 				combos: s.module_combos !== '0',
@@ -305,8 +277,14 @@ router.get('/cms', (_req, res) => {
 				leaderboard: s.module_leaderboard !== '0',
 				usdt: s.usdt_enabled === '1',
 				show_demo_login: s.show_demo_login !== '0',
+				affiliate_withdraw: s.affiliate_withdraw_enabled !== '0',
+				affiliate_rewards: s.affiliate_rewards_enabled !== '0',
 			},
 			tiers: Object.values(getTierConfigMap()),
+		},
+		defaults: {
+			terms_content: DEFAULT_CMS.terms_content,
+			faqs: DEFAULT_FAQS,
 		},
 	});
 });
@@ -316,14 +294,24 @@ router.put('/cms', (req, res) => {
 		'site_name',
 		'site_domain',
 		'site_tagline',
+		'login_slogan',
 		'hero_badge',
 		'hero_title',
 		'hero_highlight',
 		'hero_description',
+		'hero_slide2_badge',
+		'hero_slide2_title',
+		'hero_slide2_desc',
+		'hero_slide3_badge',
+		'hero_slide3_title',
+		'hero_slide3_desc',
 		'hero_image',
 		'landing_years_exp',
+		'promo_section_title',
+		'promo_section_desc',
 		'terms_content',
 		'footer_text',
+		'legal_disclaimer',
 		'order_notice',
 		'deposit_notice',
 		'support_zalo',
@@ -340,6 +328,15 @@ router.put('/cms', (req, res) => {
 				setSetting(k, String(req.body[k]), { skipSave: true });
 			}
 		});
+		if (Array.isArray(req.body.faqs)) {
+			const cleanFaqs = req.body.faqs
+				.map((item) => ({
+					q: String(item?.q || '').trim(),
+					a: String(item?.a || '').trim(),
+				}))
+				.filter((item) => item.q && item.a);
+			setSetting('faqs_json', JSON.stringify(cleanFaqs), { skipSave: true });
+		}
 		if (req.body.brand_season !== undefined) {
 			const cleanSeason = String(req.body.brand_season || 'default').trim().toLowerCase();
 			setSetting(
@@ -370,6 +367,8 @@ router.put('/cms', (req, res) => {
 				leaderboard: 'module_leaderboard',
 				usdt: 'usdt_enabled',
 				show_demo_login: 'show_demo_login',
+				affiliate_withdraw: 'affiliate_withdraw_enabled',
+				affiliate_rewards: 'affiliate_rewards_enabled',
 			};
 			Object.entries(flagMap).forEach(([prop, dbKey]) => {
 				if (m[prop] !== undefined) {
@@ -4054,6 +4053,306 @@ router.post('/leaderboard/broadcast', async (req, res) => {
 	} catch (err) {
 		return res.status(400).json({ error: err.message });
 	}
+});
+
+// ==================== PARTNER AFFILIATE WITHDRAWALS & REWARD QUEST ====================
+router.get('/affiliate-rewards', (_req, res) => {
+	const settings = getAllSettings();
+	const config = getAffiliateRewardConfig(settings);
+
+	const withdrawals = all(
+		`SELECT w.*, u.username, u.full_name, u.affiliate_balance, u.last_login_ip,
+		        (SELECT COUNT(*) FROM users f WHERE f.referred_by = u.id AND COALESCE(f.total_deposited, 0) > 0) AS active_f1,
+		        (SELECT COALESCE(SUM(COALESCE(f.total_deposited, 0)), 0) FROM users f WHERE f.referred_by = u.id) AS total_f1_deposited,
+		        (SELECT COALESCE(SUM(COALESCE(f.total_spent, 0)), 0) FROM users f WHERE f.referred_by = u.id) AS total_f1_spent
+		 FROM affiliate_withdrawals w
+		 LEFT JOIN users u ON u.id = w.user_id
+		 ORDER BY CASE WHEN w.status = 'pending' THEN 0 ELSE 1 END, w.id DESC
+		 LIMIT 120`,
+	);
+
+	const gifts = all(
+		'SELECT * FROM reward_gifts ORDER BY sort_order ASC, points_cost ASC, id ASC',
+	).map((g) => ({
+		...g,
+		points_cost: Number(g.points_cost || 0),
+		stock_remaining: Number(g.stock_remaining || 0),
+		is_active: Boolean(g.is_active),
+	}));
+
+	const redemptions = all(
+		`SELECT r.*, u.username, u.full_name,
+		        (SELECT COALESCE(SUM(COALESCE(f.total_spent, 0)), 0) FROM users f WHERE f.referred_by = u.id) AS total_f1_spent
+		 FROM reward_redemptions r
+		 LEFT JOIN users u ON u.id = r.user_id
+		 ORDER BY CASE WHEN r.status = 'pending' THEN 0 WHEN r.status = 'shipping' THEN 1 ELSE 2 END, r.id DESC
+		 LIMIT 120`,
+	);
+
+	const pendingWithdrawals = withdrawals.filter(
+		(w) => w.type === 'bank_withdraw' && w.status === 'pending',
+	).length;
+	const pendingRedemptions = redemptions.filter((r) => r.status === 'pending').length;
+
+	return res.json({
+		config,
+		withdrawals,
+		gifts,
+		redemptions,
+		summary: {
+			pending_withdrawals: pendingWithdrawals,
+			pending_redemptions: pendingRedemptions,
+		},
+	});
+});
+
+router.put('/affiliate-rewards/config', (req, res) => {
+	const b = req.body || {};
+	execTransaction(() => {
+		if (b.withdraw_enabled !== undefined) {
+			setSetting('affiliate_withdraw_enabled', b.withdraw_enabled ? '1' : '0', { skipSave: true });
+		}
+		if (b.withdraw_min !== undefined) {
+			setSetting('affiliate_withdraw_min', String(Math.max(10000, Math.round(Number(b.withdraw_min || 100000)))), { skipSave: true });
+		}
+		if (b.withdraw_fee_percent !== undefined) {
+			setSetting('affiliate_withdraw_fee_percent', String(Math.max(0, Math.min(50, Number(b.withdraw_fee_percent ?? 10)))), { skipSave: true });
+		}
+		if (b.withdraw_min_f1 !== undefined) {
+			setSetting('affiliate_withdraw_min_f1', String(Math.max(0, Math.round(Number(b.withdraw_min_f1 ?? 2)))), { skipSave: true });
+		}
+		if (b.wallet_transfer_min !== undefined) {
+			setSetting('affiliate_wallet_transfer_min', String(Math.max(1000, Math.round(Number(b.wallet_transfer_min || 10000)))), { skipSave: true });
+		}
+		if (b.wallet_bonus_percent !== undefined) {
+			setSetting('affiliate_wallet_bonus_percent', String(Math.max(0, Math.min(30, Number(b.wallet_bonus_percent ?? 5)))), { skipSave: true });
+		}
+		if (b.rewards_enabled !== undefined) {
+			setSetting('affiliate_rewards_enabled', b.rewards_enabled ? '1' : '0', { skipSave: true });
+		}
+		if (b.quest_title !== undefined) {
+			setSetting('reward_quest_title', String(b.quest_title || '').trim(), { skipSave: true });
+		}
+		if (b.quest_subtitle !== undefined) {
+			setSetting('reward_quest_subtitle', String(b.quest_subtitle || '').trim(), { skipSave: true });
+		}
+		if (b.quest_end_date !== undefined) {
+			setSetting('reward_quest_end_date', String(b.quest_end_date || '').trim(), { skipSave: true });
+		}
+		if (b.vnd_per_point !== undefined) {
+			setSetting('reward_vnd_per_point', String(Math.max(10000, Math.round(Number(b.vnd_per_point || 100000)))), { skipSave: true });
+		}
+	});
+	recordAuditLog({
+		req,
+		action: 'affiliate.config_update',
+		targetType: 'settings',
+		targetId: 'affiliate_rewards',
+		summary: 'Cập nhật cấu hình Rút hoa hồng & Kho quà Tích điểm',
+	});
+	return res.json({
+		config: getAffiliateRewardConfig(),
+		message: 'Đã lưu cấu hình Rút hoa hồng & Quà tặng đối tác.',
+	});
+});
+
+router.post('/affiliate-rewards/withdrawals/:id/resolve', (req, res) => {
+	const id = Number(req.params.id);
+	const action = String(req.body.action || '').trim();
+	const adminNote = String(req.body.admin_note || '').trim().slice(0, 250);
+
+	if (!['approve', 'reject'].includes(action)) {
+		return res.status(400).json({ error: 'Hành động không hợp lệ.' });
+	}
+
+	let row = null;
+	try {
+		execTransaction(() => {
+			row = get('SELECT * FROM affiliate_withdrawals WHERE id = ?', [id]);
+			if (!row) {
+				const err = new Error('Không tìm thấy lệnh rút hoa hồng.');
+				err.status = 404;
+				throw err;
+			}
+			if (row.type !== 'bank_withdraw' || row.status !== 'pending') {
+				const err = new Error('Lệnh này đã được xử lý trước đó.');
+				err.status = 400;
+				throw err;
+			}
+			if (action === 'approve') {
+				run(
+					"UPDATE affiliate_withdrawals SET status = 'approved', admin_note = ?, processed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
+					[adminNote, id],
+					{ skipSave: true },
+				);
+			} else {
+				run(
+					"UPDATE affiliate_withdrawals SET status = 'rejected', admin_note = ?, processed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
+					[adminNote, id],
+					{ skipSave: true },
+				);
+				run(
+					'UPDATE users SET affiliate_balance = COALESCE(affiliate_balance, 0) + ? WHERE id = ?',
+					[Number(row.gross_amount || 0), row.user_id],
+					{ skipSave: true },
+				);
+			}
+		});
+	} catch (err) {
+		return res.status(err.status || 400).json({ error: err.message });
+	}
+
+	recordAuditLog({
+		req,
+		action: `affiliate.withdraw_${action}`,
+		targetType: 'affiliate_withdrawal',
+		targetId: id,
+		summary: `${action === 'approve' ? 'Duyệt' : 'Từ chối & hoàn ví HH'} lệnh rút ${row.code} (${Number(row.net_amount || 0).toLocaleString('vi-VN')} đ)`,
+	});
+
+	return res.json({
+		message:
+			action === 'approve'
+				? `Đã xác nhận chuyển khoản lệnh ${row.code}.`
+				: `Đã từ chối lệnh ${row.code} và hoàn lại số dư về Ví Hoa hồng.`,
+	});
+});
+
+router.post('/affiliate-rewards/gifts', (req, res) => {
+	const name = String(req.body.name || '').trim();
+	const description = String(req.body.description || '').trim();
+	const badgeText = String(req.body.badge_text || '').trim();
+	const pointsCost = Math.max(10, Math.round(Number(req.body.points_cost || 100)));
+	const stockRemaining = Math.max(0, Math.round(Number(req.body.stock_remaining ?? 10)));
+	const imageUrl = String(req.body.image_url || '').trim();
+	const sortOrder = Math.round(Number(req.body.sort_order || 99));
+	const isActive = req.body.is_active === false ? 0 : 1;
+
+	if (!name) return res.status(400).json({ error: 'Vui lòng nhập tên phần quà.' });
+	const slug = `${name
+		.toLowerCase()
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.replace(/đ/g, 'd')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/(^-|-$)/g, '')}-${Date.now().toString().slice(-4)}`;
+
+	const info = run(
+		`INSERT INTO reward_gifts (slug, name, description, badge_text, points_cost, stock_remaining, image_url, sort_order, is_active)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		[slug, name, description, badgeText, pointsCost, stockRemaining, imageUrl, sortOrder, isActive],
+	);
+	return res.json({
+		gift: get('SELECT * FROM reward_gifts WHERE id = ?', [info.lastInsertRowid]),
+		message: `Đã thêm quà "${name}" vào Kho Quà Đối tác.`,
+	});
+});
+
+router.put('/affiliate-rewards/gifts/:id', (req, res) => {
+	const id = Number(req.params.id);
+	const existing = get('SELECT * FROM reward_gifts WHERE id = ?', [id]);
+	if (!existing) return res.status(404).json({ error: 'Không tìm thấy phần quà.' });
+
+	const name = req.body.name !== undefined ? String(req.body.name).trim() : existing.name;
+	const description =
+		req.body.description !== undefined ? String(req.body.description).trim() : existing.description;
+	const badgeText =
+		req.body.badge_text !== undefined ? String(req.body.badge_text).trim() : existing.badge_text;
+	const pointsCost =
+		req.body.points_cost !== undefined
+			? Math.max(10, Math.round(Number(req.body.points_cost || 100)))
+			: Number(existing.points_cost);
+	const stockRemaining =
+		req.body.stock_remaining !== undefined
+			? Math.max(0, Math.round(Number(req.body.stock_remaining || 0)))
+			: Number(existing.stock_remaining);
+	const imageUrl =
+		req.body.image_url !== undefined ? String(req.body.image_url).trim() : existing.image_url;
+	const sortOrder =
+		req.body.sort_order !== undefined
+			? Math.round(Number(req.body.sort_order || 0))
+			: Number(existing.sort_order);
+	const isActive =
+		req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : Number(existing.is_active);
+
+	if (!name) return res.status(400).json({ error: 'Tên quà không được để trống.' });
+	run(
+		`UPDATE reward_gifts
+		 SET name = ?, description = ?, badge_text = ?, points_cost = ?, stock_remaining = ?,
+		     image_url = ?, sort_order = ?, is_active = ?, updated_at = datetime('now')
+		 WHERE id = ?`,
+		[name, description, badgeText, pointsCost, stockRemaining, imageUrl, sortOrder, isActive, id],
+	);
+	return res.json({
+		gift: get('SELECT * FROM reward_gifts WHERE id = ?', [id]),
+		message: `Đã cập nhật quà "${name}".`,
+	});
+});
+
+router.delete('/affiliate-rewards/gifts/:id', (req, res) => {
+	const id = Number(req.params.id);
+	run('DELETE FROM reward_gifts WHERE id = ?', [id]);
+	return res.json({ message: 'Đã xóa phần quà khỏi danh sách.' });
+});
+
+router.post('/affiliate-rewards/redemptions/:id/status', (req, res) => {
+	const id = Number(req.params.id);
+	const status = String(req.body.status || '').trim();
+	const trackingCode = String(req.body.tracking_code || '').trim().slice(0, 80);
+	const adminNote = String(req.body.admin_note || '').trim().slice(0, 250);
+
+	if (!['pending', 'shipping', 'delivered', 'rejected'].includes(status)) {
+		return res.status(400).json({ error: 'Trạng thái giao quà không hợp lệ.' });
+	}
+
+	let row = null;
+	try {
+		execTransaction(() => {
+			row = get('SELECT * FROM reward_redemptions WHERE id = ?', [id]);
+			if (!row) {
+				const err = new Error('Không tìm thấy yêu cầu đổi quà.');
+				err.status = 404;
+				throw err;
+			}
+			const prevStatus = row.status;
+			run(
+				`UPDATE reward_redemptions
+				 SET status = ?, tracking_code = ?, admin_note = ?, updated_at = datetime('now')
+				 WHERE id = ?`,
+				[status, trackingCode, adminNote, id],
+				{ skipSave: true },
+			);
+			// Refund points and restore gift stock if moving into rejected from active status
+			if (status === 'rejected' && prevStatus !== 'rejected') {
+				run(
+					'UPDATE users SET reward_points_spent = MAX(0, COALESCE(reward_points_spent, 0) - ?) WHERE id = ?',
+					[Number(row.points_cost || 0), row.user_id],
+					{ skipSave: true },
+				);
+				run(
+					'UPDATE reward_gifts SET stock_remaining = stock_remaining + 1, updated_at = datetime(\'now\') WHERE id = ?',
+					[row.gift_id],
+					{ skipSave: true },
+				);
+			}
+		});
+	} catch (err) {
+		return res.status(err.status || 400).json({ error: err.message });
+	}
+
+	recordAuditLog({
+		req,
+		action: `rewards.redemption_${status}`,
+		targetType: 'reward_redemption',
+		targetId: id,
+		summary: `Cập nhật đổi quà ${row.code} (${row.gift_name}) -> ${status}`,
+	});
+	return res.json({
+		message:
+			status === 'rejected'
+				? `Đã từ chối ${row.code}, hoàn lại ${row.points_cost} Điểm và cộng lại 1 suất quà.`
+				: `Đã cập nhật trạng thái đơn quà ${row.code}.`,
+	});
 });
 
 // Env Integration Status (masked booleans only — never exposes secret values)

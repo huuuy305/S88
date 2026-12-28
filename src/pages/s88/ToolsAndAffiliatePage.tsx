@@ -14,12 +14,21 @@ import Button from '../../components/bootstrap/Button';
 import Icon from '../../components/icon/Icon';
 import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
+import Modal, {
+	ModalBody,
+	ModalFooter,
+	ModalHeader,
+	ModalTitle,
+} from '../../components/bootstrap/Modal';
 import showNotification from '../../components/extras/showNotification';
+import PartnerRewardsSection from '../../components/s88/PartnerRewardsSection';
 import AuthContext from '../../contexts/authContext';
+import SiteConfigContext from '../../contexts/siteConfigContext';
 import {
 	apiRequest,
 	copyTextToClipboard,
 	formatDateTime,
+	formatNumber,
 	formatVnd,
 	IAffiliateLevel,
 	IAffiliateSummary,
@@ -32,7 +41,7 @@ const DEFAULT_AFFILIATE_LEVELS: IAffiliateLevel[] = [
 		level: 1,
 		key: 'starter',
 		name: 'Khởi đầu',
-		percent: 3,
+		percent: 5,
 		min_active_refs: 0,
 		min_f1_deposited: 0,
 		badge_color: 'secondary',
@@ -41,36 +50,36 @@ const DEFAULT_AFFILIATE_LEVELS: IAffiliateLevel[] = [
 		level: 2,
 		key: 'connector',
 		name: 'Kết nối',
-		percent: 5,
-		min_active_refs: 3,
-		min_f1_deposited: 2000000,
+		percent: 8,
+		min_active_refs: 2,
+		min_f1_deposited: 1000000,
 		badge_color: 'info',
 	},
 	{
 		level: 3,
 		key: 'partner',
 		name: 'Cộng tác',
-		percent: 7,
-		min_active_refs: 10,
-		min_f1_deposited: 10000000,
+		percent: 10,
+		min_active_refs: 5,
+		min_f1_deposited: 5000000,
 		badge_color: 'success',
 	},
 	{
 		level: 4,
 		key: 'ambassador',
 		name: 'Đại sứ',
-		percent: 9,
-		min_active_refs: 25,
-		min_f1_deposited: 35000000,
+		percent: 12,
+		min_active_refs: 15,
+		min_f1_deposited: 20000000,
 		badge_color: 'danger',
 	},
 	{
 		level: 5,
 		key: 'diamond',
 		name: 'Kim Cương',
-		percent: 12,
-		min_active_refs: 60,
-		min_f1_deposited: 100000000,
+		percent: 15,
+		min_active_refs: 30,
+		min_f1_deposited: 50000000,
 		badge_color: 'warning',
 	},
 ];
@@ -83,10 +92,26 @@ type TApiAction = 'add' | 'buy_resource' | 'services' | 'balance';
 
 const ToolsAndAffiliatePage = () => {
 	const { currentUser, setCurrentUser, refreshUser } = useContext(AuthContext);
+	const { modules } = useContext(SiteConfigContext);
 
-	const [activeTab, setActiveTab] = useState<'affiliate' | 'childpanel' | 'api'>('affiliate');
+	const [activeTab, setActiveTab] = useState<'affiliate' | 'rewards' | 'childpanel' | 'api'>(
+		'affiliate',
+	);
 	const [affiliate, setAffiliate] = useState<IAffiliateSummary | null>(null);
 	const [loadingAff, setLoadingAff] = useState<boolean>(true);
+
+	// Affiliate Wallet Transfer & Bank Withdrawal Modals
+	const [transferOpen, setTransferOpen] = useState<boolean>(false);
+	const [transferAmount, setTransferAmount] = useState<number>(10000);
+	const [transferring, setTransferring] = useState<boolean>(false);
+
+	const [withdrawOpen, setWithdrawOpen] = useState<boolean>(false);
+	const [wdAmount, setWdAmount] = useState<number>(100000);
+	const [wdBankName, setWdBankName] = useState<string>('');
+	const [wdAccountNo, setWdAccountNo] = useState<string>('');
+	const [wdAccountName, setWdAccountName] = useState<string>('');
+	const [wdNote, setWdNote] = useState<string>('');
+	const [withdrawing, setWithdrawing] = useState<boolean>(false);
 
 	// Affiliate earnings simulator
 	const [simRefs, setSimRefs] = useState<number>(15);
@@ -299,6 +324,72 @@ const ToolsAndAffiliatePage = () => {
 		showNotification('Đã sao chép', label, 'info');
 	};
 
+	const affBalance = Number(affiliate?.affiliate_balance ?? currentUser?.affiliate_balance ?? 0);
+	const wdCfg = affiliate?.withdraw_config || {
+		enabled: true,
+		min_amount: 100000,
+		fee_percent: 10,
+		min_f1: 2,
+		wallet_transfer_min: 10000,
+		wallet_bonus_percent: 5,
+	};
+	const wdFeeAmount = Math.round((Math.max(0, wdAmount) * wdCfg.fee_percent) / 100);
+	const wdNetAmount = Math.max(0, Math.max(0, wdAmount) - wdFeeAmount);
+	const trBonusAmount = Math.round((Math.max(0, transferAmount) * wdCfg.wallet_bonus_percent) / 100);
+	const trNetAmount = Math.max(0, transferAmount) + trBonusAmount;
+
+	const handleTransferToWallet = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setTransferring(true);
+		try {
+			const res = await apiRequest<{ user: ISmmUser; message: string }>(
+				'/api/marketing/affiliate/transfer-to-wallet',
+				{ method: 'POST', body: { amount: transferAmount } },
+			);
+			if (res.user) setCurrentUser(res.user);
+			showNotification('Chuyển ví thành công', res.message, 'success');
+			setTransferOpen(false);
+			await loadAffiliate();
+		} catch (err: any) {
+			showNotification('Không thể chuyển ví', err.message, 'danger');
+		} finally {
+			setTransferring(false);
+		}
+	};
+
+	const handleSubmitWithdraw = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setWithdrawing(true);
+		try {
+			const res = await apiRequest<{ user: ISmmUser; message: string }>(
+				'/api/marketing/affiliate/withdraw',
+				{
+					method: 'POST',
+					body: {
+						amount: wdAmount,
+						bank_name: wdBankName.trim(),
+						bank_account_no: wdAccountNo.trim(),
+						bank_account_name: wdAccountName.trim(),
+						note: wdNote.trim(),
+					},
+				},
+			);
+			if (res.user) setCurrentUser(res.user);
+			showNotification('Đã tiếp nhận yêu cầu rút', res.message, 'success');
+			setWithdrawOpen(false);
+			setWdNote('');
+			await loadAffiliate();
+		} catch (err: any) {
+			showNotification('Không thể gửi yêu cầu rút', err.message, 'danger');
+		} finally {
+			setWithdrawing(false);
+		}
+	};
+
+	const showRewardsTab = Boolean(
+		modules.affiliate_rewards !== false && affiliate?.rewards?.enabled !== false,
+	);
+
 	return (
 		<PageWrapper title='Đối tác & API S88'>
 			<SubHeader>
@@ -322,6 +413,17 @@ const ToolsAndAffiliatePage = () => {
 							<Icon icon='Share' size='sm' />
 							<span>Hoa hồng Level</span>
 						</button>
+						{modules.affiliate_rewards !== false && (
+							<button
+								type='button'
+								className={`s88-hub-tab ${
+									activeTab === 'rewards' ? 'is-active' : ''
+								}`}
+								onClick={() => setActiveTab('rewards')}>
+								<Icon icon='CardGiftcard' size='sm' />
+								<span>Tích điểm &amp; Đổi quà</span>
+							</button>
+						)}
 						<button
 							type='button'
 							className={`s88-hub-tab ${
@@ -391,9 +493,10 @@ const ToolsAndAffiliatePage = () => {
 											</span>
 										</h3>
 										<p className='s88-partner-hero-sub mb-3'>
-											Mỗi khi bạn bè đăng ký qua link của bạn và nạp tiền, hoa
-											hồng cộng thẳng vào ví chính. Càng nhiều F1 nạp, cấp đối
-											tác tự động thăng hạng vĩnh viễn.
+											Mỗi khi bạn bè đăng ký qua link và nạp tiền, hoa hồng
+											được ghi nhận vào <strong>Ví Hoa hồng riêng</strong>{' '}
+											để chuyển sang Ví S88 (+{wdCfg.wallet_bonus_percent}%),
+											rút về ngân hàng hoặc tích điểm đổi quà S88.
 										</p>
 
 										{affiliate && !affiliate.enabled && (
@@ -476,24 +579,100 @@ const ToolsAndAffiliatePage = () => {
 												</div>
 											</div>
 											<div className='col-12'>
-												<div className='s88-partner-kpi is-featured d-flex justify-content-between align-items-center'>
-													<div>
-														<div className='s88-partner-kpi-label'>
-															Tổng hoa hồng đã nhận về ví
+												<div className='s88-partner-kpi is-featured'>
+													<div className='d-flex justify-content-between align-items-center mb-3'>
+														<div>
+															<div className='s88-partner-kpi-label'>
+																Số dư Ví Hoa hồng khả dụng
+															</div>
+															<div className='s88-partner-kpi-hero s88-num'>
+																{formatVnd(affBalance)}
+															</div>
+															<div className='small text-white-50 mt-1'>
+																Tổng đã nhận:{' '}
+																<strong className='text-white s88-num'>
+																	{formatVnd(
+																		affiliate?.total_earned ||
+																			0,
+																	)}
+																</strong>
+															</div>
 														</div>
-														<div className='s88-partner-kpi-hero s88-num'>
-															+
-															{formatVnd(
-																affiliate?.total_earned || 0,
-															)}
-														</div>
+														<span className='s88-partner-kpi-ico is-emerald is-lg'>
+															<Icon
+																icon='AccountBalanceWallet'
+																size='lg'
+															/>
+														</span>
 													</div>
-													<span className='s88-partner-kpi-ico is-emerald is-lg'>
-														<Icon
-															icon='AccountBalanceWallet'
-															size='lg'
-														/>
-													</span>
+													<div className='s88-aff-wallet-actions'>
+														<button
+															type='button'
+															className='s88-aff-act-btn is-gold'
+															onClick={() => {
+																setTransferAmount(
+																	Math.min(
+																		Math.max(
+																			wdCfg.wallet_transfer_min,
+																			affBalance,
+																		),
+																		affBalance ||
+																			wdCfg.wallet_transfer_min,
+																	),
+																);
+																setTransferOpen(true);
+															}}>
+															<Icon icon='SyncAlt' size='sm' />
+															<span>
+																Đổi sang Ví (+
+																{wdCfg.wallet_bonus_percent}%)
+															</span>
+														</button>
+														{wdCfg.enabled && (
+															<button
+																type='button'
+																className='s88-aff-act-btn is-outline'
+																onClick={() => {
+																	setWdAmount(
+																		Math.max(
+																			wdCfg.min_amount,
+																			Math.min(
+																				affBalance,
+																				wdCfg.min_amount,
+																			),
+																		),
+																	);
+																	setWithdrawOpen(true);
+																}}>
+																<Icon
+																	icon='AccountBalance'
+																	size='sm'
+																/>
+																<span>Rút về Bank</span>
+															</button>
+														)}
+														{showRewardsTab && (
+															<button
+																type='button'
+																className='s88-aff-act-btn is-crimson'
+																onClick={() =>
+																	setActiveTab('rewards')
+																}>
+																<Icon
+																	icon='CardGiftcard'
+																	size='sm'
+																/>
+																<span>
+																	Quà (
+																	{formatNumber(
+																		affiliate?.rewards
+																			?.points_available || 0,
+																	)}{' '}
+																	đ)
+																</span>
+															</button>
+														)}
+													</div>
 												</div>
 											</div>
 										</div>
@@ -873,8 +1052,137 @@ const ToolsAndAffiliatePage = () => {
 									</Card>
 								</div>
 							</div>
+
+							{/* Withdrawal & Wallet Transfer History */}
+							<Card className='mt-4 mb-0'>
+								<CardHeader borderSize={1}>
+									<CardLabel icon='AccountBalance' iconColor='warning'>
+										<CardTitle>
+											Lịch sử rút tiền &amp; chuyển ví Hoa hồng (
+											{affiliate?.withdrawals?.length || 0})
+										</CardTitle>
+									</CardLabel>
+								</CardHeader>
+								<CardBody>
+									<div className='table-responsive'>
+										<table className='table table-modern table-hover align-middle mb-0'>
+											<thead>
+												<tr>
+													<th>Mã GD</th>
+													<th>Hình thức</th>
+													<th>Trừ Ví HH</th>
+													<th>Thực nhận</th>
+													<th>Trạng thái</th>
+													<th>Thời gian</th>
+												</tr>
+											</thead>
+											<tbody>
+												{!affiliate?.withdrawals ||
+												affiliate.withdrawals.length === 0 ? (
+													<tr>
+														<td
+															colSpan={6}
+															className='text-center py-4 text-muted small'>
+															Chưa có giao dịch rút tiền hoặc chuyển
+															ví nào.
+														</td>
+													</tr>
+												) : (
+													affiliate.withdrawals.map((w) => (
+														<tr key={w.id}>
+															<td className='font-monospace small fw-bold'>
+																{w.code}
+															</td>
+															<td className='small'>
+																{w.type === 'wallet_transfer' ? (
+																	<span className='fw-semibold text-primary'>
+																		Chuyển sang Ví S88
+																	</span>
+																) : (
+																	<div>
+																		<div className='fw-semibold'>
+																			Rút về {w.bank_name}
+																		</div>
+																		<div className='text-muted font-monospace'>
+																			{w.bank_account_no}
+																		</div>
+																	</div>
+																)}
+															</td>
+															<td className='small fw-semibold s88-num'>
+																-{formatVnd(w.gross_amount)}
+															</td>
+															<td className='small fw-bold text-success s88-num'>
+																+{formatVnd(w.net_amount)}
+																{w.bonus_amount > 0 && (
+																	<span className='badge bg-l10-success text-success ms-1'>
+																		+
+																		{formatVnd(w.bonus_amount)}
+																	</span>
+																)}
+																{w.fee_amount > 0 && (
+																	<span className='text-muted ms-1'>
+																		(phí {w.fee_percent}%)
+																	</span>
+																)}
+															</td>
+															<td>
+																<span
+																	className={`badge bg-l10-${
+																		w.status === 'approved'
+																			? 'success'
+																			: w.status ===
+																			  'rejected'
+																			? 'danger'
+																			: 'warning'
+																	} text-${
+																		w.status === 'approved'
+																			? 'success'
+																			: w.status ===
+																			  'rejected'
+																			? 'danger'
+																			: 'warning'
+																	}`}>
+																	{w.status === 'approved'
+																		? w.type ===
+																		  'wallet_transfer'
+																			? 'Đã vào Ví S88'
+																			: 'Đã chuyển khoản'
+																		: w.status === 'rejected'
+																		? 'Đã hoàn ví HH'
+																		: 'Đang đối soát'}
+																</span>
+															</td>
+															<td className='small text-muted'>
+																{formatDateTime(w.created_at)}
+															</td>
+														</tr>
+													))
+												)}
+											</tbody>
+										</table>
+									</div>
+								</CardBody>
+							</Card>
 						</>
 					))}
+
+				{/* ==================== TAB 1B: REWARD QUEST (POINTS & 8 GIFTS) ==================== */}
+				{activeTab === 'rewards' &&
+					(loadingAff ? (
+						<div className='text-center py-5'>
+							<Spinner color='primary' size='3rem' />
+						</div>
+					) : affiliate?.rewards ? (
+						<PartnerRewardsSection
+							rewards={affiliate.rewards}
+							activeRefs={activeRefs}
+							totalF1Deposited={totalF1Dep}
+							totalF1Spent={Number(affiliate.total_f1_spent || 0)}
+							currentLevelLabel={`LV.${currentAffLevel.level} ${currentAffLevel.name}`}
+							onRedeemed={loadAffiliate}
+						/>
+					) : null)}
 
 				{/* ==================== TAB 2: WHITE-LABEL CHILD PANEL (INVESTOR FRIENDLY) ==================== */}
 				{activeTab === 'childpanel' && (
@@ -1513,6 +1821,226 @@ const ToolsAndAffiliatePage = () => {
 					</>
 				)}
 			</Page>
+
+			{/* Convert Affiliate Wallet -> Main S88 Wallet Modal */}
+			<Modal
+				isOpen={transferOpen}
+				setIsOpen={setTransferOpen}
+				isCentered>
+				<ModalHeader setIsOpen={setTransferOpen}>
+					<ModalTitle id='aff-transfer-modal-title'>
+						Chuyển Ví Hoa hồng sang Ví S88 (+{wdCfg.wallet_bonus_percent}%)
+					</ModalTitle>
+				</ModalHeader>
+				<form onSubmit={handleTransferToWallet}>
+					<ModalBody>
+						<div className='p-3 rounded-3 border bg-light small mb-3 d-flex justify-content-between'>
+							<span className='text-muted'>Số dư Ví Hoa hồng hiện có:</span>
+							<strong className='text-success s88-num'>{formatVnd(affBalance)}</strong>
+						</div>
+						<label htmlFor='tr-amt' className='form-label small fw-bold'>
+							Số tiền muốn chuyển (tối thiểu {formatVnd(wdCfg.wallet_transfer_min)})
+						</label>
+						<Input
+							id='tr-amt'
+							type='number'
+							min={wdCfg.wallet_transfer_min}
+							step={1000}
+							value={transferAmount}
+							onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+								setTransferAmount(Number(e.target.value))
+							}
+							required
+						/>
+						<div className='p-3 rounded-3 border mt-3 small'>
+							<div className='d-flex justify-content-between mb-1'>
+								<span className='text-muted'>Phí chuyển đổi:</span>
+								<strong className='text-success'>Miễn phí 0%</strong>
+							</div>
+							<div className='d-flex justify-content-between mb-1'>
+								<span className='text-muted'>
+									Thưởng chuyển ví (+{wdCfg.wallet_bonus_percent}%):
+								</span>
+								<strong className='text-success s88-num'>
+									+{formatVnd(trBonusAmount)}
+								</strong>
+							</div>
+							<hr className='my-2' />
+							<div className='d-flex justify-content-between align-items-center'>
+								<span className='fw-bold'>Tổng nhận vào Ví S88:</span>
+								<strong className='text-primary fs-5 s88-num'>
+									{formatVnd(trNetAmount)}
+								</strong>
+							</div>
+						</div>
+					</ModalBody>
+					<ModalFooter>
+						<Button
+							type='button'
+							color='light'
+							className='border'
+							onClick={() => setTransferOpen(false)}>
+							Hủy
+						</Button>
+						<Button
+							type='submit'
+							color='success'
+							icon='SyncAlt'
+							className='fw-bold'
+							isDisable={transferring || affBalance < wdCfg.wallet_transfer_min}>
+							{transferring && <Spinner isSmall inButton isGrow />}
+							Chuyển ngay vào Ví S88
+						</Button>
+					</ModalFooter>
+				</form>
+			</Modal>
+
+			{/* Bank Withdrawal Modal (10% processing fee, subtle reconciliation copy) */}
+			<Modal
+				isOpen={withdrawOpen}
+				setIsOpen={setWithdrawOpen}
+				isCentered>
+				<ModalHeader setIsOpen={setWithdrawOpen}>
+					<ModalTitle id='aff-withdraw-modal-title'>
+						Rút Hoa hồng về Tài khoản Ngân hàng
+					</ModalTitle>
+				</ModalHeader>
+				<form onSubmit={handleSubmitWithdraw}>
+					<ModalBody>
+						<div className='p-3 rounded-3 border bg-light small mb-3'>
+							<div className='d-flex justify-content-between mb-1'>
+								<span className='text-muted'>Số dư Ví Hoa hồng:</span>
+								<strong className='text-success s88-num'>
+									{formatVnd(affBalance)}
+								</strong>
+							</div>
+							<div className='d-flex justify-content-between'>
+								<span className='text-muted'>Điều kiện F1 nạp hợp lệ:</span>
+								<strong
+									className={
+										activeRefs >= wdCfg.min_f1 ? 'text-success' : 'text-warning'
+									}>
+									{activeRefs} / {wdCfg.min_f1} F1
+								</strong>
+							</div>
+						</div>
+
+						<div className='row g-3'>
+							<div className='col-12'>
+								<label htmlFor='wd-amt' className='form-label small fw-bold'>
+									Số tiền rút (tối thiểu {formatVnd(wdCfg.min_amount)})
+								</label>
+								<Input
+									id='wd-amt'
+									type='number'
+									min={wdCfg.min_amount}
+									step={10000}
+									value={wdAmount}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setWdAmount(Number(e.target.value))
+									}
+									required
+								/>
+							</div>
+							<div className='col-sm-6'>
+								<label htmlFor='wd-bank' className='form-label small fw-bold'>
+									Ngân hàng nhận
+								</label>
+								<Input
+									id='wd-bank'
+									placeholder='VD: MB Bank, Vietcombank...'
+									value={wdBankName}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setWdBankName(e.target.value)
+									}
+									required
+								/>
+							</div>
+							<div className='col-sm-6'>
+								<label htmlFor='wd-acc-no' className='form-label small fw-bold'>
+									Số tài khoản
+								</label>
+								<Input
+									id='wd-acc-no'
+									placeholder='Nhập số tài khoản...'
+									value={wdAccountNo}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setWdAccountNo(e.target.value)
+									}
+									required
+								/>
+							</div>
+							<div className='col-12'>
+								<label htmlFor='wd-acc-name' className='form-label small fw-bold'>
+									Tên chủ tài khoản (Không dấu)
+								</label>
+								<Input
+									id='wd-acc-name'
+									placeholder='VD: NGUYEN VAN A'
+									value={wdAccountName}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setWdAccountName(e.target.value)
+									}
+									required
+								/>
+							</div>
+							<div className='col-12'>
+								<label htmlFor='wd-note' className='form-label small fw-bold'>
+									Ghi chú (tùy chọn)
+								</label>
+								<Input
+									id='wd-note'
+									placeholder='Ghi chú thêm nếu cần...'
+									value={wdNote}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setWdNote(e.target.value)
+									}
+								/>
+							</div>
+						</div>
+
+						<div className='p-3 rounded-3 border mt-3 small'>
+							<div className='d-flex justify-content-between mb-1'>
+								<span className='text-muted'>
+									Phí xử lý &amp; đối soát ({wdCfg.fee_percent}%):
+								</span>
+								<strong className='text-danger s88-num'>
+									-{formatVnd(wdFeeAmount)}
+								</strong>
+							</div>
+							<div className='d-flex justify-content-between align-items-center'>
+								<span className='fw-bold'>Số tiền thực nhận:</span>
+								<strong className='text-success fs-5 s88-num'>
+									{formatVnd(wdNetAmount)}
+								</strong>
+							</div>
+						</div>
+						<div className='small text-muted mt-2'>
+							Mẹo: Đổi sang Ví S88 miễn phí 0% và được tặng thêm +
+							{wdCfg.wallet_bonus_percent}%. Hệ thống đối soát &amp; giải ngân lệnh
+							rút về ngân hàng trong 15 phút - 2 giờ làm việc.
+						</div>
+					</ModalBody>
+					<ModalFooter>
+						<Button
+							type='button'
+							color='light'
+							className='border'
+							onClick={() => setWithdrawOpen(false)}>
+							Hủy
+						</Button>
+						<Button
+							type='submit'
+							color='primary'
+							icon='AccountBalance'
+							className='fw-bold'
+							isDisable={withdrawing || activeRefs < wdCfg.min_f1}>
+							{withdrawing && <Spinner isSmall inButton isGrow />}
+							Gửi yêu cầu rút ({formatVnd(wdNetAmount)})
+						</Button>
+					</ModalFooter>
+				</form>
+			</Modal>
 		</PageWrapper>
 	);
 };

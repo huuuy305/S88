@@ -12,6 +12,7 @@ export interface ISmmUser {
 	tier_discount: number;
 	tier_color: TColor;
 	balance: number;
+	affiliate_balance?: number;
 	total_deposited: number;
 	total_spent: number;
 	api_key: string;
@@ -544,20 +545,38 @@ export interface IProfitAnalytics {
 
 export type TBrandSeason = 'default' | 'noel' | 'tet' | 'trungthu';
 
+export interface IFaqItem {
+	q: string;
+	a: string;
+}
+
 export interface IPublicOverview {
 	site: {
 		name: string;
 		domain?: string;
 		tagline: string;
+		login_slogan?: string;
 		hero_badge: string;
 		hero_title: string;
 		hero_highlight: string;
 		hero_description: string;
+		hero_slide2_badge?: string;
+		hero_slide2_title?: string;
+		hero_slide2_desc?: string;
+		hero_slide3_badge?: string;
+		hero_slide3_title?: string;
+		hero_slide3_desc?: string;
 		hero_image?: string;
 		brand_season?: TBrandSeason;
 		landing_years_exp?: string;
+		promo_section_title?: string;
+		promo_section_desc?: string;
 		terms_content?: string;
+		faqs?: IFaqItem[];
 		footer_text: string;
+		legal_disclaimer?: string;
+		order_notice?: string;
+		deposit_notice?: string;
 		provider_mode: string;
 		support_zalo: string;
 		support_telegram: string;
@@ -683,6 +702,8 @@ export interface ISiteModules {
 	leaderboard: boolean;
 	usdt: boolean;
 	show_demo_login: boolean;
+	affiliate_withdraw?: boolean;
+	affiliate_rewards?: boolean;
 }
 
 export const DEFAULT_SITE_MODULES: ISiteModules = {
@@ -695,6 +716,8 @@ export const DEFAULT_SITE_MODULES: ISiteModules = {
 	leaderboard: true,
 	usdt: true,
 	show_demo_login: true,
+	affiliate_withdraw: true,
+	affiliate_rewards: true,
 };
 
 export const SEEDING_PRESETS: Record<string, { label: string; comments: string[] }> = {
@@ -813,6 +836,101 @@ export interface IAffiliateLevel {
 	badge_color: string;
 }
 
+export interface IAffiliateWithdrawConfig {
+	enabled: boolean;
+	min_amount: number;
+	fee_percent: number;
+	min_f1: number;
+	wallet_transfer_min: number;
+	wallet_bonus_percent: number;
+}
+
+export interface IAffiliateWithdrawal {
+	id: number;
+	code: string;
+	user_id?: number;
+	username?: string;
+	full_name?: string;
+	type: 'bank_withdraw' | 'wallet_transfer' | string;
+	gross_amount: number;
+	fee_percent: number;
+	fee_amount: number;
+	bonus_amount: number;
+	net_amount: number;
+	bank_name: string;
+	bank_account_no: string;
+	bank_account_name: string;
+	note: string;
+	fraud_flags?: string;
+	status: 'pending' | 'approved' | 'rejected' | string;
+	admin_note: string;
+	processed_at: string;
+	created_at: string;
+	active_f1?: number;
+	total_f1_deposited?: number;
+	total_f1_spent?: number;
+}
+
+export interface IRewardMission {
+	key: string;
+	label: string;
+	target: number;
+	points: number;
+	completed: boolean;
+}
+
+export interface IRewardGift {
+	id: number;
+	slug: string;
+	name: string;
+	description: string;
+	badge_text: string;
+	points_cost: number;
+	stock_remaining: number;
+	image_url: string;
+	sort_order: number;
+	is_active: boolean;
+}
+
+export interface IRewardRedemption {
+	id: number;
+	code: string;
+	user_id?: number;
+	username?: string;
+	full_name?: string;
+	gift_id: number;
+	gift_name: string;
+	points_cost: number;
+	receiver_name: string;
+	receiver_phone: string;
+	shipping_address: string;
+	customer_note: string;
+	status: 'pending' | 'shipping' | 'delivered' | 'rejected' | string;
+	tracking_code: string;
+	admin_note: string;
+	total_f1_spent?: number;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface IAffiliateRewardsSummary {
+	enabled: boolean;
+	title: string;
+	subtitle: string;
+	end_date: string;
+	vnd_per_point: number;
+	points_total: number;
+	points_spent: number;
+	points_available: number;
+	points_from_f1: number;
+	points_from_spend_milestones: number;
+	points_from_spend_continuous: number;
+	f1_missions: IRewardMission[];
+	spend_missions: IRewardMission[];
+	gifts: IRewardGift[];
+	redemptions: IRewardRedemption[];
+}
+
 export interface IAffiliateSummary {
 	enabled: boolean;
 	commission_percent: number;
@@ -820,16 +938,23 @@ export interface IAffiliateSummary {
 	referral_code: string;
 	referred_count: number;
 	active_referred_count?: number;
+	active_spent_refs?: number;
 	total_f1_deposited?: number;
+	total_f1_spent?: number;
 	current_level?: IAffiliateLevel;
 	next_level?: IAffiliateLevel | null;
 	levels?: IAffiliateLevel[];
+	affiliate_balance?: number;
 	total_earned: number;
+	withdraw_config?: IAffiliateWithdrawConfig;
+	withdrawals?: IAffiliateWithdrawal[];
+	rewards?: IAffiliateRewardsSummary;
 	referred_users: {
 		id: number;
 		username: string;
 		full_name: string;
 		total_deposited: number;
+		total_spent?: number;
 		created_at: string;
 	}[];
 	commissions: {
