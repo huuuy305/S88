@@ -19,6 +19,7 @@ export interface ISmmUser {
 	phone: string;
 	avatar_url?: string;
 	is_active: boolean;
+	tier_locked?: boolean;
 	totp_enabled?: boolean;
 	twofa_method?: 'none' | 'totp' | 'email';
 	login_alert_email?: boolean;
@@ -594,6 +595,8 @@ export interface IPublicOverview {
 	};
 	tiers: ITierInfo[];
 	affiliate_levels?: IAffiliateLevel[];
+	affiliate_f1_bonus_percent?: number;
+	affiliate_wallet_bonus_percent?: number;
 	child_panel_price_monthly?: number;
 	platforms: { platform: string; service_count: number; min_rate: number }[];
 	promo_bonus?: IDepositBonusPromo;
@@ -843,6 +846,35 @@ export interface IAffiliateWithdrawConfig {
 	min_f1: number;
 	wallet_transfer_min: number;
 	wallet_bonus_percent: number;
+	min_f1_deposit?: number;
+	max_combined_percent?: number;
+	block_same_ip?: boolean;
+	f1_min_spend_ratio_percent?: number;
+}
+
+export interface ITierRetentionStatus {
+	enabled: boolean;
+	keep_ratio_percent: number;
+	cycle_key: string;
+	cycle_label: string;
+	end_date_label: string;
+	days_remaining: number;
+	is_locked: boolean;
+	required_amount: number;
+	cycle_deposits?: number;
+	cycle_spend?: number;
+	cycle_activity: number;
+	remaining_amount: number;
+	progress_percent: number;
+	qualified: boolean;
+	next_lower_tier_label: string;
+}
+
+export interface IF1WelcomeBonusStatus {
+	eligible: boolean;
+	percent: number;
+	max_amount: number;
+	referrer_username?: string;
 }
 
 export interface IAffiliateWithdrawal {
@@ -890,6 +922,8 @@ export interface IRewardGift {
 	image_url: string;
 	sort_order: number;
 	is_active: boolean;
+	gift_type?: 'physical' | 'wallet_credit';
+	wallet_credit_amount?: number;
 }
 
 export interface IRewardRedemption {
@@ -915,8 +949,10 @@ export interface IRewardRedemption {
 
 export interface IAffiliateRewardsSummary {
 	enabled: boolean;
+	is_ended?: boolean;
 	title: string;
 	subtitle: string;
+	banner_url?: string;
 	end_date: string;
 	vnd_per_point: number;
 	points_total: number;
@@ -947,6 +983,13 @@ export interface IAffiliateSummary {
 	affiliate_balance?: number;
 	total_earned: number;
 	withdraw_config?: IAffiliateWithdrawConfig;
+	f1_welcome_bonus?: { percent: number; max_amount: number };
+	has_pending_withdraw?: boolean;
+	saved_bank?: {
+		bank_name: string;
+		bank_account_no: string;
+		bank_account_name: string;
+	};
 	withdrawals?: IAffiliateWithdrawal[];
 	rewards?: IAffiliateRewardsSummary;
 	referred_users: {
@@ -1022,7 +1065,7 @@ export interface ITierInfo {
 	color: TColor;
 }
 
-export type TLeaderboardCategory = 'spend' | 'orders' | 'referral';
+export type TLeaderboardCategory = 'smm' | 'resource' | 'orders';
 
 export interface ILeaderboardTier {
 	rank_from: number;

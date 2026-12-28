@@ -26,6 +26,7 @@ import {
 	ICryptoConfig,
 	IDeposit,
 	IDepositBonusPromo,
+	IF1WelcomeBonusStatus,
 	IPaymentChannel,
 	ISmmUser,
 	ITransaction,
@@ -54,6 +55,7 @@ const DepositPage = () => {
 	const { darkModeStatus } = useDarkMode();
 
 	const [bank, setBank] = useState<IBankInfo | null>(null);
+	const [f1Welcome, setF1Welcome] = useState<IF1WelcomeBonusStatus | null>(null);
 	const [selectedChannelId, setSelectedChannelId] = useState<string>('');
 	const [crypto, setCrypto] = useState<ICryptoConfig | null>(null);
 	const [payMethod, setPayMethod] = useState<'vietqr' | 'usdt'>('vietqr');
@@ -84,14 +86,18 @@ const DepositPage = () => {
 	const loadData = useCallback(async () => {
 		try {
 			const [sumRes, depRes, txRes] = await Promise.all([
-				apiRequest<{ bank: IBankInfo; crypto?: ICryptoConfig; user: ISmmUser }>(
-					'/api/wallet/summary',
-				),
+				apiRequest<{
+					bank: IBankInfo;
+					crypto?: ICryptoConfig;
+					f1_welcome_bonus?: IF1WelcomeBonusStatus;
+					user: ISmmUser;
+				}>('/api/wallet/summary'),
 				apiRequest<{ deposits: IDeposit[] }>('/api/wallet/deposits'),
 				apiRequest<{ transactions: ITransaction[] }>('/api/wallet/transactions'),
 			]);
 			setBank(sumRes.bank);
 			setCrypto(sumRes.crypto || null);
+			setF1Welcome(sumRes.f1_welcome_bonus || null);
 			if (sumRes.user) setCurrentUser(sumRes.user);
 			setDeposits(depRes.deposits || []);
 			setTransactions(txRes.transactions || []);
@@ -351,6 +357,64 @@ const DepositPage = () => {
 					</div>
 				) : (
 					<>
+						{/* Two-Sided Affiliate First-Deposit Welcome Bonus Banner */}
+						{f1Welcome?.eligible && f1Welcome.percent > 0 && (
+							<div className='p-3 rounded-3 bg-l10-success border border-success border-opacity-25 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2'>
+								<div className='d-flex align-items-center gap-3'>
+									<span className='s88-payout-ico is-wallet flex-shrink-0'>
+										<Icon icon='CardGiftcard' size='sm' />
+									</span>
+									<div className='small'>
+										<div className='fw-bold text-success'>
+											Ưu đãi lần nạp đầu từ mã giới thiệu
+											{f1Welcome.referrer_username
+												? ` @${f1Welcome.referrer_username}`
+												: ''}
+										</div>
+										<div className='text-muted'>
+											Nhận thêm{' '}
+											<strong className='text-success'>
+												+{f1Welcome.percent}%
+											</strong>
+											{f1Welcome.max_amount > 0
+												? ` (tối đa ${formatVnd(f1Welcome.max_amount)})`
+												: ''}{' '}
+											tự động cộng vào Ví S88 khi giao dịch đầu tiên được
+											duyệt!
+											{payMethod === 'vietqr' && amount > 0 && (
+												<>
+													{' '}
+													Dự kiến thưởng:{' '}
+													<strong className='text-success s88-num'>
+														+
+														{formatVnd(
+															f1Welcome.max_amount > 0
+																? Math.min(
+																		Math.round(
+																			(amount *
+																				f1Welcome.percent) /
+																				100,
+																		),
+																		f1Welcome.max_amount,
+																  )
+																: Math.round(
+																		(amount *
+																			f1Welcome.percent) /
+																			100,
+																  ),
+														)}
+													</strong>
+												</>
+											)}
+										</div>
+									</div>
+								</div>
+								<span className='badge bg-success fs-6 px-3 py-2 rounded-pill'>
+									+{f1Welcome.percent}% Nạp đầu
+								</span>
+							</div>
+						)}
+
 						{/* Payment Method Switcher: VietQR Bank vs USDT Crypto */}
 						{hasAnyUsdtWallet && (
 							<div className='mb-4'>

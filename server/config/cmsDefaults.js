@@ -42,7 +42,7 @@ const DEFAULT_TERMS_CONTENT = `## 01. Phạm vi dịch vụ & Vai trò hạ tầ
 
 ## 08. Chương trình Đối tác Affiliate, Ví Hoa hồng & Đổi Quà Tích Điểm
 > Quy định minh bạch dành cho cộng tác viên 1 cấp (F1), rút hoa hồng, đổi quà, Web Con và API V2.
-- Chương trình hoa hồng giới thiệu (Affiliate) chỉ áp dụng 1 cấp trực tiếp (F1) trên giao dịch nạp hợp lệ của tài khoản được giới thiệu. Hoa hồng được ghi nhận vào Ví Hoa hồng riêng biệt, tách hẳn khỏi Ví chính (số dư nạp chỉ dùng thanh toán dịch vụ).
+- Chương trình hoa hồng giới thiệu (Affiliate) chỉ áp dụng 1 cấp trực tiếp (F1) trên giao dịch nạp hợp lệ của tài khoản được giới thiệu. Hoa hồng được ghi nhận vào Ví Hoa hồng riêng biệt, tách hẳn khỏi Ví chính (số dư nạp chỉ dùng thanh toán dịch vụ). Thành viên mới đăng ký qua link giới thiệu nhận thưởng ưu đãi lần nạp đầu tiên theo chính sách hiện hành (tối đa 1 lần/tài khoản).
 - Chủ tài khoản có thể chuyển số dư Ví Hoa hồng sang Ví S88 (miễn phí 0% kèm thưởng chuyển đổi theo chính sách từng thời điểm) hoặc gửi yêu cầu rút tiền về ngân hàng chính chủ khi đạt mức tối thiểu (mặc định 100.000 đ) và đủ điều kiện số F1 hoạt động. Mỗi lệnh rút tiền mặt áp dụng phí xử lý & đối soát 10%; người nhận tự chịu trách nhiệm kê khai nghĩa vụ thuế thu nhập cá nhân (nếu phát sinh) theo quy định pháp luật hiện hành.
 - Điểm thưởng S88 (Reward Quest) được tích lũy từ các nhiệm vụ F1 và chi tiêu thực tế đã hoàn thành, dùng để đổi các phần quà hiện vật còn tồn kho trong mục Đổi quà. Quà hiện vật không quy đổi ngược thành tiền mặt; người nhận cần cung cấp chính xác họ tên, số điện thoại và địa chỉ giao hàng, thời gian xử lý và gửi mã vận đơn từ 1 - 3 ngày làm việc.
 - Nghiêm cấm mọi hành vi tạo nhiều tài khoản tự giới thiệu (trùng IP/thiết bị/STK), nạp ảo hoặc gian lận đơn hàng. S88 Social Media có quyền tạm giữ đối soát, hủy hoa hồng hoặc từ chối trao quà đối với các tài khoản phát hiện vi phạm.
@@ -70,7 +70,7 @@ const DEFAULT_FAQS = [
 	},
 	{
 		q: 'Tôi muốn hợp tác nhận hoa hồng 5 cấp hoặc mở Web Con thương hiệu riêng thì bắt đầu ra sao?',
-		a: 'Chỉ cần tạo 1 tài khoản miễn phí trên S88 Social Media, bạn có ngay link giới thiệu hưởng hoa hồng 3% → 12% trọn đời, API Key V2 và cổng đăng ký Thuê Web Con đồng bộ toàn bộ dịch vụ.',
+		a: 'Chỉ cần tạo 1 tài khoản miễn phí trên S88 Social Media, bạn có ngay link giới thiệu hưởng hoa hồng 5% → 15% trọn đời (tặng thêm +5% ưu đãi nạp đầu cho F1), API Key V2 và cổng đăng ký Thuê Web Con đồng bộ toàn bộ dịch vụ.',
 	},
 ];
 
@@ -93,7 +93,7 @@ const DEFAULT_CMS = {
 	hero_slide3_badge: 'ĐẶC QUYỀN ĐỐI TÁC • WEB CON & AFFILIATE',
 	hero_slide3_title: 'Bán Hàng Nhàn Hơn\nThu Nhập Tăng Đều Mỗi Tháng',
 	hero_slide3_desc:
-		'Kho tài nguyên sẵn hàng giao sau 1 giây, mở Web Con thương hiệu riêng chỉ 299K/tháng và nhận hoa hồng giới thiệu tới 12% trọn đời.',
+		'Kho tài nguyên sẵn hàng giao sau 1 giây, mở Web Con thương hiệu riêng chỉ 299K/tháng và nhận hoa hồng giới thiệu tới 15% trọn đời.',
 	hero_image: '/assets/s88/hero-showcase.jpg',
 	promo_section_title: 'Các ưu đãi đặc biệt cho thành công của bạn',
 	promo_section_desc:

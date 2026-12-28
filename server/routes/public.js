@@ -3,7 +3,7 @@ const { all, get, getAllSettings, hasActiveLiveProvider } = require('../db');
 const { optionalAuth, getEffectiveRate, getTierConfigMap } = require('../middleware/auth');
 const { getServiceHealthMap, getDefaultHealth } = require('../services/healthMetricsService');
 const { getEffectiveDepositBonus } = require('../services/walletService');
-const { getAffiliateLevels } = require('../services/affiliateService');
+const { getAffiliateLevels, getAffiliateRewardConfig } = require('../services/affiliateService');
 const { getActiveProviderMap, computeProductStockInfo } = require('../services/resourceFulfillmentService');
 const { buildCmsPayload } = require('../config/cmsDefaults');
 
@@ -110,6 +110,8 @@ router.get('/public/overview', (_req, res) => {
 		},
 		tiers: Object.values(getTierConfigMap()),
 		affiliate_levels: getAffiliateLevels(),
+		affiliate_f1_bonus_percent: getAffiliateRewardConfig(settings).f1_first_deposit_bonus_percent,
+		affiliate_wallet_bonus_percent: getAffiliateRewardConfig(settings).wallet_bonus_percent,
 		child_panel_price_monthly: Number(settings.child_panel_price_monthly || 299000),
 		platforms,
 		catalog_groups: {

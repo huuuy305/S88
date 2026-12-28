@@ -213,13 +213,6 @@ const ResourcesStorePage = () => {
 						onClick={() => navigate('/my-resources')}>
 						Tài nguyên đã mua
 					</Button>
-					<Button
-						color='primary'
-						icon='QrCode2'
-						className='fw-semibold s88-subheader-btn'
-						onClick={() => navigate('/deposit')}>
-						Nạp tiền
-					</Button>
 				</SubHeaderRight>
 			</SubHeader>
 

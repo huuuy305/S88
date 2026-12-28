@@ -32,7 +32,7 @@ const formatMetric = (val: number, unit: string) =>
 
 export const AdminLeaderboardTab: React.FC = () => {
 	const { refreshSiteConfig } = useContext(SiteConfigContext);
-	const [category, setCategory] = useState<TLeaderboardCategory>('spend');
+	const [category, setCategory] = useState<TLeaderboardCategory>('smm');
 	const [monthKey, setMonthKey] = useState<string>('');
 	const [data, setData] = useState<ILeaderboardResponse | null>(null);
 	const [loading, setLoading] = useState<boolean>(true);
@@ -218,9 +218,9 @@ export const AdminLeaderboardTab: React.FC = () => {
 				<div className='s88-hub-bar'>
 					{(
 						[
-							{ key: 'spend', label: '🏆 Top Chi Tiêu Tổng' },
-							{ key: 'orders', label: '⚡ Top Cày Đơn' },
-							{ key: 'referral', label: '🤝 Top Giới Thiệu F1' },
+							{ key: 'smm', label: 'Top Dịch Vụ MXH' },
+							{ key: 'resource', label: 'Top Kho Tài Nguyên' },
+							{ key: 'orders', label: 'Top Số Lượng Đơn' },
 						] as const
 					).map((c) => (
 						<button
@@ -309,8 +309,8 @@ export const AdminLeaderboardTab: React.FC = () => {
 							<div className='col-6 col-xl-3'>
 								<div className='p-3 rounded-3 border bg-light h-100'>
 									<div className='small text-muted'>
-										{category === 'referral'
-											? 'Tổng nạp F1 Top giải'
+										{category === 'resource'
+											? 'Doanh thu Tài nguyên Top giải'
 											: 'Doanh thu thực Top giải'}
 									</div>
 									<div className='h5 fw-bold text-primary mb-0'>
@@ -429,18 +429,14 @@ export const AdminLeaderboardTab: React.FC = () => {
 												</div>
 												<div className='small text-muted'>
 													{r.full_name} •{' '}
-													{category === 'referral'
-														? `${r.f1_count || 0} F1 nạp thực`
-														: `${formatNumber(
-																r.completed_orders,
-														  )} đơn xong`}
+													{`${formatNumber(r.completed_orders)} đơn xong`}
 												</div>
 											</td>
 											<td>
 												<div className='fw-bold text-primary'>
 													{formatMetric(r.metric_value, unit)}
 												</div>
-												{category !== 'spend' && (
+												{category === 'orders' && (
 													<div
 														className='text-muted'
 														style={{ fontSize: '0.72rem' }}>

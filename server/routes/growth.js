@@ -5,7 +5,7 @@ const { computeOrderCharge, computeProviderCost } = require('../services/pricing
 const { applyWalletDelta } = require('../services/walletService');
 const telegramService = require('../services/telegramService');
 const leaderboardService = require('../services/leaderboardService');
-const { promoLimiter } = require('../middleware/rateLimit');
+const { promoLimiter, getClientIp } = require('../middleware/rateLimit');
 
 const router = express.Router();
 
@@ -57,11 +57,11 @@ function getVnWeekContext() {
 }
 
 function parseCheckinRewards(raw) {
-	const list = String(raw || '200,200,200,200,200,200,200')
+	const list = String(raw || '100,100,100,100,100,100,100')
 		.split(',')
 		.map((x) => Math.max(0, Math.round(Number(x.trim()))))
 		.filter((n) => Number.isFinite(n));
-	while (list.length < 7) list.push(list[list.length - 1] || 200);
+	while (list.length < 7) list.push(list[list.length - 1] || 100);
 	return list.slice(0, 7);
 }
 
@@ -317,12 +317,12 @@ router.get('/checkin/status', requireAuth, (req, res) => {
 	const checkedToday = checkedMap.has(week.todayIso);
 	const weekDays = week.days.map((d, idx) => ({
 		...d,
-		reward: checkedMap.has(d.date) ? checkedMap.get(d.date) : rewards[idx] || 200,
+		reward: checkedMap.has(d.date) ? checkedMap.get(d.date) : rewards[idx] || 100,
 		checked: checkedMap.has(d.date),
 	}));
 	const checkedThisWeek = weekDays.filter((d) => d.checked).length;
 	const nextDay = week.todayIndex + 1;
-	const nextReward = rewards[week.todayIndex] || 200;
+	const nextReward = rewards[week.todayIndex] || 100;
 
 	return res.json({
 		checkin: {
@@ -333,6 +333,8 @@ router.get('/checkin/status', requireAuth, (req, res) => {
 			total_checkins: totalCheckins,
 			next_day: nextDay,
 			next_reward: nextReward,
+			requires_deposit: Number(req.user.total_deposited || 0) < 10000,
+			min_deposit_required: 10000,
 			rewards,
 			week_days: weekDays,
 		},
@@ -345,9 +347,31 @@ router.post('/checkin', requireAuth, promoLimiter, (req, res) => {
 		if (settings.checkin_enabled !== '1') {
 			return res.status(400).json({ error: 'Tính năng điểm danh nhận thưởng hiện đang tạm tắt.' });
 		}
+		if (Number(req.user.total_deposited || 0) < 10000) {
+			return res.status(400).json({
+				error: 'Tài khoản cần nạp tối thiểu 10.000 đ để kích hoạt điểm danh nhận thưởng hàng ngày.',
+			});
+		}
+
 		const rewards = parseCheckinRewards(settings.checkin_rewards);
 		const week = getVnWeekContext();
 		const today = week.todayIso;
+		const clientIp = String(getClientIp(req) || '').trim().replace(/^::ffff:/i, '');
+		const isRealIp = clientIp && clientIp !== '127.0.0.1' && clientIp !== '::1';
+
+		if (isRealIp) {
+			const ipRow = get(
+				`SELECT COUNT(DISTINCT user_id) AS cnt
+				 FROM daily_checkins
+				 WHERE checkin_date = ? AND client_ip = ? AND user_id != ?`,
+				[today, clientIp, req.user.id],
+			);
+			if (Number(ipRow?.cnt || 0) >= 2) {
+				return res.status(429).json({
+					error: 'Mạng/thiết bị này đã đạt giới hạn tối đa 2 tài khoản điểm danh trong ngày.',
+				});
+			}
+		}
 
 		const already = get(
 			'SELECT id FROM daily_checkins WHERE user_id = ? AND checkin_date = ?',
@@ -359,12 +383,12 @@ router.post('/checkin', requireAuth, promoLimiter, (req, res) => {
 
 		const streakDay = week.todayIndex + 1; // 1 (T2) .. 7 (CN)
 		const todayMeta = week.days[week.todayIndex];
-		const rewardAmount = rewards[week.todayIndex] || 200;
+		const rewardAmount = rewards[week.todayIndex] || 100;
 
 		execTransaction(() => {
 			run(
-				`INSERT INTO daily_checkins (user_id, checkin_date, streak_day, reward_amount) VALUES (?, ?, ?, ?)`,
-				[req.user.id, today, streakDay, rewardAmount],
+				`INSERT INTO daily_checkins (user_id, checkin_date, streak_day, reward_amount, client_ip) VALUES (?, ?, ?, ?, ?)`,
+				[req.user.id, today, streakDay, rewardAmount, isRealIp ? clientIp : ''],
 				{ skipSave: true },
 			);
 			applyWalletDelta({
@@ -479,7 +503,7 @@ router.post('/child-panels', requireAuth, (req, res) => {
 // ==================== 5. MONTHLY MULTI-CATEGORY LEADERBOARD (ĐUA TOP THÁNG CHỐNG GIAN LẬN) ====================
 router.get('/leaderboard', requireAuth, (req, res) => {
 	const monthKey = String(req.query.month || '').trim();
-	const category = String(req.query.category || 'spend').trim().toLowerCase();
+	const category = String(req.query.category || 'smm').trim().toLowerCase();
 	const rawLimit = Number(req.query.limit || 50);
 	const limit = Math.max(5, Math.min(50, Number.isFinite(rawLimit) ? Math.round(rawLimit) : 50));
 	const board = leaderboardService.computeMonthlyLeaderboard({

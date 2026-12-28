@@ -1,6 +1,10 @@
 const { get, run, execTransaction } = require('../db');
 const { applyWalletDelta } = require('./walletService');
-const { creditReferralCommission } = require('./affiliateService');
+const {
+	creditReferralCommission,
+	computeF1WelcomeBonus,
+	applyF1WelcomeBonus,
+} = require('./affiliateService');
 const telegramService = require('./telegramService');
 
 /**
@@ -27,8 +31,15 @@ function approvePendingDeposit({
 	let depUser = null;
 	let totalCredit = 0;
 	let balanceAfter = 0;
+	let f1WelcomeBonus = null;
 
 	execTransaction(() => {
+		const preUser = get(
+			'SELECT id, referred_by, total_deposited, f1_welcome_bonus_claimed FROM users WHERE id = ?',
+			[dep.user_id],
+		);
+		const preparedF1Bonus = computeF1WelcomeBonus(preUser, Number(dep.amount));
+
 		totalCredit = Number(dep.amount) + Number(dep.bonus || 0);
 		run(
 			`UPDATE deposits SET status = 'approved', approved_by = ?, updated_at = datetime('now') WHERE id = ?`,
@@ -47,6 +58,18 @@ function approvePendingDeposit({
 			inTransaction: true,
 		});
 		balanceAfter = ledger.balanceAfter;
+		if (preparedF1Bonus) {
+			f1WelcomeBonus = applyF1WelcomeBonus({
+				userId: dep.user_id,
+				depositId: dep.id,
+				preparedBonus: preparedF1Bonus,
+				inTransaction: true,
+			});
+			if (f1WelcomeBonus) {
+				totalCredit += f1WelcomeBonus.bonusAmount;
+				balanceAfter = f1WelcomeBonus.balanceAfter;
+			}
+		}
 		creditReferralCommission({
 			depositorUserId: dep.user_id,
 			depositId: dep.id,

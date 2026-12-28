@@ -39,7 +39,7 @@ export const styles = {
 	}),
 };
 
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 4;
 
 interface ITourCardProps {
 	stepIndex: number;
@@ -244,27 +244,15 @@ const steps = [
 		),
 	},
 	{
-		selector: getTargetName('s88-btn-deposit'),
-		content: () => (
-			<TourStepCard
-				stepIndex={2}
-				iconName='QrCode2'
-				tone='emerald'
-				title='Nạp tiền VietQR & USDT'
-				description='Quét mã VietQR tự điền nội dung hoặc nạp USDT (TRC20) để cộng số dư vào ví.'
-				tip='Tổng nạp tích lũy tự động nâng hạng nhận chiết khấu'
-			/>
-		),
-	},
-	{
 		selector: getTargetName('s88-wallet-pill'),
 		content: () => (
 			<TourStepCard
-				stepIndex={3}
+				stepIndex={2}
 				iconName='AccountBalanceWallet'
-				tone='amber'
-				title='Ví S88 & Hạng thành viên'
-				description='Số dư khả dụng và cấp bậc luôn hiển thị ở đây. Bấm trực tiếp khi cần nạp thêm hoặc xem lịch sử.'
+				tone='emerald'
+				title='Ví S88 & Nạp tiền'
+				description='Số dư và cấp bậc luôn hiển thị ở đây. Bấm vào Ví để nạp VietQR / USDT hoặc xem lịch sử.'
+				tip='Tổng nạp tích lũy tự động nâng hạng nhận chiết khấu'
 			/>
 		),
 	},
@@ -272,7 +260,7 @@ const steps = [
 		selector: getTargetName('s88-appearance-trigger'),
 		content: () => (
 			<TourStepCard
-				stepIndex={4}
+				stepIndex={3}
 				iconName='Palette'
 				tone='cyan'
 				title='Ngôn ngữ & Giao diện'

@@ -954,30 +954,86 @@ const AdminUsersPage = () => {
 																		</div>
 																	</td>
 																	<td>
-																		<select
-																			aria-label={`Cấp bậc của ${u.username}`}
-																			className='form-select form-select-sm'
-																			style={{ width: 145 }}
-																			value={u.tier}
-																			onChange={(e) =>
-																				handleChangeTier(
-																					u.id,
-																					e.target.value,
-																				)
-																			}>
-																			<option value='member'>
-																				Thành viên (0%)
-																			</option>
-																			<option value='ctv'>
-																				Cộng tác viên (-3%)
-																			</option>
-																			<option value='agency'>
-																				Đại lý (-6%)
-																			</option>
-																			<option value='npp'>
-																				Nhà phân phối (-10%)
-																			</option>
-																		</select>
+																		<div className='d-flex align-items-center gap-1'>
+																			<select
+																				aria-label={`Cấp bậc của ${u.username}`}
+																				className='form-select form-select-sm'
+																				style={{ width: 135 }}
+																				value={u.tier}
+																				onChange={(e) =>
+																					handleChangeTier(
+																						u.id,
+																						e.target
+																							.value,
+																					)
+																				}>
+																				<option value='member'>
+																					Thành viên (0%)
+																				</option>
+																				<option value='ctv'>
+																					Cộng tác viên (-3%)
+																				</option>
+																				<option value='agency'>
+																					Đại lý (-6%)
+																				</option>
+																				<option value='npp'>
+																					Nhà phân phối (-10%)
+																				</option>
+																			</select>
+																			<button
+																				type='button'
+																				title={
+																					u.tier_locked
+																						? 'Đang khóa giữ hạng vĩnh viễn (bấm để mở)'
+																						: 'Khóa giữ hạng vĩnh viễn (không bị hạ 6 tháng)'
+																				}
+																				className={`btn btn-sm ${
+																					u.tier_locked
+																						? 'btn-success'
+																						: 'btn-light border'
+																				}`}
+																				style={{
+																					padding:
+																						'0.22rem 0.42rem',
+																				}}
+																				onClick={async () => {
+																					try {
+																						await apiRequest(
+																							`/api/admin/users/${u.id}`,
+																							{
+																								method: 'PATCH',
+																								body: {
+																									tier_locked:
+																										!u.tier_locked,
+																								},
+																							},
+																						);
+																						showNotification(
+																							u.tier_locked
+																								? 'Đã mở khóa giữ hạng'
+																								: 'Đã khóa giữ hạng vĩnh viễn',
+																							`@${u.username}`,
+																							'success',
+																						);
+																						await loadAll();
+																					} catch (err: any) {
+																						showNotification(
+																							'Lỗi cập nhật',
+																							err.message,
+																							'danger',
+																						);
+																					}
+																				}}>
+																				<Icon
+																					icon={
+																						u.tier_locked
+																							? 'Lock'
+																							: 'LockOpen'
+																					}
+																					size='sm'
+																				/>
+																			</button>
+																		</div>
 																		<select
 																			aria-label={`Vai trò của ${u.username}`}
 																			className='form-select form-select-sm mt-1'

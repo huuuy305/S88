@@ -88,9 +88,6 @@ const DashboardHeader = () => {
 										{formatVnd(currentUser.balance)}
 									</span>
 								</span>
-								<span className='s88-hdr-wallet-topup d-none d-sm-inline-flex'>
-									+ Nạp
-								</span>
 							</button>
 						</div>
 					)}

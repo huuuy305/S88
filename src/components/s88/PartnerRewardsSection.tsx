@@ -1,13 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useContext, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import classNames from 'classnames';
-import Card, { CardBody, CardHeader, CardLabel, CardTitle } from '../bootstrap/Card';
-import Button from '../bootstrap/Button';
 import Icon from '../icon/Icon';
 import Input from '../bootstrap/forms/Input';
+import Button from '../bootstrap/Button';
 import Spinner from '../bootstrap/Spinner';
 import Modal, { ModalBody, ModalFooter, ModalHeader, ModalTitle } from '../bootstrap/Modal';
 import showNotification from '../extras/showNotification';
+import AuthContext from '../../contexts/authContext';
 import {
 	apiRequest,
 	formatDateTime,
@@ -15,6 +15,7 @@ import {
 	formatVnd,
 	IAffiliateRewardsSummary,
 	IRewardGift,
+	ISmmUser,
 } from '../../services/api';
 
 interface IPartnerRewardsSectionProps {
@@ -26,27 +27,20 @@ interface IPartnerRewardsSectionProps {
 	onRedeemed: () => Promise<void> | void;
 }
 
-const getCountdown = (targetIso: string) => {
-	const targetMs = new Date(targetIso).getTime();
-	if (!Number.isFinite(targetMs)) {
-		return { days: 0, hours: 0, mins: 0, secs: 0, ended: false };
-	}
-	const diff = Math.max(0, targetMs - Date.now());
-	const totalSec = Math.floor(diff / 1000);
-	const days = Math.floor(totalSec / 86400);
-	const hours = Math.floor((totalSec % 86400) / 3600);
-	const mins = Math.floor((totalSec % 3600) / 60);
-	const secs = totalSec % 60;
-	return { days, hours, mins, secs, ended: diff === 0 };
-};
-
-const pad2 = (n: number) => String(n).padStart(2, '0');
-
 const REDEMPTION_STATUS_MAP: Record<string, { label: string; color: string }> = {
 	pending: { label: 'Đã tiếp nhận', color: 'warning' },
 	shipping: { label: 'Đang vận chuyển', color: 'info' },
 	delivered: { label: 'Đã bàn giao', color: 'success' },
 	rejected: { label: 'Đã hoàn điểm', color: 'danger' },
+};
+
+const formatEndDateShort = (iso: string) => {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return '';
+	return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(
+		2,
+		'0',
+	)}/${d.getFullYear()}`;
 };
 
 const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
@@ -57,25 +51,33 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 	currentLevelLabel,
 	onRedeemed,
 }) => {
+	const { setCurrentUser } = useContext(AuthContext);
 	const publicBase = process.env.PUBLIC_URL || '';
-	const [countdown, setCountdown] = useState(() => getCountdown(rewards.end_date));
+	const [bottomTab, setBottomTab] = useState<'missions' | 'history'>('missions');
 	const [selectedGift, setSelectedGift] = useState<IRewardGift | null>(null);
+	const [instantGift, setInstantGift] = useState<IRewardGift | null>(null);
+	const [redeemingInstantId, setRedeemingInstantId] = useState<number | null>(null);
 	const [receiverName, setReceiverName] = useState('');
 	const [receiverPhone, setReceiverPhone] = useState('');
 	const [shippingAddress, setShippingAddress] = useState('');
 	const [customerNote, setCustomerNote] = useState('');
 	const [submitting, setSubmitting] = useState(false);
 
-	useEffect(() => {
-		setCountdown(getCountdown(rewards.end_date));
-		const t = window.setInterval(() => setCountdown(getCountdown(rewards.end_date)), 1000);
-		return () => window.clearInterval(t);
-	}, [rewards.end_date]);
+	const hasDeadline = Boolean(rewards.end_date && rewards.end_date.trim() !== '');
+	const eventEnded = Boolean(hasDeadline && rewards.is_ended);
+	const deadlineLabel = hasDeadline ? formatEndDateShort(rewards.end_date) : '';
 
 	const resolveGiftImg = (url: string) => {
-		if (!url) return `${publicBase}/assets/s88/rewards/s88-tumbler.jpg`;
-		return url.startsWith('/assets/') ? `${publicBase}${url}` : url;
+		if (!url) return `${publicBase}/assets/s88/rewards/s88-tumbler.jpg?v=5`;
+		const base = url.startsWith('/assets/') ? `${publicBase}${url}` : url;
+		return base.includes('/assets/s88/rewards/') && !base.includes('?') ? `${base}?v=5` : base;
 	};
+
+	const bannerImg = (() => {
+		const raw = String(rewards.banner_url || '').trim();
+		if (!raw) return `${publicBase}/assets/s88/rewards/quest-hero-banner.jpg`;
+		return raw.startsWith('/assets/') ? `${publicBase}${raw}` : raw;
+	})();
 
 	const openRedeemModal = (gift: IRewardGift) => {
 		setSelectedGift(gift);
@@ -108,6 +110,25 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 		}
 	};
 
+	const handleConfirmInstantRedeem = async () => {
+		if (!instantGift) return;
+		setRedeemingInstantId(instantGift.id);
+		try {
+			const res = await apiRequest<{ message: string; user?: ISmmUser }>(
+				'/api/marketing/rewards/redeem',
+				{ method: 'POST', body: { gift_id: instantGift.id } },
+			);
+			if (res.user) setCurrentUser(res.user);
+			showNotification('Đổi thưởng thành công', res.message, 'success');
+			setInstantGift(null);
+			await onRedeemed();
+		} catch (err: any) {
+			showNotification('Không thể đổi quà', err.message, 'danger');
+		} finally {
+			setRedeemingInstantId(null);
+		}
+	};
+
 	const completedF1Count = useMemo(
 		() => rewards.f1_missions.filter((m) => m.completed).length,
 		[rewards.f1_missions],
@@ -116,399 +137,565 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 		() => rewards.spend_missions.filter((m) => m.completed).length,
 		[rewards.spend_missions],
 	);
+	const nextF1Index = useMemo(
+		() => rewards.f1_missions.findIndex((m) => !m.completed),
+		[rewards.f1_missions],
+	);
+	const nextSpendIndex = useMemo(
+		() => rewards.spend_missions.findIndex((m) => !m.completed),
+		[rewards.spend_missions],
+	);
+	const f1TrackPct = useMemo(() => {
+		if (!rewards.f1_missions.length) return 0;
+		return Math.round((completedF1Count / rewards.f1_missions.length) * 100);
+	}, [completedF1Count, rewards.f1_missions.length]);
+	const spendTrackPct = useMemo(() => {
+		if (!rewards.spend_missions.length) return 0;
+		return Math.round((completedSpendCount / rewards.spend_missions.length) * 100);
+	}, [completedSpendCount, rewards.spend_missions.length]);
 
 	return (
-		<div className='s88-quest-wrap'>
-			{/* 1. Flagship Obsidian-Crimson-Gold Hero Banner */}
+		<div className='s88-rw-wrap'>
+			{/* Block 1: Streamlined Luxury Photo Showroom Hero (100% Admin-editable) */}
 			<div
-				className='s88-quest-hero mb-4'
+				className='s88-rw-hero-lux mb-4'
 				style={{
-					backgroundImage: `linear-gradient(90deg, rgba(10,12,18,0.96) 0%, rgba(10,12,18,0.88) 46%, rgba(10,12,18,0.22) 100%), url(${publicBase}/assets/s88/rewards/quest-hero-banner.jpg)`,
+					backgroundImage: `linear-gradient(96deg, rgba(7,9,15,0.97) 0%, rgba(7,9,15,0.9) 48%, rgba(7,9,15,0.34) 78%, rgba(7,9,15,0.14) 100%), url(${bannerImg})`,
 				}}>
-				<div className='s88-quest-hero-inner'>
-					<span className='s88-quest-eyebrow mb-2'>
-						<Icon icon='CardGiftcard' size='sm' />
-						<span>S88 PARTNER REWARD QUEST</span>
-					</span>
-					<h2 className='s88-quest-hero-title mb-2'>{rewards.title}</h2>
-					<p className='s88-quest-hero-sub mb-4'>{rewards.subtitle}</p>
-
-					<div className='s88-quest-countdown-label mb-2'>
-						{countdown.ended ? 'Chương trình đợt này đã khép lại' : 'Chương trình kết thúc sau:'}
-					</div>
-					<div className='s88-quest-countdown'>
-						{[
-							{ v: pad2(countdown.days), l: 'NGÀY' },
-							{ v: pad2(countdown.hours), l: 'GIỜ' },
-							{ v: pad2(countdown.mins), l: 'PHÚT' },
-							{ v: pad2(countdown.secs), l: 'GIÂY' },
-						].map((item) => (
-							<div key={item.l} className='s88-quest-cd-item'>
-								<div className='s88-quest-cd-box s88-num'>{item.v}</div>
-								<div className='s88-quest-cd-lbl'>{item.l}</div>
-							</div>
-						))}
-					</div>
-				</div>
-			</div>
-
-			{/* 2. Two-Column Points & Mission Progress Overview */}
-			<div className='row g-4 mb-4'>
-				<div className='col-lg-6'>
-					<Card stretch className='mb-0'>
-						<CardBody className='p-4'>
-							<div className='d-flex align-items-center justify-content-between mb-3'>
-								<h5 className='fw-bold mb-0'>Điểm thưởng S88</h5>
-								<span className='badge bg-l10-warning text-warning fw-bold'>
-									{formatVnd(rewards.vnd_per_point)} tiêu thật = +1 Điểm
-								</span>
-							</div>
-							<div className='row g-3'>
-								<div className='col-6'>
-									<div className='s88-quest-stat-tile'>
-										<div className='s88-quest-stat-lbl'>Điểm tích lũy</div>
-										<div className='s88-quest-stat-val s88-num'>
-											{formatNumber(rewards.points_total)}
-										</div>
-									</div>
-								</div>
-								<div className='col-6'>
-									<div className='s88-quest-stat-tile'>
-										<div className='s88-quest-stat-lbl'>Điểm đã đổi</div>
-										<div className='s88-quest-stat-val s88-num'>
-											{formatNumber(rewards.points_spent)}
-										</div>
-									</div>
-								</div>
-								<div className='col-6'>
-									<div className='s88-quest-stat-tile is-highlight'>
-										<div className='s88-quest-stat-lbl'>Điểm khả dụng</div>
-										<div className='s88-quest-stat-val text-primary s88-num'>
-											{formatNumber(rewards.points_available)}
-										</div>
-									</div>
-								</div>
-								<div className='col-6'>
-									<div className='s88-quest-stat-tile'>
-										<div className='s88-quest-stat-lbl'>Từ doanh số F1</div>
-										<div className='s88-quest-stat-val text-success s88-num'>
-											+{formatNumber(rewards.points_from_spend_continuous)}
-										</div>
-									</div>
-								</div>
-							</div>
-						</CardBody>
-					</Card>
-				</div>
-
-				<div className='col-lg-6'>
-					<Card stretch className='mb-0'>
-						<CardBody className='p-4'>
-							<div className='d-flex align-items-center justify-content-between mb-3'>
-								<h5 className='fw-bold mb-0'>Tiến độ nhiệm vụ</h5>
-								<Link
-									to='/terms#dieu-8'
-									className='small fw-semibold text-primary text-decoration-none'>
-									Điều khoản đổi quà →
-								</Link>
-							</div>
-							<div className='row g-3'>
-								<div className='col-6'>
-									<div className='s88-quest-stat-tile'>
-										<div className='s88-quest-stat-lbl'>F1 đã nạp hợp lệ</div>
-										<div className='s88-quest-stat-val s88-num'>
-											{formatNumber(activeRefs)}
-										</div>
-									</div>
-								</div>
-								<div className='col-6'>
-									<div className='s88-quest-stat-tile'>
-										<div className='s88-quest-stat-lbl'>Tổng F1 đã nạp</div>
-										<div className='s88-quest-stat-val s88-num'>
-											{formatVnd(totalF1Deposited)}
-										</div>
-									</div>
-								</div>
-								<div className='col-6'>
-									<div className='s88-quest-stat-tile'>
-										<div className='s88-quest-stat-lbl'>F1 chi tiêu thật</div>
-										<div className='s88-quest-stat-val s88-num'>
-											{formatVnd(totalF1Spent)}
-										</div>
-									</div>
-								</div>
-								<div className='col-6'>
-									<div className='s88-quest-stat-tile'>
-										<div className='s88-quest-stat-lbl'>Hạng đối tác</div>
-										<div className='s88-quest-stat-val text-warning'>
-											{currentLevelLabel}
-										</div>
-									</div>
-								</div>
-							</div>
-						</CardBody>
-					</Card>
-				</div>
-			</div>
-
-			{/* 3. Missions Board (Horizontal Milestone Tiles) */}
-			<div className='mb-4'>
-				<div className='mb-3'>
-					<h4 className='fw-bold mb-1'>Nhiệm vụ tích điểm</h4>
-					<div className='small text-muted'>
-						Hoàn thành từng mốc mời bạn bè và chi tiêu thật từ F1 để mở khóa Điểm S88
-						tự động (tách biệt hoàn toàn khỏi tiền hoa hồng).
-					</div>
-				</div>
-
-				<div className='d-flex flex-column gap-3'>
-					{/* Mission Row 1: F1 Active Referrals */}
-					<div className='s88-quest-mission-row'>
-						<div className='s88-quest-mission-info'>
-							<span className='s88-quest-mission-ico is-crimson'>
-								<Icon icon='People' size='lg' />
+				<div className='s88-rw-hero-lux-inner'>
+					<div className='d-flex flex-wrap align-items-center gap-2 mb-2'>
+						<span className='s88-rw-eyebrow'>
+							<Icon icon='CardGiftcard' size='lg' />
+							<span>S88 PARTNER REWARDS</span>
+						</span>
+						{hasDeadline && (
+							<span
+								className={classNames('s88-rw-status-pill', {
+									'is-ended': eventEnded,
+								})}>
+								{eventEnded ? 'Đã kết thúc đợt' : `Đến ${deadlineLabel}`}
 							</span>
-							<div>
-								<div className='fw-bold mb-1'>
-									Nhiệm vụ mời bạn bè F1 ({completedF1Count}/
-									{rewards.f1_missions.length})
-								</div>
-								<div className='small text-muted'>
-									Điểm thưởng cộng dồn khi thành viên F1 đăng ký qua link và phát
-									sinh nạp hợp lệ.
-								</div>
-							</div>
-						</div>
-						<div className='s88-quest-chips'>
-							{rewards.f1_missions.map((m) => (
-								<div
-									key={m.key}
-									className={classNames('s88-quest-chip', {
-										'is-done': m.completed,
-									})}>
-									<div className='s88-quest-chip-top'>{m.label}</div>
-									<div className='s88-quest-chip-pts s88-num'>
-										+{formatNumber(m.points)}
-									</div>
-									<div className='s88-quest-chip-sub'>
-										{m.completed ? (
-											<span className='d-inline-flex align-items-center gap-1 text-success fw-bold'>
-												<Icon icon='CheckCircle' size='sm' />
-												Đạt mốc
-											</span>
-										) : (
-											'Điểm'
-										)}
-									</div>
-								</div>
-							))}
-						</div>
+						)}
+					</div>
+					<h3 className='s88-rw-hero-title mb-2'>{rewards.title}</h3>
+					<p className='s88-rw-hero-sub mb-3'>
+						{rewards.subtitle ||
+							`Mỗi ${formatVnd(rewards.vnd_per_point)} F1 chi tiêu = +1 Điểm · Đổi quà không trừ Hoa hồng.`}
+					</p>
+
+					<div className='s88-hero-perks mb-3'>
+						<span className='s88-hero-perk'>
+							<Icon icon='Bolt' size='sm' />
+							<span>
+								{formatVnd(rewards.vnd_per_point)} chi tiêu = +1 điểm
+							</span>
+						</span>
+						<span className='s88-hero-perk'>
+							<Icon icon='LocalShipping' size='sm' />
+							<span>Quà hiện vật giao tận nơi</span>
+						</span>
+						<span className='s88-hero-perk'>
+							<Icon icon='Verified' size='sm' />
+							<span>Thẻ ví cộng tự động</span>
+						</span>
 					</div>
 
-					{/* Mission Row 2: F1 Real Spend Volume */}
-					<div className='s88-quest-mission-row'>
-						<div className='s88-quest-mission-info'>
-							<span className='s88-quest-mission-ico is-gold'>
-								<Icon icon='TrendingUp' size='lg' />
+					<div className='s88-rw-hero-hud'>
+						<div className='s88-rw-hero-hud-cell'>
+							<span className='s88-rw-hud-lbl'>Điểm khả dụng</span>
+							<span className='s88-rw-hud-val is-gold s88-num'>
+								{formatNumber(rewards.points_available)}
 							</span>
-							<div>
-								<div className='fw-bold mb-1'>
-									Nhiệm vụ doanh số F1 chi tiêu ({completedSpendCount}/
-									{rewards.spend_missions.length})
-								</div>
-								<div className='small text-muted'>
-									Mỗi {formatVnd(rewards.vnd_per_point)} chi tiêu thật cộng thêm
-									+1 Điểm liên tục không giới hạn.
-								</div>
-							</div>
 						</div>
-						<div className='s88-quest-chips'>
-							{rewards.spend_missions.map((m) => (
-								<div
-									key={m.key}
-									className={classNames('s88-quest-chip', {
-										'is-done': m.completed,
-									})}>
-									<div className='s88-quest-chip-top'>{m.label}</div>
-									<div className='s88-quest-chip-pts s88-num'>
-										+{formatNumber(m.points)}
-									</div>
-									<div className='s88-quest-chip-sub'>
-										{m.completed ? (
-											<span className='d-inline-flex align-items-center gap-1 text-success fw-bold'>
-												<Icon icon='CheckCircle' size='sm' />
-												Đạt mốc
-											</span>
-										) : (
-											'Điểm'
-										)}
-									</div>
-								</div>
-							))}
+						<div className='s88-rw-hero-hud-cell'>
+							<span className='s88-rw-hud-lbl'>F1 hợp lệ</span>
+							<span className='s88-rw-hud-val s88-num'>
+								{formatNumber(activeRefs)}
+							</span>
+						</div>
+						<div className='s88-rw-hero-hud-cell'>
+							<span className='s88-rw-hud-lbl'>Doanh số F1</span>
+							<span className='s88-rw-hud-val s88-num'>
+								{formatVnd(totalF1Spent)}
+							</span>
 						</div>
 					</div>
 				</div>
 			</div>
 
-			{/* 4. 8-Gift 3D Pedestal Showcase Grid (4 cols x 2 rows) */}
-			<div className='mb-4'>
-				<div className='d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3'>
-					<div>
-						<h4 className='fw-bold mb-1'>Phần thưởng</h4>
-						<div className='small text-muted'>
-							Sử dụng Điểm S88 khả dụng để đổi quà tặng hiện vật chính hãng. Số lượng
-							mỗi đợt có giới hạn.
+			{/* Block 2: Single Unified 1-Tier 11-Gift Luxury Gallery */}
+			<div className='row g-3 g-lg-4 mb-4'>
+				{rewards.gifts.map((gift) => {
+					const isInstant = gift.gift_type === 'wallet_credit';
+					const isVip = gift.badge_text?.trim().toUpperCase() === 'VIP';
+					const outOfStock = gift.stock_remaining <= 0;
+					const canRedeem =
+						!outOfStock && !eventEnded && rewards.points_available >= gift.points_cost;
+					const missingPts = Math.max(0, gift.points_cost - rewards.points_available);
+					const progressPct = Math.min(
+						100,
+						Math.max(
+							0,
+							Math.round(
+								(rewards.points_available / Math.max(1, gift.points_cost)) * 100,
+							),
+						),
+					);
+					return (
+						<div className='col-6 col-md-4 col-xl-3' key={gift.id}>
+							<div
+								className={classNames('s88-gift-card h-100', {
+									'is-vip': isVip,
+								})}>
+								<div className='s88-gift-media'>
+									<img
+										src={resolveGiftImg(gift.image_url)}
+										alt={gift.name}
+										className='s88-gift-img'
+										loading='lazy'
+									/>
+									{gift.badge_text && (
+										<span
+											className={classNames('s88-gift-float-badge', {
+												'is-vip': isVip,
+												'is-auto': !isVip && isInstant,
+											})}>
+											{isVip ? 'VIP' : gift.badge_text}
+										</span>
+									)}
+									{outOfStock && (
+										<div className='s88-gift-soldout-veil'>
+											<span>Hết quà</span>
+										</div>
+									)}
+								</div>
+								<div className='s88-gift-body'>
+									<div className='s88-gift-name mb-2'>{gift.name}</div>
+									<div className='d-flex align-items-center justify-content-between gap-2 mb-2'>
+										<span className='s88-gift-pts s88-num'>
+											{formatNumber(gift.points_cost)} Điểm
+										</span>
+										<span className='s88-gift-stock'>
+											Còn {formatNumber(gift.stock_remaining)}
+										</span>
+									</div>
+									{!outOfStock && !canRedeem && !eventEnded && (
+										<div className='s88-gift-progress mb-2'>
+											<div
+												className='s88-gift-progress-fill'
+												style={{ width: `${progressPct}%` }}
+											/>
+										</div>
+									)}
+									<button
+										type='button'
+										className={classNames('s88-gift-btn w-100', {
+											'is-ready': canRedeem,
+											'is-out': outOfStock || eventEnded,
+										})}
+										disabled={
+											!canRedeem ||
+											(isInstant && redeemingInstantId === gift.id)
+										}
+										onClick={() =>
+											isInstant
+												? setInstantGift(gift)
+												: openRedeemModal(gift)
+										}>
+										{isInstant && redeemingInstantId === gift.id
+											? 'Đang cộng ví...'
+											: outOfStock
+											? 'Hết suất'
+											: eventEnded
+											? 'Đã kết thúc'
+											: canRedeem
+											? isInstant
+												? 'Đổi cộng ví'
+												: 'Đổi quà'
+											: `Thiếu ${formatNumber(missingPts)} điểm`}
+									</button>
+								</div>
+							</div>
 						</div>
+					);
+				})}
+			</div>
+
+			{/* Block 3: Elevated Gamified Missions & Redemption History Hub */}
+			<div className='s88-vault-hub is-elevated'>
+				<div className='s88-vault-hub-head'>
+					<div className='s88-pill-switch'>
+						<button
+							type='button'
+							className={classNames('s88-pill-switch-btn', {
+								'is-active': bottomTab === 'missions',
+							})}
+							onClick={() => setBottomTab('missions')}>
+							Nhiệm vụ tích điểm
+						</button>
+						<button
+							type='button'
+							className={classNames('s88-pill-switch-btn', {
+								'is-active': bottomTab === 'history',
+							})}
+							onClick={() => setBottomTab('history')}>
+							Lịch sử đổi quà ({rewards.redemptions?.length || 0})
+						</button>
 					</div>
-					<span className='badge bg-l10-primary text-primary px-3 py-2 rounded-pill fw-bold'>
-						Điểm hiện có: {formatNumber(rewards.points_available)} Điểm
-					</span>
+					<div className='d-flex align-items-center gap-3 small'>
+						<span className='text-muted d-none d-sm-inline'>
+							Hạng: <strong className='text-body'>{currentLevelLabel}</strong> · Tổng
+							F1 nạp:{' '}
+							<strong className='text-body'>{formatVnd(totalF1Deposited)}</strong>
+						</span>
+						<Link
+							to='/terms#dieu-8'
+							className='fw-semibold text-muted text-decoration-none'>
+							Điều khoản →
+						</Link>
+					</div>
 				</div>
 
-				<div className='row g-3 g-lg-4'>
-					{rewards.gifts.map((gift) => {
-						const outOfStock = gift.stock_remaining <= 0;
-						const canRedeem = !outOfStock && rewards.points_available >= gift.points_cost;
-						const missingPts = Math.max(0, gift.points_cost - rewards.points_available);
-						return (
-							<div className='col-6 col-md-4 col-xl-3' key={gift.id}>
-								<div className='s88-gift-card h-100'>
-									<div className='s88-gift-media'>
-										<img
-											src={resolveGiftImg(gift.image_url)}
-											alt={gift.name}
-											className='s88-gift-img'
-											loading='lazy'
-										/>
-										{gift.badge_text && (
-											<span className='s88-gift-float-badge'>
-												{gift.badge_text}
-											</span>
-										)}
-										{outOfStock && (
-											<div className='s88-gift-soldout-veil'>
-												<span>Hết quà</span>
+				{bottomTab === 'missions' ? (
+					<div className='p-3 p-lg-4'>
+						<div className='row g-4'>
+							{/* Track 1: F1 Count Milestones */}
+							<div className='col-lg-6'>
+								<div className='s88-mission-panel is-crimson h-100'>
+									<div className='d-flex align-items-start justify-content-between gap-3 mb-3'>
+										<div className='d-flex align-items-center gap-3 min-w-0'>
+											<div className='s88-hub-icon-chip is-crimson'>
+												<Icon icon='Stars' size='2x' />
 											</div>
-										)}
-									</div>
-									<div className='s88-gift-body'>
-										<div className='d-flex align-items-start justify-content-between gap-2 mb-2'>
-											<div className='s88-gift-name'>{gift.name}</div>
+											<div className='min-w-0'>
+												<div className='fw-bold fs-6'>Mời bạn bè F1</div>
+												<div className='small text-muted'>
+													Hiện tại:{' '}
+													<strong className='text-body s88-num'>
+														{formatNumber(activeRefs)}
+													</strong>{' '}
+													F1 hợp lệ
+												</div>
+											</div>
 										</div>
-										<div className='d-flex align-items-center justify-content-between gap-2 mb-3'>
-											<span className='s88-gift-pts s88-num'>
-												{formatNumber(gift.points_cost)} Điểm
-											</span>
-											<span className='s88-gift-stock'>
-												Còn lại: {formatNumber(gift.stock_remaining)}
-											</span>
-										</div>
-										<button
-											type='button'
-											className={classNames('s88-gift-btn w-100', {
-												'is-ready': canRedeem,
-												'is-out': outOfStock,
-											})}
-											disabled={!canRedeem}
-											title={
-												outOfStock
-													? 'Phần quà này đã hết suất đổi'
-													: canRedeem
-													? 'Bấm để đổi phần quà này'
-													: `Cần thêm ${formatNumber(missingPts)} Điểm nữa`
-											}
-											onClick={() => openRedeemModal(gift)}>
-											{outOfStock ? 'Hết quà' : 'Đổi thưởng'}
-										</button>
+										<span className='s88-vault-tag is-emerald flex-shrink-0'>
+											{completedF1Count}/{rewards.f1_missions.length} mốc
+										</span>
 									</div>
-								</div>
-							</div>
-						);
-					})}
-				</div>
-			</div>
 
-			{/* 5. Redemption History Table */}
-			<Card className='mb-0'>
-				<CardHeader borderSize={1}>
-					<CardLabel icon='LocalShipping' iconColor='info'>
-						<CardTitle>
-							Lịch sử đổi quà của bạn ({rewards.redemptions?.length || 0})
-						</CardTitle>
-					</CardLabel>
-				</CardHeader>
-				<CardBody>
-					<div className='table-responsive'>
-						<table className='table table-modern table-hover align-middle mb-0'>
-							<thead>
-								<tr>
-									<th>Mã đơn quà</th>
-									<th>Phần quà</th>
-									<th>Điểm đã dùng</th>
-									<th>Người nhận &amp; Địa chỉ</th>
-									<th>Trạng thái</th>
-									<th>Mã vận đơn</th>
-									<th>Thời gian</th>
-								</tr>
-							</thead>
-							<tbody>
-								{!rewards.redemptions || rewards.redemptions.length === 0 ? (
-									<tr>
-										<td
-											colSpan={7}
-											className='text-center py-4 text-muted small'>
-											Bạn chưa đổi phần quà nào. Tích điểm ngay để rinh quà
-											S88!
-										</td>
-									</tr>
-								) : (
-									rewards.redemptions.map((r) => {
-										const st = REDEMPTION_STATUS_MAP[r.status] || {
-											label: r.status,
-											color: 'secondary',
-										};
-										return (
-											<tr key={r.id}>
-												<td className='font-monospace small fw-bold'>
-													{r.code}
-												</td>
-												<td className='fw-semibold'>{r.gift_name}</td>
-												<td className='fw-bold text-primary s88-num'>
-													-{formatNumber(r.points_cost)}
-												</td>
-												<td className='small'>
-													<div className='fw-semibold'>
-														{r.receiver_name} • {r.receiver_phone}
-													</div>
-													<div className='text-muted'>
-														{r.shipping_address}
-													</div>
-												</td>
-												<td>
-													<span
-														className={`badge bg-l10-${st.color} text-${st.color}`}>
-														{st.label}
-													</span>
-												</td>
-												<td className='small font-monospace'>
-													{r.tracking_code || (
-														<span className='text-muted'>
-															Đang cập nhật
+									<div className='s88-mission-track-bar mb-3'>
+										<div
+											className='s88-mission-track-fill is-crimson'
+											style={{ width: `${Math.max(4, f1TrackPct)}%` }}
+										/>
+									</div>
+
+									<div className='s88-mission-grid'>
+										{rewards.f1_missions.map((m, idx) => {
+											const isNext = !m.completed && idx === nextF1Index;
+											const nodePct = Math.min(
+												100,
+												Math.round(
+													(activeRefs / Math.max(1, m.target)) * 100,
+												),
+											);
+											return (
+												<div
+													key={m.key}
+													className={classNames('s88-mission-node', {
+														'is-done': m.completed,
+														'is-next': isNext,
+													})}>
+													{m.completed && (
+														<span className='s88-mission-badge is-done'>
+															<Icon icon='CheckCircle' size='sm' />
+															<span>Đạt</span>
 														</span>
 													)}
-												</td>
-												<td className='small text-muted'>
-													{formatDateTime(r.created_at)}
-												</td>
-											</tr>
-										);
-									})
-								)}
-							</tbody>
-						</table>
+													{isNext && (
+														<span className='s88-mission-badge is-next'>
+															Kế tiếp
+														</span>
+													)}
+													<div className='s88-mission-pts s88-num'>
+														+{formatNumber(m.points)}
+													</div>
+													<div className='s88-mission-unit'>điểm</div>
+													<div className='s88-mission-label'>
+														{m.label}
+													</div>
+													{isNext && (
+														<div className='s88-mission-mini-bar mt-2'>
+															<div
+																className='s88-mission-mini-fill'
+																style={{
+																	width: `${Math.max(
+																		6,
+																		nodePct,
+																	)}%`,
+																}}
+															/>
+														</div>
+													)}
+												</div>
+											);
+										})}
+									</div>
+								</div>
+							</div>
+
+							{/* Track 2: F1 Spend Milestones */}
+							<div className='col-lg-6'>
+								<div className='s88-mission-panel is-gold h-100'>
+									<div className='d-flex align-items-start justify-content-between gap-3 mb-3'>
+										<div className='d-flex align-items-center gap-3 min-w-0'>
+											<div className='s88-hub-icon-chip is-gold'>
+												<Icon icon='EmojiEvents' size='2x' />
+											</div>
+											<div className='min-w-0'>
+												<div className='fw-bold fs-6'>
+													Doanh số F1 chi tiêu
+												</div>
+												<div className='small text-muted'>
+													<strong className='text-body s88-num'>
+														{formatVnd(totalF1Spent)}
+													</strong>{' '}
+													·{' '}
+													<span className='s88-accent-text fw-semibold s88-num'>
+														+
+														{formatNumber(
+															rewards.points_from_spend_continuous,
+														)}{' '}
+														điểm tự động
+													</span>
+												</div>
+											</div>
+										</div>
+										<span className='s88-vault-tag is-gold flex-shrink-0'>
+											{completedSpendCount}/{rewards.spend_missions.length}{' '}
+											mốc
+										</span>
+									</div>
+
+									<div className='s88-mission-track-bar mb-3'>
+										<div
+											className='s88-mission-track-fill is-gold'
+											style={{ width: `${Math.max(4, spendTrackPct)}%` }}
+										/>
+									</div>
+
+									<div
+										className={classNames('s88-mission-grid', {
+											'is-five': rewards.spend_missions.length >= 5,
+										})}>
+										{rewards.spend_missions.map((m, idx) => {
+											const isNext = !m.completed && idx === nextSpendIndex;
+											const nodePct = Math.min(
+												100,
+												Math.round(
+													(totalF1Spent / Math.max(1, m.target)) * 100,
+												),
+											);
+											return (
+												<div
+													key={m.key}
+													className={classNames('s88-mission-node', {
+														'is-done': m.completed,
+														'is-next': isNext,
+													})}>
+													{m.completed && (
+														<span className='s88-mission-badge is-done'>
+															<Icon icon='CheckCircle' size='sm' />
+															<span>Đạt</span>
+														</span>
+													)}
+													{isNext && (
+														<span className='s88-mission-badge is-next'>
+															Kế tiếp
+														</span>
+													)}
+													<div className='s88-mission-pts s88-num'>
+														+{formatNumber(m.points)}
+													</div>
+													<div className='s88-mission-unit'>điểm</div>
+													<div className='s88-mission-label'>
+														{m.label}
+													</div>
+													{isNext && (
+														<div className='s88-mission-mini-bar mt-2'>
+															<div
+																className='s88-mission-mini-fill is-gold'
+																style={{
+																	width: `${Math.max(
+																		6,
+																		nodePct,
+																	)}%`,
+																}}
+															/>
+														</div>
+													)}
+												</div>
+											);
+										})}
+									</div>
+								</div>
+							</div>
+						</div>
 					</div>
-				</CardBody>
-			</Card>
+				) : (
+					<div className='p-3 p-lg-4'>
+						<div className='table-responsive'>
+							<table className='table table-modern table-hover align-middle mb-0'>
+								<thead>
+									<tr>
+										<th>Mã đơn</th>
+										<th>Phần quà</th>
+										<th>Điểm</th>
+										<th>Người nhận &amp; Địa chỉ</th>
+										<th>Trạng thái</th>
+										<th>Mã vận đơn</th>
+										<th>Thời gian</th>
+									</tr>
+								</thead>
+								<tbody>
+									{!rewards.redemptions || rewards.redemptions.length === 0 ? (
+										<tr>
+											<td
+												colSpan={7}
+												className='text-center py-4 text-muted small'>
+												Bạn chưa đổi phần quà nào.
+											</td>
+										</tr>
+									) : (
+										rewards.redemptions.map((r) => {
+											const st = REDEMPTION_STATUS_MAP[r.status] || {
+												label: r.status,
+												color: 'secondary',
+											};
+											return (
+												<tr key={r.id}>
+													<td className='font-monospace small fw-bold'>
+														{r.code}
+													</td>
+													<td className='fw-semibold'>{r.gift_name}</td>
+													<td className='fw-bold text-primary s88-num'>
+														-{formatNumber(r.points_cost)}
+													</td>
+													<td className='small'>
+														{r.receiver_name === 'Ví S88' ||
+														r.shipping_address ===
+															'Cộng tự động vào Ví S88' ||
+														(!r.receiver_name &&
+															!r.shipping_address) ? (
+															<span className='text-success fw-semibold'>
+																Cộng tự động vào Ví S88
+															</span>
+														) : (
+															<>
+																<div className='fw-semibold'>
+																	{r.receiver_name} •{' '}
+																	{r.receiver_phone}
+																</div>
+																<div className='text-muted'>
+																	{r.shipping_address}
+																</div>
+															</>
+														)}
+													</td>
+													<td>
+														<span
+															className={`badge bg-l10-${st.color} text-${st.color}`}>
+															{st.label}
+														</span>
+													</td>
+													<td className='small font-monospace'>
+														{r.tracking_code || (
+															<span className='text-muted'>
+																Đang cập nhật
+															</span>
+														)}
+													</td>
+													<td className='small text-muted'>
+														{formatDateTime(r.created_at)}
+													</td>
+												</tr>
+											);
+										})
+									)}
+								</tbody>
+							</table>
+						</div>
+					</div>
+				)}
+			</div>
+
+			{/* Instant Wallet Credit Confirmation Modal */}
+			<Modal
+				isOpen={Boolean(instantGift)}
+				setIsOpen={(open) => {
+					if (!open && redeemingInstantId === null) setInstantGift(null);
+				}}
+				isCentered>
+				<ModalHeader setIsOpen={() => setInstantGift(null)}>
+					<ModalTitle id='s88-instant-gift-title'>
+						Xác nhận đổi Thẻ Ví S88
+					</ModalTitle>
+				</ModalHeader>
+				<ModalBody>
+					{instantGift && (
+						<>
+							<div className='s88-quest-stat-tile d-flex align-items-center gap-3 mb-3'>
+								<img
+									src={resolveGiftImg(instantGift.image_url)}
+									alt={instantGift.name}
+									width={68}
+									height={90}
+									className='rounded-2 object-fit-cover flex-shrink-0'
+								/>
+								<div>
+									<div className='fw-bold fs-6'>{instantGift.name}</div>
+									<div className='small text-muted mb-2'>
+										{instantGift.description}
+									</div>
+									<span className='badge bg-l10-primary text-primary fw-bold s88-num'>
+										Trừ {formatNumber(instantGift.points_cost)} Điểm S88
+									</span>
+								</div>
+							</div>
+							<div className='s88-perk-callout is-emerald'>
+								<Icon icon='Bolt' size='lg' />
+								<span>
+									Cộng ngay{' '}
+									<strong>
+										+{formatVnd(instantGift.wallet_credit_amount || 0)}
+									</strong>{' '}
+									vào Ví S88 — không cần điền địa chỉ nhận hàng.
+								</span>
+							</div>
+						</>
+					)}
+				</ModalBody>
+				<ModalFooter>
+					<Button
+						type='button'
+						color='light'
+						className='border'
+						isDisable={redeemingInstantId !== null}
+						onClick={() => setInstantGift(null)}>
+						Hủy
+					</Button>
+					<Button
+						type='button'
+						color='success'
+						icon='CheckCircle'
+						className='fw-bold'
+						isDisable={redeemingInstantId !== null}
+						onClick={handleConfirmInstantRedeem}>
+						{redeemingInstantId !== null && <Spinner isSmall inButton isGrow />}
+						Xác nhận cộng ví ngay
+					</Button>
+				</ModalFooter>
+			</Modal>
 
 			{/* Redeem Shipping Address Modal */}
 			<Modal
@@ -518,19 +705,17 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 				}}
 				isCentered>
 				<ModalHeader setIsOpen={() => setSelectedGift(null)}>
-					<ModalTitle id='s88-redeem-gift-title'>
-						Xác nhận đổi quà: {selectedGift?.name}
-					</ModalTitle>
+					<ModalTitle id='s88-redeem-gift-title'>Thông tin nhận quà</ModalTitle>
 				</ModalHeader>
 				<form onSubmit={handleConfirmRedeem}>
 					<ModalBody>
 						{selectedGift && (
-							<div className='d-flex align-items-center gap-3 p-3 rounded-3 border bg-light mb-3'>
+							<div className='s88-quest-stat-tile d-flex align-items-center gap-3 mb-3'>
 								<img
 									src={resolveGiftImg(selectedGift.image_url)}
 									alt={selectedGift.name}
-									width={64}
-									height={80}
+									width={68}
+									height={90}
 									className='rounded-2 object-fit-cover flex-shrink-0'
 								/>
 								<div>
@@ -561,7 +746,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 							</div>
 							<div className='col-sm-6'>
 								<label htmlFor='gift-r-phone' className='form-label small fw-bold'>
-									Số điện thoại liên hệ
+									Số điện thoại
 								</label>
 								<Input
 									id='gift-r-phone'
@@ -575,7 +760,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 							</div>
 							<div className='col-12'>
 								<label htmlFor='gift-r-addr' className='form-label small fw-bold'>
-									Địa chỉ giao hàng chi tiết
+									Địa chỉ giao hàng
 								</label>
 								<textarea
 									id='gift-r-addr'
@@ -589,7 +774,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 							</div>
 							<div className='col-12'>
 								<label htmlFor='gift-r-note' className='form-label small fw-bold'>
-									Ghi chú (size áo, màu sắc nếu có)
+									Ghi chú (size, màu sắc)
 								</label>
 								<Input
 									id='gift-r-note'
@@ -602,8 +787,8 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 							</div>
 						</div>
 						<div className='small text-muted mt-3'>
-							Bộ phận Quà tặng S88 sẽ xác minh thông tin và cập nhật mã vận đơn trong
-							1 - 3 ngày làm việc.
+							Quà hiện vật được xác minh trong 24h và giao tận nơi miễn phí (có mã vận
+							đơn theo dõi).
 						</div>
 					</ModalBody>
 					<ModalFooter>

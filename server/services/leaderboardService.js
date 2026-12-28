@@ -3,61 +3,113 @@ const { applyWalletDelta } = require('./walletService');
 const { recordAuditLog } = require('./auditService');
 
 const VN_OFFSET_MS = 7 * 3600 * 1000;
-const VALID_CATEGORIES = ['spend', 'orders', 'referral'];
+const VALID_CATEGORIES = ['smm', 'resource', 'orders'];
+
+function resolveCategoryKey(raw) {
+	const k = String(raw || '').trim().toLowerCase();
+	if (k === 'spend') return 'smm';
+	if (k === 'referral') return 'resource';
+	return VALID_CATEGORIES.includes(k) ? k : 'smm';
+}
 
 const DEFAULT_CATEGORIES = {
-	spend: {
-		key: 'spend',
-		label: 'Top Chi Tiêu Tổng',
-		short_label: 'Top Chi Tiêu',
+	smm: {
+		key: 'smm',
+		label: 'Top Dịch Vụ MXH',
+		short_label: 'Dịch vụ MXH',
 		unit: 'đ',
-		description: 'Tổng chi tiêu thực tế từ đơn hoàn thành (SMM + Kho Tài Nguyên + VIP)',
+		description: 'Tổng chi tiêu đơn Dịch vụ MXH & Gói VIP hoàn thành thực tế trong tháng',
 		tiers: [
 			{
 				rank_from: 1,
 				rank_to: 1,
 				reward: 300000,
-				gift_item: 'Tặng 1 tháng Netflix 4K / ChatGPT Plus',
+				gift_item: 'Voucher giảm 10% Dịch vụ MXH',
 				min_spend: 5000000,
-				badge: '👑 Quán Quân Chi Tiêu',
-				bonus_note: 'Cộng 300.000đ tiền mặt/ví + 1 tháng Netflix 4K hoặc ChatGPT Plus',
+				badge: '👑 Quán Quân MXH',
+				bonus_note: 'Cộng 300.000đ ví S88 + Voucher giảm 10% MXH',
 			},
 			{
 				rank_from: 2,
 				rank_to: 2,
 				reward: 150000,
-				gift_item: 'Tặng 10 Proxy IPv4 Tĩnh 30 ngày',
+				gift_item: 'Voucher giảm 8% Dịch vụ MXH',
 				min_spend: 3000000,
-				badge: '🥈 Á Quân Chi Tiêu',
-				bonus_note: 'Cộng 150.000đ ví S88 + 10 Proxy IPv4 Tĩnh 30 ngày',
+				badge: '🥈 Á Quân MXH',
+				bonus_note: 'Cộng 150.000đ ví S88 + Voucher giảm 8% MXH',
 			},
 			{
 				rank_from: 3,
 				rank_to: 3,
 				reward: 80000,
-				gift_item: 'Voucher giảm 10% toàn sàn',
+				gift_item: 'Voucher giảm 5% Dịch vụ MXH',
 				min_spend: 1500000,
-				badge: '🥉 Hạng Ba Chi Tiêu',
-				bonus_note: 'Cộng 80.000đ ví S88 + Voucher giảm 10%',
+				badge: '🥉 Hạng Ba MXH',
+				bonus_note: 'Cộng 80.000đ ví S88 + Voucher giảm 5% MXH',
 			},
 			{
 				rank_from: 4,
 				rank_to: 5,
 				reward: 30000,
-				gift_item: 'Huy hiệu Top 5 Tháng',
+				gift_item: 'Huy hiệu Top 5 MXH',
 				min_spend: 700000,
-				badge: '🎖️ Top 5 Xuất Sắc',
+				badge: '🎖️ Top 5 MXH',
 				bonus_note: 'Cộng 30.000đ ví S88 khuyến khích',
+			},
+		],
+	},
+	resource: {
+		key: 'resource',
+		label: 'Top Kho Tài Nguyên',
+		short_label: 'Kho Tài Nguyên',
+		unit: 'đ',
+		description: 'Tổng chi tiêu mua Via, Clone, Proxy & Tài khoản số hoàn thành trong tháng',
+		tiers: [
+			{
+				rank_from: 1,
+				rank_to: 1,
+				reward: 250000,
+				gift_item: 'Tặng 1 tháng ChatGPT Plus / Netflix 4K',
+				min_spend: 4000000,
+				badge: '🏆 Vua Tài Nguyên',
+				bonus_note: 'Cộng 250.000đ ví S88 + ChatGPT Plus hoặc Netflix 4K 1 tháng',
+			},
+			{
+				rank_from: 2,
+				rank_to: 2,
+				reward: 120000,
+				gift_item: 'Tặng 10 Proxy IPv4 Tĩnh 30 ngày',
+				min_spend: 2000000,
+				badge: '🥈 Á Quân Tài Nguyên',
+				bonus_note: 'Cộng 120.000đ ví S88 + 10 Proxy IPv4 Tĩnh 30 ngày',
+			},
+			{
+				rank_from: 3,
+				rank_to: 3,
+				reward: 60000,
+				gift_item: 'Tặng 5 Proxy IPv4 Tĩnh 30 ngày',
+				min_spend: 1000000,
+				badge: '🥉 Top 3 Tài Nguyên',
+				bonus_note: 'Cộng 60.000đ ví S88 + 5 Proxy IPv4 30 ngày',
+			},
+			{
+				rank_from: 4,
+				rank_to: 5,
+				reward: 25000,
+				gift_item: 'Huy hiệu Top 5 Tài Nguyên',
+				min_spend: 500000,
+				badge: '🎖️ Top 5 Tài Nguyên',
+				bonus_note: 'Cộng 25.000đ ví S88 khuyến khích',
 			},
 		],
 	},
 	orders: {
 		key: 'orders',
-		label: 'Top Cày Đơn Chăm Chỉ',
-		short_label: 'Top Cày Đơn',
+		label: 'Top Số Lượng Đơn',
+		short_label: 'Số Đơn',
 		unit: 'đơn',
 		min_order_value: 5000,
-		description: 'Số lượng đơn hoàn thành hợp lệ (mỗi đơn ≥ 5.000đ để chống spam đơn nhỏ)',
+		description: 'Xếp hạng theo số đơn hoàn thành hợp lệ trong tháng (mỗi đơn từ 5.000đ, đã trừ đơn hủy/hoàn)',
 		tiers: [
 			{
 				rank_from: 1,
@@ -65,7 +117,7 @@ const DEFAULT_CATEGORIES = {
 				reward: 150000,
 				gift_item: 'Tặng Canva Pro 3 tháng chính chủ',
 				min_spend: 50,
-				badge: '⚡ Vua Cày Đơn',
+				badge: '👑 Quán Quân Số Đơn',
 				bonus_note: 'Cộng 150.000đ ví S88 + Canva Pro 3 tháng',
 			},
 			{
@@ -74,7 +126,7 @@ const DEFAULT_CATEGORIES = {
 				reward: 80000,
 				gift_item: 'Tặng 5 Proxy IPv4 Tĩnh 30 ngày',
 				min_spend: 30,
-				badge: '🔥 Á Quân Cày Đơn',
+				badge: '🥈 Á Quân Số Đơn',
 				bonus_note: 'Cộng 80.000đ ví S88 + 5 Proxy IPv4',
 			},
 			{
@@ -83,7 +135,7 @@ const DEFAULT_CATEGORIES = {
 				reward: 50000,
 				gift_item: 'Tặng YouTube Premium 1 tháng',
 				min_spend: 15,
-				badge: '✨ Top 3 Chăm Chỉ',
+				badge: '🥉 Hạng Ba Số Đơn',
 				bonus_note: 'Cộng 50.000đ ví S88 + YouTube Premium',
 			},
 			{
@@ -92,44 +144,8 @@ const DEFAULT_CATEGORIES = {
 				reward: 20000,
 				gift_item: 'Voucher giảm 5%',
 				min_spend: 8,
-				badge: '🎖️ Top 5 Chăm Chỉ',
+				badge: '🎖️ Top 5 Số Đơn',
 				bonus_note: 'Cộng 20.000đ ví S88 khuyến khích',
-			},
-		],
-	},
-	referral: {
-		key: 'referral',
-		label: 'Top Đại Sứ Giới Thiệu',
-		short_label: 'Top Giới Thiệu',
-		unit: 'đ',
-		description: 'Tổng tiền nạp thật đã duyệt từ khách hàng bạn giới thiệu (F1) trong tháng',
-		tiers: [
-			{
-				rank_from: 1,
-				rank_to: 1,
-				reward: 200000,
-				gift_item: 'Tiền mặt CK + Nâng cấp Đại Lý (-6%)',
-				min_spend: 3000000,
-				badge: '🤝 Đại Sứ Quán Quân',
-				bonus_note: '200.000đ tiền mặt/ví + Đặc quyền Cấp Đại Lý',
-			},
-			{
-				rank_from: 2,
-				rank_to: 2,
-				reward: 100000,
-				gift_item: 'Tặng YouTube Premium 1 tháng',
-				min_spend: 1500000,
-				badge: '🌟 Đại Sứ Á Quân',
-				bonus_note: '100.000đ ví S88 + YouTube Premium 1 tháng',
-			},
-			{
-				rank_from: 3,
-				rank_to: 3,
-				reward: 50000,
-				gift_item: 'Tặng 3 Proxy IPv4 30 ngày',
-				min_spend: 800000,
-				badge: '🏅 Đại Sứ Top 3',
-				bonus_note: '50.000đ ví S88 + 3 Proxy IPv4',
 			},
 		],
 	},
@@ -173,7 +189,7 @@ function parseMonthRangeUtc(monthKey) {
 }
 
 function normalizeTiers(raw, fallback) {
-	const base = Array.isArray(fallback) ? fallback : DEFAULT_CATEGORIES.spend.tiers;
+	const base = Array.isArray(fallback) ? fallback : DEFAULT_CATEGORIES.smm.tiers;
 	if (!raw) return base;
 	try {
 		const arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -229,13 +245,13 @@ function getLeaderboardConfig() {
 	const categories = parseCategoriesMap(s.leaderboard_categories_json);
 	return {
 		enabled: s.module_leaderboard !== '0',
-		title: s.leaderboard_title || 'Đua Top Tháng S88 - Săn Tiền Mặt & Quà Tặng Độc Quyền',
+		title: s.leaderboard_title || 'Đua Top Tháng S88 — Thưởng Tiền Mặt & Quà Tặng',
 		subtitle:
 			s.leaderboard_subtitle ||
-			'3 đường đua riêng biệt mỗi tháng (Chi Tiêu • Cày Đơn • Giới Thiệu). Chỉ tính đơn hoàn thành thật & nạp duyệt thật - chống gian lận 100%!',
+			'3 bảng xếp hạng riêng: Dịch vụ MXH, Kho Tài Nguyên và Số Lượng Đơn. Chỉ tính đơn hoàn thành thật, thưởng cộng ví S88 đầu tháng sau.',
 		exclude_demo: s.leaderboard_exclude_demo === '1',
 		categories,
-		tiers: categories.spend.tiers,
+		tiers: categories.smm.tiers,
 	};
 }
 
@@ -269,7 +285,7 @@ function saveLeaderboardConfig({ enabled, title, subtitle, exclude_demo, categor
 				}
 			});
 		} else if (Array.isArray(tiers) && tiers.length > 0) {
-			const targetCat = VALID_CATEGORIES.includes(category) ? category : 'spend';
+			const targetCat = resolveCategoryKey(category);
 			nextCategories[targetCat] = {
 				...nextCategories[targetCat],
 				tiers: normalizeTiers(tiers, nextCategories[targetCat].tiers),
@@ -277,7 +293,7 @@ function saveLeaderboardConfig({ enabled, title, subtitle, exclude_demo, categor
 		}
 
 		setSetting('leaderboard_categories_json', JSON.stringify(nextCategories), { skipSave: true });
-		setSetting('leaderboard_rules_json', JSON.stringify(nextCategories.spend.tiers), { skipSave: true });
+		setSetting('leaderboard_rules_json', JSON.stringify(nextCategories.smm.tiers), { skipSave: true });
 	});
 	return getLeaderboardConfig();
 }
@@ -338,16 +354,14 @@ function clearDemoSampleData({ adminUser, ipAddress = '' }) {
  */
 function computeMonthlyLeaderboard({
 	monthKey,
-	category = 'spend',
+	category = 'smm',
 	includeAdminData = false,
 	viewerUserId = null,
 	limit = 20,
 } = {}) {
-	const activeCat = VALID_CATEGORIES.includes(String(category || '').toLowerCase())
-		? String(category).toLowerCase()
-		: 'spend';
+	const activeCat = resolveCategoryKey(category);
 	const config = getLeaderboardConfig();
-	const catConfig = config.categories[activeCat] || config.categories.spend;
+	const catConfig = config.categories[activeCat] || config.categories.smm;
 	const tiers = catConfig.tiers;
 	const minOrderVal = Number(config.categories.orders?.min_order_value || 5000);
 	const range = parseMonthRangeUtc(monthKey);
@@ -449,8 +463,14 @@ function computeMonthlyLeaderboard({
 				net_spend: 0,
 				net_cost: 0,
 				smm_spend: 0,
+				smm_cost: 0,
+				smm_orders: 0,
 				resource_spend: 0,
+				resource_cost: 0,
+				resource_orders: 0,
 				vip_spend: 0,
+				vip_cost: 0,
+				vip_orders: 0,
 				completed_orders: 0,
 				qualifying_orders: 0,
 				f1_count: 0,
@@ -472,12 +492,14 @@ function computeMonthlyLeaderboard({
 		acc.net_cost += cost;
 		acc.completed_orders += cnt;
 		acc.qualifying_orders += qCnt;
-		acc[bucketKey] += spend;
+		acc[`${bucketKey}_spend`] += spend;
+		acc[`${bucketKey}_cost`] += cost;
+		acc[`${bucketKey}_orders`] += cnt;
 	};
 
-	smmRows.forEach((r) => mergeSpendRow(r, 'smm_spend'));
-	resRows.forEach((r) => mergeSpendRow(r, 'resource_spend'));
-	vipRows.forEach((r) => mergeSpendRow(r, 'vip_spend'));
+	smmRows.forEach((r) => mergeSpendRow(r, 'smm'));
+	resRows.forEach((r) => mergeSpendRow(r, 'resource'));
+	vipRows.forEach((r) => mergeSpendRow(r, 'vip'));
 	refRows.forEach((r) => {
 		const uid = Number(r.referrer_id);
 		const total = Math.max(0, Math.round(Number(r.f1_deposit_total || 0)));
@@ -513,9 +535,9 @@ function computeMonthlyLeaderboard({
 		const metricValue =
 			activeCat === 'orders'
 				? stats.qualifying_orders
-				: activeCat === 'referral'
-				? stats.f1_deposit_total
-				: stats.net_spend;
+				: activeCat === 'resource'
+				? stats.resource_spend
+				: stats.smm_spend + stats.vip_spend;
 
 		if (metricValue <= 0) return;
 
@@ -535,12 +557,18 @@ function computeMonthlyLeaderboard({
 			return;
 		}
 
-		// Economic revenue/profit attribution for Profit Guard
-		// For referral race, estimated platform gross profit on F1 deposits is conservatively ~18%
-		const effectiveRevenue = activeCat === 'referral' ? stats.f1_deposit_total : stats.net_spend;
+		// Economic revenue/profit attribution for Profit Guard per race bucket
+		const effectiveRevenue =
+			activeCat === 'resource'
+				? stats.resource_spend
+				: activeCat === 'smm'
+				? stats.smm_spend + stats.vip_spend
+				: stats.net_spend;
 		const effectiveCost =
-			activeCat === 'referral'
-				? Math.round(stats.f1_deposit_total * 0.8)
+			activeCat === 'resource'
+				? stats.resource_cost
+				: activeCat === 'smm'
+				? stats.smm_cost + stats.vip_cost
 				: stats.net_cost;
 
 		rankedRaw.push({
@@ -751,14 +779,12 @@ function computeMonthlyLeaderboard({
 
 function awardLeaderboardWinners({
 	monthKey,
-	category = 'spend',
+	category = 'smm',
 	userId = null,
 	adminUser,
 	ipAddress = '',
 }) {
-	const activeCat = VALID_CATEGORIES.includes(String(category || '').toLowerCase())
-		? String(category).toLowerCase()
-		: 'spend';
+	const activeCat = resolveCategoryKey(category);
 	const board = computeMonthlyLeaderboard({
 		monthKey,
 		category: activeCat,

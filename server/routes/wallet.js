@@ -6,7 +6,13 @@ const {
 	getEffectiveDepositBonus,
 	getVisiblePaymentChannels,
 } = require('../services/walletService');
-const { creditReferralCommission } = require('../services/affiliateService');
+const {
+	creditReferralCommission,
+	getF1WelcomeBonusStatus,
+	computeF1WelcomeBonus,
+	applyF1WelcomeBonus,
+} = require('../services/affiliateService');
+const { getUserTierRetentionStatus } = require('../services/tierReviewService');
 const { sanitizeOrderForCustomer } = require('../services/orderService');
 const { maskUsername } = require('../services/leaderboardService');
 const telegramService = require('../services/telegramService');
@@ -168,6 +174,8 @@ router.get('/summary', requireAuth, (req, res) => {
 		},
 		next_tier: nextTier,
 		tiers: Object.values(tierMap),
+		tier_retention: getUserTierRetentionStatus(req.user, settings),
+		f1_welcome_bonus: getF1WelcomeBonusStatus(req.user, settings),
 		recent_orders: recentOrders,
 		system_recent_orders: systemRecentOrders,
 		announcements,
@@ -339,6 +347,12 @@ router.post('/deposits', requireAuth, (req, res) => {
 			);
 
 			if (isDemoInstant) {
+				const preUser = get(
+					'SELECT id, referred_by, total_deposited, f1_welcome_bonus_claimed FROM users WHERE id = ?',
+					[req.user.id],
+				);
+				const preparedF1Bonus = computeF1WelcomeBonus(preUser, amount, settings);
+
 				applyWalletDelta({
 					userId: req.user.id,
 					type: 'deposit',
@@ -355,6 +369,14 @@ router.post('/deposits', requireAuth, (req, res) => {
 					refId: `DEP-${depRes.lastInsertRowid}`,
 					inTransaction: true,
 				});
+				if (preparedF1Bonus) {
+					applyF1WelcomeBonus({
+						userId: req.user.id,
+						depositId: depRes.lastInsertRowid,
+						preparedBonus: preparedF1Bonus,
+						inTransaction: true,
+					});
+				}
 				creditReferralCommission({
 					depositorUserId: req.user.id,
 					depositId: depRes.lastInsertRowid,

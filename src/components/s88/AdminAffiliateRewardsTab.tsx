@@ -16,6 +16,13 @@ import {
 	IRewardRedemption,
 } from '../../services/api';
 
+interface IAdminMissionItem {
+	key: string;
+	label: string;
+	target: number;
+	points: number;
+}
+
 interface IAdminRewardConfig {
 	withdraw_enabled: boolean;
 	withdraw_min: number;
@@ -23,11 +30,19 @@ interface IAdminRewardConfig {
 	withdraw_min_f1: number;
 	wallet_transfer_min: number;
 	wallet_bonus_percent: number;
+	min_f1_deposit: number;
+	max_combined_percent: number;
+	block_same_ip: boolean;
+	f1_first_deposit_bonus_percent: number;
+	f1_first_deposit_bonus_max: number;
 	rewards_enabled: boolean;
 	quest_title: string;
 	quest_subtitle: string;
+	quest_banner_url?: string;
 	quest_end_date: string;
 	vnd_per_point: number;
+	f1_missions?: IAdminMissionItem[];
+	spend_missions?: IAdminMissionItem[];
 }
 
 const compressGiftImage = (file: File): Promise<string> =>
@@ -71,6 +86,40 @@ const AdminAffiliateRewardsTab: React.FC = () => {
 
 	// Tracking input map for redemptions
 	const [trackingInputs, setTrackingInputs] = useState<Record<number, string>>({});
+
+	// Manual user Affiliate Wallet / Reward Points adjustment
+	const [adjUsername, setAdjUsername] = useState('');
+	const [adjBalanceDelta, setAdjBalanceDelta] = useState<number>(0);
+	const [adjPointsDelta, setAdjPointsDelta] = useState<number>(0);
+	const [adjReason, setAdjReason] = useState('');
+	const [adjusting, setAdjusting] = useState(false);
+
+	const handleAdjustUser = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setAdjusting(true);
+		try {
+			const res = await apiRequest<{ message: string }>(
+				'/api/admin/affiliate-rewards/adjust-user',
+				{
+					method: 'POST',
+					body: {
+						username: adjUsername.trim(),
+						affiliate_balance_delta: adjBalanceDelta,
+						reward_points_delta: adjPointsDelta,
+						reason: adjReason.trim() || 'Điều chỉnh thủ công từ Admin',
+					},
+				},
+			);
+			showNotification('Đã điều chỉnh', res.message, 'success');
+			setAdjBalanceDelta(0);
+			setAdjPointsDelta(0);
+			setAdjReason('');
+		} catch (err: any) {
+			showNotification('Lỗi điều chỉnh', err.message, 'danger');
+		} finally {
+			setAdjusting(false);
+		}
+	};
 
 	const loadData = useCallback(async () => {
 		setLoading(true);
@@ -222,35 +271,45 @@ const AdminAffiliateRewardsTab: React.FC = () => {
 				<CardBody>
 					<form onSubmit={handleSaveConfig} className='row g-3'>
 						<div className='col-md-6'>
-							<div className='form-check form-switch p-3 rounded-3 border bg-light'>
-								<input
-									id='adm-aff-wd-on'
-									type='checkbox'
-									className='form-check-input ms-0 me-2'
-									checked={config.withdraw_enabled}
-									onChange={(e) =>
-										setConfig({ ...config, withdraw_enabled: e.target.checked })
-									}
-								/>
-								<label htmlFor='adm-aff-wd-on' className='form-check-label fw-bold'>
-									Bật cổng Rút hoa hồng về Ngân hàng
-								</label>
+							<div className='s88-quest-stat-tile py-2 px-3 d-flex align-items-center'>
+								<div className='form-check form-switch mb-0'>
+									<input
+										id='adm-aff-wd-on'
+										type='checkbox'
+										className='form-check-input'
+										checked={config.withdraw_enabled}
+										onChange={(e) =>
+											setConfig({
+												...config,
+												withdraw_enabled: e.target.checked,
+											})
+										}
+									/>
+									<label htmlFor='adm-aff-wd-on' className='form-check-label fw-bold'>
+										Bật cổng Rút hoa hồng về Ngân hàng
+									</label>
+								</div>
 							</div>
 						</div>
 						<div className='col-md-6'>
-							<div className='form-check form-switch p-3 rounded-3 border bg-light'>
-								<input
-									id='adm-aff-rw-on'
-									type='checkbox'
-									className='form-check-input ms-0 me-2'
-									checked={config.rewards_enabled}
-									onChange={(e) =>
-										setConfig({ ...config, rewards_enabled: e.target.checked })
-									}
-								/>
-								<label htmlFor='adm-aff-rw-on' className='form-check-label fw-bold'>
-									Bật trang Tích điểm &amp; Đổi quà S88
-								</label>
+							<div className='s88-quest-stat-tile py-2 px-3 d-flex align-items-center'>
+								<div className='form-check form-switch mb-0'>
+									<input
+										id='adm-aff-rw-on'
+										type='checkbox'
+										className='form-check-input'
+										checked={config.rewards_enabled}
+										onChange={(e) =>
+											setConfig({
+												...config,
+												rewards_enabled: e.target.checked,
+											})
+										}
+									/>
+									<label htmlFor='adm-aff-rw-on' className='form-check-label fw-bold'>
+										Bật trang Tích điểm &amp; Đổi quà S88
+									</label>
+								</div>
 							</div>
 						</div>
 
@@ -354,6 +413,284 @@ const AdminAffiliateRewardsTab: React.FC = () => {
 							/>
 						</div>
 
+						<div className='col-sm-6 col-lg-3'>
+							<label htmlFor='adm-f1-bpct' className='form-label small fw-bold'>
+								Thưởng F1 nạp đầu (%)
+							</label>
+							<Input
+								id='adm-f1-bpct'
+								type='number'
+								min={0}
+								max={30}
+								value={config.f1_first_deposit_bonus_percent ?? 5}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setConfig({
+										...config,
+										f1_first_deposit_bonus_percent: Number(e.target.value),
+									})
+								}
+							/>
+						</div>
+						<div className='col-sm-6 col-lg-3'>
+							<label htmlFor='adm-f1-bmax' className='form-label small fw-bold'>
+								Trần thưởng F1 nạp đầu (đ)
+							</label>
+							<Input
+								id='adm-f1-bmax'
+								type='number'
+								min={0}
+								step={10000}
+								value={config.f1_first_deposit_bonus_max ?? 200000}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setConfig({
+										...config,
+										f1_first_deposit_bonus_max: Number(e.target.value),
+									})
+								}
+							/>
+						</div>
+						<div className='col-lg-6 d-flex align-items-end'>
+							<div className='small text-muted pb-2'>
+								Ưu đãi 2 chiều: Tài khoản mới đăng ký qua link <code>?ref=</code> sẽ
+								được tự động tặng thêm{' '}
+								<strong>+{config.f1_first_deposit_bonus_percent ?? 5}%</strong>{' '}
+								(tối đa {formatVnd(config.f1_first_deposit_bonus_max ?? 200000)})
+								khi nạp lần đầu. Đặt 0 để tắt.
+							</div>
+						</div>
+
+						<div className='col-sm-6 col-lg-3'>
+							<label htmlFor='adm-f1-min-dep' className='form-label small fw-bold'>
+								Mốc nạp F1 hợp lệ (đ)
+							</label>
+							<Input
+								id='adm-f1-min-dep'
+								type='number'
+								min={0}
+								step={10000}
+								value={config.min_f1_deposit ?? 100000}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setConfig({
+										...config,
+										min_f1_deposit: Number(e.target.value),
+									})
+								}
+							/>
+						</div>
+						<div className='col-sm-6 col-lg-3'>
+							<label htmlFor='adm-max-comb' className='form-label small fw-bold'>
+								Trần VIP F1 + HH (%)
+							</label>
+							<Input
+								id='adm-max-comb'
+								type='number'
+								min={0}
+								max={40}
+								value={config.max_combined_percent ?? 15}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setConfig({
+										...config,
+										max_combined_percent: Number(e.target.value),
+									})
+								}
+							/>
+						</div>
+						<div className='col-lg-6 d-flex align-items-end'>
+							<div className='s88-quest-stat-tile py-2 px-3 w-100 d-flex align-items-center'>
+								<div className='form-check form-switch mb-0'>
+									<input
+										id='adm-block-ip'
+										type='checkbox'
+										className='form-check-input'
+										checked={Boolean(config.block_same_ip ?? true)}
+										onChange={(e) =>
+											setConfig({
+												...config,
+												block_same_ip: e.target.checked,
+											})
+										}
+									/>
+									<label htmlFor='adm-block-ip' className='form-check-label small fw-bold'>
+										Chặn cộng hoa hồng khi trùng IP tự giới thiệu
+									</label>
+								</div>
+							</div>
+						</div>
+
+						{/* Editable F1 & Spend Missions */}
+						<div className='col-12'>
+							<details className='s88-quest-stat-tile'>
+								<summary className='fw-bold small cursor-pointer'>
+									Tùy chỉnh mốc Nhiệm vụ tích điểm (F1 &amp; Doanh số chi tiêu)
+								</summary>
+								<div className='row g-3 mt-2'>
+									<div className='col-lg-6'>
+										<div className='small fw-bold mb-2 text-primary'>
+											Mốc mời F1 nạp hợp lệ
+										</div>
+										<div className='d-flex flex-column gap-2'>
+											{(config.f1_missions || []).map((m, idx) => (
+												<div key={m.key || idx} className='row g-2'>
+													<div className='col-4'>
+														<Input
+															size='sm'
+															placeholder='Nhãn'
+															value={m.label}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) => {
+																const next = [
+																	...(config.f1_missions || []),
+																];
+																next[idx] = {
+																	...next[idx],
+																	label: e.target.value,
+																};
+																setConfig({
+																	...config,
+																	f1_missions: next,
+																});
+															}}
+														/>
+													</div>
+													<div className='col-4'>
+														<Input
+															size='sm'
+															type='number'
+															min={1}
+															placeholder='Số F1'
+															value={m.target}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) => {
+																const next = [
+																	...(config.f1_missions || []),
+																];
+																next[idx] = {
+																	...next[idx],
+																	target: Number(e.target.value),
+																};
+																setConfig({
+																	...config,
+																	f1_missions: next,
+																});
+															}}
+														/>
+													</div>
+													<div className='col-4'>
+														<Input
+															size='sm'
+															type='number'
+															min={1}
+															placeholder='Điểm'
+															value={m.points}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) => {
+																const next = [
+																	...(config.f1_missions || []),
+																];
+																next[idx] = {
+																	...next[idx],
+																	points: Number(e.target.value),
+																};
+																setConfig({
+																	...config,
+																	f1_missions: next,
+																});
+															}}
+														/>
+													</div>
+												</div>
+											))}
+										</div>
+									</div>
+									<div className='col-lg-6'>
+										<div className='small fw-bold mb-2 text-warning'>
+											Mốc doanh số F1 chi tiêu (VNĐ)
+										</div>
+										<div className='d-flex flex-column gap-2'>
+											{(config.spend_missions || []).map((m, idx) => (
+												<div key={m.key || idx} className='row g-2'>
+													<div className='col-4'>
+														<Input
+															size='sm'
+															placeholder='Nhãn'
+															value={m.label}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) => {
+																const next = [
+																	...(config.spend_missions || []),
+																];
+																next[idx] = {
+																	...next[idx],
+																	label: e.target.value,
+																};
+																setConfig({
+																	...config,
+																	spend_missions: next,
+																});
+															}}
+														/>
+													</div>
+													<div className='col-4'>
+														<Input
+															size='sm'
+															type='number'
+															min={10000}
+															step={100000}
+															placeholder='VNĐ'
+															value={m.target}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) => {
+																const next = [
+																	...(config.spend_missions || []),
+																];
+																next[idx] = {
+																	...next[idx],
+																	target: Number(e.target.value),
+																};
+																setConfig({
+																	...config,
+																	spend_missions: next,
+																});
+															}}
+														/>
+													</div>
+													<div className='col-4'>
+														<Input
+															size='sm'
+															type='number'
+															min={1}
+															placeholder='Điểm'
+															value={m.points}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) => {
+																const next = [
+																	...(config.spend_missions || []),
+																];
+																next[idx] = {
+																	...next[idx],
+																	points: Number(e.target.value),
+																};
+																setConfig({
+																	...config,
+																	spend_missions: next,
+																});
+															}}
+														/>
+													</div>
+												</div>
+											))}
+										</div>
+									</div>
+								</div>
+							</details>
+						</div>
+
 						<div className='col-md-5'>
 							<label htmlFor='adm-q-title' className='form-label small fw-bold'>
 								Tiêu đề sự kiện đổi quà
@@ -380,15 +717,72 @@ const AdminAffiliateRewardsTab: React.FC = () => {
 						</div>
 						<div className='col-md-3'>
 							<label htmlFor='adm-q-end' className='form-label small fw-bold'>
-								Ngày kết thúc (ISO)
+								Ngày kết thúc (để trống = vô thời hạn)
 							</label>
-							<Input
-								id='adm-q-end'
-								value={config.quest_end_date}
-								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-									setConfig({ ...config, quest_end_date: e.target.value })
-								}
-							/>
+							<div className='d-flex gap-1'>
+								<Input
+									id='adm-q-end'
+									placeholder='Để trống để không hiện đếm ngược'
+									value={config.quest_end_date}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setConfig({ ...config, quest_end_date: e.target.value })
+									}
+								/>
+								{config.quest_end_date && (
+									<Button
+										type='button'
+										color='light'
+										className='border flex-shrink-0'
+										onClick={() =>
+											setConfig({ ...config, quest_end_date: '' })
+										}>
+										Xóa
+									</Button>
+								)}
+							</div>
+						</div>
+
+						<div className='col-12'>
+							<label htmlFor='adm-q-banner' className='form-label small fw-bold'>
+								Ảnh nền Banner Kho Quà (link hoặc tải ảnh)
+							</label>
+							<div className='d-flex gap-2'>
+								<Input
+									id='adm-q-banner'
+									className='flex-grow-1'
+									placeholder='/assets/s88/rewards/quest-hero-banner.jpg'
+									value={
+										config.quest_banner_url ??
+										'/assets/s88/rewards/quest-hero-banner.jpg'
+									}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setConfig({ ...config, quest_banner_url: e.target.value })
+									}
+								/>
+								<label className='btn btn-dark btn-sm mb-0 d-inline-flex align-items-center cursor-pointer flex-shrink-0'>
+									Tải ảnh
+									<input
+										type='file'
+										accept='image/png,image/jpeg,image/webp'
+										className='d-none'
+										onChange={async (e) => {
+											const f = e.target.files?.[0];
+											e.target.value = '';
+											if (!f) return;
+											try {
+												const dataUrl = await compressGiftImage(f);
+												setConfig((prev) =>
+													prev
+														? { ...prev, quest_banner_url: dataUrl }
+														: prev,
+												);
+											} catch (err: any) {
+												showNotification('Lỗi ảnh', err.message, 'danger');
+											}
+										}}
+									/>
+								</label>
+							</div>
 						</div>
 
 						<div className='col-12 d-flex justify-content-end'>
@@ -400,6 +794,87 @@ const AdminAffiliateRewardsTab: React.FC = () => {
 								isDisable={savingCfg}>
 								{savingCfg && <Spinner isSmall inButton isGrow />}
 								Lưu cấu hình
+							</Button>
+						</div>
+					</form>
+				</CardBody>
+			</Card>
+
+			{/* 1B. Manual User Affiliate Wallet & Points Adjuster */}
+			<Card className='mb-0'>
+				<CardHeader borderSize={1}>
+					<CardLabel icon='AccountBalanceWallet' iconColor='info'>
+						<CardTitle>Điều chỉnh thủ công Ví Hoa hồng &amp; Điểm thưởng S88</CardTitle>
+						<CardSubTitle>
+							Nhập số âm (vd: -50000) để trừ hoặc số dương để cộng thêm cho đối tác
+						</CardSubTitle>
+					</CardLabel>
+				</CardHeader>
+				<CardBody>
+					<form onSubmit={handleAdjustUser} className='row g-3 align-items-end'>
+						<div className='col-sm-6 col-lg-3'>
+							<label htmlFor='adm-adj-user' className='form-label small fw-bold'>
+								Username đối tác
+							</label>
+							<Input
+								id='adm-adj-user'
+								placeholder='VD: demo'
+								value={adjUsername}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setAdjUsername(e.target.value)
+								}
+								required
+							/>
+						</div>
+						<div className='col-sm-6 col-lg-2'>
+							<label htmlFor='adm-adj-bal' className='form-label small fw-bold'>
+								Ví HH +/- (đ)
+							</label>
+							<Input
+								id='adm-adj-bal'
+								type='number'
+								step={1000}
+								value={adjBalanceDelta}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setAdjBalanceDelta(Number(e.target.value))
+								}
+							/>
+						</div>
+						<div className='col-sm-6 col-lg-2'>
+							<label htmlFor='adm-adj-pts' className='form-label small fw-bold'>
+								Điểm thưởng +/-
+							</label>
+							<Input
+								id='adm-adj-pts'
+								type='number'
+								step={10}
+								value={adjPointsDelta}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setAdjPointsDelta(Number(e.target.value))
+								}
+							/>
+						</div>
+						<div className='col-sm-6 col-lg-3'>
+							<label htmlFor='adm-adj-reason' className='form-label small fw-bold'>
+								Lý do (lưu nhật ký)
+							</label>
+							<Input
+								id='adm-adj-reason'
+								placeholder='Thưởng nóng / bù lỗi...'
+								value={adjReason}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+									setAdjReason(e.target.value)
+								}
+							/>
+						</div>
+						<div className='col-lg-2'>
+							<Button
+								type='submit'
+								color='info'
+								className='w-100 fw-bold'
+								isDisable={adjusting}>
+								{adjusting && <Spinner isSmall inButton isGrow />}
+								Áp dụng
 							</Button>
 						</div>
 					</form>
@@ -568,6 +1043,8 @@ const AdminAffiliateRewardsTab: React.FC = () => {
 								image_url: '/assets/s88/rewards/s88-tumbler.jpg',
 								sort_order: gifts.length + 1,
 								is_active: true,
+								gift_type: 'physical',
+								wallet_credit_amount: 0,
 							})
 						}>
 						Thêm quà mới
@@ -576,9 +1053,15 @@ const AdminAffiliateRewardsTab: React.FC = () => {
 				<CardBody>
 					<div className='row g-3'>
 						{gifts.map((g) => {
-							const imgSrc = g.image_url?.startsWith('/assets/')
+							const rawImg = g.image_url?.startsWith('/assets/')
 								? `${publicBase}${g.image_url}`
 								: g.image_url;
+							const imgSrc =
+								rawImg &&
+								rawImg.includes('/assets/s88/rewards/') &&
+								!rawImg.includes('?')
+									? `${rawImg}?v=5`
+									: rawImg;
 							return (
 								<div className='col-sm-6 col-lg-3' key={g.id}>
 									<div
@@ -789,7 +1272,7 @@ const AdminAffiliateRewardsTab: React.FC = () => {
 						</div>
 						<div className='col-sm-4'>
 							<label htmlFor='gf-badge' className='form-label small fw-bold'>
-								Nhãn (vd: Cao cấp)
+								Nhãn (vd: VIP, Tự động)
 							</label>
 							<Input
 								id='gf-badge'
@@ -900,6 +1383,56 @@ const AdminAffiliateRewardsTab: React.FC = () => {
 								</label>
 							</div>
 						</div>
+						<div className='col-sm-6'>
+							<label htmlFor='gf-type' className='form-label small fw-bold'>
+								Loại phần quà
+							</label>
+							<select
+								id='gf-type'
+								className='form-select'
+								value={editingGift?.gift_type || 'physical'}
+								onChange={(e) =>
+									setEditingGift((p) =>
+										p
+											? {
+													...p,
+													gift_type: e.target.value as
+														| 'physical'
+														| 'wallet_credit',
+											  }
+											: p,
+									)
+								}>
+								<option value='physical'>Quà hiện vật (giao hàng)</option>
+								<option value='wallet_credit'>Cộng Ví S88 tức thì (tự động)</option>
+							</select>
+						</div>
+						{editingGift?.gift_type === 'wallet_credit' && (
+							<div className='col-sm-6'>
+								<label htmlFor='gf-wamt' className='form-label small fw-bold'>
+									Số tiền cộng Ví S88 (đ)
+								</label>
+								<Input
+									id='gf-wamt'
+									type='number'
+									min={1000}
+									step={5000}
+									value={editingGift?.wallet_credit_amount ?? 50000}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+										setEditingGift((p) =>
+											p
+												? {
+														...p,
+														wallet_credit_amount: Number(
+															e.target.value,
+														),
+												  }
+												: p,
+										)
+									}
+								/>
+							</div>
+						)}
 						<div className='col-12'>
 							<div className='form-check form-switch'>
 								<input

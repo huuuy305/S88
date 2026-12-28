@@ -1510,7 +1510,7 @@ function migratePhase2Competitive() {
 		usdt_bonus_percent: '3',
 		usdt_min_amount: '5',
 		checkin_enabled: '1',
-		checkin_rewards: '200,200,200,200,200,200,200',
+		checkin_rewards: '100,100,100,100,100,100,100',
 		vip_discount_percent: '10',
 		child_panel_price_monthly: '299000',
 		child_panel_nameservers: 'ns1.s88cloud.vn\nns2.s88cloud.vn',
@@ -1530,10 +1530,14 @@ function migratePhase2Competitive() {
 		setSetting('usdt_wallet_bep20', '', { skipSave: true });
 	}
 
-	// Migrate legacy default check-in rewards to sustainable 200đ/day weekly auto-reset cycle
+	// Migrate legacy default check-in rewards to sustainable 100đ/day weekly auto-reset cycle
 	const curCheckinRewards = get("SELECT value FROM settings WHERE key = 'checkin_rewards'");
-	if (curCheckinRewards && curCheckinRewards.value === '500,800,1000,1500,2000,3000,5000') {
-		setSetting('checkin_rewards', '200,200,200,200,200,200,200', { skipSave: true });
+	if (
+		curCheckinRewards &&
+		(curCheckinRewards.value === '500,800,1000,1500,2000,3000,5000' ||
+			curCheckinRewards.value === '200,200,200,200,200,200,200')
+	) {
+		setSetting('checkin_rewards', '100,100,100,100,100,100,100', { skipSave: true });
 	}
 
 	// Seed initial realistic service changelog entries if empty
@@ -2995,11 +2999,11 @@ function migrateMonthlyLeaderboard() {
 		},
 		orders: {
 			key: 'orders',
-			label: 'Top Cày Đơn Chăm Chỉ',
-			short_label: 'Top Cày Đơn',
+			label: 'Top Số Lượng Đơn',
+			short_label: 'Số Đơn',
 			unit: 'đơn',
 			min_order_value: 5000,
-			description: 'Số lượng đơn hoàn thành hợp lệ (mỗi đơn ≥ 5.000đ để chống spam đơn nhỏ)',
+			description: 'Xếp hạng theo số đơn hoàn thành hợp lệ trong tháng (mỗi đơn từ 5.000đ, đã trừ đơn hủy/hoàn)',
 			tiers: [
 				{
 					rank_from: 1,
@@ -3007,7 +3011,7 @@ function migrateMonthlyLeaderboard() {
 					reward: 150000,
 					gift_item: 'Tặng Canva Pro 3 tháng chính chủ',
 					min_spend: 50,
-					badge: '⚡ Vua Cày Đơn',
+					badge: '👑 Quán Quân Số Đơn',
 					bonus_note: 'Cộng 150.000đ ví S88 + Canva Pro 3 tháng',
 				},
 				{
@@ -3016,7 +3020,7 @@ function migrateMonthlyLeaderboard() {
 					reward: 80000,
 					gift_item: 'Tặng 5 Proxy IPv4 Tĩnh 30 ngày',
 					min_spend: 30,
-					badge: '🔥 Á Quân Cày Đơn',
+					badge: '🥈 Á Quân Số Đơn',
 					bonus_note: 'Cộng 80.000đ ví S88 + 5 Proxy IPv4',
 				},
 				{
@@ -3025,7 +3029,7 @@ function migrateMonthlyLeaderboard() {
 					reward: 50000,
 					gift_item: 'Tặng YouTube Premium 1 tháng',
 					min_spend: 15,
-					badge: '✨ Top 3 Chăm Chỉ',
+					badge: '🥉 Hạng Ba Số Đơn',
 					bonus_note: 'Cộng 50.000đ ví S88 + YouTube Premium',
 				},
 				{
@@ -3034,7 +3038,7 @@ function migrateMonthlyLeaderboard() {
 					reward: 20000,
 					gift_item: 'Voucher giảm 5%',
 					min_spend: 8,
-					badge: '🎖️ Top 5 Chăm Chỉ',
+					badge: '🎖️ Top 5 Số Đơn',
 					bonus_note: 'Cộng 20.000đ ví S88 khuyến khích',
 				},
 			],
@@ -3079,9 +3083,9 @@ function migrateMonthlyLeaderboard() {
 
 	const defaults = {
 		module_leaderboard: '1',
-		leaderboard_title: 'Đua Top Tháng S88 - Săn Tiền Mặt & Quà Tặng Độc Quyền',
+		leaderboard_title: 'Đua Top Tháng S88 — Thưởng Tiền Mặt & Quà Tặng',
 		leaderboard_subtitle:
-			'3 đường đua riêng biệt mỗi tháng (Chi Tiêu • Cày Đơn • Giới Thiệu). Chỉ tính đơn hoàn thành thật & nạp duyệt thật - chống gian lận 100%!',
+			'3 bảng xếp hạng riêng: Dịch vụ MXH, Kho Tài Nguyên và Số Lượng Đơn. Chỉ tính đơn hoàn thành thật, thưởng cộng ví S88 đầu tháng sau.',
 		leaderboard_exclude_demo: '0',
 		leaderboard_rules_json: JSON.stringify(defaultCategories.spend.tiers),
 		leaderboard_categories_json: JSON.stringify(defaultCategories),
@@ -3475,6 +3479,10 @@ function migrateAffiliateWalletAndRewards() {
 		ensureColumn('users', 'affiliate_balance', 'REAL NOT NULL DEFAULT 0');
 		ensureColumn('users', 'reward_points_spent', 'INTEGER NOT NULL DEFAULT 0');
 		ensureColumn('users', 'reward_points_bonus', 'INTEGER NOT NULL DEFAULT 0');
+		ensureColumn('users', 'f1_welcome_bonus_claimed', 'INTEGER NOT NULL DEFAULT 0');
+		ensureColumn('users', 'aff_saved_bank_name', "TEXT NOT NULL DEFAULT ''");
+		ensureColumn('users', 'aff_saved_bank_account_no', "TEXT NOT NULL DEFAULT ''");
+		ensureColumn('users', 'aff_saved_bank_account_name', "TEXT NOT NULL DEFAULT ''");
 
 		execSql(`
 			CREATE TABLE IF NOT EXISTS affiliate_withdrawals (
@@ -3543,81 +3551,81 @@ function migrateAffiliateWalletAndRewards() {
 			const defaultGifts = [
 				{
 					slug: 'iphone-pro-max',
-					name: 'iPhone Pro Max',
-					description: 'Phiên bản Titanium Burgundy cao cấp nguyên seal chính hãng.',
-					badge_text: 'Cao cấp',
+					name: 'iPhone 18 Pro Max 256GB',
+					description: 'Phiên bản chính hãng VN/A mới nhất nguyên seal, bảo hành 12 tháng.',
+					badge_text: 'VIP',
 					points_cost: 10000,
-					stock_remaining: 1,
+					stock_remaining: 5,
 					image_url: '/assets/s88/rewards/iphone-pro-max.jpg',
 					sort_order: 1,
 				},
 				{
-					slug: 'airpods-pro',
-					name: 'AirPods Pro',
-					description: 'Tai nghe chống ồn chủ động chính hãng kèm hộp sạc không dây.',
-					badge_text: 'Cao cấp',
-					points_cost: 4500,
-					stock_remaining: 3,
-					image_url: '/assets/s88/rewards/airpods-pro.jpg',
+					slug: 'jbl-speaker',
+					name: 'Loa JBL PartyBox Club 120',
+					description: 'Công suất 160W, đèn LED trình diễn, pin rời 12 giờ chính hãng.',
+					badge_text: 'VIP',
+					points_cost: 4200,
+					stock_remaining: 12,
+					image_url: '/assets/s88/rewards/jbl-speaker.jpg',
 					sort_order: 2,
 				},
 				{
-					slug: 'jbl-speaker',
-					name: 'Loa Bluetooth JBL',
-					description: 'Loa di động âm thanh mạnh mẽ, pin bền bỉ chính hãng.',
-					badge_text: 'Cao cấp',
-					points_cost: 3500,
-					stock_remaining: 2,
-					image_url: '/assets/s88/rewards/jbl-speaker.jpg',
+					slug: 'airpods-pro',
+					name: 'AirPods Pro Gen 3',
+					description: 'Tai nghe chống ồn chủ động thế hệ mới nhất, hộp sạc USB-C MagSafe.',
+					badge_text: 'VIP',
+					points_cost: 2400,
+					stock_remaining: 18,
+					image_url: '/assets/s88/rewards/airpods-pro.jpg',
 					sort_order: 3,
 				},
 				{
 					slug: 's88-jacket',
-					name: 'Áo khoác Bomber S88',
-					description: 'Phiên bản giới hạn đen nhám thêu biểu tượng S88 tinh tế.',
+					name: 'Áo Khoác Bomber S88 Limited',
+					description: 'Phiên bản giới hạn đen nhám thêu nổi biểu tượng S88 cao cấp.',
 					badge_text: '',
-					points_cost: 600,
-					stock_remaining: 19,
+					points_cost: 450,
+					stock_remaining: 50,
 					image_url: '/assets/s88/rewards/s88-jacket.jpg',
 					sort_order: 4,
 				},
 				{
 					slug: 's88-backpack',
-					name: 'Ba lô Laptop S88',
-					description: 'Chống nước, cổng sạc USB tiện lợi, form đứng sang trọng.',
+					name: 'Ba Lô Laptop 16" S88 Pro',
+					description: 'Vải trượt nước cao cấp, ngăn chống sốc 16 inch, cổng sạc USB tích hợp.',
 					badge_text: '',
-					points_cost: 550,
-					stock_remaining: 15,
+					points_cost: 400,
+					stock_remaining: 45,
 					image_url: '/assets/s88/rewards/s88-backpack.jpg',
 					sort_order: 5,
 				},
 				{
 					slug: 's88-powerbank',
-					name: 'Sạc dự phòng 20W S88',
-					description: 'Sạc nhanh 20W màn hình LED % pin gọn nhẹ mang theo mọi nơi.',
+					name: 'Sạc Dự Phòng 20.000mAh 20W S88',
+					description: 'Sạc nhanh PD 20W, màn hình LED hiển thị % pin, bảo hành 12 tháng.',
 					badge_text: '',
-					points_cost: 450,
-					stock_remaining: 20,
+					points_cost: 320,
+					stock_remaining: 60,
 					image_url: '/assets/s88/rewards/s88-powerbank.jpg',
 					sort_order: 6,
 				},
 				{
 					slug: 's88-tumbler',
-					name: 'Bình giữ nhiệt S88',
-					description: 'Inox 304 vân xoắn sang trọng, giữ nhiệt nóng/lạnh vượt trội.',
+					name: 'Bình Giữ Nhiệt Inox 304 S88 (750ml)',
+					description: 'Inox 304 cao cấp giữ nóng/lạnh 12 giờ, phủ nhám chống trượt.',
 					badge_text: '',
-					points_cost: 300,
-					stock_remaining: 35,
+					points_cost: 220,
+					stock_remaining: 85,
 					image_url: '/assets/s88/rewards/s88-tumbler.jpg',
 					sort_order: 7,
 				},
 				{
 					slug: 's88-umbrella',
-					name: 'Ô dù S88 Black',
-					description: 'Thiết kế gấp gọn bấm mở tự động, chống tia UV & mưa lớn.',
+					name: 'Ô Dù Gấp Gọn Tự Động S88 Pro',
+					description: 'Khung carbon chống gió ngược, bấm mở tự động, chống tia UV UPF50+.',
 					badge_text: '',
-					points_cost: 200,
-					stock_remaining: 45,
+					points_cost: 160,
+					stock_remaining: 100,
 					image_url: '/assets/s88/rewards/s88-umbrella.jpg',
 					sort_order: 8,
 				},
@@ -3650,11 +3658,14 @@ function migrateAffiliateWalletAndRewards() {
 			affiliate_wallet_transfer_min: '10000',
 			affiliate_wallet_bonus_percent: '5',
 			affiliate_rewards_enabled: '1',
-			reward_quest_title: 'Giới thiệu tích điểm - Đổi quà S88',
+			reward_quest_title: 'Đặc Quyền Đối Tác S88',
 			reward_quest_subtitle:
-				'Hoàn thành nhiệm vụ mời bạn bè & doanh số F1 để tích lũy Điểm S88 và đổi bộ quà tặng công nghệ độc quyền.',
-			reward_quest_end_date: '2027-01-31T23:59:59+07:00',
+				'Tích điểm tự động từ doanh số chi tiêu của F1 — Đổi công nghệ VIP, quà thương hiệu S88 hoặc cộng thẳng Ví S88 không trừ tiền hoa hồng.',
+			reward_quest_banner_url: '/assets/s88/rewards/quest-hero-banner.jpg',
+			reward_quest_end_date: '',
 			reward_vnd_per_point: '100000',
+			affiliate_f1_first_deposit_bonus_percent: '5',
+			affiliate_f1_first_deposit_bonus_max: '200000',
 		};
 		Object.entries(defaults).forEach(([k, v]) => {
 			const row = get('SELECT value FROM settings WHERE key = ?', [k]);
@@ -3698,8 +3709,565 @@ function migrateAffiliateWalletAndRewards() {
 		) {
 			setSetting('terms_content', DEFAULT_CMS.terms_content, { skipSave: true });
 		}
+
+		// Sync legacy 12% affiliate marketing copy in CMS to match 5% -> 15% ladder
+		const slide3Row = get("SELECT value FROM settings WHERE key = 'hero_slide3_desc'");
+		if (slide3Row && String(slide3Row.value || '').includes('tới 12%')) {
+			setSetting('hero_slide3_desc', String(slide3Row.value).replace(/tới 12%/g, 'tới 15%'), {
+				skipSave: true,
+			});
+		}
+		const faqsRow = get("SELECT value FROM settings WHERE key = 'faqs_json'");
+		if (faqsRow && String(faqsRow.value || '').includes('3% → 12%')) {
+			setSetting('faqs_json', String(faqsRow.value).replace(/3% → 12%/g, '5% → 15%'), {
+				skipSave: true,
+			});
+		}
+
+		// Clear legacy forced reward quest deadline so rewards run permanently by default
+		const qEndRow = get("SELECT value FROM settings WHERE key = 'reward_quest_end_date'");
+		if (qEndRow && String(qEndRow.value || '').trim() === '2027-01-31T23:59:59+07:00') {
+			setSetting('reward_quest_end_date', '', { skipSave: true });
+		}
 	} catch (err) {
 		console.error('[S88 DB] migrateAffiliateWalletAndRewards error:', err.message);
+	}
+}
+
+function migrateMarketingUpgradeV2() {
+	try {
+		ensureColumn('users', 'tier_locked', 'INTEGER NOT NULL DEFAULT 0');
+		ensureColumn('reward_gifts', 'gift_type', "TEXT NOT NULL DEFAULT 'physical'");
+		ensureColumn('reward_gifts', 'wallet_credit_amount', 'INTEGER NOT NULL DEFAULT 0');
+		ensureColumn('daily_checkins', 'client_ip', "TEXT NOT NULL DEFAULT ''");
+
+		const defaults = {
+			affiliate_min_f1_deposit: '100000',
+			affiliate_max_combined_percent: '15',
+			affiliate_block_same_ip: '1',
+			tier_review_enabled: '0',
+			tier_review_keep_ratio_percent: '30',
+			tier_review_last_cycle: '',
+		};
+		Object.entries(defaults).forEach(([k, v]) => {
+			const row = get('SELECT value FROM settings WHERE key = ?', [k]);
+			if (!row) {
+				setSetting(k, v, { skipSave: true });
+			}
+		});
+
+		const alreadyMigrated = get("SELECT value FROM settings WHERE key = 'marketing_v2_migrated'");
+		if (alreadyMigrated && alreadyMigrated.value === '1') return;
+
+		// 1. Gently tune default wallet transfer bonus from 5% -> 2% if untouched
+		const bonusRow = get("SELECT value FROM settings WHERE key = 'affiliate_wallet_bonus_percent'");
+		if (!bonusRow || String(bonusRow.value || '').trim() === '5') {
+			setSetting('affiliate_wallet_bonus_percent', '2', { skipSave: true });
+		}
+
+		// 2. Upgrade affiliate level thresholds to anti-loss AND milestones (keeping 5% -> 15%!)
+		const affLevelsRow = get("SELECT value FROM settings WHERE key = 'affiliate_levels_json'");
+		const shouldUpgradeThresholds = (() => {
+			if (!affLevelsRow || !String(affLevelsRow.value || '').trim()) return true;
+			try {
+				const arr = JSON.parse(affLevelsRow.value);
+				if (Array.isArray(arr) && arr.length === 5) {
+					return arr.map((x) => Number(x.min_active_refs)).join(',') === '0,2,5,15,30';
+				}
+			} catch (_err) {
+				return true;
+			}
+			return false;
+		})();
+		if (shouldUpgradeThresholds) {
+			const hardenedLadder = [
+				{ level: 1, key: 'starter', name: 'Khởi đầu', percent: 5, min_active_refs: 0, min_f1_deposited: 0, badge_color: 'secondary' },
+				{ level: 2, key: 'connector', name: 'Kết nối', percent: 8, min_active_refs: 3, min_f1_deposited: 2000000, badge_color: 'info' },
+				{ level: 3, key: 'partner', name: 'Cộng tác', percent: 10, min_active_refs: 8, min_f1_deposited: 10000000, badge_color: 'primary' },
+				{ level: 4, key: 'ambassador', name: 'Đại sứ', percent: 12, min_active_refs: 20, min_f1_deposited: 50000000, badge_color: 'warning' },
+				{ level: 5, key: 'diamond', name: 'Kim Cương', percent: 15, min_active_refs: 40, min_f1_deposited: 150000000, badge_color: 'danger' },
+			];
+			setSetting('affiliate_levels_json', JSON.stringify(hardenedLadder), { skipSave: true });
+		}
+
+		// 3. Seed 3 instant auto-credited digital rewards (unified gallery cards with round amounts)
+		const quickGifts = [
+			{
+				slug: 'quick-wallet-135k',
+				name: 'Thẻ Ví S88 200.000đ',
+				description: 'Cộng trực tiếp 200.000đ vào Ví S88 ngay sau khi đổi — không cần chờ ship.',
+				badge_text: 'Tự động',
+				points_cost: 150,
+				stock_remaining: 500,
+				image_url: '/assets/s88/rewards/s88-voucher-200k.jpg',
+				sort_order: 9,
+				wallet_credit_amount: 200000,
+			},
+			{
+				slug: 'quick-wallet-65k',
+				name: 'Thẻ Ví S88 100.000đ',
+				description: 'Cộng trực tiếp 100.000đ vào Ví S88 ngay sau khi đổi — dùng mọi dịch vụ.',
+				badge_text: 'Tự động',
+				points_cost: 80,
+				stock_remaining: 500,
+				image_url: '/assets/s88/rewards/s88-voucher-100k.jpg',
+				sort_order: 10,
+				wallet_credit_amount: 100000,
+			},
+			{
+				slug: 'quick-wallet-25k',
+				name: 'Thẻ Ví S88 50.000đ',
+				description: 'Cộng trực tiếp 50.000đ vào Ví S88 tức thì — mốc khởi đầu số tròn dễ đạt.',
+				badge_text: 'Tự động',
+				points_cost: 45,
+				stock_remaining: 500,
+				image_url: '/assets/s88/rewards/s88-voucher-50k.jpg',
+				sort_order: 11,
+				wallet_credit_amount: 50000,
+			},
+		];
+		quickGifts.forEach((g) => {
+			run(
+				`INSERT OR IGNORE INTO reward_gifts
+				 (slug, name, description, badge_text, points_cost, stock_remaining, image_url, sort_order, is_active, gift_type, wallet_credit_amount)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'wallet_credit', ?)`,
+				[
+					g.slug,
+					g.name,
+					g.description,
+					g.badge_text,
+					g.points_cost,
+					g.stock_remaining,
+					g.image_url,
+					g.sort_order,
+					g.wallet_credit_amount,
+				],
+				{ skipSave: true },
+			);
+		});
+
+		// 4. Reset legacy leaderboard categories (spend/orders/referral) so new 3 distinct races (smm/resource/orders) load cleanly
+		const lbRow = get("SELECT value FROM settings WHERE key = 'leaderboard_categories_json'");
+		if (lbRow && String(lbRow.value || '').trim() !== '') {
+			try {
+				const parsed = JSON.parse(lbRow.value);
+				if (parsed && !parsed.smm && !parsed.resource) {
+					setSetting('leaderboard_categories_json', '', { skipSave: true });
+				}
+			} catch (_err) {
+				setSetting('leaderboard_categories_json', '', { skipSave: true });
+			}
+		}
+
+		setSetting('marketing_v2_migrated', '1', { skipSave: true });
+	} catch (err) {
+		console.error('[S88 DB] migrateMarketingUpgradeV2 error:', err.message);
+	}
+}
+
+function migrateMarketingUpgradeV3() {
+	try {
+		const alreadyMigrated = get("SELECT value FROM settings WHERE key = 'marketing_v3_migrated'");
+		if (alreadyMigrated && alreadyMigrated.value === '1') return;
+
+		// 1. Update Daily Check-in default reward from 200đ -> 100đ/ngày (preserving custom Admin edits)
+		const curCheckin = get("SELECT value FROM settings WHERE key = 'checkin_rewards'");
+		const curVal = String(curCheckin?.value || '').trim();
+		if (!curVal || curVal === '200,200,200,200,200,200,200') {
+			setSetting('checkin_rewards', '100,100,100,100,100,100,100', { skipSave: true });
+		}
+
+		// 2. Refresh all 11 reward gifts with explicit latest model names, VIP badges, cash card artwork, and unified sort order 1..11
+		const giftUpdates = [
+			{
+				slug: 'iphone-pro-max',
+				name: 'iPhone 18 Pro Max 256GB',
+				description: 'Phiên bản chính hãng VN/A mới nhất nguyên seal, bảo hành 12 tháng.',
+				badge_text: 'VIP',
+				image_url: '',
+				sort_order: 1,
+			},
+			{
+				slug: 'airpods-pro',
+				name: 'AirPods Pro Gen 3',
+				description: 'Tai nghe chống ồn chủ động thế hệ mới nhất, hộp sạc USB-C MagSafe.',
+				badge_text: 'VIP',
+				image_url: '',
+				sort_order: 2,
+			},
+			{
+				slug: 'jbl-speaker',
+				name: 'Loa JBL PartyBox Club 120',
+				description: 'Công suất 160W, đèn LED trình diễn, pin rời 12 giờ chính hãng.',
+				badge_text: 'VIP',
+				image_url: '',
+				sort_order: 3,
+			},
+			{
+				slug: 's88-jacket',
+				name: 'Áo Khoác Bomber S88 Limited',
+				description: 'Phiên bản giới hạn đen nhám thêu nổi biểu tượng S88 cao cấp.',
+				badge_text: '',
+				image_url: '',
+				sort_order: 4,
+			},
+			{
+				slug: 's88-backpack',
+				name: 'Ba Lô Laptop 16" S88 Pro',
+				description: 'Vải trượt nước cao cấp, ngăn chống sốc 16 inch, cổng sạc USB tích hợp.',
+				badge_text: '',
+				image_url: '',
+				sort_order: 5,
+			},
+			{
+				slug: 's88-powerbank',
+				name: 'Sạc Dự Phòng 20.000mAh 20W S88',
+				description: 'Sạc nhanh PD 20W, màn hình LED hiển thị % pin, bảo hành 12 tháng.',
+				badge_text: '',
+				image_url: '',
+				sort_order: 6,
+			},
+			{
+				slug: 's88-tumbler',
+				name: 'Bình Giữ Nhiệt Inox 304 S88 (750ml)',
+				description: 'Inox 304 cao cấp giữ nóng/lạnh 12 giờ, phủ nhám chống trượt.',
+				badge_text: '',
+				image_url: '',
+				sort_order: 7,
+			},
+			{
+				slug: 's88-umbrella',
+				name: 'Ô Dù Gấp Gọn Tự Động S88 Pro',
+				description: 'Khung carbon chống gió ngược, bấm mở tự động, chống tia UV UPF50+.',
+				badge_text: '',
+				image_url: '',
+				sort_order: 8,
+			},
+			{
+				slug: 'quick-wallet-135k',
+				name: 'Thẻ Ví S88 +135.000đ',
+				description: 'Cộng trực tiếp 135.000đ vào Ví S88 ngay sau khi đổi — không cần chờ ship.',
+				badge_text: 'Tự động',
+				image_url: '/assets/s88/rewards/s88-voucher-135k.jpg',
+				sort_order: 9,
+			},
+			{
+				slug: 'quick-wallet-65k',
+				name: 'Thẻ Ví S88 +65.000đ',
+				description: 'Cộng trực tiếp 65.000đ vào Ví S88 ngay sau khi đổi — dùng mọi dịch vụ.',
+				badge_text: 'Tự động',
+				image_url: '/assets/s88/rewards/s88-voucher-65k.jpg',
+				sort_order: 10,
+			},
+			{
+				slug: 'quick-wallet-25k',
+				name: 'Thẻ Ví S88 +25.000đ',
+				description: 'Cộng trực tiếp 25.000đ vào Ví S88 tức thì — mốc khởi đầu dễ đạt nhất.',
+				badge_text: 'Tự động',
+				image_url: '/assets/s88/rewards/s88-voucher-25k.jpg',
+				sort_order: 11,
+			},
+		];
+		giftUpdates.forEach((g) => {
+			run(
+				`UPDATE reward_gifts
+				 SET name = ?,
+				     description = ?,
+				     badge_text = ?,
+				     image_url = CASE WHEN ? != '' THEN ? ELSE image_url END,
+				     sort_order = ?,
+				     updated_at = datetime('now')
+				 WHERE slug = ?`,
+				[g.name, g.description, g.badge_text, g.image_url, g.image_url, g.sort_order, g.slug],
+				{ skipSave: true },
+			);
+		});
+
+		setSetting('marketing_v3_migrated', '1', { skipSave: true });
+	} catch (err) {
+		console.error('[S88 DB] migrateMarketingUpgradeV3 error:', err.message);
+	}
+}
+
+function migrateMarketingUpgradeV4() {
+	try {
+		const alreadyMigrated = get("SELECT value FROM settings WHERE key = 'marketing_v4_migrated'");
+		if (alreadyMigrated && alreadyMigrated.value === '1') return;
+
+		// Recalibrate points strictly by Vietnamese market value (JBL 12tr > AirPods Gen 3 6.7tr),
+		// round wallet cards to 200K / 100K / 50K, and raise stock counts cleanly
+		const calibratedGifts = [
+			{
+				slug: 'iphone-pro-max',
+				name: 'iPhone 18 Pro Max 256GB',
+				description: 'Phiên bản chính hãng VN/A mới nhất nguyên seal, bảo hành 12 tháng.',
+				badge_text: 'VIP',
+				points_cost: 16000,
+				stock_remaining: 5,
+				wallet_credit_amount: 0,
+				image_url: '',
+				sort_order: 1,
+			},
+			{
+				slug: 'jbl-speaker',
+				name: 'Loa JBL PartyBox Club 120',
+				description: 'Công suất 160W, đèn LED trình diễn, pin rời 12 giờ chính hãng.',
+				badge_text: 'VIP',
+				points_cost: 8000,
+				stock_remaining: 12,
+				wallet_credit_amount: 0,
+				image_url: '',
+				sort_order: 2,
+			},
+			{
+				slug: 'airpods-pro',
+				name: 'AirPods Pro Gen 3',
+				description: 'Tai nghe chống ồn chủ động thế hệ mới nhất, hộp sạc USB-C MagSafe.',
+				badge_text: 'VIP',
+				points_cost: 4500,
+				stock_remaining: 18,
+				wallet_credit_amount: 0,
+				image_url: '',
+				sort_order: 3,
+			},
+			{
+				slug: 's88-jacket',
+				name: 'Áo Khoác Bomber S88 Limited',
+				description: 'Phiên bản giới hạn đen nhám thêu nổi biểu tượng S88 cao cấp.',
+				badge_text: '',
+				points_cost: 850,
+				stock_remaining: 50,
+				wallet_credit_amount: 0,
+				image_url: '',
+				sort_order: 4,
+			},
+			{
+				slug: 's88-backpack',
+				name: 'Ba Lô Laptop 16" S88 Pro',
+				description: 'Vải trượt nước cao cấp, ngăn chống sốc 16 inch, cổng sạc USB tích hợp.',
+				badge_text: '',
+				points_cost: 750,
+				stock_remaining: 45,
+				wallet_credit_amount: 0,
+				image_url: '',
+				sort_order: 5,
+			},
+			{
+				slug: 's88-powerbank',
+				name: 'Sạc Dự Phòng 20.000mAh 20W S88',
+				description: 'Sạc nhanh PD 20W, màn hình LED hiển thị % pin, bảo hành 12 tháng.',
+				badge_text: '',
+				points_cost: 550,
+				stock_remaining: 60,
+				wallet_credit_amount: 0,
+				image_url: '',
+				sort_order: 6,
+			},
+			{
+				slug: 's88-tumbler',
+				name: 'Bình Giữ Nhiệt Inox 304 S88 (750ml)',
+				description: 'Inox 304 cao cấp giữ nóng/lạnh 12 giờ, phủ nhám chống trượt.',
+				badge_text: '',
+				points_cost: 350,
+				stock_remaining: 85,
+				wallet_credit_amount: 0,
+				image_url: '',
+				sort_order: 7,
+			},
+			{
+				slug: 's88-umbrella',
+				name: 'Ô Dù Gấp Gọn Tự Động S88 Pro',
+				description: 'Khung carbon chống gió ngược, bấm mở tự động, chống tia UV UPF50+.',
+				badge_text: '',
+				points_cost: 250,
+				stock_remaining: 100,
+				wallet_credit_amount: 0,
+				image_url: '',
+				sort_order: 8,
+			},
+			{
+				slug: 'quick-wallet-135k',
+				name: 'Thẻ Ví S88 200.000đ',
+				description: 'Cộng trực tiếp 200.000đ vào Ví S88 ngay sau khi đổi — không cần chờ ship.',
+				badge_text: 'Tự động',
+				points_cost: 200,
+				stock_remaining: 500,
+				wallet_credit_amount: 200000,
+				image_url: '/assets/s88/rewards/s88-voucher-200k.jpg',
+				sort_order: 9,
+			},
+			{
+				slug: 'quick-wallet-65k',
+				name: 'Thẻ Ví S88 100.000đ',
+				description: 'Cộng trực tiếp 100.000đ vào Ví S88 ngay sau khi đổi — dùng mọi dịch vụ.',
+				badge_text: 'Tự động',
+				points_cost: 110,
+				stock_remaining: 500,
+				wallet_credit_amount: 100000,
+				image_url: '/assets/s88/rewards/s88-voucher-100k.jpg',
+				sort_order: 10,
+			},
+			{
+				slug: 'quick-wallet-25k',
+				name: 'Thẻ Ví S88 50.000đ',
+				description: 'Cộng trực tiếp 50.000đ vào Ví S88 tức thì — mốc khởi đầu số tròn dễ đạt.',
+				badge_text: 'Tự động',
+				points_cost: 60,
+				stock_remaining: 500,
+				wallet_credit_amount: 50000,
+				image_url: '/assets/s88/rewards/s88-voucher-50k.jpg',
+				sort_order: 11,
+			},
+		];
+		calibratedGifts.forEach((g) => {
+			run(
+				`UPDATE reward_gifts
+				 SET name = ?,
+				     description = ?,
+				     badge_text = ?,
+				     points_cost = ?,
+				     stock_remaining = ?,
+				     wallet_credit_amount = ?,
+				     image_url = CASE WHEN ? != '' THEN ? ELSE image_url END,
+				     sort_order = ?,
+				     updated_at = datetime('now')
+				 WHERE slug = ?`,
+				[
+					g.name,
+					g.description,
+					g.badge_text,
+					g.points_cost,
+					g.stock_remaining,
+					g.wallet_credit_amount,
+					g.image_url,
+					g.image_url,
+					g.sort_order,
+					g.slug,
+				],
+				{ skipSave: true },
+			);
+		});
+
+		setSetting('marketing_v4_migrated', '1', { skipSave: true });
+	} catch (err) {
+		console.error('[S88 DB] migrateMarketingUpgradeV4 error:', err.message);
+	}
+}
+
+function migrateMarketingUpgradeV5() {
+	try {
+		const alreadyMigrated = get("SELECT value FROM settings WHERE key = 'marketing_v5_migrated'");
+		if (alreadyMigrated && alreadyMigrated.value === '1') return;
+
+		// Rebalance points to an achievable, strictly market-proportional zero-loss scale
+		const rebalancedPoints = [
+			['iphone-pro-max', 10000],
+			['jbl-speaker', 4200],
+			['airpods-pro', 2400],
+			['s88-jacket', 450],
+			['s88-backpack', 400],
+			['s88-powerbank', 320],
+			['s88-tumbler', 220],
+			['s88-umbrella', 160],
+			['quick-wallet-135k', 150],
+			['quick-wallet-65k', 80],
+			['quick-wallet-25k', 45],
+		];
+		rebalancedPoints.forEach(([slug, pts]) => {
+			run(
+				"UPDATE reward_gifts SET points_cost = ?, updated_at = datetime('now') WHERE slug = ?",
+				[pts, slug],
+				{ skipSave: true },
+			);
+		});
+
+		// Ensure Admin-editable banner URL exists and polish default quest title/subtitle (never overwriting custom Admin edits)
+		const curBanner = get("SELECT value FROM settings WHERE key = 'reward_quest_banner_url'");
+		if (!curBanner || !String(curBanner.value || '').trim()) {
+			setSetting('reward_quest_banner_url', '/assets/s88/rewards/quest-hero-banner.jpg', {
+				skipSave: true,
+			});
+		}
+		const curTitle = get("SELECT value FROM settings WHERE key = 'reward_quest_title'");
+		if (!curTitle || String(curTitle.value || '').trim() === 'Giới thiệu tích điểm - Đổi quà S88') {
+			setSetting('reward_quest_title', 'Đặc Quyền Đối Tác S88', { skipSave: true });
+		}
+		const curSub = get("SELECT value FROM settings WHERE key = 'reward_quest_subtitle'");
+		if (
+			!curSub ||
+			String(curSub.value || '').includes('đổi bộ quà tặng công nghệ độc quyền')
+		) {
+			setSetting(
+				'reward_quest_subtitle',
+				'Tích điểm tự động từ doanh số chi tiêu của F1 — Đổi công nghệ VIP, quà thương hiệu S88 hoặc cộng thẳng Ví S88 không trừ tiền hoa hồng.',
+				{ skipSave: true },
+			);
+		}
+
+		setSetting('marketing_v5_migrated', '1', { skipSave: true });
+	} catch (err) {
+		console.error('[S88 DB] migrateMarketingUpgradeV5 error:', err.message);
+	}
+}
+
+function migrateMarketingUpgradeV6() {
+	try {
+		const alreadyMigrated = get("SELECT value FROM settings WHERE key = 'marketing_v6_migrated'");
+		if (alreadyMigrated && alreadyMigrated.value === '1') return;
+
+		// Polish default leaderboard title/subtitle & replace legacy "Cày Đơn Chăm Chỉ" copy cleanly
+		const curLbTitle = get("SELECT value FROM settings WHERE key = 'leaderboard_title'");
+		const oldTitles = [
+			'Đua Top Chi Tiêu Tháng — Thưởng Nóng Về Ví S88',
+			'Đua Top Tháng S88 - Săn Tiền Mặt & Quà Tặng Độc Quyền',
+		];
+		if (!curLbTitle || oldTitles.includes(String(curLbTitle.value || '').trim())) {
+			setSetting('leaderboard_title', 'Đua Top Tháng S88 — Thưởng Tiền Mặt & Quà Tặng', {
+				skipSave: true,
+			});
+		}
+		const curLbSub = get("SELECT value FROM settings WHERE key = 'leaderboard_subtitle'");
+		const subVal = String(curLbSub?.value || '').trim();
+		if (!subVal || subVal.includes('Cày Đơn') || subVal.includes('loại trừ đơn hủy/hoàn')) {
+			setSetting(
+				'leaderboard_subtitle',
+				'3 bảng xếp hạng riêng: Dịch vụ MXH, Kho Tài Nguyên và Số Lượng Đơn. Chỉ tính đơn hoàn thành thật, thưởng cộng ví S88 đầu tháng sau.',
+				{ skipSave: true },
+			);
+		}
+		const curCats = get("SELECT value FROM settings WHERE key = 'leaderboard_categories_json'");
+		if (curCats && String(curCats.value || '').includes('Cày Đơn')) {
+			try {
+				const parsed = JSON.parse(curCats.value);
+				if (parsed?.orders) {
+					parsed.orders.label = 'Top Số Lượng Đơn';
+					parsed.orders.short_label = 'Số Đơn';
+					parsed.orders.description =
+						'Xếp hạng theo số đơn hoàn thành hợp lệ trong tháng (mỗi đơn từ 5.000đ, đã trừ đơn hủy/hoàn)';
+					if (Array.isArray(parsed.orders.tiers)) {
+						const badgeMap = {
+							'⚡ Vua Cày Đơn': '👑 Quán Quân Số Đơn',
+							'🔥 Á Quân Cày Đơn': '🥈 Á Quân Số Đơn',
+							'✨ Top 3 Chăm Chỉ': '🥉 Hạng Ba Số Đơn',
+							'🎖️ Top 5 Chăm Chỉ': '🎖️ Top 5 Số Đơn',
+						};
+						parsed.orders.tiers = parsed.orders.tiers.map((t) => ({
+							...t,
+							badge: badgeMap[t.badge] || t.badge,
+						}));
+					}
+					setSetting('leaderboard_categories_json', JSON.stringify(parsed), {
+						skipSave: true,
+					});
+				}
+			} catch (_err) {
+				// ignore malformed json
+			}
+		}
+
+		setSetting('marketing_v6_migrated', '1', { skipSave: true });
+	} catch (err) {
+		console.error('[S88 DB] migrateMarketingUpgradeV6 error:', err.message);
 	}
 }
 
@@ -4357,6 +4925,11 @@ async function initDb() {
 		migrateBrandCopyCleanup();
 		migrateCmsPrepopulatedDefaults();
 		migrateAffiliateWalletAndRewards();
+		migrateMarketingUpgradeV2();
+		migrateMarketingUpgradeV3();
+		migrateMarketingUpgradeV4();
+		migrateMarketingUpgradeV5();
+		migrateMarketingUpgradeV6();
 		migrateExpandedDiverseCatalog();
 		syncEnvSettingsToDb({ getSetting, setSetting, get, run });
 		saveDb();

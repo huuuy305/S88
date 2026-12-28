@@ -9,6 +9,7 @@ const { startWorker } = require('./services/automationWorker');
 const { startWatchdog } = require('./services/providerWatchdog');
 const { startBackupScheduler } = require('./services/backupService');
 const { startTelegramCommander } = require('./services/telegramBotCommander');
+const { startTierReviewScheduler } = require('./services/tierReviewService');
 
 const authRoutes = require('./routes/auth');
 const publicRoutes = require('./routes/public');
@@ -31,6 +32,7 @@ async function startServer() {
 	startWatchdog();
 	startBackupScheduler();
 	startTelegramCommander();
+	startTierReviewScheduler();
 
 	const app = express();
 	app.disable('x-powered-by');

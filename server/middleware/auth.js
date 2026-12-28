@@ -64,6 +64,7 @@ function sanitizeUser(user, { includeAdminMeta = false } = {}) {
 		phone: user.phone || '',
 		avatar_url: user.avatar_url || '',
 		is_active: !!user.is_active,
+		tier_locked: Boolean(user.tier_locked),
 		totp_enabled: Boolean(user.totp_enabled),
 		twofa_method:
 			user.twofa_method && user.twofa_method !== 'none'

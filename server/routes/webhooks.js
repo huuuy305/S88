@@ -1,7 +1,11 @@
 const express = require('express');
 const { all, get, run, execTransaction, getAllSettings } = require('../db');
 const { applyWalletDelta, getEffectiveDepositBonus } = require('../services/walletService');
-const { creditReferralCommission } = require('../services/affiliateService');
+const {
+	creditReferralCommission,
+	computeF1WelcomeBonus,
+	applyF1WelcomeBonus,
+} = require('../services/affiliateService');
 const telegramService = require('../services/telegramService');
 const { safeEqual } = require('../services/cryptoVault');
 
@@ -192,8 +196,14 @@ function processBankTransaction(tx) {
 		? `${prefix} ${user.username.toUpperCase()}`
 		: user.username.toUpperCase();
 
-	// 3. Atomic credit + affiliate referral payout
+	// 3. Atomic credit + F1 welcome bonus + affiliate referral payout
 	const result = execTransaction(() => {
+		const freshUser = get(
+			'SELECT id, referred_by, total_deposited, f1_welcome_bonus_claimed FROM users WHERE id = ?',
+			[user.id],
+		);
+		const preparedF1Bonus = computeF1WelcomeBonus(freshUser, tx.amount, settings);
+
 		const depRes = run(
 			`INSERT INTO deposits (user_id, amount, bonus, method, bank_name, transfer_code, external_tx_id, status, note)
 			 VALUES (?, ?, ?, 'webhook', ?, ?, ?, 'approved', ?)`,
@@ -222,6 +232,20 @@ function processBankTransaction(tx) {
 			inTransaction: true,
 		});
 
+		let balanceAfter = ledger.balanceAfter;
+		let f1Welcome = null;
+		if (preparedF1Bonus) {
+			f1Welcome = applyF1WelcomeBonus({
+				userId: user.id,
+				depositId,
+				preparedBonus: preparedF1Bonus,
+				inTransaction: true,
+			});
+			if (f1Welcome) {
+				balanceAfter = f1Welcome.balanceAfter;
+			}
+		}
+
 		const aff = creditReferralCommission({
 			depositorUserId: user.id,
 			depositId,
@@ -229,7 +253,7 @@ function processBankTransaction(tx) {
 			inTransaction: true,
 		});
 
-		return { depositId, balanceAfter: ledger.balanceAfter, affiliate: aff };
+		return { depositId, balanceAfter, affiliate: aff, f1Welcome };
 	});
 
 	// 4. Real-time Telegram Alert to Admin

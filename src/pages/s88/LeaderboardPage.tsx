@@ -50,16 +50,16 @@ const getInitials = (name: string): string => {
 
 const RACE_ICONS: Record<
 	TLeaderboardCategory,
-	{ icon: 'EmojiEvents' | 'Bolt' | 'GroupAdd'; color: string }
+	{ icon: 'TrendingUp' | 'Storefront' | 'Bolt'; color: string }
 > = {
-	spend: { icon: 'EmojiEvents', color: '#f59e0b' },
-	orders: { icon: 'Bolt', color: '#ef4444' },
-	referral: { icon: 'GroupAdd', color: '#06b6d4' },
+	smm: { icon: 'TrendingUp', color: '#e11d2e' },
+	resource: { icon: 'Storefront', color: '#0ea5e9' },
+	orders: { icon: 'Bolt', color: '#f59e0b' },
 };
 
 const LeaderboardPage = () => {
 	const navigate = useNavigate();
-	const [category, setCategory] = useState<TLeaderboardCategory>('spend');
+	const [category, setCategory] = useState<TLeaderboardCategory>('smm');
 	const [monthKey, setMonthKey] = useState<string>('');
 	const [topLimit, setTopLimit] = useState<10 | 50>(50);
 	const [data, setData] = useState<ILeaderboardResponse | null>(null);
@@ -149,7 +149,7 @@ const LeaderboardPage = () => {
 			: 0;
 
 	return (
-		<PageWrapper title='Đua Top Tháng - Săn Tiền Mặt & Quà Tặng'>
+		<PageWrapper title='Đua Top Tháng S88 — Thưởng Tiền Mặt & Quà Tặng'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='EmojiEvents' size='2x' color='warning' className='me-2' />
@@ -158,7 +158,8 @@ const LeaderboardPage = () => {
 							{data?.config.title || 'Đua Top Tháng S88'}
 						</div>
 						<div className='small text-muted'>
-							Đua Top theo tháng • Reset 00:00 mùng 1 hàng tháng
+							{data?.config.subtitle ||
+								'3 bảng xếp hạng riêng: Dịch vụ MXH, Kho Tài Nguyên và Số Lượng Đơn • Reset 00:00 mùng 1 hàng tháng'}
 						</div>
 					</div>
 				</SubHeaderLeft>
@@ -178,10 +179,12 @@ const LeaderboardPage = () => {
 					<Button
 						size='sm'
 						color='primary'
-						icon={category === 'referral' ? 'Share' : 'AddShoppingCart'}
+						icon={category === 'resource' ? 'Storefront' : 'AddShoppingCart'}
 						className='fw-semibold'
-						onClick={() => navigate(category === 'referral' ? '/tools' : '/new-order')}>
-						{category === 'referral' ? 'Lấy link giới thiệu' : 'Đặt đơn tăng tốc'}
+						onClick={() =>
+							navigate(category === 'resource' ? '/resources' : '/new-order')
+						}>
+						{category === 'resource' ? 'Mua Kho Tài Nguyên' : 'Đặt đơn tăng tốc'}
 					</Button>
 				</SubHeaderRight>
 			</SubHeader>
@@ -204,12 +207,12 @@ const LeaderboardPage = () => {
 				) : (
 					<>
 						{/* ============================================================
-						 * 1. 3 RACE CATEGORY TABS (Chi Tiêu / Cày Đơn / Giới Thiệu)
+						 * 1. 3 RACE CATEGORY TABS (Dịch vụ MXH / Kho Tài Nguyên / Số Lượng Đơn)
 						 * ============================================================ */}
 						<div className='row g-3 mb-4'>
 							{(data.categories_list || []).map((cat) => {
 								const isActive = cat.key === category;
-								const meta = RACE_ICONS[cat.key] || RACE_ICONS.spend;
+								const meta = RACE_ICONS[cat.key] || RACE_ICONS.smm;
 								return (
 									<div className='col-md-4' key={cat.key}>
 										<button
@@ -371,11 +374,9 @@ const LeaderboardPage = () => {
 														className='text-muted'
 														style={{ fontSize: '0.75rem' }}>
 														{e
-															? category === 'referral'
-																? `${e.f1_count || 0} F1 nạp thực`
-																: `${formatNumber(
-																		e.completed_orders,
-																  )} đơn hoàn thành`
+															? `${formatNumber(
+																	e.completed_orders,
+															  )} đơn hoàn thành`
 															: `Mốc mở khóa: ≥ ${formatMetric(
 																	slot.tier?.min_spend || 0,
 																	unit,
@@ -527,9 +528,9 @@ const LeaderboardPage = () => {
 														<th>
 															{category === 'orders'
 																? 'Đơn hợp lệ'
-																: category === 'referral'
-																? 'Tổng nạp F1'
-																: 'Chi tiêu thực'}
+																: category === 'resource'
+																? 'Chi tiêu Tài nguyên'
+																: 'Chi tiêu Dịch vụ MXH'}
 														</th>
 														<th>Tiền thưởng &amp; Quà tặng</th>
 														<th>Trạng thái mốc</th>
@@ -573,14 +574,9 @@ const LeaderboardPage = () => {
 																			fontSize: '0.73rem',
 																		}}>
 																		{r.prize_badge ||
-																			(category === 'referral'
-																				? `${
-																						r.f1_count ||
-																						0
-																				  } khách F1`
-																				: `${formatNumber(
-																						r.completed_orders,
-																				  )} đơn hoàn thành`)}
+																			`${formatNumber(
+																				r.completed_orders,
+																			)} đơn hoàn thành`}
 																	</div>
 																</td>
 																<td className='fw-bold text-primary'>
@@ -700,23 +696,25 @@ const LeaderboardPage = () => {
 											</div>
 											<ul className='mb-0 ps-3'>
 												<li>
-													<strong>Top Chi Tiêu:</strong> Chỉ tính đơn hoàn
-													thành thực tế (đã trừ hủy/hoàn).
+													<strong>Top Dịch Vụ MXH:</strong> Tính đơn MXH
+													&amp; Gói VIP hoàn thành thực tế (đã trừ
+													hủy/hoàn).
 												</li>
 												<li>
-													<strong>Top Cày Đơn:</strong> Chỉ tính đơn hoàn
-													thành từ{' '}
+													<strong>Top Kho Tài Nguyên:</strong> Tính đơn
+													mua Via, Clone, Proxy &amp; Tài khoản số hoàn
+													thành (đã trừ hoàn bảo hành).
+												</li>
+												<li>
+													<strong>Top Số Lượng Đơn:</strong> Chỉ tính đơn
+													hoàn thành từ{' '}
 													<strong>
 														{formatVnd(
 															data.config.categories?.orders
 																?.min_order_value || 5000,
 														)}
 													</strong>
-													/đơn trở lên (chống spam đơn nhỏ).
-												</li>
-												<li>
-													<strong>Top Giới Thiệu:</strong> Chỉ tính khách
-													F1 nạp duyệt thật ≥ 50.000đ.
+													/đơn trở lên (đã trừ đơn hủy/hoàn).
 												</li>
 											</ul>
 										</div>

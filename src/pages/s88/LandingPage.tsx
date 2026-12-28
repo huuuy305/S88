@@ -711,7 +711,7 @@ const LandingPage = () => {
 									{ href: '#masonry', label: 'Dịch vụ & Kho Tài Nguyên' },
 									{ href: '#steps', label: '3 bước bắt đầu' },
 									{ href: '#promotions', label: 'Ưu đãi đặc biệt' },
-									{ href: '#partnership', label: 'Đối tác & Hoa hồng 12%' },
+									{ href: '#partnership', label: `Đối tác & Hoa hồng ${maxAffPct}%` },
 									{ href: '#platforms', label: 'Nền tảng & Bảng giá live' },
 								].map((l) => (
 									<a
@@ -1479,7 +1479,11 @@ const LandingPage = () => {
 									{
 										n: '03',
 										t: `Nhận tới ${maxAffPct}%`,
-										d: `Hoa hồng tự động nâng 5 cấp (${landingAffLevels[0].percent}% → ${maxAffPct}%) và cộng thẳng ví chính`,
+										d: `Hoa hồng tự động nâng 5 cấp (${landingAffLevels[0].percent}% → ${maxAffPct}%) vào Ví Hoa hồng riêng (+${
+											overview?.affiliate_wallet_bonus_percent ?? 5
+										}% đổi ví hoặc rút ngân hàng), kèm +${
+											overview?.affiliate_f1_bonus_percent ?? 5
+										}% ưu đãi nạp đầu cho F1 & Điểm đổi quà`,
 									},
 								].map((s) => (
 									<div className='col-md-4' key={s.n}>

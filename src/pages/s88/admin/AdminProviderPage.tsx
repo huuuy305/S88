@@ -3877,7 +3877,7 @@ const AdminProviderPage = () => {
 															className='font-monospace small'
 															value={
 																integrations.checkin_rewards ||
-																'200,200,200,200,200,200,200'
+																'100,100,100,100,100,100,100'
 															}
 															onChange={(
 																e: React.ChangeEvent<HTMLInputElement>,

@@ -68,6 +68,17 @@ interface ICmsSettings {
 	support_hours: string;
 	modules: ISiteModules;
 	tiers: ITierInfo[];
+	tier_review?: {
+		enabled: boolean;
+		keep_ratio_percent: number;
+		last_cycle?: string;
+		current_cycle?: {
+			cycleKey: string;
+			label: string;
+			endDateLabel: string;
+			daysRemaining: number;
+		};
+	};
 }
 
 const compressBannerImage = (file: File): Promise<string> =>
@@ -138,13 +149,13 @@ const MODULE_CONTROLS: { key: keyof ISiteModules; title: string; desc: string }[
 	},
 	{
 		key: 'checkin',
-		title: 'Điểm danh hằng ngày (200đ / ngày)',
+		title: 'Điểm danh hằng ngày (100đ / ngày)',
 		desc: 'Vòng lặp điểm danh tự động reset mỗi tuần trên trang Tổng quan.',
 	},
 	{
 		key: 'leaderboard',
-		title: 'Đua Top Chi Tiêu Tháng (Leaderboard)',
-		desc: 'Bảng xếp hạng chi tiêu thực theo tháng chống gian lận - kích thích đại lý gom đơn.',
+		title: 'Đua Top Tháng (3 Bảng Xếp Hạng)',
+		desc: '3 bảng xếp hạng tháng (Dịch vụ MXH, Kho Tài Nguyên, Số Lượng Đơn) — tự tính đơn hoàn thành thật.',
 	},
 	{
 		key: 'usdt',
@@ -164,7 +175,7 @@ const MODULE_CONTROLS: { key: keyof ISiteModules; title: string; desc: string }[
 	{
 		key: 'affiliate_rewards',
 		title: 'Chương trình Tích điểm & Đổi quà S88',
-		desc: 'Hiển thị khu vực nhiệm vụ tích điểm & lưới 8 quà tặng 3D trong trang Đối tác.',
+		desc: 'Hiển thị khu vực nhiệm vụ tích điểm & kho quà tặng & thẻ ví 3D trong trang Đối tác.',
 	},
 ];
 
@@ -1151,6 +1162,129 @@ const AdminCmsPage = () => {
 											</div>
 										</div>
 									))}
+								</div>
+
+								{/* Semi-Annual VIP Tier Review Controls (Shopee-style 01/01 & 01/07) */}
+								<div className='s88-quest-stat-tile mt-4'>
+									<div className='row g-3 align-items-center'>
+										<div className='col-lg-5'>
+											<div className='form-check form-switch mb-1'>
+												<input
+													id='cms-tier-review-on'
+													type='checkbox'
+													className='form-check-input'
+													checked={Boolean(cms.tier_review?.enabled)}
+													onChange={(e) =>
+														setCms((prev) =>
+															prev
+																? {
+																		...prev,
+																		tier_review: {
+																			enabled:
+																				e.target.checked,
+																			keep_ratio_percent:
+																				prev.tier_review
+																					?.keep_ratio_percent ??
+																				30,
+																			last_cycle:
+																				prev.tier_review
+																					?.last_cycle,
+																			current_cycle:
+																				prev.tier_review
+																					?.current_cycle,
+																		},
+																  }
+																: prev,
+														)
+													}
+												/>
+												<label
+													htmlFor='cms-tier-review-on'
+													className='form-check-label fw-bold small'>
+													Bật xét hạ bậc VIP 6 tháng/lần (01/01 &amp;
+													01/07 kiểu Shopee)
+												</label>
+											</div>
+											<div className='small text-muted'>
+												Mỗi kỳ chỉ hạ tối đa 1 bậc. User được khóa{' '}
+												<strong>Giữ hạng vĩnh viễn</strong> sẽ không bao
+												giờ bị hạ.
+												{cms.tier_review?.current_cycle
+													? ` Kỳ hiện tại: ${cms.tier_review.current_cycle.label}.`
+													: ''}
+											</div>
+										</div>
+										<div className='col-sm-6 col-lg-3'>
+											<label
+												htmlFor='cms-tier-keep-ratio'
+												className='form-label small fw-bold mb-1'>
+												Mức giữ hạng (% mốc lên)
+											</label>
+											<Input
+												id='cms-tier-keep-ratio'
+												type='number'
+												min={5}
+												max={100}
+												value={cms.tier_review?.keep_ratio_percent ?? 30}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) =>
+													setCms((prev) =>
+														prev
+															? {
+																	...prev,
+																	tier_review: {
+																		enabled: Boolean(
+																			prev.tier_review
+																				?.enabled,
+																		),
+																		keep_ratio_percent: Number(
+																			e.target.value,
+																		),
+																		last_cycle:
+																			prev.tier_review
+																				?.last_cycle,
+																		current_cycle:
+																			prev.tier_review
+																				?.current_cycle,
+																	},
+															  }
+															: prev,
+													)
+												}
+											/>
+										</div>
+										<div className='col-sm-6 col-lg-4 d-flex gap-2 justify-content-lg-end'>
+											<Button
+												type='button'
+												size='sm'
+												color='light'
+												className='border fw-semibold'
+												onClick={async () => {
+													try {
+														const r = await apiRequest<{
+															message: string;
+														}>('/api/admin/tiers/run-review', {
+															method: 'POST',
+															body: { dry_run: true },
+														});
+														showNotification(
+															'Xem trước xét hạng',
+															r.message,
+															'info',
+														);
+													} catch (err: any) {
+														showNotification(
+															'Lỗi xem trước',
+															err.message,
+															'danger',
+														);
+													}
+												}}>
+												Xem trước kỳ hiện tại
+											</Button>
+										</div>
+									</div>
 								</div>
 							</CardBody>
 						</Card>

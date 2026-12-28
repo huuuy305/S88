@@ -129,6 +129,8 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 				const res = await apiRequest<{
 					valid: boolean;
 					error?: string;
+					welcome_bonus_percent?: number;
+					welcome_bonus_max?: number;
 					referrer?: { username: string; full_name: string };
 				}>(`/api/auth/check-referral?code=${encodeURIComponent(trimmed)}`, {
 					token: null,
@@ -136,7 +138,12 @@ const Login: FC<ILoginProps> = ({ isSignUp }) => {
 				if (cancelled) return;
 				if (res.valid && res.referrer) {
 					setRefCheckStatus('valid');
-					setRefCheckMessage(`Hợp lệ • Người giới thiệu: @${res.referrer.username}`);
+					const bonusPct = Number(res.welcome_bonus_percent || 0);
+					setRefCheckMessage(
+						bonusPct > 0
+							? `Hợp lệ • @${res.referrer.username} — Tặng thêm +${bonusPct}% lần nạp đầu!`
+							: `Hợp lệ • Người giới thiệu: @${res.referrer.username}`,
+					);
 				} else {
 					setRefCheckStatus('invalid');
 					setRefCheckMessage(res.error || 'Mã giới thiệu không tồn tại trên hệ thống.');

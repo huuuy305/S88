@@ -9,6 +9,8 @@ const mailService = require('../services/mailService');
 const telegramService = require('../services/telegramService');
 const { encryptSecret } = require('../services/cryptoVault');
 const { recordAuditLog } = require('../services/auditService');
+const { getAffiliateRewardConfig } = require('../services/affiliateService');
+const { getUserTierRetentionStatus } = require('../services/tierReviewService');
 
 const MAX_FAILED_LOGINS = 8;
 const LOCKOUT_MINUTES = 15;
@@ -157,8 +159,11 @@ router.get('/check-referral', (req, res) => {
 				error: 'Mã giới thiệu không tồn tại trên hệ thống.',
 			});
 		}
+		const cfg = getAffiliateRewardConfig();
 		return res.json({
 			valid: true,
+			welcome_bonus_percent: cfg.f1_first_deposit_bonus_percent,
+			welcome_bonus_max: cfg.f1_first_deposit_bonus_max,
 			referrer: {
 				username: refRow.username,
 				full_name: refRow.full_name || refRow.username,
@@ -672,7 +677,10 @@ router.post('/2fa/disable', requireAuth, (req, res) => {
 });
 
 router.get('/me', requireAuth, (req, res) => {
-	return res.json({ user: sanitizeUser(req.user) });
+	return res.json({
+		user: sanitizeUser(req.user),
+		tier_retention: getUserTierRetentionStatus(req.user),
+	});
 });
 
 function validateAvatarDataUrl(raw) {

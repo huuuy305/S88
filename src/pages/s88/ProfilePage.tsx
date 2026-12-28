@@ -18,6 +18,7 @@ import {
 	formatVnd,
 	ISmmUser,
 	ITierInfo,
+	ITierRetentionStatus,
 	TOKEN_STORAGE_KEY,
 } from '../../services/api';
 
@@ -45,11 +46,17 @@ const ProfilePage = () => {
 	const navigate = useNavigate();
 	const avatarInputRef = useRef<HTMLInputElement | null>(null);
 	const [tiers, setTiers] = useState<ITierInfo[]>(FALLBACK_TIERS);
+	const [tierRetention, setTierRetention] = useState<ITierRetentionStatus | null>(null);
 
 	useEffect(() => {
 		apiRequest<{ tiers: ITierInfo[] }>('/api/public/overview')
 			.then((res) => {
 				if (res.tiers && res.tiers.length > 0) setTiers(res.tiers);
+			})
+			.catch(() => {});
+		apiRequest<{ tier_retention?: ITierRetentionStatus | null }>('/api/auth/me')
+			.then((res) => {
+				if (res.tier_retention) setTierRetention(res.tier_retention);
 			})
 			.catch(() => {});
 	}, []);
@@ -1178,6 +1185,63 @@ const ProfilePage = () => {
 								/>
 							</div>
 						</div>
+
+						{tierRetention?.enabled &&
+							currentUser?.tier &&
+							currentUser.tier !== 'member' && (
+								<div className='s88-quest-stat-tile mb-3'>
+									<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 small mb-2'>
+										<span className='fw-bold d-inline-flex align-items-center gap-1'>
+											<Icon
+												icon={
+													tierRetention.is_locked
+														? 'VerifiedUser'
+														: 'TrendingUp'
+												}
+												size='sm'
+												color={
+													tierRetention.qualified ? 'success' : 'warning'
+												}
+											/>
+											<span>
+												Kỳ xét giữ hạng ({tierRetention.cycle_label})
+											</span>
+										</span>
+										{tierRetention.is_locked ? (
+											<span className='badge bg-l10-success text-success'>
+												Đã khóa giữ hạng vĩnh viễn
+											</span>
+										) : tierRetention.qualified ? (
+											<span className='badge bg-l10-success text-success'>
+												Đủ điều kiện giữ hạng
+											</span>
+										) : (
+											<span className='text-warning fw-semibold'>
+												Cần thêm{' '}
+												{formatVnd(tierRetention.remaining_amount)} trước{' '}
+												{tierRetention.end_date_label} (còn{' '}
+												{tierRetention.days_remaining} ngày)
+											</span>
+										)}
+									</div>
+									{!tierRetention.is_locked && (
+										<div
+											className='progress'
+											style={{ height: 6, borderRadius: 999 }}>
+											<div
+												className={`progress-bar ${
+													tierRetention.qualified
+														? 'bg-success'
+														: 'bg-warning'
+												}`}
+												style={{
+													width: `${tierRetention.progress_percent}%`,
+												}}
+											/>
+										</div>
+									)}
+								</div>
+							)}
 
 						<div className='row g-3'>
 							{tiers.map((t) => {

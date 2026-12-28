@@ -125,6 +125,22 @@ router.get('/affiliate', requireAuth, (req, res) => {
 				min_f1: cfg.withdraw_min_f1,
 				wallet_transfer_min: cfg.wallet_transfer_min,
 				wallet_bonus_percent: cfg.wallet_bonus_percent,
+				min_f1_deposit: cfg.min_f1_deposit,
+				max_combined_percent: cfg.max_combined_percent,
+				block_same_ip: cfg.block_same_ip,
+				f1_min_spend_ratio_percent: 20,
+			},
+			f1_welcome_bonus: {
+				percent: cfg.f1_first_deposit_bonus_percent,
+				max_amount: cfg.f1_first_deposit_bonus_max,
+			},
+			has_pending_withdraw: withdrawals.some(
+				(w) => w.type === 'bank_withdraw' && w.status === 'pending',
+			),
+			saved_bank: {
+				bank_name: userRow?.aff_saved_bank_name || '',
+				bank_account_no: userRow?.aff_saved_bank_account_no || '',
+				bank_account_name: userRow?.aff_saved_bank_account_name || '',
 			},
 			withdrawals,
 			rewards: {
@@ -164,8 +180,13 @@ router.post('/affiliate/transfer-to-wallet', requireAuth, (req, res) => {
 			}
 
 			run(
-				'UPDATE users SET affiliate_balance = COALESCE(affiliate_balance, 0) - ? WHERE id = ?',
-				[amount, req.user.id],
+				`UPDATE users
+				 SET affiliate_balance = COALESCE(affiliate_balance, 0) - ?,
+				     aff_saved_bank_name = ?,
+				     aff_saved_bank_account_no = ?,
+				     aff_saved_bank_account_name = ?
+				 WHERE id = ?`,
+				[amount, bankName, bankAccountNo, bankAccountName, req.user.id],
 				{ skipSave: true },
 			);
 
@@ -281,8 +302,13 @@ router.post('/affiliate/withdraw', requireAuth, (req, res) => {
 				throw err;
 			}
 			run(
-				'UPDATE users SET affiliate_balance = COALESCE(affiliate_balance, 0) - ? WHERE id = ?',
-				[amount, req.user.id],
+				`UPDATE users
+				 SET affiliate_balance = COALESCE(affiliate_balance, 0) - ?,
+				     aff_saved_bank_name = ?,
+				     aff_saved_bank_account_no = ?,
+				     aff_saved_bank_account_name = ?
+				 WHERE id = ?`,
+				[amount, bankName, bankAccountNo, bankAccountName, req.user.id],
 				{ skipSave: true },
 			);
 			run(
@@ -346,6 +372,10 @@ router.post('/rewards/redeem', requireAuth, (req, res) => {
 	if (!cfg.rewards_enabled) {
 		return res.status(400).json({ error: 'Chương trình Đổi quà hiện đang tạm ngưng.' });
 	}
+	const questEndMs = cfg.quest_end_date ? new Date(cfg.quest_end_date).getTime() : NaN;
+	if (Number.isFinite(questEndMs) && Date.now() > questEndMs) {
+		return res.status(400).json({ error: 'Chương trình Đổi quà đợt này đã kết thúc.' });
+	}
 
 	const giftId = Number(req.body.gift_id || 0);
 	const receiverName = String(req.body.receiver_name || '').trim().slice(0, 80);
@@ -356,7 +386,15 @@ router.post('/rewards/redeem', requireAuth, (req, res) => {
 	if (!Number.isInteger(giftId) || giftId <= 0) {
 		return res.status(400).json({ error: 'Phần quà không hợp lệ.' });
 	}
-	if (!receiverName || receiverPhone.length < 8 || shippingAddress.length < 8) {
+
+	const preGift = get('SELECT * FROM reward_gifts WHERE id = ? AND is_active = 1', [giftId]);
+	if (!preGift) {
+		return res.status(404).json({ error: 'Phần quà không tồn tại hoặc đã tạm ẩn.' });
+	}
+	const isInstantWallet =
+		preGift.gift_type === 'wallet_credit' && Number(preGift.wallet_credit_amount || 0) > 0;
+
+	if (!isInstantWallet && (!receiverName || receiverPhone.length < 8 || shippingAddress.length < 8)) {
 		return res.status(400).json({
 			error: 'Vui lòng nhập đầy đủ Họ tên người nhận, Số điện thoại và Địa chỉ giao hàng chi tiết.',
 		});
@@ -398,33 +436,92 @@ router.post('/rewards/redeem', requireAuth, (req, res) => {
 				[cost, req.user.id],
 				{ skipSave: true },
 			);
-			run(
-				'UPDATE reward_gifts SET stock_remaining = stock_remaining - 1, updated_at = datetime(\'now\') WHERE id = ?',
+			const stockRes = run(
+				"UPDATE reward_gifts SET stock_remaining = stock_remaining - 1, updated_at = datetime('now') WHERE id = ? AND stock_remaining > 0",
 				[gift.id],
 				{ skipSave: true },
 			);
-			run(
-				`INSERT INTO reward_redemptions (
-					code, user_id, gift_id, gift_name, points_cost,
-					receiver_name, receiver_phone, shipping_address, customer_note, status
-				 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
-				[
-					code,
-					req.user.id,
-					gift.id,
-					gift.name,
-					cost,
-					receiverName,
-					receiverPhone,
-					shippingAddress,
-					customerNote,
-				],
-				{ skipSave: true },
-			);
-			redeemedGift = { id: gift.id, name: gift.name, points_cost: cost };
+			if (!stockRes || Number(stockRes.changes || 0) === 0) {
+				const err = new Error('Phần quà này hiện đã hết suất đổi.');
+				err.status = 400;
+				throw err;
+			}
+
+			if (gift.gift_type === 'wallet_credit' && Number(gift.wallet_credit_amount || 0) > 0) {
+				const creditAmt = Math.round(Number(gift.wallet_credit_amount));
+				applyWalletDelta({
+					userId: req.user.id,
+					type: 'affiliate',
+					delta: creditAmt,
+					countAsDepositAmount: 0,
+					description: `Đổi ${cost} Điểm S88 nhận ${gift.name}`,
+					refId: code,
+					inTransaction: true,
+				});
+				run(
+					`INSERT INTO reward_redemptions (
+						code, user_id, gift_id, gift_name, points_cost,
+						receiver_name, receiver_phone, shipping_address, customer_note, status, tracking_code
+					 ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Cộng tự động vào Ví S88', ?, 'delivered', 'AUTO-WALLET')`,
+					[
+						code,
+						req.user.id,
+						gift.id,
+						gift.name,
+						cost,
+						userRow.full_name || userRow.username,
+						userRow.phone || '',
+						customerNote,
+					],
+					{ skipSave: true },
+				);
+				redeemedGift = {
+					id: gift.id,
+					name: gift.name,
+					points_cost: cost,
+					gift_type: 'wallet_credit',
+					wallet_credit_amount: creditAmt,
+				};
+			} else {
+				run(
+					`INSERT INTO reward_redemptions (
+						code, user_id, gift_id, gift_name, points_cost,
+						receiver_name, receiver_phone, shipping_address, customer_note, status
+					 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+					[
+						code,
+						req.user.id,
+						gift.id,
+						gift.name,
+						cost,
+						receiverName,
+						receiverPhone,
+						shippingAddress,
+						customerNote,
+					],
+					{ skipSave: true },
+				);
+				redeemedGift = {
+					id: gift.id,
+					name: gift.name,
+					points_cost: cost,
+					gift_type: 'physical',
+				};
+			}
 		});
 	} catch (err) {
 		return res.status(err.status || 400).json({ error: err.message });
+	}
+
+	if (redeemedGift.gift_type === 'wallet_credit') {
+		const updatedUser = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+		return res.json({
+			code,
+			instant: true,
+			gift: redeemedGift,
+			user: sanitizeUser(updatedUser),
+			message: `Đổi thưởng thành công! Đã cộng ngay +${redeemedGift.wallet_credit_amount.toLocaleString('vi-VN')} đ vào Ví S88 của bạn.`,
+		});
 	}
 
 	telegramService.notifyRewardRedemption({

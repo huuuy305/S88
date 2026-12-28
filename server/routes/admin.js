@@ -17,6 +17,11 @@ const { getClientIp } = require('../middleware/rateLimit');
 const { encryptSecret, decryptSecret } = require('../services/cryptoVault');
 const { recordAuditLog, listAuditLogs } = require('../services/auditService');
 const { getAffiliateLevels, getAffiliateRewardConfig } = require('../services/affiliateService');
+const {
+	getCurrentReviewCycle,
+	getTierReviewConfig,
+	runSemiAnnualTierReview,
+} = require('../services/tierReviewService');
 const baostarClient = require('../services/baostarClient');
 const {
 	syncOrders,
@@ -281,6 +286,10 @@ router.get('/cms', (_req, res) => {
 				affiliate_rewards: s.affiliate_rewards_enabled !== '0',
 			},
 			tiers: Object.values(getTierConfigMap()),
+			tier_review: {
+				...getTierReviewConfig(s),
+				current_cycle: getCurrentReviewCycle(),
+			},
 		},
 		defaults: {
 			terms_content: DEFAULT_CMS.terms_content,
@@ -354,6 +363,25 @@ router.put('/cms', (req, res) => {
 				color: String(t.color || 'primary'),
 			}));
 			setSetting('tiers_json', JSON.stringify(sanitizedTiers), { skipSave: true });
+		}
+		if (req.body.tier_review && typeof req.body.tier_review === 'object') {
+			if (req.body.tier_review.enabled !== undefined) {
+				setSetting('tier_review_enabled', req.body.tier_review.enabled ? '1' : '0', {
+					skipSave: true,
+				});
+			}
+			if (req.body.tier_review.keep_ratio_percent !== undefined) {
+				setSetting(
+					'tier_review_keep_ratio_percent',
+					String(
+						Math.max(
+							5,
+							Math.min(100, Math.round(Number(req.body.tier_review.keep_ratio_percent ?? 30))),
+						),
+					),
+					{ skipSave: true },
+				);
+			}
 		}
 		if (req.body.modules && typeof req.body.modules === 'object') {
 			const m = req.body.modules;
@@ -799,7 +827,7 @@ router.get('/integrations', (_req, res) => {
 			usdt_bonus_percent: Number(s.usdt_bonus_percent || 3),
 			usdt_min_amount: Number(s.usdt_min_amount || 5),
 			checkin_enabled: s.checkin_enabled === '1',
-			checkin_rewards: s.checkin_rewards || '200,200,200,200,200,200,200',
+			checkin_rewards: s.checkin_rewards || '100,100,100,100,100,100,100',
 			vip_discount_percent: Number(s.vip_discount_percent ?? 10),
 			child_panel_price_monthly: Number(s.child_panel_price_monthly || 299000),
 			child_panel_nameservers: s.child_panel_nameservers || 'ns1.s88cloud.vn\nns2.s88cloud.vn',
@@ -2306,10 +2334,12 @@ router.patch('/users/:id', (req, res) => {
 		return res.status(400).json({ error: 'Không thể tự khóa hoặc hạ quyền tài khoản Admin đang đăng nhập.' });
 	}
 
+	const nextTierLocked =
+		req.body.tier_locked !== undefined ? (req.body.tier_locked ? 1 : 0) : Number(user.tier_locked || 0);
 	const revokeSession = (!isActive && user.is_active) || role !== user.role;
 	run(
 		`UPDATE users
-		 SET tier = ?, role = ?, is_active = ?, full_name = ?, email = ?, phone = ?,
+		 SET tier = ?, tier_locked = ?, role = ?, is_active = ?, full_name = ?, email = ?, phone = ?,
 		     totp_enabled = CASE WHEN ? = 1 THEN 0 ELSE totp_enabled END,
 		     twofa_method = CASE WHEN ? = 1 THEN 'none' ELSE twofa_method END,
 		     totp_secret = CASE WHEN ? = 1 THEN '' ELSE totp_secret END,
@@ -2319,6 +2349,7 @@ router.patch('/users/:id', (req, res) => {
 		 WHERE id = ?`,
 		[
 			tier,
+			nextTierLocked,
 			role,
 			isActive,
 			nextFullName,
@@ -3900,7 +3931,7 @@ router.post('/users/:id/reset-password', (req, res) => {
 // ==================== MONTHLY LEADERBOARD (ĐUA TOP THÁNG ĐA HẠNG MỤC - ADMIN PROFIT GUARD) ====================
 router.get('/leaderboard', (req, res) => {
 	const monthKey = String(req.query.month || '').trim();
-	const category = String(req.query.category || 'spend').trim().toLowerCase();
+	const category = String(req.query.category || 'smm').trim().toLowerCase();
 	const board = leaderboardService.computeMonthlyLeaderboard({
 		monthKey,
 		category,
@@ -3934,7 +3965,7 @@ router.put('/leaderboard/config', (req, res) => {
 router.post('/leaderboard/award', async (req, res) => {
 	try {
 		const monthKey = String(req.body?.month_key || '').trim();
-		const category = String(req.body?.category || 'spend').trim().toLowerCase();
+		const category = String(req.body?.category || 'smm').trim().toLowerCase();
 		const userId =
 			req.body?.user_id !== undefined && req.body?.user_id !== null
 				? Number(req.body.user_id)
@@ -4007,7 +4038,7 @@ router.post('/leaderboard/exclude-user', (req, res) => {
 router.post('/leaderboard/broadcast', async (req, res) => {
 	try {
 		const monthKey = String(req.body?.month_key || '').trim();
-		const category = String(req.body?.category || 'spend').trim().toLowerCase();
+		const category = String(req.body?.category || 'smm').trim().toLowerCase();
 		const board = leaderboardService.computeMonthlyLeaderboard({
 			monthKey,
 			category,
@@ -4125,7 +4156,50 @@ router.put('/affiliate-rewards/config', (req, res) => {
 			setSetting('affiliate_wallet_transfer_min', String(Math.max(1000, Math.round(Number(b.wallet_transfer_min || 10000)))), { skipSave: true });
 		}
 		if (b.wallet_bonus_percent !== undefined) {
-			setSetting('affiliate_wallet_bonus_percent', String(Math.max(0, Math.min(30, Number(b.wallet_bonus_percent ?? 5)))), { skipSave: true });
+			setSetting('affiliate_wallet_bonus_percent', String(Math.max(0, Math.min(30, Number(b.wallet_bonus_percent ?? 2)))), { skipSave: true });
+		}
+		if (b.min_f1_deposit !== undefined) {
+			setSetting('affiliate_min_f1_deposit', String(Math.max(0, Math.round(Number(b.min_f1_deposit ?? 100000)))), { skipSave: true });
+		}
+		if (b.max_combined_percent !== undefined) {
+			setSetting('affiliate_max_combined_percent', String(Math.max(0, Math.min(40, Number(b.max_combined_percent ?? 15)))), { skipSave: true });
+		}
+		if (b.block_same_ip !== undefined) {
+			setSetting('affiliate_block_same_ip', b.block_same_ip ? '1' : '0', { skipSave: true });
+		}
+		if (b.f1_first_deposit_bonus_percent !== undefined) {
+			setSetting('affiliate_f1_first_deposit_bonus_percent', String(Math.max(0, Math.min(30, Number(b.f1_first_deposit_bonus_percent ?? 5)))), { skipSave: true });
+		}
+		if (b.f1_first_deposit_bonus_max !== undefined) {
+			setSetting('affiliate_f1_first_deposit_bonus_max', String(Math.max(0, Math.round(Number(b.f1_first_deposit_bonus_max ?? 200000)))), { skipSave: true });
+		}
+		if (Array.isArray(b.f1_missions) && b.f1_missions.length > 0) {
+			const cleanF1 = b.f1_missions
+				.map((m, idx) => ({
+					key: String(m?.key || `f1_${idx + 1}`).trim(),
+					label: String(m?.label || `${Number(m?.target || 0)} F1 nạp`).trim().slice(0, 40),
+					target: Math.max(1, Math.round(Number(m?.target || 0))),
+					points: Math.max(1, Math.round(Number(m?.points || 0))),
+				}))
+				.filter((m) => m.target > 0 && m.points > 0)
+				.sort((a, c) => a.target - c.target);
+			if (cleanF1.length > 0) {
+				setSetting('reward_f1_missions_json', JSON.stringify(cleanF1), { skipSave: true });
+			}
+		}
+		if (Array.isArray(b.spend_missions) && b.spend_missions.length > 0) {
+			const cleanSp = b.spend_missions
+				.map((m, idx) => ({
+					key: String(m?.key || `sp_${idx + 1}`).trim(),
+					label: String(m?.label || `Mốc ${idx + 1}`).trim().slice(0, 40),
+					target: Math.max(10000, Math.round(Number(m?.target || 0))),
+					points: Math.max(1, Math.round(Number(m?.points || 0))),
+				}))
+				.filter((m) => m.target > 0 && m.points > 0)
+				.sort((a, c) => a.target - c.target);
+			if (cleanSp.length > 0) {
+				setSetting('reward_spend_missions_json', JSON.stringify(cleanSp), { skipSave: true });
+			}
 		}
 		if (b.rewards_enabled !== undefined) {
 			setSetting('affiliate_rewards_enabled', b.rewards_enabled ? '1' : '0', { skipSave: true });
@@ -4135,6 +4209,9 @@ router.put('/affiliate-rewards/config', (req, res) => {
 		}
 		if (b.quest_subtitle !== undefined) {
 			setSetting('reward_quest_subtitle', String(b.quest_subtitle || '').trim(), { skipSave: true });
+		}
+		if (b.quest_banner_url !== undefined) {
+			setSetting('reward_quest_banner_url', String(b.quest_banner_url || '').trim(), { skipSave: true });
 		}
 		if (b.quest_end_date !== undefined) {
 			setSetting('reward_quest_end_date', String(b.quest_end_date || '').trim(), { skipSave: true });
@@ -4228,6 +4305,12 @@ router.post('/affiliate-rewards/gifts', (req, res) => {
 	const sortOrder = Math.round(Number(req.body.sort_order || 99));
 	const isActive = req.body.is_active === false ? 0 : 1;
 
+	const giftType = req.body.gift_type === 'wallet_credit' ? 'wallet_credit' : 'physical';
+	const walletCreditAmount =
+		giftType === 'wallet_credit'
+			? Math.max(0, Math.round(Number(req.body.wallet_credit_amount || 0)))
+			: 0;
+
 	if (!name) return res.status(400).json({ error: 'Vui lòng nhập tên phần quà.' });
 	const slug = `${name
 		.toLowerCase()
@@ -4238,9 +4321,21 @@ router.post('/affiliate-rewards/gifts', (req, res) => {
 		.replace(/(^-|-$)/g, '')}-${Date.now().toString().slice(-4)}`;
 
 	const info = run(
-		`INSERT INTO reward_gifts (slug, name, description, badge_text, points_cost, stock_remaining, image_url, sort_order, is_active)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		[slug, name, description, badgeText, pointsCost, stockRemaining, imageUrl, sortOrder, isActive],
+		`INSERT INTO reward_gifts (slug, name, description, badge_text, points_cost, stock_remaining, image_url, sort_order, is_active, gift_type, wallet_credit_amount)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		[
+			slug,
+			name,
+			description,
+			badgeText,
+			pointsCost,
+			stockRemaining,
+			imageUrl,
+			sortOrder,
+			isActive,
+			giftType,
+			walletCreditAmount,
+		],
 	);
 	return res.json({
 		gift: get('SELECT * FROM reward_gifts WHERE id = ?', [info.lastInsertRowid]),
@@ -4274,14 +4369,39 @@ router.put('/affiliate-rewards/gifts/:id', (req, res) => {
 			: Number(existing.sort_order);
 	const isActive =
 		req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : Number(existing.is_active);
+	const giftType =
+		req.body.gift_type !== undefined
+			? req.body.gift_type === 'wallet_credit'
+				? 'wallet_credit'
+				: 'physical'
+			: existing.gift_type || 'physical';
+	const walletCreditAmount =
+		giftType === 'wallet_credit'
+			? req.body.wallet_credit_amount !== undefined
+				? Math.max(0, Math.round(Number(req.body.wallet_credit_amount || 0)))
+				: Number(existing.wallet_credit_amount || 0)
+			: 0;
 
 	if (!name) return res.status(400).json({ error: 'Tên quà không được để trống.' });
 	run(
 		`UPDATE reward_gifts
 		 SET name = ?, description = ?, badge_text = ?, points_cost = ?, stock_remaining = ?,
-		     image_url = ?, sort_order = ?, is_active = ?, updated_at = datetime('now')
+		     image_url = ?, sort_order = ?, is_active = ?, gift_type = ?, wallet_credit_amount = ?,
+		     updated_at = datetime('now')
 		 WHERE id = ?`,
-		[name, description, badgeText, pointsCost, stockRemaining, imageUrl, sortOrder, isActive, id],
+		[
+			name,
+			description,
+			badgeText,
+			pointsCost,
+			stockRemaining,
+			imageUrl,
+			sortOrder,
+			isActive,
+			giftType,
+			walletCreditAmount,
+			id,
+		],
 	);
 	return res.json({
 		gift: get('SELECT * FROM reward_gifts WHERE id = ?', [id]),
@@ -4353,6 +4473,74 @@ router.post('/affiliate-rewards/redemptions/:id/status', (req, res) => {
 				? `Đã từ chối ${row.code}, hoàn lại ${row.points_cost} Điểm và cộng lại 1 suất quà.`
 				: `Đã cập nhật trạng thái đơn quà ${row.code}.`,
 	});
+});
+
+router.post('/affiliate-rewards/adjust-user', (req, res) => {
+	const username = String(req.body.username || '').trim().toLowerCase();
+	const balanceDelta = Math.round(Number(req.body.affiliate_balance_delta || 0));
+	const pointsDelta = Math.round(Number(req.body.reward_points_delta || 0));
+	const reason = String(req.body.reason || 'Điều chỉnh thủ công từ Admin').trim().slice(0, 200);
+
+	if (!username) {
+		return res.status(400).json({ error: 'Vui lòng nhập tên tài khoản (username).' });
+	}
+	if (!balanceDelta && !pointsDelta) {
+		return res.status(400).json({ error: 'Nhập số tiền Ví Hoa hồng hoặc Điểm S88 cần cộng/trừ.' });
+	}
+
+	const user = get(
+		'SELECT id, username, affiliate_balance, reward_points_bonus FROM users WHERE LOWER(username) = ?',
+		[username],
+	);
+	if (!user) {
+		return res.status(404).json({ error: `Không tìm thấy tài khoản @${username}.` });
+	}
+
+	const nextAffBal = Math.max(0, Number(user.affiliate_balance || 0) + balanceDelta);
+	const nextBonusPts = Math.max(0, Number(user.reward_points_bonus || 0) + pointsDelta);
+	run(
+		'UPDATE users SET affiliate_balance = ?, reward_points_bonus = ? WHERE id = ?',
+		[nextAffBal, nextBonusPts, user.id],
+	);
+
+	recordAuditLog({
+		req,
+		action: 'affiliate.adjust_user',
+		targetType: 'user',
+		targetId: user.id,
+		summary: `Điều chỉnh @${user.username}: Ví HH ${balanceDelta >= 0 ? '+' : ''}${balanceDelta.toLocaleString('vi-VN')} đ, Điểm thưởng ${pointsDelta >= 0 ? '+' : ''}${pointsDelta} (${reason})`,
+	});
+
+	return res.json({
+		user: {
+			id: user.id,
+			username: user.username,
+			affiliate_balance: nextAffBal,
+			reward_points_bonus: nextBonusPts,
+		},
+		message: `Đã cập nhật cho @${user.username}: Ví Hoa hồng = ${nextAffBal.toLocaleString('vi-VN')} đ, Điểm thưởng cộng thêm = ${nextBonusPts}.`,
+	});
+});
+
+// Semi-annual VIP Tier Review preview / manual run (Shopee-style 01/01 & 01/07)
+router.post('/tiers/run-review', (req, res) => {
+	try {
+		const dryRun = req.body.dry_run !== false;
+		const force = Boolean(req.body.force);
+		const result = runSemiAnnualTierReview({
+			force,
+			dryRun,
+			adminUser: req.user,
+		});
+		return res.json({
+			...result,
+			message: dryRun
+				? `Xem trước: ${result.kept_count} giữ hạng, ${result.locked_count} khóa vĩnh viễn, ${result.downgraded_count} dự kiến hạ 1 bậc.`
+				: `Đã chạy xét hạng 6 tháng: Hạ 1 bậc ${result.downgraded_count} tài khoản, giữ ${result.kept_count}.`,
+		});
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
 });
 
 // Env Integration Status (masked booleans only — never exposes secret values)

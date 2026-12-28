@@ -98,7 +98,7 @@ const UserDashboardPage = () => {
 
 	const [data, setData] = useState<IWalletSummary | null>(null);
 	const [checkin, setCheckin] = useState<ICheckinStatus | null>(null);
-	const [lbCat, setLbCat] = useState<TLeaderboardCategory>('spend');
+	const [lbCat, setLbCat] = useState<TLeaderboardCategory>('smm');
 	const [leaderboard, setLeaderboard] = useState<ILeaderboardResponse | null>(null);
 	const [lbLoading, setLbLoading] = useState<boolean>(false);
 	const [serviceUpdates, setServiceUpdates] = useState<IServiceUpdate[]>([]);
@@ -322,15 +322,6 @@ const UserDashboardPage = () => {
 							Bảng xếp hạng
 						</Button>
 					)}
-					<span data-tour='s88-btn-deposit'>
-						<Button
-							color='primary'
-							icon='QrCode2'
-							className='fw-semibold s88-subheader-btn'
-							onClick={() => navigate('/deposit')}>
-							Nạp tiền
-						</Button>
-					</span>
 					<Button
 						color='light'
 						icon='ReceiptLong'
@@ -1252,9 +1243,9 @@ const UserDashboardPage = () => {
 											<div className='d-flex gap-1 mb-2 flex-wrap'>
 												{(
 													[
-														{ key: 'spend', label: 'Chi tiêu' },
-														{ key: 'orders', label: 'Cày đơn' },
-														{ key: 'referral', label: 'Giới thiệu' },
+														{ key: 'smm', label: 'Dịch vụ MXH' },
+														{ key: 'resource', label: 'Tài nguyên' },
+														{ key: 'orders', label: 'Số đơn' },
 													] as const
 												).map((c) => (
 													<button
