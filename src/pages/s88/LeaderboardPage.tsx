@@ -50,11 +50,11 @@ const getInitials = (name: string): string => {
 
 const RACE_ICONS: Record<
 	TLeaderboardCategory,
-	{ icon: 'TrendingUp' | 'Storefront' | 'Bolt'; color: string }
+	{ icon: 'TrendingUp' | 'Storefront' | 'AutoAwesome'; color: string }
 > = {
 	smm: { icon: 'TrendingUp', color: '#e11d2e' },
 	resource: { icon: 'Storefront', color: '#0ea5e9' },
-	orders: { icon: 'Bolt', color: '#f59e0b' },
+	ai: { icon: 'AutoAwesome', color: '#f59e0b' },
 };
 
 const LeaderboardPage = () => {
@@ -159,7 +159,7 @@ const LeaderboardPage = () => {
 						</div>
 						<div className='small text-muted'>
 							{data?.config.subtitle ||
-								'3 bảng xếp hạng riêng: Dịch vụ MXH, Kho Tài Nguyên và Số Lượng Đơn • Reset 00:00 mùng 1 hàng tháng'}
+								'3 bảng xếp hạng riêng: Dịch vụ MXH, Kho Tài Nguyên và Dịch vụ AI & Premium • Reset 00:00 mùng 1 hàng tháng'}
 						</div>
 					</div>
 				</SubHeaderLeft>
@@ -179,12 +179,28 @@ const LeaderboardPage = () => {
 					<Button
 						size='sm'
 						color='primary'
-						icon={category === 'resource' ? 'Storefront' : 'AddShoppingCart'}
+						icon={
+							category === 'ai'
+								? 'AutoAwesome'
+								: category === 'resource'
+								? 'Storefront'
+								: 'AddShoppingCart'
+						}
 						className='fw-semibold'
 						onClick={() =>
-							navigate(category === 'resource' ? '/resources' : '/new-order')
+							navigate(
+								category === 'ai'
+									? '/resources?group=premium'
+									: category === 'resource'
+									? '/resources'
+									: '/new-order',
+							)
 						}>
-						{category === 'resource' ? 'Mua Kho Tài Nguyên' : 'Đặt đơn tăng tốc'}
+						{category === 'ai'
+							? 'Mua Dịch vụ AI'
+							: category === 'resource'
+							? 'Mua Kho Tài Nguyên'
+							: 'Đặt đơn tăng tốc'}
 					</Button>
 				</SubHeaderRight>
 			</SubHeader>
@@ -207,7 +223,7 @@ const LeaderboardPage = () => {
 				) : (
 					<>
 						{/* ============================================================
-						 * 1. 3 RACE CATEGORY TABS (Dịch vụ MXH / Kho Tài Nguyên / Số Lượng Đơn)
+						 * 1. 3 RACE CATEGORY TABS (Dịch vụ MXH / Kho Tài Nguyên / Dịch vụ AI & Premium)
 						 * ============================================================ */}
 						<div className='row g-3 mb-4'>
 							{(data.categories_list || []).map((cat) => {
@@ -526,8 +542,8 @@ const LeaderboardPage = () => {
 														<th>Hạng</th>
 														<th>Thành viên</th>
 														<th>
-															{category === 'orders'
-																? 'Đơn hợp lệ'
+															{category === 'ai'
+																? 'Chi tiêu Dịch vụ AI'
 																: category === 'resource'
 																? 'Chi tiêu Tài nguyên'
 																: 'Chi tiêu Dịch vụ MXH'}
@@ -702,19 +718,14 @@ const LeaderboardPage = () => {
 												</li>
 												<li>
 													<strong>Top Kho Tài Nguyên:</strong> Tính đơn
-													mua Via, Clone, Proxy &amp; Tài khoản số hoàn
+													mua Via, Clone, BM, Proxy &amp; Email hoàn
 													thành (đã trừ hoàn bảo hành).
 												</li>
 												<li>
-													<strong>Top Số Lượng Đơn:</strong> Chỉ tính đơn
-													hoàn thành từ{' '}
-													<strong>
-														{formatVnd(
-															data.config.categories?.orders
-																?.min_order_value || 5000,
-														)}
-													</strong>
-													/đơn trở lên (đã trừ đơn hủy/hoàn).
+													<strong>Top Dịch Vụ AI &amp; Premium:</strong>{' '}
+													Tính đơn mua Tài khoản AI &amp; Bản quyền
+													(ChatGPT Plus, Claude Pro, Gemini, Canva,
+													Netflix...) hoàn thành thực tế.
 												</li>
 											</ul>
 										</div>

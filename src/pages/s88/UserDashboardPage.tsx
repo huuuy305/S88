@@ -322,6 +322,15 @@ const UserDashboardPage = () => {
 							Bảng xếp hạng
 						</Button>
 					)}
+					<span data-tour='s88-btn-deposit'>
+						<Button
+							color='primary'
+							icon='QrCode2'
+							className='fw-semibold s88-subheader-btn'
+							onClick={() => navigate('/deposit')}>
+							Nạp tiền
+						</Button>
+					</span>
 					<Button
 						color='light'
 						icon='ReceiptLong'
@@ -1245,7 +1254,7 @@ const UserDashboardPage = () => {
 													[
 														{ key: 'smm', label: 'Dịch vụ MXH' },
 														{ key: 'resource', label: 'Tài nguyên' },
-														{ key: 'orders', label: 'Số đơn' },
+														{ key: 'ai', label: 'Dịch vụ AI' },
 													] as const
 												).map((c) => (
 													<button

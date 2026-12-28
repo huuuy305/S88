@@ -4271,6 +4271,214 @@ function migrateMarketingUpgradeV6() {
 	}
 }
 
+function migrateMarketingUpgradeV7() {
+	try {
+		const alreadyMigrated = get("SELECT value FROM settings WHERE key = 'marketing_v7_migrated'");
+		if (alreadyMigrated && alreadyMigrated.value === '1') return;
+
+		// 1. Ensure rich Tài khoản Premium & AI catalog products exist (so Top Dịch Vụ AI has real products to buy!)
+		const aiCatalogSeeds = [
+			{
+				category: 'Tài khoản AI & Trí tuệ nhân tạo',
+				name: 'Tài khoản ChatGPT Plus (GPT-4o / o3 — Gói 1 Tháng)',
+				description: 'Nâng cấp chính chủ hoặc cấp tài khoản riêng tư đầy đủ tính năng GPT-4o, o3, tạo ảnh & phân tích file.',
+				country: 'GLOBAL',
+				warranty: 'Bảo hành trọn thời gian 30 ngày',
+				format_hint: 'EMAIL|PASS|NOTE',
+				price: 165000,
+				original_price: 520000,
+				cost_price: 110000,
+				badge: 'Hot AI',
+				duration_days: 30,
+				sort_order: 20,
+			},
+			{
+				category: 'Tài khoản AI & Trí tuệ nhân tạo',
+				name: 'Tài khoản Claude Pro Anthropic (Gói 1 Tháng Riêng tư)',
+				description: 'Trợ lý lập trình & viết nội dung AI mạnh nhất hiện nay, giới hạn tin nhắn cao gấp 5 lần bản miễn phí.',
+				country: 'GLOBAL',
+				warranty: 'Bảo hành trọn thời gian 30 ngày',
+				format_hint: 'EMAIL|PASS|NOTE',
+				price: 195000,
+				original_price: 520000,
+				cost_price: 135000,
+				badge: 'Bán chạy',
+				duration_days: 30,
+				sort_order: 21,
+			},
+			{
+				category: 'Tài khoản AI & Trí tuệ nhân tạo',
+				name: 'Google AI Pro (Gemini Advanced + 2TB Drive — 1 Tháng)',
+				description: 'Nâng cấp trực tiếp trên Gmail cá nhân, mở khóa Gemini 2.5 Pro, Veo, NotebookLM Plus & 2TB Google One.',
+				country: 'GLOBAL',
+				warranty: 'Bảo hành 30 ngày',
+				format_hint: 'EMAIL|NOTE',
+				price: 95000,
+				original_price: 489000,
+				cost_price: 60000,
+				badge: 'Ưu đãi',
+				duration_days: 30,
+				sort_order: 22,
+			},
+			{
+				category: 'Giải trí & Thiết kế Premium',
+				name: 'Netflix Premium 4K Ultra HD (Profile Riêng — 1 Tháng)',
+				description: 'Xem phim 4K HDR không quảng cáo, hỗ trợ TV, điện thoại, máy tính, có mã PIN profile riêng.',
+				country: 'GLOBAL',
+				warranty: 'Bảo hành 1 đổi 1 suốt 30 ngày',
+				format_hint: 'EMAIL|PASS|PROFILE|PIN',
+				price: 69000,
+				original_price: 260000,
+				cost_price: 42000,
+				badge: '4K HDR',
+				duration_days: 30,
+				sort_order: 23,
+			},
+			{
+				category: 'Giải trí & Thiết kế Premium',
+				name: 'YouTube Premium + YouTube Music (Chính chủ — 1 Tháng)',
+				description: 'Xem video không quảng cáo, phát nhạc nền khi tắt màn hình, nâng cấp thẳng trên Gmail của bạn.',
+				country: 'GLOBAL',
+				warranty: 'Bảo hành trọn 30 ngày',
+				format_hint: 'INVITE_LINK|NOTE',
+				price: 39000,
+				original_price: 79000,
+				cost_price: 22000,
+				badge: 'Giá tốt',
+				duration_days: 30,
+				sort_order: 24,
+			},
+		];
+
+		aiCatalogSeeds.forEach((p, idx) => {
+			const exists = get('SELECT id FROM resource_products WHERE name = ?', [p.name]);
+			if (!exists) {
+				const ins = run(
+					`INSERT INTO resource_products
+					 (category, name, description, country, warranty, format_hint, price, original_price, cost_price, badge, group_slug, duration_days, is_active, sort_order)
+					 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'premium', ?, 1, ?)`,
+					[
+						p.category,
+						p.name,
+						p.description,
+						p.country,
+						p.warranty,
+						p.format_hint,
+						p.price,
+						p.original_price,
+						p.cost_price,
+						p.badge,
+						p.duration_days,
+						p.sort_order,
+					],
+					{ skipSave: true },
+				);
+				const pid = ins.lastInsertRowid;
+				for (let s = 1; s <= 15; s += 1) {
+					run(
+						`INSERT INTO resource_stock_items (product_id, content, status) VALUES (?, ?, 'available')`,
+						[
+							pid,
+							`s88ai_${idx + 1}_${String(s).padStart(2, '0')}@s88cloud.vn|S88Pass#${2027 + s}|Goi30Ngay`,
+						],
+						{ skipSave: true },
+					);
+				}
+			}
+		});
+
+		// 2. Migrate leaderboard copy & categories cleanly to 3 verticals (Dịch vụ MXH / Kho Tài Nguyên / Dịch vụ AI & Premium)
+		const curLbSub = get("SELECT value FROM settings WHERE key = 'leaderboard_subtitle'");
+		const subVal = String(curLbSub?.value || '').trim();
+		if (!subVal || subVal.includes('Số Lượng Đơn') || subVal.includes('Cày Đơn')) {
+			setSetting(
+				'leaderboard_subtitle',
+				'3 bảng xếp hạng riêng: Dịch vụ MXH, Kho Tài Nguyên và Dịch vụ AI & Premium. Chỉ tính đơn hoàn thành thật, thưởng cộng ví S88 đầu tháng sau.',
+				{ skipSave: true },
+			);
+		}
+		const curCats = get("SELECT value FROM settings WHERE key = 'leaderboard_categories_json'");
+		if (curCats && String(curCats.value || '').trim() !== '') {
+			try {
+				const parsed = JSON.parse(curCats.value);
+				if (parsed && !parsed.ai) {
+					setSetting('leaderboard_categories_json', '', { skipSave: true });
+				}
+			} catch (_err) {
+				setSetting('leaderboard_categories_json', '', { skipSave: true });
+			}
+		}
+
+		// 3. Seed realistic monthly resource & AI orders for existing @demo.s88.vn sample racers (only if demo racers still exist and have 0 resource orders)
+		const demoRacers = all("SELECT id, username FROM users WHERE email LIKE '%@demo.s88.vn' ORDER BY id ASC LIMIT 6");
+		const existingResOrders = get("SELECT COUNT(*) AS cnt FROM resource_orders WHERE order_code LIKE 'RES-TOP-%'");
+		if (demoRacers.length > 0 && Number(existingResOrders?.cnt || 0) === 0) {
+			const adsProd =
+				get("SELECT id, name, category, price, cost_price FROM resource_products WHERE COALESCE(group_slug, 'marketing') != 'premium' AND is_active = 1 ORDER BY price DESC LIMIT 1");
+			const aiProd =
+				get("SELECT id, name, category, price, cost_price FROM resource_products WHERE group_slug = 'premium' AND is_active = 1 ORDER BY price DESC LIMIT 1");
+
+			const adsQtys = [24, 15, 9, 5, 3, 2];
+			const aiQtys = [20, 12, 7, 4, 3, 2];
+
+			demoRacers.forEach((u, idx) => {
+				if (adsProd) {
+					const qty = adsQtys[idx] || 2;
+					const total = qty * Number(adsProd.price || 150000);
+					const cost = qty * Math.round(Number(adsProd.cost_price || Number(adsProd.price || 150000) * 0.65));
+					run(
+						`INSERT OR IGNORE INTO resource_orders
+						 (order_code, user_id, product_id, product_name, category, quantity, unit_price, total_price, cost_price, total_cost, discount_percent, status, created_at)
+						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'completed', datetime('now', ?))`,
+						[
+							`RES-TOP-ADS-${idx + 1}`,
+							u.id,
+							adsProd.id,
+							adsProd.name,
+							adsProd.category,
+							qty,
+							adsProd.price,
+							total,
+							Math.round(cost / qty),
+							cost,
+							`-${(idx % 5) + 1} days`,
+						],
+						{ skipSave: true },
+					);
+				}
+				if (aiProd) {
+					const qty = aiQtys[idx] || 2;
+					const total = qty * Number(aiProd.price || 165000);
+					const cost = qty * Math.round(Number(aiProd.cost_price || Number(aiProd.price || 165000) * 0.65));
+					run(
+						`INSERT OR IGNORE INTO resource_orders
+						 (order_code, user_id, product_id, product_name, category, quantity, unit_price, total_price, cost_price, total_cost, discount_percent, status, created_at)
+						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'completed', datetime('now', ?))`,
+						[
+							`RES-TOP-AI-${idx + 1}`,
+							u.id,
+							aiProd.id,
+							aiProd.name,
+							aiProd.category,
+							qty,
+							aiProd.price,
+							total,
+							Math.round(cost / qty),
+							cost,
+							`-${(idx % 4) + 1} days`,
+						],
+						{ skipSave: true },
+					);
+				}
+			});
+		}
+
+		setSetting('marketing_v7_migrated', '1', { skipSave: true });
+	} catch (err) {
+		console.error('[S88 DB] migrateMarketingUpgradeV7 error:', err.message);
+	}
+}
+
 function migrateExpandedDiverseCatalog() {
 	try {
 		const extraServices = [
@@ -4930,6 +5138,7 @@ async function initDb() {
 		migrateMarketingUpgradeV4();
 		migrateMarketingUpgradeV5();
 		migrateMarketingUpgradeV6();
+		migrateMarketingUpgradeV7();
 		migrateExpandedDiverseCatalog();
 		syncEnvSettingsToDb({ getSetting, setSetting, get, run });
 		saveDb();

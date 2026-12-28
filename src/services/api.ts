@@ -1065,7 +1065,7 @@ export interface ITierInfo {
 	color: TColor;
 }
 
-export type TLeaderboardCategory = 'smm' | 'resource' | 'orders';
+export type TLeaderboardCategory = 'smm' | 'resource' | 'ai';
 
 export interface ILeaderboardTier {
 	rank_from: number;

@@ -242,16 +242,39 @@ const MassOrderPage = () => {
 										<div className='fw-bold text-primary fs-5'>
 											Tổng tạm tính: {formatVnd(totalEstimate)}
 										</div>
+										{(currentUser?.balance || 0) < totalEstimate && (
+											<div className='small text-danger fw-semibold'>
+												Thiếu{' '}
+												{formatVnd(
+													totalEstimate - (currentUser?.balance || 0),
+												)}
+											</div>
+										)}
 									</div>
-									<Button
-										color='primary'
-										size='lg'
-										icon='CheckCircle'
-										isDisable={submitting || validLines.length === 0}
-										onClick={handleSubmit}>
-										{submitting && <Spinner isSmall inButton isGrow />}
-										Đặt {validLines.length} đơn
-									</Button>
+									<div className='d-flex gap-2'>
+										<Button
+											color='primary'
+											size='lg'
+											icon='CheckCircle'
+											isDisable={
+												submitting ||
+												validLines.length === 0 ||
+												(currentUser?.balance || 0) < totalEstimate
+											}
+											onClick={handleSubmit}>
+											{submitting && <Spinner isSmall inButton isGrow />}
+											Đặt {validLines.length} đơn
+										</Button>
+										{(currentUser?.balance || 0) < totalEstimate && (
+											<Button
+												color='success'
+												size='lg'
+												icon='QrCode2'
+												onClick={() => navigate('/deposit')}>
+												Nạp tiền
+											</Button>
+										)}
+									</div>
 								</div>
 
 								{submitResults.length > 0 && (

@@ -1,4 +1,5 @@
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
@@ -43,6 +44,7 @@ const REACTION_OPTIONS = [
 const DURATION_OPTIONS = [7, 15, 30, 60, 90];
 
 const VipSubscriptionsPage = () => {
+	const navigate = useNavigate();
 	const { currentUser, setCurrentUser } = useContext(AuthContext);
 	const { darkModeStatus } = useDarkMode();
 
@@ -479,26 +481,49 @@ const VipSubscriptionsPage = () => {
 														{formatVnd(totalCharge)}
 													</span>
 												</div>
+												{remainingBalance < 0 && (
+													<div className='small text-danger fw-semibold mt-1 text-end'>
+														Thiếu{' '}
+														{formatVnd(Math.abs(remainingBalance))} để
+														kích hoạt gói VIP này
+													</div>
+												)}
 											</div>
 										</div>
 
 										<div className='col-12'>
-											<Button
-												type='submit'
-												color={isMaint ? 'danger' : 'primary'}
-												size='lg'
-												icon={isMaint ? 'Block' : 'WorkspacePremium'}
-												className='w-100 fw-bold py-3'
-												isDisable={
-													submitting || isMaint || remainingBalance < 0
-												}>
-												{submitting && <Spinner isSmall inButton isGrow />}
-												{isMaint
-													? 'Server đang bảo trì - Chọn Server khác'
-													: `Kích hoạt gói VIP ngay (${formatVnd(
-															totalCharge,
-													  )})`}
-											</Button>
+											<div className='d-flex gap-2'>
+												<Button
+													type='submit'
+													color={isMaint ? 'danger' : 'primary'}
+													size='lg'
+													icon={isMaint ? 'Block' : 'WorkspacePremium'}
+													className='flex-grow-1 fw-bold py-3'
+													isDisable={
+														submitting ||
+														isMaint ||
+														remainingBalance < 0
+													}>
+													{submitting && (
+														<Spinner isSmall inButton isGrow />
+													)}
+													{isMaint
+														? 'Server đang bảo trì - Chọn Server khác'
+														: `Kích hoạt gói VIP ngay (${formatVnd(
+																totalCharge,
+														  )})`}
+												</Button>
+												{remainingBalance < 0 && (
+													<Button
+														color='success'
+														size='lg'
+														icon='QrCode2'
+														className='fw-bold px-4'
+														onClick={() => navigate('/deposit')}>
+														Nạp tiền
+													</Button>
+												)}
+											</div>
 										</div>
 									</form>
 								</CardBody>

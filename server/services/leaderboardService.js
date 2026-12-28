@@ -3,12 +3,13 @@ const { applyWalletDelta } = require('./walletService');
 const { recordAuditLog } = require('./auditService');
 
 const VN_OFFSET_MS = 7 * 3600 * 1000;
-const VALID_CATEGORIES = ['smm', 'resource', 'orders'];
+const VALID_CATEGORIES = ['smm', 'resource', 'ai'];
 
 function resolveCategoryKey(raw) {
 	const k = String(raw || '').trim().toLowerCase();
 	if (k === 'spend') return 'smm';
 	if (k === 'referral') return 'resource';
+	if (k === 'orders' || k === 'premium') return 'ai';
 	return VALID_CATEGORIES.includes(k) ? k : 'smm';
 }
 
@@ -63,34 +64,34 @@ const DEFAULT_CATEGORIES = {
 		label: 'Top Kho Tài Nguyên',
 		short_label: 'Kho Tài Nguyên',
 		unit: 'đ',
-		description: 'Tổng chi tiêu mua Via, Clone, Proxy & Tài khoản số hoàn thành trong tháng',
+		description: 'Tổng chi tiêu mua Via, Clone, BM, Proxy & Email hoàn thành thực tế trong tháng',
 		tiers: [
 			{
 				rank_from: 1,
 				rank_to: 1,
 				reward: 250000,
-				gift_item: 'Tặng 1 tháng ChatGPT Plus / Netflix 4K',
+				gift_item: 'Tặng 10 Proxy IPv4 Tĩnh 30 ngày',
 				min_spend: 4000000,
 				badge: '🏆 Vua Tài Nguyên',
-				bonus_note: 'Cộng 250.000đ ví S88 + ChatGPT Plus hoặc Netflix 4K 1 tháng',
+				bonus_note: 'Cộng 250.000đ ví S88 + 10 Proxy IPv4 Tĩnh 30 ngày',
 			},
 			{
 				rank_from: 2,
 				rank_to: 2,
 				reward: 120000,
-				gift_item: 'Tặng 10 Proxy IPv4 Tĩnh 30 ngày',
+				gift_item: 'Tặng 5 Proxy IPv4 Tĩnh 30 ngày',
 				min_spend: 2000000,
 				badge: '🥈 Á Quân Tài Nguyên',
-				bonus_note: 'Cộng 120.000đ ví S88 + 10 Proxy IPv4 Tĩnh 30 ngày',
+				bonus_note: 'Cộng 120.000đ ví S88 + 5 Proxy IPv4 Tĩnh 30 ngày',
 			},
 			{
 				rank_from: 3,
 				rank_to: 3,
 				reward: 60000,
-				gift_item: 'Tặng 5 Proxy IPv4 Tĩnh 30 ngày',
+				gift_item: 'Tặng 3 Proxy IPv4 Tĩnh 30 ngày',
 				min_spend: 1000000,
-				badge: '🥉 Top 3 Tài Nguyên',
-				bonus_note: 'Cộng 60.000đ ví S88 + 5 Proxy IPv4 30 ngày',
+				badge: '🥉 Hạng Ba Tài Nguyên',
+				bonus_note: 'Cộng 60.000đ ví S88 + 3 Proxy IPv4 30 ngày',
 			},
 			{
 				rank_from: 4,
@@ -103,49 +104,48 @@ const DEFAULT_CATEGORIES = {
 			},
 		],
 	},
-	orders: {
-		key: 'orders',
-		label: 'Top Số Lượng Đơn',
-		short_label: 'Số Đơn',
-		unit: 'đơn',
-		min_order_value: 5000,
-		description: 'Xếp hạng theo số đơn hoàn thành hợp lệ trong tháng (mỗi đơn từ 5.000đ, đã trừ đơn hủy/hoàn)',
+	ai: {
+		key: 'ai',
+		label: 'Top Dịch Vụ AI & Premium',
+		short_label: 'Dịch vụ AI',
+		unit: 'đ',
+		description: 'Tổng chi tiêu mua Tài khoản AI & Premium (ChatGPT Plus, Claude Pro, Gemini, Canva, Netflix...) hoàn thành trong tháng',
 		tiers: [
 			{
 				rank_from: 1,
 				rank_to: 1,
-				reward: 150000,
-				gift_item: 'Tặng Canva Pro 3 tháng chính chủ',
-				min_spend: 50,
-				badge: '👑 Quán Quân Số Đơn',
-				bonus_note: 'Cộng 150.000đ ví S88 + Canva Pro 3 tháng',
+				reward: 200000,
+				gift_item: 'Tặng 1 tháng ChatGPT Plus / Claude Pro',
+				min_spend: 3000000,
+				badge: '👑 Quán Quân AI',
+				bonus_note: 'Cộng 200.000đ ví S88 + 1 tháng ChatGPT Plus hoặc Claude Pro',
 			},
 			{
 				rank_from: 2,
 				rank_to: 2,
-				reward: 80000,
-				gift_item: 'Tặng 5 Proxy IPv4 Tĩnh 30 ngày',
-				min_spend: 30,
-				badge: '🥈 Á Quân Số Đơn',
-				bonus_note: 'Cộng 80.000đ ví S88 + 5 Proxy IPv4',
+				reward: 100000,
+				gift_item: 'Tặng Canva Pro 3 tháng chính chủ',
+				min_spend: 1500000,
+				badge: '🥈 Á Quân AI',
+				bonus_note: 'Cộng 100.000đ ví S88 + Canva Pro 3 tháng',
 			},
 			{
 				rank_from: 3,
 				rank_to: 3,
 				reward: 50000,
 				gift_item: 'Tặng YouTube Premium 1 tháng',
-				min_spend: 15,
-				badge: '🥉 Hạng Ba Số Đơn',
-				bonus_note: 'Cộng 50.000đ ví S88 + YouTube Premium',
+				min_spend: 800000,
+				badge: '🥉 Hạng Ba AI',
+				bonus_note: 'Cộng 50.000đ ví S88 + YouTube Premium 1 tháng',
 			},
 			{
 				rank_from: 4,
 				rank_to: 5,
-				reward: 20000,
-				gift_item: 'Voucher giảm 5%',
-				min_spend: 8,
-				badge: '🎖️ Top 5 Số Đơn',
-				bonus_note: 'Cộng 20.000đ ví S88 khuyến khích',
+				reward: 25000,
+				gift_item: 'Voucher giảm 5% Dịch vụ AI',
+				min_spend: 400000,
+				badge: '🎖️ Top 5 AI',
+				bonus_note: 'Cộng 25.000đ ví S88 khuyến khích',
 			},
 		],
 	},
@@ -229,10 +229,6 @@ function parseCategoriesMap(raw) {
 			label: String(cur.label || def.label).trim(),
 			short_label: String(cur.short_label || def.short_label).trim(),
 			unit: def.unit,
-			min_order_value:
-				key === 'orders'
-					? Math.max(1000, Math.round(Number(cur.min_order_value || def.min_order_value || 5000)))
-					: undefined,
 			description: String(cur.description || def.description).trim(),
 			tiers: normalizeTiers(cur.tiers, def.tiers),
 		};
@@ -248,7 +244,7 @@ function getLeaderboardConfig() {
 		title: s.leaderboard_title || 'Đua Top Tháng S88 — Thưởng Tiền Mặt & Quà Tặng',
 		subtitle:
 			s.leaderboard_subtitle ||
-			'3 bảng xếp hạng riêng: Dịch vụ MXH, Kho Tài Nguyên và Số Lượng Đơn. Chỉ tính đơn hoàn thành thật, thưởng cộng ví S88 đầu tháng sau.',
+			'3 bảng xếp hạng riêng: Dịch vụ MXH, Kho Tài Nguyên và Dịch vụ AI & Premium. Chỉ tính đơn hoàn thành thật, thưởng cộng ví S88 đầu tháng sau.',
 		exclude_demo: s.leaderboard_exclude_demo === '1',
 		categories,
 		tiers: categories.smm.tiers,
@@ -363,7 +359,7 @@ function computeMonthlyLeaderboard({
 	const config = getLeaderboardConfig();
 	const catConfig = config.categories[activeCat] || config.categories.smm;
 	const tiers = catConfig.tiers;
-	const minOrderVal = Number(config.categories.orders?.min_order_value || 5000);
+	const minOrderVal = 5000;
 	const range = parseMonthRangeUtc(monthKey);
 
 	// 1. Aggregate SMM net completed spend, cost, and qualifying order count (>= minOrderVal)
@@ -404,7 +400,7 @@ function computeMonthlyLeaderboard({
 		[minOrderVal, range.startUtc, range.endUtc],
 	);
 
-	// 2. Aggregate Resource Store completed spend & cost (minus refunded warranty claims)
+	// 2A. Aggregate Kho Tài Nguyên Ads & Proxy completed spend (excludes Premium & AI)
 	const resRows = all(
 		`SELECT ro.user_id,
 		        COUNT(*) AS order_count,
@@ -417,7 +413,30 @@ function computeMonthlyLeaderboard({
 		        ) AS net_spend,
 		        SUM(COALESCE(ro.total_cost, 0)) AS net_cost
 		 FROM resource_orders ro
+		 LEFT JOIN resource_products rp ON rp.id = ro.product_id
 		 WHERE ro.status = 'completed'
+		   AND COALESCE(rp.group_slug, 'marketing') != 'premium'
+		   AND ro.created_at >= ? AND ro.created_at < ?
+		 GROUP BY ro.user_id`,
+		[minOrderVal, range.startUtc, range.endUtc],
+	);
+
+	// 2B. Aggregate Dịch Vụ AI & Premium completed spend (group_slug = 'premium')
+	const aiRows = all(
+		`SELECT ro.user_id,
+		        COUNT(*) AS order_count,
+		        SUM(CASE WHEN ro.total_price >= ? THEN 1 ELSE 0 END) AS qualifying_orders,
+		        SUM(
+		            MAX(0, ro.total_price - COALESCE((
+		                SELECT SUM(w.refund_amount) FROM resource_warranty_claims w
+		                WHERE w.order_id = ro.id AND w.status = 'refunded'
+		            ), 0))
+		        ) AS net_spend,
+		        SUM(COALESCE(ro.total_cost, 0)) AS net_cost
+		 FROM resource_orders ro
+		 LEFT JOIN resource_products rp ON rp.id = ro.product_id
+		 WHERE ro.status = 'completed'
+		   AND rp.group_slug = 'premium'
 		   AND ro.created_at >= ? AND ro.created_at < ?
 		 GROUP BY ro.user_id`,
 		[minOrderVal, range.startUtc, range.endUtc],
@@ -468,6 +487,9 @@ function computeMonthlyLeaderboard({
 				resource_spend: 0,
 				resource_cost: 0,
 				resource_orders: 0,
+				ai_spend: 0,
+				ai_cost: 0,
+				ai_orders: 0,
 				vip_spend: 0,
 				vip_cost: 0,
 				vip_orders: 0,
@@ -499,6 +521,7 @@ function computeMonthlyLeaderboard({
 
 	smmRows.forEach((r) => mergeSpendRow(r, 'smm'));
 	resRows.forEach((r) => mergeSpendRow(r, 'resource'));
+	aiRows.forEach((r) => mergeSpendRow(r, 'ai'));
 	vipRows.forEach((r) => mergeSpendRow(r, 'vip'));
 	refRows.forEach((r) => {
 		const uid = Number(r.referrer_id);
@@ -533,8 +556,8 @@ function computeMonthlyLeaderboard({
 		if (config.exclude_demo && u.username === 'demo') return;
 
 		const metricValue =
-			activeCat === 'orders'
-				? stats.qualifying_orders
+			activeCat === 'ai'
+				? stats.ai_spend
 				: activeCat === 'resource'
 				? stats.resource_spend
 				: stats.smm_spend + stats.vip_spend;
@@ -559,17 +582,17 @@ function computeMonthlyLeaderboard({
 
 		// Economic revenue/profit attribution for Profit Guard per race bucket
 		const effectiveRevenue =
-			activeCat === 'resource'
+			activeCat === 'ai'
+				? stats.ai_spend
+				: activeCat === 'resource'
 				? stats.resource_spend
-				: activeCat === 'smm'
-				? stats.smm_spend + stats.vip_spend
-				: stats.net_spend;
+				: stats.smm_spend + stats.vip_spend;
 		const effectiveCost =
-			activeCat === 'resource'
+			activeCat === 'ai'
+				? stats.ai_cost
+				: activeCat === 'resource'
 				? stats.resource_cost
-				: activeCat === 'smm'
-				? stats.smm_cost + stats.vip_cost
-				: stats.net_cost;
+				: stats.smm_cost + stats.vip_cost;
 
 		rankedRaw.push({
 			user_id: uid,
@@ -601,7 +624,7 @@ function computeMonthlyLeaderboard({
 	let qualifiedCount = 0;
 	let pendingAwardCount = 0;
 
-	const stepIncrement = activeCat === 'orders' ? 1 : 1000;
+	const stepIncrement = 1000;
 
 	const fullRankings = rankedRaw.map((entry, idx) => {
 		const rank = idx + 1;

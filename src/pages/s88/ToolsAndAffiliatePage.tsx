@@ -1,4 +1,5 @@
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
@@ -82,6 +83,7 @@ type TApiLang = 'curl' | 'node' | 'python' | 'php';
 type TApiAction = 'add' | 'buy_resource' | 'services' | 'balance';
 
 const ToolsAndAffiliatePage = () => {
+	const navigate = useNavigate();
 	const { currentUser, setCurrentUser, refreshUser } = useContext(AuthContext);
 	const { modules } = useContext(SiteConfigContext);
 
@@ -1676,15 +1678,43 @@ const ToolsAndAffiliatePage = () => {
 												</select>
 											</div>
 											<div className='col-12 pt-1'>
-												<Button
-													type='submit'
-													className='w-100 fw-bold py-2 s88-hero-btn-primary'
-													isDisable={submittingCp}>
-													{submittingCp && (
-														<Spinner isSmall inButton isGrow />
+												{(currentUser?.balance || 0) < cpPrice && (
+													<div className='small text-danger fw-semibold mb-2'>
+														Số dư hiện tại thiếu{' '}
+														{formatVnd(
+															Math.max(
+																0,
+																cpPrice -
+																	(currentUser?.balance || 0),
+															),
+														)}{' '}
+														để khởi tạo Web Con.
+													</div>
+												)}
+												<div className='d-flex gap-2'>
+													<Button
+														type='submit'
+														className='flex-grow-1 fw-bold py-2 s88-hero-btn-primary'
+														isDisable={
+															submittingCp ||
+															(currentUser?.balance || 0) < cpPrice
+														}>
+														{submittingCp && (
+															<Spinner isSmall inButton isGrow />
+														)}
+														Khởi tạo Web Con ({formatVnd(cpPrice)}
+														/tháng)
+													</Button>
+													{(currentUser?.balance || 0) < cpPrice && (
+														<Button
+															color='success'
+															icon='QrCode2'
+															className='fw-bold'
+															onClick={() => navigate('/deposit')}>
+															Nạp tiền
+														</Button>
 													)}
-													Khởi tạo Web Con ({formatVnd(cpPrice)}/tháng)
-												</Button>
+												</div>
 											</div>
 										</form>
 									</CardBody>

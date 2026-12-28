@@ -69,6 +69,13 @@ const DefaultAside = () => {
 								<Icon icon='Stars' size='sm' />
 								<span className='text-truncate'>{currentUser.tier_label}</span>
 							</div>
+							<div className='s88-aside-wallet-cta'>
+								<span className='d-inline-flex align-items-center gap-1'>
+									<Icon icon='QrCode2' size='sm' />
+									<span>Nạp VietQR / USDT</span>
+								</span>
+								<Icon icon='ArrowForward' size='sm' />
+							</div>
 						</div>
 					</div>
 				)}

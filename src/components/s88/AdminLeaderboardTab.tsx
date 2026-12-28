@@ -189,7 +189,7 @@ export const AdminLeaderboardTab: React.FC = () => {
 				rank_to: lastRank + 1,
 				reward: 20000,
 				gift_item: 'Quà tặng khuyến khích',
-				min_spend: category === 'orders' ? 5 : 500000,
+				min_spend: 500000,
 				badge: `🎖️ Top ${lastRank + 1}`,
 				bonus_note: 'Cộng ví S88 khuyến khích',
 			},
@@ -220,7 +220,7 @@ export const AdminLeaderboardTab: React.FC = () => {
 						[
 							{ key: 'smm', label: 'Top Dịch Vụ MXH' },
 							{ key: 'resource', label: 'Top Kho Tài Nguyên' },
-							{ key: 'orders', label: 'Top Số Lượng Đơn' },
+							{ key: 'ai', label: 'Top Dịch Vụ AI & Premium' },
 						] as const
 					).map((c) => (
 						<button
@@ -309,7 +309,9 @@ export const AdminLeaderboardTab: React.FC = () => {
 							<div className='col-6 col-xl-3'>
 								<div className='p-3 rounded-3 border bg-light h-100'>
 									<div className='small text-muted'>
-										{category === 'resource'
+										{category === 'ai'
+											? 'Doanh thu Dịch vụ AI Top giải'
+											: category === 'resource'
 											? 'Doanh thu Tài nguyên Top giải'
 											: 'Doanh thu thực Top giải'}
 									</div>
@@ -436,13 +438,6 @@ export const AdminLeaderboardTab: React.FC = () => {
 												<div className='fw-bold text-primary'>
 													{formatMetric(r.metric_value, unit)}
 												</div>
-												{category === 'orders' && (
-													<div
-														className='text-muted'
-														style={{ fontSize: '0.72rem' }}>
-														Chi tiêu: {formatVnd(r.net_spend)}
-													</div>
-												)}
 											</td>
 											<td className='small fw-bold text-success'>
 												{formatVnd(r.gross_profit || 0)}
@@ -743,7 +738,7 @@ export const AdminLeaderboardTab: React.FC = () => {
 													<Input
 														type='number'
 														min={0}
-														step={category === 'orders' ? 5 : 100000}
+														step={100000}
 														value={t.min_spend}
 														onChange={(
 															e: React.ChangeEvent<HTMLInputElement>,

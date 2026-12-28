@@ -155,7 +155,7 @@ const MODULE_CONTROLS: { key: keyof ISiteModules; title: string; desc: string }[
 	{
 		key: 'leaderboard',
 		title: 'Đua Top Tháng (3 Bảng Xếp Hạng)',
-		desc: '3 bảng xếp hạng tháng (Dịch vụ MXH, Kho Tài Nguyên, Số Lượng Đơn) — tự tính đơn hoàn thành thật.',
+		desc: '3 bảng xếp hạng tháng (Dịch vụ MXH, Kho Tài Nguyên, Dịch vụ AI & Premium) — tự tính đơn hoàn thành thật.',
 	},
 	{
 		key: 'usdt',

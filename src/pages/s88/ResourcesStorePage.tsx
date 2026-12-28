@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
@@ -40,13 +40,15 @@ import {
 const ResourcesStorePage = () => {
 	const { currentUser, setCurrentUser } = useContext(AuthContext);
 	const navigate = useNavigate();
+	const [searchParams] = useSearchParams();
+	const initialGroup = searchParams.get('group') || 'all';
 
 	const [products, setProducts] = useState<IResourceProduct[]>([]);
 	const [groups, setGroups] = useState<ICatalogGroup[]>([]);
 	const [categories, setCategories] = useState<
 		{ category: string; group_slug?: string; product_count: number }[]
 	>([]);
-	const [selectedGroup, setSelectedGroup] = useState<string>('all');
+	const [selectedGroup, setSelectedGroup] = useState<string>(initialGroup);
 	const [selectedCategory, setSelectedCategory] = useState<string>('all');
 	const [selectedCountry, setSelectedCountry] = useState<string>('all');
 	const [search, setSearch] = useState<string>('');
@@ -84,6 +86,14 @@ const ResourcesStorePage = () => {
 	useEffect(() => {
 		loadProducts();
 	}, [loadProducts]);
+
+	useEffect(() => {
+		const g = searchParams.get('group');
+		if (g) {
+			setSelectedGroup(g);
+			setSelectedCategory('all');
+		}
+	}, [searchParams]);
 
 	const visibleCategories = useMemo(() => {
 		if (selectedGroup === 'all') return categories;

@@ -624,16 +624,26 @@ const CombosPage = () => {
 						<Button color='light' onClick={() => setActiveCombo(null)}>
 							Đóng
 						</Button>
-						<Button
-							type='submit'
-							color='primary'
-							icon='Bolt'
-							className='fw-bold'
-							isDisable={orderingCombo || comboRemainingBalance < 0}>
-							{orderingCombo && <Spinner isSmall inButton isGrow />}
-							Xác nhận chạy Combo ngay ({formatVnd(activeCombo?.effective_price || 0)}
-							)
-						</Button>
+						{comboRemainingBalance < 0 ? (
+							<Button
+								color='success'
+								icon='QrCode2'
+								className='fw-bold'
+								onClick={() => navigate('/deposit')}>
+								Nạp tiền VietQR ngay
+							</Button>
+						) : (
+							<Button
+								type='submit'
+								color='primary'
+								icon='Bolt'
+								className='fw-bold'
+								isDisable={orderingCombo}>
+								{orderingCombo && <Spinner isSmall inButton isGrow />}
+								Xác nhận chạy Combo ngay (
+								{formatVnd(activeCombo?.effective_price || 0)})
+							</Button>
+						)}
 					</ModalFooter>
 				</form>
 			</Modal>
