@@ -194,7 +194,7 @@ router.post('/affiliate/transfer-to-wallet', requireAuth, (req, res) => {
 				userId: req.user.id,
 				type: 'affiliate',
 				delta: netAmount,
-				description: `Chuyển Ví Hoa hồng sang Ví S88 (${amount.toLocaleString('vi-VN')} đ${
+				description: `Quy đổi Hoa hồng về Tài khoản chính (${amount.toLocaleString('vi-VN')} đ${
 					bonusAmount > 0 ? ` + ${bonusAmount.toLocaleString('vi-VN')} đ thưởng` : ''
 				})`,
 				refId: code,
@@ -221,7 +221,7 @@ router.post('/affiliate/transfer-to-wallet', requireAuth, (req, res) => {
 		bonus_amount: bonusAmount,
 		net_amount: netAmount,
 		user: sanitizeUser(updatedUser),
-		message: `Đã chuyển thành công +${netAmount.toLocaleString('vi-VN')} đ vào Ví S88 của bạn!`,
+		message: `Đã quy đổi thành công +${netAmount.toLocaleString('vi-VN')} đ vào Tài khoản chính của bạn!`,
 	});
 });
 
@@ -232,7 +232,7 @@ router.post('/affiliate/withdraw', requireAuth, (req, res) => {
 
 	if (!cfg.withdraw_enabled) {
 		return res.status(400).json({
-			error: 'Cổng rút hoa hồng về ngân hàng hiện đang tạm đóng. Bạn vẫn có thể chuyển sang Ví S88 miễn phí.',
+			error: 'Cổng rút hoa hồng về ngân hàng hiện đang tạm đóng. Bạn vẫn có thể quy đổi về Tài khoản chính miễn phí.',
 		});
 	}
 
@@ -462,7 +462,7 @@ router.post('/rewards/redeem', requireAuth, (req, res) => {
 					`INSERT INTO reward_redemptions (
 						code, user_id, gift_id, gift_name, points_cost,
 						receiver_name, receiver_phone, shipping_address, customer_note, status, tracking_code
-					 ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Cộng tự động vào Ví S88', ?, 'delivered', 'AUTO-WALLET')`,
+					 ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Cộng tự động vào Tài khoản chính', ?, 'delivered', 'AUTO-WALLET')`,
 					[
 						code,
 						req.user.id,
@@ -520,7 +520,7 @@ router.post('/rewards/redeem', requireAuth, (req, res) => {
 			instant: true,
 			gift: redeemedGift,
 			user: sanitizeUser(updatedUser),
-			message: `Đổi thưởng thành công! Đã cộng ngay +${redeemedGift.wallet_credit_amount.toLocaleString('vi-VN')} đ vào Ví S88 của bạn.`,
+			message: `Đổi thưởng thành công! Đã cộng ngay +${redeemedGift.wallet_credit_amount.toLocaleString('vi-VN')} đ vào Tài khoản chính của bạn.`,
 		});
 	}
 

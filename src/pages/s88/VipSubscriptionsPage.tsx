@@ -133,7 +133,7 @@ const VipSubscriptionsPage = () => {
 			return;
 		}
 		if (remainingBalance < 0) {
-			showNotification('Số dư không đủ', 'Vui lòng nạp thêm tiền vào ví S88.', 'danger');
+			showNotification('Số dư không đủ', 'Vui lòng nạp thêm vào Tài khoản chính.', 'danger');
 			return;
 		}
 		setSubmitting(true);

@@ -79,6 +79,22 @@ const DEFAULT_AFFILIATE_LEVELS: IAffiliateLevel[] = [
 	},
 ];
 
+const formatCompactVnd = (n: number): string => {
+	const v = Math.max(0, Number(n || 0));
+	if (v >= 1000000000) {
+		const b = v / 1000000000;
+		return `${Number.isInteger(b) ? b : b.toFixed(1)}tỷ`;
+	}
+	if (v >= 1000000) {
+		const m = v / 1000000;
+		return `${Number.isInteger(m) ? m : m.toFixed(1)}tr`;
+	}
+	if (v >= 1000) {
+		return `${Math.round(v / 1000)}k`;
+	}
+	return `${v}đ`;
+};
+
 type TApiLang = 'curl' | 'node' | 'python' | 'php';
 type TApiAction = 'add' | 'buy_resource' | 'services' | 'balance';
 
@@ -90,21 +106,13 @@ const ToolsAndAffiliatePage = () => {
 	const [activeTab, setActiveTab] = useState<'affiliate' | 'rewards' | 'childpanel' | 'api'>(
 		'affiliate',
 	);
-	const [payoutMode, setPayoutMode] = useState<'wallet' | 'bank'>('wallet');
 	const [historyTab, setHistoryTab] = useState<'refs' | 'commissions' | 'payouts'>('refs');
 	const [affiliate, setAffiliate] = useState<IAffiliateSummary | null>(null);
 	const [loadingAff, setLoadingAff] = useState<boolean>(true);
 
-	// Unified Affiliate Wallet Transfer & Bank Withdrawal State
-	const [transferAmount, setTransferAmount] = useState<number>(10000);
-	const [transferring, setTransferring] = useState<boolean>(false);
-
-	const [wdAmount, setWdAmount] = useState<number>(100000);
-	const [wdBankName, setWdBankName] = useState<string>('');
-	const [wdAccountNo, setWdAccountNo] = useState<string>('');
-	const [wdAccountName, setWdAccountName] = useState<string>('');
-	const [wdNote, setWdNote] = useState<string>('');
-	const [withdrawing, setWithdrawing] = useState<boolean>(false);
+	// Compact Free-Slide Estimator State
+	const [estRefs, setEstRefs] = useState<number>(8);
+	const [estAvgDeposit, setEstAvgDeposit] = useState<number>(1500000);
 
 	// Child Panel (White-Label Reseller) state
 	const [childPanels, setChildPanels] = useState<IChildPanelRequest[]>([]);
@@ -140,26 +148,6 @@ const ToolsAndAffiliatePage = () => {
 				}>('/api/growth/child-panels'),
 			]);
 			setAffiliate(res.affiliate);
-			if (res.affiliate?.saved_bank) {
-				setWdBankName((prev) => prev || res.affiliate.saved_bank?.bank_name || '');
-				setWdAccountNo((prev) => prev || res.affiliate.saved_bank?.bank_account_no || '');
-				setWdAccountName(
-					(prev) => prev || res.affiliate.saved_bank?.bank_account_name || '',
-				);
-			}
-			const loadedAffBal = Number(res.affiliate?.affiliate_balance || 0);
-			const minTr = Number(res.affiliate?.withdraw_config?.wallet_transfer_min || 10000);
-			const minWd = Number(res.affiliate?.withdraw_config?.min_amount || 100000);
-			if (loadedAffBal >= minTr) {
-				setTransferAmount(loadedAffBal);
-			} else {
-				setTransferAmount(minTr);
-			}
-			if (loadedAffBal >= minWd) {
-				setWdAmount(loadedAffBal);
-			} else {
-				setWdAmount(minWd);
-			}
 			setChildPanels(cpRes.panels || []);
 			if (cpRes.config) {
 				setCpPrice(cpRes.config.monthly_price || 299000);
@@ -232,6 +220,50 @@ const ToolsAndAffiliatePage = () => {
 		const net = Math.max(0, gross - cpPrice);
 		return { gross, net };
 	}, [roiRevenue, roiMargin, cpPrice]);
+
+	// Compact Free-Slide Affiliate Estimator (reaches max gift / 10k+ points at max ping)
+	const estBounds = useMemo(() => {
+		const vndPerPoint = Math.max(10000, Number(affiliate?.rewards?.vnd_per_point || 100000));
+		const maxGiftPts = Math.max(
+			10000,
+			...(affiliate?.rewards?.gifts || []).map((g) => Number(g.points_cost || 0)),
+		);
+		const maxRefs = 100;
+		const targetVol = maxGiftPts * vndPerPoint;
+		const maxAvgDep = Math.max(
+			10000000,
+			Math.ceil(targetVol / maxRefs / 1000000) * 1000000,
+		);
+		return { vndPerPoint, maxGiftPts, maxRefs, maxAvgDep };
+	}, [affiliate]);
+
+	const estResult = useMemo(() => {
+		const clampedAvg = Math.min(estAvgDeposit, estBounds.maxAvgDep);
+		const monthlyVol = estRefs * clampedAvg;
+		let matched = affLevels[0];
+		for (const lv of affLevels) {
+			if (estRefs >= lv.min_active_refs && monthlyVol >= lv.min_f1_deposited) {
+				matched = lv;
+			}
+		}
+		const monthlyIncome = Math.round((monthlyVol * matched.percent) / 100);
+		const bonusPct = Number(affiliate?.withdraw_config?.wallet_bonus_percent ?? 2);
+		const mainAccountIncome = Math.round(monthlyIncome * (1 + bonusPct / 100));
+		const monthlyPoints = Math.floor(monthlyVol / estBounds.vndPerPoint);
+		const sortedGifts = [...(affiliate?.rewards?.gifts || [])]
+			.filter((g) => g.points_cost > 0)
+			.sort((a, b) => a.points_cost - b.points_cost);
+		const unlockedGift =
+			[...sortedGifts].reverse().find((g) => monthlyPoints >= g.points_cost) || null;
+		return {
+			level: matched,
+			monthlyVol,
+			monthlyIncome,
+			mainAccountIncome,
+			monthlyPoints,
+			unlockedGift,
+		};
+	}, [estRefs, estAvgDeposit, estBounds, affLevels, affiliate]);
 
 	const referralLink = affiliate
 		? `${window.location.origin}/register?ref=${encodeURIComponent(affiliate.referral_code)}`
@@ -333,68 +365,6 @@ const ToolsAndAffiliatePage = () => {
 		block_same_ip: true,
 		f1_min_spend_ratio_percent: 20,
 	};
-	const wdFeeAmount = Math.round((Math.max(0, wdAmount) * wdCfg.fee_percent) / 100);
-	const wdNetAmount = Math.max(0, Math.max(0, wdAmount) - wdFeeAmount);
-	const trBonusAmount = Math.round((Math.max(0, transferAmount) * wdCfg.wallet_bonus_percent) / 100);
-	const trNetAmount = Math.max(0, transferAmount) + trBonusAmount;
-	const hasPendingWd = Boolean(affiliate?.has_pending_withdraw);
-	const canWithdrawBank =
-		Boolean(wdCfg.enabled) &&
-		activeRefs >= wdCfg.min_f1 &&
-		affBalance >= wdCfg.min_amount &&
-		wdAmount >= wdCfg.min_amount &&
-		wdAmount <= affBalance &&
-		!hasPendingWd;
-	const canTransferWallet =
-		affBalance >= wdCfg.wallet_transfer_min &&
-		transferAmount >= wdCfg.wallet_transfer_min &&
-		transferAmount <= affBalance;
-
-	const handleTransferToWallet = async (e: React.FormEvent) => {
-		e.preventDefault();
-		setTransferring(true);
-		try {
-			const res = await apiRequest<{ user: ISmmUser; message: string }>(
-				'/api/marketing/affiliate/transfer-to-wallet',
-				{ method: 'POST', body: { amount: transferAmount } },
-			);
-			if (res.user) setCurrentUser(res.user);
-			showNotification('Chuyển ví thành công', res.message, 'success');
-			await loadAffiliate();
-		} catch (err: any) {
-			showNotification('Không thể chuyển ví', err.message, 'danger');
-		} finally {
-			setTransferring(false);
-		}
-	};
-
-	const handleSubmitWithdraw = async (e: React.FormEvent) => {
-		e.preventDefault();
-		setWithdrawing(true);
-		try {
-			const res = await apiRequest<{ user: ISmmUser; message: string }>(
-				'/api/marketing/affiliate/withdraw',
-				{
-					method: 'POST',
-					body: {
-						amount: wdAmount,
-						bank_name: wdBankName.trim(),
-						bank_account_no: wdAccountNo.trim(),
-						bank_account_name: wdAccountName.trim(),
-						note: wdNote.trim(),
-					},
-				},
-			);
-			if (res.user) setCurrentUser(res.user);
-			showNotification('Đã tiếp nhận yêu cầu rút', res.message, 'success');
-			setWdNote('');
-			await loadAffiliate();
-		} catch (err: any) {
-			showNotification('Không thể gửi yêu cầu rút', err.message, 'danger');
-		} finally {
-			setWithdrawing(false);
-		}
-	};
 
 	const showRewardsTab = Boolean(
 		modules.affiliate_rewards !== false && affiliate?.rewards?.enabled !== false,
@@ -467,6 +437,8 @@ const ToolsAndAffiliatePage = () => {
 						<>
 							{/* Block 1: Obsidian-Gold Fintech Partner Hero */}
 							<div className='s88-aff-hero-lux mb-4'>
+								<div className='s88-aff-hero-glow-a' aria-hidden='true' />
+								<div className='s88-aff-hero-glow-b' aria-hidden='true' />
 								<div className='row g-4 align-items-center position-relative'>
 									<div className='col-lg-7'>
 										<div className='d-flex flex-wrap align-items-center gap-2 mb-3'>
@@ -496,16 +468,16 @@ const ToolsAndAffiliatePage = () => {
 											)}
 										</div>
 										<h3 className='s88-partner-hero-title mb-2'>
-											Đồng hành cùng S88 — Hoa hồng trọn đời đến{' '}
+											Đồng hành cùng S88 - Hoa hồng trọn đời đến{' '}
 											<span className='s88-partner-gold-text'>
 												{affiliate?.max_commission_percent || 15}%
 											</span>
 										</h3>
 										<p className='s88-partner-hero-sub mb-3'>
-											Chia sẻ link giới thiệu để nhận hoa hồng tự động theo mỗi
-											lần F1 nạp tiền. Chuyển sang Ví S88 thưởng thêm +
-											{wdCfg.wallet_bonus_percent}% tức thì hoặc rút thẳng về
-											ngân hàng.
+											Chia sẻ link giới thiệu để nhận hoa hồng tự động mỗi khi
+											F1 nạp tiền. Quy đổi về Tài khoản chính (+
+											{wdCfg.wallet_bonus_percent}%) hoặc rút ngân hàng ngay
+											tại mục Nạp tiền &amp; Ví.
 										</p>
 										<div className='s88-aff-ref-capsule'>
 											<Input
@@ -547,7 +519,7 @@ const ToolsAndAffiliatePage = () => {
 										<div className='s88-aff-wallet-card'>
 											<div className='d-flex align-items-center justify-content-between gap-2 mb-2'>
 												<span className='s88-aff-vault-lbl mb-0'>
-													VÍ HOA HỒNG KHẢ DỤNG
+													HOA HỒNG KHẢ DỤNG
 												</span>
 												<span className='s88-aff-chip-badge'>
 													S88 PARTNER
@@ -556,7 +528,25 @@ const ToolsAndAffiliatePage = () => {
 											<div className='s88-aff-vault-bal s88-num mb-3'>
 												{formatVnd(affBalance)}
 											</div>
-											<div className='s88-aff-wallet-stats'>
+											<div className='s88-aff-card-prog mb-3'>
+												<div className='d-flex justify-content-between align-items-center gap-2 mb-1'>
+													<span className='s88-aff-card-prog-lbl'>
+														{nextAffLevel
+															? `Tiến độ lên LV.${nextAffLevel.level} ${nextAffLevel.name} (${nextAffLevel.percent}%)`
+															: 'Đã đạt cấp bậc cao nhất'}
+													</span>
+													<span className='s88-aff-card-prog-pct s88-num'>
+														{levelProgressPct}%
+													</span>
+												</div>
+												<div className='s88-partner-progress-track'>
+													<div
+														className='s88-partner-progress-fill'
+														style={{ width: `${levelProgressPct}%` }}
+													/>
+												</div>
+											</div>
+											<div className='s88-aff-wallet-stats mb-3'>
 												<div className='s88-aff-vault-stat'>
 													<span className='s88-aff-vault-stat-lbl'>
 														F1 đã nạp
@@ -582,577 +572,229 @@ const ToolsAndAffiliatePage = () => {
 													</span>
 												</div>
 											</div>
+											<div className='s88-aff-card-actions'>
+												<button
+													type='button'
+													className='s88-aff-card-btn is-gold'
+													onClick={() =>
+														navigate('/deposit?tab=withdraw&mode=wallet')
+													}>
+													<Icon icon='Bolt' size='sm' />
+													<span>
+														Quy đổi (+{wdCfg.wallet_bonus_percent}%)
+													</span>
+												</button>
+												<button
+													type='button'
+													className='s88-aff-card-btn is-outline'
+													onClick={() =>
+														navigate('/deposit?tab=withdraw&mode=bank')
+													}>
+													<Icon icon='AccountBalance' size='sm' />
+													<span>Rút ngân hàng</span>
+												</button>
+											</div>
 										</div>
 									</div>
 								</div>
 							</div>
 
-							{/* Block 2: Elevated 2-Column Core (Luxury Wallet Payout + Prestige 5-Tier Ladder) */}
-							<div className='row g-4 mb-4'>
-								<div className='col-lg-6'>
-									<div className='s88-vault-hub is-elevated h-100 d-flex flex-column'>
-										<div className='s88-vault-hub-head'>
-											<div className='d-flex align-items-center gap-2'>
-												<div className='s88-hub-icon-chip is-gold'>
-													<Icon icon='AccountBalanceWallet' size='2x' />
-												</div>
-												<h6 className='fw-bold mb-0'>
-													Ví Hoa hồng &amp; Rút tiền
-												</h6>
+							{/* Block 2: Sleek Horizontal 5-Tier Commission Rail */}
+							<div className='s88-tier-rail-card mb-4'>
+								<div className='s88-tier-rail-head'>
+									<div className='d-flex align-items-center gap-2'>
+										<span className='s88-est-ico is-crimson'>
+											<Icon icon='EmojiEvents' size='sm' />
+										</span>
+										<div>
+											<div className='s88-est-title'>
+												Lộ trình 5 Cấp bậc hoa hồng
 											</div>
-											<div className='s88-pill-switch'>
-												<button
-													type='button'
-													className={classNames('s88-pill-switch-btn', {
-														'is-active': payoutMode === 'wallet',
-													})}
-													onClick={() => setPayoutMode('wallet')}>
-													Ví S88 (+{wdCfg.wallet_bonus_percent}%)
-												</button>
-												<button
-													type='button'
-													className={classNames('s88-pill-switch-btn', {
-														'is-active': payoutMode === 'bank',
-													})}
-													onClick={() => setPayoutMode('bank')}>
-													Ngân hàng
-												</button>
+											<div className='s88-est-sub d-none d-sm-block'>
+												F1 hợp lệ nạp từ{' '}
+												{formatVnd(wdCfg.min_f1_deposit || 100000)} · Tổng
+												ưu đãi VIP F1 + Hoa hồng tối đa{' '}
+												{wdCfg.max_combined_percent || 15}%
 											</div>
 										</div>
-
-										{payoutMode === 'wallet' ? (
-											<form
-												onSubmit={handleTransferToWallet}
-												className='s88-vault-pane flex-grow-1'>
-												<div className='s88-perk-callout is-emerald mb-3'>
-													<Icon icon='Bolt' size='sm' />
-													<span>
-														Phí <strong>0%</strong> · Tặng thêm{' '}
-														<strong>
-															+{wdCfg.wallet_bonus_percent}%
-														</strong>{' '}
-														· Cộng vào Ví S88 trong 1 giây
-													</span>
-												</div>
-
-												<div className='mb-3'>
-													<div className='d-flex justify-content-between align-items-center mb-1'>
-														<label
-															htmlFor='hub-tr-amt'
-															className='small fw-bold mb-0'>
-															Số tiền chuyển
-														</label>
-														<div className='d-flex gap-1'>
-															{[
-																{
-																	lbl: '10K',
-																	val: wdCfg.wallet_transfer_min,
-																},
-																{
-																	lbl: '50%',
-																	val: Math.max(
-																		wdCfg.wallet_transfer_min,
-																		Math.floor(
-																			(affBalance * 0.5) /
-																				1000,
-																		) * 1000,
-																	),
-																},
-																{
-																	lbl: 'Tối đa',
-																	val: affBalance,
-																},
-															].map((q) => (
-																<button
-																	key={q.lbl}
-																	type='button'
-																	disabled={
-																		affBalance <
-																		wdCfg.wallet_transfer_min
-																	}
-																	className={classNames(
-																		's88-vault-preset',
-																		{
-																			'is-active':
-																				transferAmount ===
-																					q.val &&
-																				q.val > 0,
-																		},
-																	)}
-																	onClick={() =>
-																		setTransferAmount(q.val)
-																	}>
-																	{q.lbl}
-																</button>
-															))}
-														</div>
-													</div>
-													<Input
-														id='hub-tr-amt'
-														type='number'
-														className='s88-vault-input'
-														min={wdCfg.wallet_transfer_min}
-														step={1000}
-														value={transferAmount}
-														onChange={(
-															e: React.ChangeEvent<HTMLInputElement>,
-														) =>
-															setTransferAmount(
-																Number(e.target.value),
-															)
-														}
-														required
-													/>
-												</div>
-
-												<div className='s88-vault-receipt-lux mt-auto mb-3'>
-													<div className='s88-vault-receipt-row'>
-														<span>Số tiền chuyển</span>
-														<span className='fw-semibold text-body s88-num'>
-															{formatVnd(Math.max(0, transferAmount))}
-														</span>
-													</div>
-													<div className='s88-vault-receipt-row'>
-														<span>
-															Thưởng cộng thêm (+
-															{wdCfg.wallet_bonus_percent}%)
-														</span>
-														<span className='fw-bold text-success s88-num'>
-															+{formatVnd(trBonusAmount)}
-														</span>
-													</div>
-													<div className='s88-vault-receipt-total'>
-														<span>Thực nhận Ví S88</span>
-														<strong className='s88-accent-text s88-num'>
-															{formatVnd(trNetAmount)}
-														</strong>
-													</div>
-												</div>
-
-												<button
-													type='submit'
-													disabled={transferring || !canTransferWallet}
-													className='s88-vault-btn is-gold-lux w-100'>
-													{transferring && (
-														<Spinner isSmall inButton isGrow />
-													)}
-													<span>Chuyển ngay vào Ví S88</span>
-													<Icon icon='ArrowForward' size='sm' />
-												</button>
-												{affBalance < wdCfg.wallet_transfer_min && (
-													<div className='s88-vault-hint mt-2'>
-														Tối thiểu{' '}
-														{formatVnd(wdCfg.wallet_transfer_min)} để
-														chuyển ví.
-													</div>
-												)}
-											</form>
-										) : (
-											<form
-												onSubmit={handleSubmitWithdraw}
-												className='s88-vault-pane flex-grow-1'>
-												<div className='s88-perk-callout is-neutral mb-2'>
-													<Icon icon='AccountBalance' size='sm' />
-													<span>
-														Từ{' '}
-														<strong>
-															{formatVnd(wdCfg.min_amount)}
-														</strong>{' '}
-														· Phí{' '}
-														<strong>{wdCfg.fee_percent}%</strong> ·
-														Duyệt 15p – 2h
-													</span>
-												</div>
-												<div className='d-flex flex-wrap gap-2 mb-3'>
-													<span
-														className={classNames(
-															's88-req-pill',
-															affBalance >= wdCfg.min_amount
-																? 'is-ok'
-																: 'is-wait',
-														)}>
-														<Icon
-															icon={
-																affBalance >= wdCfg.min_amount
-																	? 'CheckCircle'
-																	: 'ErrorOutline'
-															}
-															size='sm'
-														/>
-														<span>≥ {formatVnd(wdCfg.min_amount)}</span>
-													</span>
-													<span
-														className={classNames(
-															's88-req-pill',
-															activeRefs >= wdCfg.min_f1
-																? 'is-ok'
-																: 'is-wait',
-														)}>
-														<Icon
-															icon={
-																activeRefs >= wdCfg.min_f1
-																	? 'CheckCircle'
-																	: 'ErrorOutline'
-															}
-															size='sm'
-														/>
-														<span>
-															{activeRefs}/{wdCfg.min_f1} F1 nạp
-														</span>
-													</span>
-													<span
-														className={classNames(
-															's88-req-pill',
-															!hasPendingWd ? 'is-ok' : 'is-wait',
-														)}>
-														<Icon
-															icon={
-																!hasPendingWd
-																	? 'CheckCircle'
-																	: 'ErrorOutline'
-															}
-															size='sm'
-														/>
-														<span>
-															{hasPendingWd
-																? 'Đang có lệnh chờ'
-																: 'Không lệnh chờ'}
-														</span>
-													</span>
-												</div>
-
-												<div className='row g-2 mb-3'>
-													<div className='col-sm-6'>
-														<div className='d-flex justify-content-between align-items-center mb-1'>
-															<label
-																htmlFor='hub-wd-amt'
-																className='small fw-bold mb-0'>
-																Số tiền
-															</label>
-															<div className='d-flex gap-1'>
-																{[
-																	{
-																		lbl: '100K',
-																		val: wdCfg.min_amount,
-																	},
-																	{
-																		lbl: '50%',
-																		val: Math.max(
-																			wdCfg.min_amount,
-																			Math.floor(
-																				(affBalance * 0.5) /
-																					10000,
-																			) * 10000,
-																		),
-																	},
-																	{
-																		lbl: 'Tối đa',
-																		val: affBalance,
-																	},
-																].map((q) => (
-																	<button
-																		key={q.lbl}
-																		type='button'
-																		disabled={
-																			affBalance <
-																			wdCfg.min_amount
-																		}
-																		className={classNames(
-																			's88-vault-preset',
-																			{
-																				'is-active':
-																					wdAmount ===
-																						q.val &&
-																					q.val > 0,
-																			},
-																		)}
-																		onClick={() =>
-																			setWdAmount(q.val)
-																		}>
-																		{q.lbl}
-																	</button>
-																))}
-															</div>
-														</div>
-														<Input
-															id='hub-wd-amt'
-															type='number'
-															className='s88-vault-input'
-															min={wdCfg.min_amount}
-															step={10000}
-															value={wdAmount}
-															onChange={(
-																e: React.ChangeEvent<HTMLInputElement>,
-															) =>
-																setWdAmount(Number(e.target.value))
-															}
-															required
-														/>
-													</div>
-													<div className='col-sm-6'>
-														<label
-															htmlFor='hub-wd-bank'
-															className='small fw-bold mb-1 d-block'>
-															Ngân hàng
-														</label>
-														<Input
-															id='hub-wd-bank'
-															className='s88-vault-input'
-															placeholder='MB Bank, VCB...'
-															value={wdBankName}
-															onChange={(
-																e: React.ChangeEvent<HTMLInputElement>,
-															) => setWdBankName(e.target.value)}
-															required
-														/>
-													</div>
-													<div className='col-sm-6'>
-														<label
-															htmlFor='hub-wd-no'
-															className='small fw-bold mb-1 d-block'>
-															Số tài khoản
-														</label>
-														<Input
-															id='hub-wd-no'
-															className='s88-vault-input font-monospace'
-															placeholder='Số tài khoản'
-															value={wdAccountNo}
-															onChange={(
-																e: React.ChangeEvent<HTMLInputElement>,
-															) => setWdAccountNo(e.target.value)}
-															required
-														/>
-													</div>
-													<div className='col-sm-6'>
-														<label
-															htmlFor='hub-wd-name'
-															className='small fw-bold mb-1 d-block'>
-															Chủ tài khoản
-														</label>
-														<Input
-															id='hub-wd-name'
-															className='s88-vault-input text-uppercase'
-															placeholder='NGUYEN VAN A'
-															value={wdAccountName}
-															onChange={(
-																e: React.ChangeEvent<HTMLInputElement>,
-															) => setWdAccountName(e.target.value)}
-															required
-														/>
-													</div>
-													<div className='col-12'>
-														<Input
-															id='hub-wd-note'
-															className='s88-vault-input is-note'
-															placeholder='Ghi chú (tùy chọn) — Hệ thống tự lưu STK cho lần sau'
-															value={wdNote}
-															onChange={(
-																e: React.ChangeEvent<HTMLInputElement>,
-															) => setWdNote(e.target.value)}
-														/>
-													</div>
-												</div>
-
-												<div className='s88-vault-receipt-lux mt-auto mb-3'>
-													<div className='s88-vault-receipt-row'>
-														<span>Số tiền rút</span>
-														<span className='fw-semibold text-body s88-num'>
-															{formatVnd(Math.max(0, wdAmount))}
-														</span>
-													</div>
-													<div className='s88-vault-receipt-row'>
-														<span>
-															Phí đối soát ({wdCfg.fee_percent}%)
-														</span>
-														<span className='fw-bold text-danger s88-num'>
-															-{formatVnd(wdFeeAmount)}
-														</span>
-													</div>
-													<div className='s88-vault-receipt-total'>
-														<span>Thực nhận về Bank</span>
-														<strong className='s88-num'>
-															{formatVnd(wdNetAmount)}
-														</strong>
-													</div>
-												</div>
-
-												<button
-													type='submit'
-													disabled={withdrawing || !canWithdrawBank}
-													className='s88-vault-btn is-crimson-lux w-100'>
-													{withdrawing && (
-														<Spinner isSmall inButton isGrow />
-													)}
-													<Icon icon='Payments' size='sm' />
-													<span>
-														Gửi yêu cầu rút ({formatVnd(wdNetAmount)})
-													</span>
-												</button>
-												<div className='s88-vault-hint mt-2'>
-													{!wdCfg.enabled
-														? 'Cổng rút tạm đóng — hãy chuyển sang Ví S88.'
-														: hasPendingWd
-														? 'Bạn đang có 1 lệnh rút chờ đối soát.'
-														: activeRefs < wdCfg.min_f1
-														? `Cần thêm ${wdCfg.min_f1 - activeRefs} F1 đã nạp.`
-														: affBalance < wdCfg.min_amount
-														? `Cần tối thiểu ${formatVnd(wdCfg.min_amount)} để rút.`
-														: `F1 giao dịch thật (chi tiêu ≥ ${
-																wdCfg.f1_min_spend_ratio_percent ||
-																20
-														  }% tổng nạp, không trùng IP).`}
-												</div>
-											</form>
-										)}
 									</div>
+									{showRewardsTab && (
+										<button
+											type='button'
+											className='s88-vault-rewards-link'
+											onClick={() => setActiveTab('rewards')}>
+											<Icon icon='CardGiftcard' size='sm' />
+											<span>
+												Kho Quà ·{' '}
+												{formatNumber(
+													affiliate?.rewards?.points_available || 0,
+												)}{' '}
+												điểm
+											</span>
+											<Icon icon='ArrowForward' size='sm' />
+										</button>
+									)}
 								</div>
 
-								{/* Right Column: Prestige 5-Tier Commission Ladder */}
-								<div className='col-lg-6'>
-									<div className='s88-vault-hub is-elevated h-100 d-flex flex-column'>
-										<div className='s88-vault-hub-head'>
-											<div className='d-flex align-items-center gap-2'>
-												<div className='s88-hub-icon-chip is-crimson'>
-													<Icon icon='EmojiEvents' size='2x' />
-												</div>
-												<h6 className='fw-bold mb-0'>
-													Lộ trình 5 Cấp bậc
-												</h6>
-											</div>
-											{showRewardsTab && (
-												<button
-													type='button'
-													className='s88-vault-rewards-link'
-													onClick={() => setActiveTab('rewards')}>
-													<Icon icon='CardGiftcard' size='sm' />
-													<span>
-														Kho Quà ·{' '}
-														{formatNumber(
-															affiliate?.rewards?.points_available ||
-																0,
-														)}{' '}
-														điểm
+								<div className='s88-tier-rail'>
+									{affLevels.map((lv) => {
+										const isCurrent = lv.level === currentAffLevel.level;
+										const isUnlocked = lv.level < currentAffLevel.level;
+										const tierNum = Math.min(5, Math.max(1, lv.level));
+										return (
+											<div
+												key={lv.level}
+												className={classNames(
+													's88-tier-tile',
+													`tier-${tierNum}`,
+													{
+														'is-current': isCurrent,
+														'is-unlocked': isUnlocked,
+													},
+												)}>
+												<div className='d-flex align-items-center justify-content-between gap-1 mb-2'>
+													<span className='s88-tier-emblem s88-num'>
+														LV.{lv.level}
 													</span>
-													<Icon icon='ArrowForward' size='sm' />
-												</button>
-											)}
+													{isCurrent ? (
+														<span className='s88-tier-cur-pill'>
+															Đang đạt
+														</span>
+													) : isUnlocked ? (
+														<Icon
+															icon='CheckCircle'
+															size='sm'
+															color='success'
+														/>
+													) : null}
+												</div>
+												<div className='s88-tier-tile-pct s88-num'>
+													{lv.percent}%
+												</div>
+												<div className='s88-tier-name'>{lv.name}</div>
+												<div className='s88-tier-req s88-num'>
+													{lv.level === 1
+														? 'Mở sẵn'
+														: `${lv.min_active_refs} F1 · ${formatCompactVnd(lv.min_f1_deposited)}`}
+												</div>
+											</div>
+										);
+									})}
+								</div>
+							</div>
+
+							{/* Block 3: Ultra-Compact Free-Slide Income & Points Estimator (up to 10k+ top gift) */}
+							<div className='s88-est-strip is-slim mb-4'>
+								<div className='row g-3 align-items-center'>
+									<div className='col-lg-7'>
+										<div className='d-flex align-items-center justify-content-between gap-2 mb-2'>
+											<div className='d-flex align-items-center gap-2'>
+												<span className='s88-est-ico'>
+													<Icon icon='Calculate' size='sm' />
+												</span>
+												<span className='s88-est-title'>
+													Ước tính thu nhập &amp; điểm quà
+												</span>
+											</div>
+											<span className='s88-est-vol-chip s88-num'>
+												Doanh số: {formatVnd(estResult.monthlyVol)}/th
+											</span>
 										</div>
 
-										<div className='s88-vault-pane flex-grow-1'>
-											<div className='s88-rank-spotlight mb-3'>
-												<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2'>
-													<div className='d-flex align-items-center gap-2 small fw-bold'>
-														<Icon
-															icon='TrendingUp'
-															size='sm'
-															color='warning'
-														/>
-														<span>
-															{nextAffLevel ? (
-																<>
-																	Đang ở LV.
-																	{currentAffLevel.level} →{' '}
-																	<span className='s88-accent-text'>
-																		LV.{nextAffLevel.level}{' '}
-																		{nextAffLevel.name} (
-																		{nextAffLevel.percent}%)
-																	</span>
-																</>
-															) : (
-																<span className='text-success'>
-																	Đã đạt cấp bậc cao nhất
-																</span>
-															)}
-														</span>
-													</div>
-													<span className='small fw-bold s88-num s88-accent-text'>
-														{levelProgressPct}%
+										<div className='row g-3'>
+											<div className='col-sm-6'>
+												<div className='d-flex justify-content-between align-items-center mb-1'>
+													<span className='s88-est-lbl'>
+														Số F1 nạp / tháng
+													</span>
+													<span className='s88-est-val s88-num'>
+														{estRefs} F1
 													</span>
 												</div>
-												<div className='s88-partner-progress-track mb-2'>
-													<div
-														className='s88-partner-progress-fill'
-														style={{ width: `${levelProgressPct}%` }}
-													/>
+												<input
+													type='range'
+													className='form-range s88-range-slider mb-0'
+													min={1}
+													max={estBounds.maxRefs}
+													step={1}
+													value={estRefs}
+													onChange={(e) =>
+														setEstRefs(Number(e.target.value))
+													}
+												/>
+											</div>
+											<div className='col-sm-6'>
+												<div className='d-flex justify-content-between align-items-center mb-1'>
+													<span className='s88-est-lbl'>
+														Mức nạp TB / F1
+													</span>
+													<span className='s88-est-val s88-num'>
+														{formatVnd(
+															Math.min(
+																estAvgDeposit,
+																estBounds.maxAvgDep,
+															),
+														)}
+													</span>
 												</div>
-												{nextAffLevel && (
-													<div className='d-flex flex-wrap gap-2'>
-														<span className='s88-req-pill is-subtle s88-num'>
-															F1: {activeRefs}/
-															{nextAffLevel.min_active_refs}
-														</span>
-														<span className='s88-req-pill is-subtle s88-num'>
-															Nạp: {formatVnd(totalF1Dep)}/
-															{formatVnd(
-																nextAffLevel.min_f1_deposited,
-															)}
-														</span>
-													</div>
+												<input
+													type='range'
+													className='form-range s88-range-slider mb-0'
+													min={200000}
+													max={estBounds.maxAvgDep}
+													step={200000}
+													value={Math.min(
+														estAvgDeposit,
+														estBounds.maxAvgDep,
+													)}
+													onChange={(e) =>
+														setEstAvgDeposit(Number(e.target.value))
+													}
+												/>
+											</div>
+										</div>
+									</div>
+
+									<div className='col-lg-5'>
+										<div className='s88-est-result'>
+											<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1'>
+												<span className='s88-est-rank-pill'>
+													<Icon icon='Stars' size='sm' />
+													<span>
+														LV.{estResult.level.level} ·{' '}
+														{estResult.level.name} ·{' '}
+														{estResult.level.percent}%
+													</span>
+												</span>
+												{showRewardsTab && estResult.monthlyPoints > 0 && (
+													<button
+														type='button'
+														className='s88-est-pts-pill s88-num'
+														onClick={() => setActiveTab('rewards')}>
+														+{formatNumber(estResult.monthlyPoints)}{' '}
+														điểm
+													</button>
 												)}
 											</div>
-
-											<div className='s88-tier-stack'>
-												{affLevels.map((lv) => {
-													const isCurrent =
-														lv.level === currentAffLevel.level;
-													const isUnlocked =
-														lv.level < currentAffLevel.level;
-													const tierNum = Math.min(
-														5,
-														Math.max(1, lv.level),
-													);
-													return (
-														<div
-															key={lv.level}
-															className={classNames(
-																's88-tier-card',
-																`tier-${tierNum}`,
-																{
-																	'is-current': isCurrent,
-																	'is-unlocked': isUnlocked,
-																},
-															)}>
-															<div className='d-flex align-items-center gap-3 min-w-0'>
-																<span className='s88-tier-emblem s88-num'>
-																	LV.{lv.level}
-																</span>
-																<div className='min-w-0'>
-																	<div className='d-flex align-items-center gap-2'>
-																		<span className='s88-tier-name'>
-																			{lv.name}
-																		</span>
-																		{isCurrent && (
-																			<span className='s88-tier-cur-pill'>
-																				Đang đạt
-																			</span>
-																		)}
-																		{isUnlocked && (
-																			<Icon
-																				icon='CheckCircle'
-																				size='sm'
-																				color='success'
-																			/>
-																		)}
-																	</div>
-																	<div className='s88-tier-req'>
-																		{lv.level === 1
-																			? 'Mở sẵn khi đăng ký'
-																			: `${lv.min_active_refs} F1 nạp VÀ ${formatVnd(lv.min_f1_deposited)}`}
-																	</div>
-																</div>
-															</div>
-															<div className='s88-tier-pct s88-num'>
-																{lv.percent}%
-															</div>
-														</div>
-													);
-												})}
+											<div className='s88-est-money s88-num'>
+												+{formatVnd(estResult.monthlyIncome)}
+												<span className='s88-est-unit'> / tháng</span>
 											</div>
-											<div className='s88-vault-hint mt-auto pt-3'>
-												F1 hợp lệ nạp từ{' '}
-												{formatVnd(wdCfg.min_f1_deposit || 100000)} · Tổng ưu
-												đãi VIP F1 + Hoa hồng tối đa{' '}
-												{wdCfg.max_combined_percent || 15}%.
+											<div className='s88-est-subline'>
+												<span>
+													TK chính:{' '}
+													<strong className='s88-num'>
+														+{formatVnd(estResult.mainAccountIncome)}
+													</strong>
+												</span>
+												{showRewardsTab && estResult.unlockedGift && (
+													<>
+														<span>·</span>
+														<span className='s88-est-gift-hint'>
+															Đủ đổi: {estResult.unlockedGift.name}
+														</span>
+													</>
+												)}
 											</div>
 										</div>
 									</div>
@@ -1166,7 +808,7 @@ const ToolsAndAffiliatePage = () => {
 										<CardTitle>Lịch sử đối tác</CardTitle>
 										<CardSubTitle>
 											Theo dõi bạn bè F1, hoa hồng phát sinh và lệnh rút /
-											chuyển ví
+											quy đổi số dư
 										</CardSubTitle>
 									</CardLabel>
 									<div className='s88-pill-switch'>
@@ -1192,7 +834,7 @@ const ToolsAndAffiliatePage = () => {
 												'is-active': historyTab === 'payouts',
 											})}
 											onClick={() => setHistoryTab('payouts')}>
-											Rút &amp; Chuyển ví (
+											Rút &amp; Quy đổi (
 											{affiliate?.withdrawals?.length || 0})
 										</button>
 									</div>
@@ -1298,7 +940,7 @@ const ToolsAndAffiliatePage = () => {
 													<tr>
 														<th>Mã GD</th>
 														<th>Hình thức</th>
-														<th>Trừ Ví HH</th>
+														<th>Trừ Hoa hồng</th>
 														<th>Thực nhận</th>
 														<th>Trạng thái</th>
 														<th>Thời gian</th>
@@ -1311,8 +953,8 @@ const ToolsAndAffiliatePage = () => {
 															<td
 																colSpan={6}
 																className='text-center py-4 text-muted small'>
-																Chưa có giao dịch rút tiền hoặc
-																chuyển ví nào.
+																Chưa có giao dịch rút tiền hoặc quy
+																đổi số dư nào.
 															</td>
 														</tr>
 													) : (
@@ -1325,7 +967,7 @@ const ToolsAndAffiliatePage = () => {
 																	{w.type ===
 																	'wallet_transfer' ? (
 																		<span className='fw-semibold text-primary'>
-																			Chuyển sang Ví S88
+																			Quy đổi về Tài khoản chính
 																		</span>
 																	) : (
 																		<div>
@@ -1377,11 +1019,11 @@ const ToolsAndAffiliatePage = () => {
 																		{w.status === 'approved'
 																			? w.type ===
 																			  'wallet_transfer'
-																				? 'Đã vào Ví S88'
+																				? 'Đã cộng TK chính'
 																				: 'Đã chuyển khoản'
 																			: w.status ===
 																			  'rejected'
-																			? 'Đã hoàn ví HH'
+																			? 'Đã hoàn số dư HH'
 																			: 'Đang đối soát'}
 																	</span>
 																</td>
@@ -1433,7 +1075,7 @@ const ToolsAndAffiliatePage = () => {
 									</h3>
 									<div className='s88-partner-hero-sub'>
 										Tự cài giá bán &amp; nhận tiền trực tiếp về ngân hàng của
-										bạn — đồng bộ 100% kho dịch vụ và tự động xử lý từ S88.
+										bạn - đồng bộ 100% kho dịch vụ và tự động xử lý từ S88.
 									</div>
 								</div>
 								<div className='col-lg-4 text-lg-end'>

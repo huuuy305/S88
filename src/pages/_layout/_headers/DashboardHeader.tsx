@@ -82,7 +82,7 @@ const DashboardHeader = () => {
 								</span>
 								<span className='s88-hdr-wallet-info'>
 									<span className='s88-hdr-wallet-sub d-none d-sm-block'>
-										Ví S88 • {currentUser.tier_label}
+										Số dư chính
 									</span>
 									<span className='s88-hdr-wallet-val s88-num'>
 										{formatVnd(currentUser.balance)}

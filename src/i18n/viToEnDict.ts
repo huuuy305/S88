@@ -468,6 +468,7 @@ export const EXACT_VI_TO_EN: Record<string, string> = {
 	'Tuần này': 'This Week',
 	'Tháng này': 'This Month',
 	'Tất cả thời gian': 'All Time',
+	'Số dư chính': 'Main Balance',
 	'Đang tải...': 'Loading...',
 	'Đang tải dữ liệu...': 'Loading data...',
 };
@@ -485,7 +486,8 @@ const PATTERN_RULES: Array<[RegExp, (...args: string[]) => string]> = [
 	[/^Thu gọn danh sách$/i, () => 'Collapse List'],
 	[/^Quét mã VietQR\s*\((.+)\)$/i, (_, bank) => `Scan VietQR (${bank})`],
 	[/^Auto-Bank Tự động\s*\((.+)\)$/i, (_, gw) => `Auto-Bank (${gw})`],
-	[/^Ví S88\s*•\s*(.+)$/i, (_, tier) => `S88 Wallet • ${translateViToEn(tier)}`],
+	[/^Ví S88\s*•\s*(.+)$/i, (_, tier) => `Main Balance • ${translateViToEn(tier)}`],
+	[/^Số dư chính\s*•\s*(.+)$/i, (_, tier) => `Main Balance • ${translateViToEn(tier)}`],
 	[/^Số dư hiện tại:\s*(.+)$/i, (_, bal) => `Current Balance: ${bal}`],
 	[/^Số dư:\s*(.+)$/i, (_, bal) => `Balance: ${bal}`],
 	[/^Mã Server:\s*#(\d+)\s*•\s*≈\s*(.+)\s*\/\s*lượt$/i, (_, id, rate) => `Server #${id} • ≈ ${rate} / unit`],

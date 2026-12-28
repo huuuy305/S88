@@ -250,8 +250,8 @@ const steps = [
 				stepIndex={2}
 				iconName='AccountBalanceWallet'
 				tone='emerald'
-				title='Ví S88 & Nạp tiền'
-				description='Số dư và cấp bậc luôn hiển thị ở đây. Bấm vào Ví để nạp VietQR / USDT hoặc xem lịch sử.'
+				title='Số dư chính & Nạp tiền'
+				description='Số dư và cấp bậc luôn hiển thị ở đây. Bấm trực tiếp để nạp VietQR / USDT hoặc xem lịch sử.'
 				tip='Tổng nạp tích lũy tự động nâng hạng nhận chiết khấu'
 			/>
 		),

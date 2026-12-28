@@ -153,7 +153,7 @@ const ResourceOrdersPage = () => {
 								uy tín!
 							</div>
 							<div className='small text-muted'>
-								Buff Follow, Like bài viết, Mắt livestream chung 1 ví S88 - hỗ trợ
+								Buff Follow, Like bài viết, Mắt livestream dùng chung Số dư chính - hỗ trợ
 								chạy nhỏ giọt Drip-Feed tự nhiên chống tụt.
 							</div>
 						</div>

@@ -1,4 +1,5 @@
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
@@ -15,6 +16,7 @@ import Icon from '../../components/icon/Icon';
 import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import showNotification from '../../components/extras/showNotification';
+import AffiliatePayoutPanel from '../../components/s88/AffiliatePayoutPanel';
 import AuthContext from '../../contexts/authContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import {
@@ -51,8 +53,37 @@ interface IBankInfo {
 const PRESET_AMOUNTS = [10000, 20000, 50000, 100000, 200000, 500000, 1000000];
 
 const DepositPage = () => {
+	const [searchParams, setSearchParams] = useSearchParams();
 	const { currentUser, setCurrentUser } = useContext(AuthContext);
 	const { darkModeStatus } = useDarkMode();
+
+	const initialTab = searchParams.get('tab') === 'withdraw' ? 'withdraw' : 'deposit';
+	const initialMode: 'wallet' | 'bank' =
+		searchParams.get('mode') === 'bank' ? 'bank' : 'wallet';
+	const [walletTab, setWalletTab] = useState<'deposit' | 'withdraw'>(initialTab);
+	const [payoutInitialMode, setPayoutInitialMode] = useState<'wallet' | 'bank'>(initialMode);
+
+	useEffect(() => {
+		const tabParam = searchParams.get('tab');
+		const modeParam = searchParams.get('mode');
+		if (tabParam === 'withdraw') {
+			setWalletTab('withdraw');
+		} else if (tabParam === 'deposit') {
+			setWalletTab('deposit');
+		}
+		if (modeParam === 'bank' || modeParam === 'wallet') {
+			setPayoutInitialMode(modeParam);
+		}
+	}, [searchParams]);
+
+	const handleSwitchWalletTab = (nextTab: 'deposit' | 'withdraw') => {
+		setWalletTab(nextTab);
+		if (nextTab === 'withdraw') {
+			setSearchParams({ tab: 'withdraw' }, { replace: true });
+		} else {
+			setSearchParams({}, { replace: true });
+		}
+	};
 
 	const [bank, setBank] = useState<IBankInfo | null>(null);
 	const [f1Welcome, setF1Welcome] = useState<IF1WelcomeBonusStatus | null>(null);
@@ -329,29 +360,51 @@ const DepositPage = () => {
 	};
 
 	return (
-		<PageWrapper title='Nạp tiền VietQR'>
+		<PageWrapper title='Nạp tiền & Ví'>
 			<SubHeader>
 				<SubHeaderLeft>
-					<Icon icon='QrCode2' size='2x' color='success' className='me-2' />
+					<div className='s88-hub-icon-chip is-gold is-lg me-3'>
+						<Icon icon='AccountBalanceWallet' size='2x' />
+					</div>
 					<div>
-						<div className='fw-bold fs-5'>Nạp tiền</div>
+						<div className='fw-bold fs-5'>Nạp tiền &amp; Ví</div>
 						<div className='small text-muted'>
-							Quét VietQR tự động điền sẵn số tiền &amp; nội dung
+							Nạp Số dư chính qua VietQR / USDT và rút hoặc quy đổi hoa hồng đối tác
 						</div>
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<div className='s88-balance-chip'>
-						<span className='text-muted me-1'>Số dư hiện tại:</span>
-						<span className='text-primary s88-num'>
-							{formatVnd(currentUser?.balance)}
-						</span>
+					<div className='s88-hub-bar'>
+						<button
+							type='button'
+							className={`s88-hub-tab ${walletTab === 'deposit' ? 'is-active' : ''}`}
+							onClick={() => handleSwitchWalletTab('deposit')}>
+							<Icon icon='QrCode2' size='sm' />
+							<span>Nạp tiền</span>
+						</button>
+						<button
+							type='button'
+							className={`s88-hub-tab ${walletTab === 'withdraw' ? 'is-active' : ''}`}
+							onClick={() => handleSwitchWalletTab('withdraw')}>
+							<Icon icon='Payments' size='sm' />
+							<span>Rút &amp; Quy đổi</span>
+							{Number(currentUser?.affiliate_balance || 0) > 0 && (
+								<span className='badge bg-warning text-dark ms-1 s88-num'>
+									{formatVnd(currentUser?.affiliate_balance || 0)}
+								</span>
+							)}
+						</button>
 					</div>
 				</SubHeaderRight>
 			</SubHeader>
 
 			<Page>
-				{loading ? (
+				{walletTab === 'withdraw' ? (
+					<AffiliatePayoutPanel
+						initialMode={payoutInitialMode}
+						onBalanceUpdated={loadData}
+					/>
+				) : loading ? (
 					<div className='text-center py-5'>
 						<Spinner color='primary' size='3rem' />
 					</div>
@@ -379,7 +432,7 @@ const DepositPage = () => {
 											{f1Welcome.max_amount > 0
 												? ` (tối đa ${formatVnd(f1Welcome.max_amount)})`
 												: ''}{' '}
-											tự động cộng vào Ví S88 khi giao dịch đầu tiên được
+											tự động cộng vào Tài khoản chính khi giao dịch đầu tiên được
 											duyệt!
 											{payMethod === 'vietqr' && amount > 0 && (
 												<>

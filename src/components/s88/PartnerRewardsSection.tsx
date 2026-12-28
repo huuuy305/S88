@@ -54,6 +54,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 	const { setCurrentUser } = useContext(AuthContext);
 	const publicBase = process.env.PUBLIC_URL || '';
 	const [bottomTab, setBottomTab] = useState<'missions' | 'history'>('missions');
+	const [giftFilter, setGiftFilter] = useState<'all' | 'credit' | 'physical'>('all');
 	const [selectedGift, setSelectedGift] = useState<IRewardGift | null>(null);
 	const [instantGift, setInstantGift] = useState<IRewardGift | null>(null);
 	const [redeemingInstantId, setRedeemingInstantId] = useState<number | null>(null);
@@ -154,6 +155,24 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 		return Math.round((completedSpendCount / rewards.spend_missions.length) * 100);
 	}, [completedSpendCount, rewards.spend_missions.length]);
 
+	const creditGiftCount = useMemo(
+		() => rewards.gifts.filter((g) => g.gift_type === 'wallet_credit').length,
+		[rewards.gifts],
+	);
+	const physicalGiftCount = useMemo(
+		() => rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit').length,
+		[rewards.gifts],
+	);
+	const filteredGifts = useMemo(() => {
+		if (giftFilter === 'credit') {
+			return rewards.gifts.filter((g) => g.gift_type === 'wallet_credit');
+		}
+		if (giftFilter === 'physical') {
+			return rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit');
+		}
+		return rewards.gifts;
+	}, [rewards.gifts, giftFilter]);
+
 	return (
 		<div className='s88-rw-wrap'>
 			{/* Block 1: Streamlined Luxury Photo Showroom Hero (100% Admin-editable) */}
@@ -178,27 +197,10 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 						)}
 					</div>
 					<h3 className='s88-rw-hero-title mb-2'>{rewards.title}</h3>
-					<p className='s88-rw-hero-sub mb-3'>
+					<p className='s88-rw-hero-sub mb-4'>
 						{rewards.subtitle ||
 							`Mỗi ${formatVnd(rewards.vnd_per_point)} F1 chi tiêu = +1 Điểm · Đổi quà không trừ Hoa hồng.`}
 					</p>
-
-					<div className='s88-hero-perks mb-3'>
-						<span className='s88-hero-perk'>
-							<Icon icon='Bolt' size='sm' />
-							<span>
-								{formatVnd(rewards.vnd_per_point)} chi tiêu = +1 điểm
-							</span>
-						</span>
-						<span className='s88-hero-perk'>
-							<Icon icon='LocalShipping' size='sm' />
-							<span>Quà hiện vật giao tận nơi</span>
-						</span>
-						<span className='s88-hero-perk'>
-							<Icon icon='Verified' size='sm' />
-							<span>Thẻ ví cộng tự động</span>
-						</span>
-					</div>
 
 					<div className='s88-rw-hero-hud'>
 						<div className='s88-rw-hero-hud-cell'>
@@ -223,9 +225,41 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 				</div>
 			</div>
 
-			{/* Block 2: Single Unified 1-Tier 11-Gift Luxury Gallery */}
+			{/* Block 2: Clean Filter Bar + Luxury Gift Gallery */}
+			{creditGiftCount > 0 && physicalGiftCount > 0 && (
+				<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3'>
+					<div className='fw-bold fs-6'>Danh mục quà đổi thưởng</div>
+					<div className='s88-pill-switch'>
+						<button
+							type='button'
+							className={classNames('s88-pill-switch-btn', {
+								'is-active': giftFilter === 'all',
+							})}
+							onClick={() => setGiftFilter('all')}>
+							Tất cả ({rewards.gifts.length})
+						</button>
+						<button
+							type='button'
+							className={classNames('s88-pill-switch-btn', {
+								'is-active': giftFilter === 'credit',
+							})}
+							onClick={() => setGiftFilter('credit')}>
+							Thẻ số dư ({creditGiftCount})
+						</button>
+						<button
+							type='button'
+							className={classNames('s88-pill-switch-btn', {
+								'is-active': giftFilter === 'physical',
+							})}
+							onClick={() => setGiftFilter('physical')}>
+							Quà hiện vật ({physicalGiftCount})
+						</button>
+					</div>
+				</div>
+			)}
+
 			<div className='row g-3 g-lg-4 mb-4'>
-				{rewards.gifts.map((gift) => {
+				{filteredGifts.map((gift) => {
 					const isInstant = gift.gift_type === 'wallet_credit';
 					const isVip = gift.badge_text?.trim().toUpperCase() === 'VIP';
 					const outOfStock = gift.stock_remaining <= 0;
@@ -241,7 +275,25 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 							),
 						),
 					);
-					return (
+					const creditGiftCount = useMemo(
+		() => rewards.gifts.filter((g) => g.gift_type === 'wallet_credit').length,
+		[rewards.gifts],
+	);
+	const physicalGiftCount = useMemo(
+		() => rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit').length,
+		[rewards.gifts],
+	);
+	const filteredGifts = useMemo(() => {
+		if (giftFilter === 'credit') {
+			return rewards.gifts.filter((g) => g.gift_type === 'wallet_credit');
+		}
+		if (giftFilter === 'physical') {
+			return rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit');
+		}
+		return rewards.gifts;
+	}, [rewards.gifts, giftFilter]);
+
+	return (
 						<div className='col-6 col-md-4 col-xl-3' key={gift.id}>
 							<div
 								className={classNames('s88-gift-card h-100', {
@@ -303,14 +355,14 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 												: openRedeemModal(gift)
 										}>
 										{isInstant && redeemingInstantId === gift.id
-											? 'Đang cộng ví...'
+											? 'Đang cộng số dư...'
 											: outOfStock
 											? 'Hết suất'
 											: eventEnded
 											? 'Đã kết thúc'
 											: canRedeem
 											? isInstant
-												? 'Đổi cộng ví'
+												? 'Đổi cộng số dư'
 												: 'Đổi quà'
 											: `Thiếu ${formatNumber(missingPts)} điểm`}
 									</button>
@@ -399,7 +451,25 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 													(activeRefs / Math.max(1, m.target)) * 100,
 												),
 											);
-											return (
+											const creditGiftCount = useMemo(
+		() => rewards.gifts.filter((g) => g.gift_type === 'wallet_credit').length,
+		[rewards.gifts],
+	);
+	const physicalGiftCount = useMemo(
+		() => rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit').length,
+		[rewards.gifts],
+	);
+	const filteredGifts = useMemo(() => {
+		if (giftFilter === 'credit') {
+			return rewards.gifts.filter((g) => g.gift_type === 'wallet_credit');
+		}
+		if (giftFilter === 'physical') {
+			return rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit');
+		}
+		return rewards.gifts;
+	}, [rewards.gifts, giftFilter]);
+
+	return (
 												<div
 													key={m.key}
 													className={classNames('s88-mission-node', {
@@ -496,7 +566,25 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 													(totalF1Spent / Math.max(1, m.target)) * 100,
 												),
 											);
-											return (
+											const creditGiftCount = useMemo(
+		() => rewards.gifts.filter((g) => g.gift_type === 'wallet_credit').length,
+		[rewards.gifts],
+	);
+	const physicalGiftCount = useMemo(
+		() => rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit').length,
+		[rewards.gifts],
+	);
+	const filteredGifts = useMemo(() => {
+		if (giftFilter === 'credit') {
+			return rewards.gifts.filter((g) => g.gift_type === 'wallet_credit');
+		}
+		if (giftFilter === 'physical') {
+			return rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit');
+		}
+		return rewards.gifts;
+	}, [rewards.gifts, giftFilter]);
+
+	return (
 												<div
 													key={m.key}
 													className={classNames('s88-mission-node', {
@@ -572,7 +660,25 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 												label: r.status,
 												color: 'secondary',
 											};
-											return (
+											const creditGiftCount = useMemo(
+		() => rewards.gifts.filter((g) => g.gift_type === 'wallet_credit').length,
+		[rewards.gifts],
+	);
+	const physicalGiftCount = useMemo(
+		() => rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit').length,
+		[rewards.gifts],
+	);
+	const filteredGifts = useMemo(() => {
+		if (giftFilter === 'credit') {
+			return rewards.gifts.filter((g) => g.gift_type === 'wallet_credit');
+		}
+		if (giftFilter === 'physical') {
+			return rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit');
+		}
+		return rewards.gifts;
+	}, [rewards.gifts, giftFilter]);
+
+	return (
 												<tr key={r.id}>
 													<td className='font-monospace small fw-bold'>
 														{r.code}
@@ -583,12 +689,15 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 													</td>
 													<td className='small'>
 														{r.receiver_name === 'Ví S88' ||
+														r.receiver_name === 'Tài khoản chính' ||
 														r.shipping_address ===
 															'Cộng tự động vào Ví S88' ||
+														r.shipping_address ===
+															'Cộng tự động vào Tài khoản chính' ||
 														(!r.receiver_name &&
 															!r.shipping_address) ? (
 															<span className='text-success fw-semibold'>
-																Cộng tự động vào Ví S88
+																Cộng tự động vào Tài khoản chính
 															</span>
 														) : (
 															<>
@@ -638,7 +747,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 				isCentered>
 				<ModalHeader setIsOpen={() => setInstantGift(null)}>
 					<ModalTitle id='s88-instant-gift-title'>
-						Xác nhận đổi Thẻ Ví S88
+						Xác nhận đổi Thẻ Số dư chính
 					</ModalTitle>
 				</ModalHeader>
 				<ModalBody>
@@ -669,7 +778,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 									<strong>
 										+{formatVnd(instantGift.wallet_credit_amount || 0)}
 									</strong>{' '}
-									vào Ví S88 — không cần điền địa chỉ nhận hàng.
+									vào Tài khoản chính - không cần điền địa chỉ nhận hàng.
 								</span>
 							</div>
 						</>
@@ -692,7 +801,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 						isDisable={redeemingInstantId !== null}
 						onClick={handleConfirmInstantRedeem}>
 						{redeemingInstantId !== null && <Spinner isSmall inButton isGrow />}
-						Xác nhận cộng ví ngay
+						Xác nhận cộng số dư ngay
 					</Button>
 				</ModalFooter>
 			</Modal>
