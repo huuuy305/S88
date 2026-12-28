@@ -417,9 +417,8 @@ const ProfilePage = () => {
 									}}>
 									<UserAvatar
 										user={currentUser}
-										size={84}
+										size={92}
 										showTierRing
-										showCrest
 									/>
 									<span className='s88-avatar-cam-btn' aria-hidden='true'>
 										{uploadingAvatar ? (
@@ -1149,156 +1148,309 @@ const ProfilePage = () => {
 					</div>
 				</div>
 
-				{/* Tier Roadmap + VIP Avatar Frame Showcase */}
-				<Card className='mb-0'>
-					<CardHeader borderSize={1}>
-						<CardLabel icon='Stars' iconColor='warning'>
-							<CardTitle>Cấp bậc chiết khấu &amp; Khung Avatar VIP</CardTitle>
-						</CardLabel>
-						<div className='small text-muted'>
-							{tierProgress.nextTier ? (
-								<>
-									Nạp thêm{' '}
-									<strong className='text-primary'>
-										{formatVnd(tierProgress.remaining)}
-									</strong>{' '}
-									lên <strong>{tierProgress.nextTier.label}</strong> (-
-									{tierProgress.nextTier.discountPercent}%)
-								</>
-							) : (
-								<span className='text-success fw-semibold'>
-									Đã đạt cấp bậc cao nhất
-								</span>
-							)}
-						</div>
-					</CardHeader>
-					<CardBody>
-						<div className='mb-3'>
-							<div className='progress' style={{ height: 7, borderRadius: 999 }}>
-								<div
-									className='progress-bar bg-primary'
-									role='progressbar'
-									style={{ width: `${tierProgress.percent}%` }}
-									aria-valuenow={tierProgress.percent}
-									aria-valuemin={0}
-									aria-valuemax={100}
-								/>
-							</div>
-						</div>
+				{/* Minimalist Real-Metal VIP Membership & Shopee-Style 6-Month Cycle */}
+				{(() => {
+					const keepRatio = tierRetention?.keep_ratio_percent ?? 30;
+					const cycleEnabled = tierRetention?.enabled !== false;
+					const isMemberTier = !currentUser?.tier || currentUser.tier === 'member';
+					const cycleLabel = tierRetention?.cycle_label || 'Kỳ 6 tháng hiện tại';
+					const endDateLabel = tierRetention?.end_date_label || 'cuối kỳ';
+					const nextResetLabel = tierRetention?.next_reset_label || 'đầu kỳ sau';
+					const daysRemaining = tierRetention?.days_remaining ?? 0;
 
-						{tierRetention?.enabled &&
-							currentUser?.tier &&
-							currentUser.tier !== 'member' && (
-								<div className='s88-quest-stat-tile mb-3'>
-									<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 small mb-2'>
-										<span className='fw-bold d-inline-flex align-items-center gap-1'>
-											<Icon
-												icon={
-													tierRetention.is_locked
-														? 'VerifiedUser'
-														: 'TrendingUp'
-												}
-												size='sm'
-												color={
-													tierRetention.qualified ? 'success' : 'warning'
-												}
-											/>
-											<span>
-												Kỳ xét giữ hạng ({tierRetention.cycle_label})
-											</span>
-										</span>
-										{tierRetention.is_locked ? (
-											<span className='badge bg-l10-success text-success'>
-												Đã khóa giữ hạng vĩnh viễn
-											</span>
-										) : tierRetention.qualified ? (
-											<span className='badge bg-l10-success text-success'>
-												Đủ điều kiện giữ hạng
-											</span>
-										) : (
-											<span className='text-warning fw-semibold'>
-												Cần thêm{' '}
-												{formatVnd(tierRetention.remaining_amount)} trước{' '}
-												{tierRetention.end_date_label} (còn{' '}
-												{tierRetention.days_remaining} ngày)
-											</span>
-										)}
-									</div>
-									{!tierRetention.is_locked && (
-										<div
-											className='progress'
-											style={{ height: 6, borderRadius: 999 }}>
-											<div
-												className={`progress-bar ${
-													tierRetention.qualified
-														? 'bg-success'
-														: 'bg-warning'
-												}`}
-												style={{
-													width: `${tierRetention.progress_percent}%`,
-												}}
-											/>
+					const TIER_METAL_META: Record<
+						string,
+						{ material: string; code: string }
+					> = {
+						member: { material: 'Viền Bạc Titan', code: 'TIER 01' },
+						ctv: { material: 'Viền Bạch Kim', code: 'TIER 02' },
+						agency: { material: 'Viền Vàng Hồng', code: 'TIER 03' },
+						npp: { material: 'Viền Hoàng Kim 18K', code: 'TIER 04' },
+					};
+
+					return (
+						<div className='s88-vip-section mb-0'>
+							{/* Part A: Quiet Luxury Obsidian-Champagne VIP Header + 6-Month Cycle */}
+							<div className='s88-vip-club-hero mb-4'>
+								<div className='row g-4 align-items-center position-relative'>
+									<div className='col-lg-5'>
+										<div className='d-flex align-items-center gap-3 gap-sm-4'>
+											<div className='s88-vip-hero-avatar-wrap'>
+												<UserAvatar
+													user={currentUser}
+													size={94}
+													showTierRing
+												/>
+											</div>
+											<div className='min-w-0'>
+												<div className='d-flex flex-wrap align-items-center gap-2 mb-1'>
+													<span className='s88-vip-club-eyebrow'>
+														HẠNG THÀNH VIÊN
+													</span>
+													<span className='s88-vip-discount-chip s88-num'>
+														{Number(currentUser?.tier_discount || 0) > 0
+															? `-${currentUser?.tier_discount}% mọi đơn`
+															: 'Tiêu chuẩn'}
+													</span>
+												</div>
+												<h4 className='s88-vip-hero-name mb-1'>
+													{currentUser?.tier_label || 'Thành viên'}
+												</h4>
+												<div className='s88-vip-hero-frame-sub mb-3'>
+													{rankMeta.frameName} · Tổng nạp{' '}
+													<strong className='text-white s88-num'>
+														{formatVnd(currentUser?.total_deposited || 0)}
+													</strong>
+												</div>
+												{tierProgress.nextTier && (
+													<button
+														type='button'
+														className='s88-vip-topup-btn'
+														onClick={() => navigate('/deposit')}>
+														<span>Nạp nâng hạng</span>
+														<Icon icon='ArrowForward' size='sm' />
+													</button>
+												)}
+											</div>
 										</div>
-									)}
-								</div>
-							)}
+									</div>
 
-						<div className='row g-3'>
-							{tiers.map((t) => {
-								const isCurrent = currentUser?.tier === t.key;
-								const unlocked =
-									Number(currentUser?.total_deposited || 0) >= t.minDeposit;
-								const previewUser = {
-									full_name: currentUser?.full_name || t.label,
-									username: currentUser?.username || t.key,
-									avatar_url: currentUser?.avatar_url || '',
-									role: 'user',
-									tier: t.key,
-									total_deposited: t.key === 'member' ? 10000 : t.minDeposit,
-								};
-								return (
-									<div className='col-sm-6 col-xl-3' key={t.key}>
-										<div
-											className={`s88-tier-card h-100 ${
-												isCurrent ? 'is-current' : ''
-											}`}>
-											<div className='d-flex justify-content-between align-items-center mb-2'>
-												<div className='d-flex align-items-center gap-2'>
+									<div className='col-lg-7'>
+										<div className='s88-vip-cycle-panel'>
+											{/* Progress 1: Instant Upgrade */}
+											<div className='s88-vip-gauge-block mb-3'>
+												<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2'>
+													<span className='s88-vip-gauge-lbl'>
+														Tiến độ thăng hạng
+													</span>
+													<span className='s88-vip-gauge-val s88-num'>
+														{tierProgress.nextTier ? (
+															<>
+																Thêm{' '}
+																<strong>
+																	{formatVnd(
+																		tierProgress.remaining,
+																	)}
+																</strong>{' '}
+																lên {tierProgress.nextTier.label} (-
+																{
+																	tierProgress.nextTier
+																		.discountPercent
+																}
+																%)
+															</>
+														) : (
+															<strong>Đã đạt hạng cao nhất</strong>
+														)}
+													</span>
+												</div>
+												<div className='s88-vip-bar-track'>
+													<div
+														className='s88-vip-bar-fill is-gold'
+														style={{
+															width: `${tierProgress.percent}%`,
+														}}
+													/>
+												</div>
+											</div>
+
+											{/* Progress 2: 6-Month Review Cycle (Shopee Style) */}
+											<div className='s88-vip-gauge-block is-cycle'>
+												<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2'>
+													<span className='s88-vip-gauge-lbl'>
+														Kỳ xét hạng 6 tháng ({cycleLabel})
+													</span>
+													<div className='d-flex align-items-center gap-2'>
+														{cycleEnabled && (
+															<span className='s88-vip-cycle-pill is-days s88-num'>
+																Còn {daysRemaining} ngày
+															</span>
+														)}
+														<span
+															className={`s88-vip-cycle-pill ${
+																!cycleEnabled ||
+																isMemberTier ||
+																tierRetention?.is_locked ||
+																tierRetention?.qualified
+																	? 'is-ok'
+																	: 'is-warn'
+															}`}>
+															{!cycleEnabled
+																? 'Trọn đời'
+																: isMemberTier
+																? 'Không hạ bậc'
+																: tierRetention?.is_locked
+																? 'Khóa hạng'
+																: tierRetention?.qualified
+																? 'Đủ giữ hạng'
+																: 'Đang tích lũy'}
+														</span>
+													</div>
+												</div>
+
+												{cycleEnabled &&
+												!isMemberTier &&
+												tierRetention &&
+												!tierRetention.is_locked ? (
+													<>
+														<div className='s88-vip-bar-track mb-2'>
+															<div
+																className={`s88-vip-bar-fill ${
+																	tierRetention.qualified
+																		? 'is-platinum'
+																		: 'is-gold'
+																}`}
+																style={{
+																	width: `${Math.max(
+																		4,
+																		tierRetention.progress_percent,
+																	)}%`,
+																}}
+															/>
+														</div>
+														<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 s88-vip-cycle-desc'>
+															<span>
+																Giao dịch kỳ này:{' '}
+																<strong className='text-white s88-num'>
+																	{formatVnd(
+																		tierRetention.cycle_activity,
+																	)}
+																</strong>{' '}
+																/{' '}
+																<strong className='text-white s88-num'>
+																	{formatVnd(
+																		tierRetention.required_amount,
+																	)}
+																</strong>{' '}
+																({keepRatio}% mốc hạng)
+															</span>
+															<span className='s88-vip-cycle-hint'>
+																{tierRetention.qualified
+																	? `Giữ vững hạng từ ${nextResetLabel}`
+																	: `Thêm ${formatVnd(
+																			tierRetention.remaining_amount,
+																	  )} trước ${endDateLabel}`}
+															</span>
+														</div>
+													</>
+												) : (
+													<div className='s88-vip-cycle-desc'>
+														{!cycleEnabled
+															? 'Cấp bậc hiện được duy trì trọn đời theo tổng nạp tích lũy.'
+															: isMemberTier
+															? `Hệ thống xét lại hạng vào 01/01 & 01/07 hằng năm. Từ Cộng tác viên trở lên chỉ cần giao dịch ≥ ${keepRatio}% mốc hạng để giữ nguyên chiết khấu, thiếu chỉ hạ tối đa 1 bậc.`
+															: 'Tài khoản được bảo lưu hạng qua mọi kỳ xét duyệt.'}
+													</div>
+												)}
+											</div>
+
+											<div className='s88-vip-cycle-rules mt-3'>
+												<span>Lên hạng ngay khi đạt mốc</span>
+												<span>·</span>
+												<span>Reset kỳ 01/01 &amp; 01/07</span>
+												<span>·</span>
+												<span>Giữ hạng {keepRatio}% · Hạ tối đa 1 bậc</span>
+											</div>
+										</div>
+									</div>
+								</div>
+							</div>
+
+							{/* Part B: 4 Minimalist Brushed-Metal Tier Cards */}
+							<div className='row g-3 g-lg-4'>
+								{tiers.map((t) => {
+									const isCurrent = currentUser?.tier === t.key;
+									const unlocked =
+										Number(currentUser?.total_deposited || 0) >= t.minDeposit;
+									const mMeta = TIER_METAL_META[t.key] || {
+										material: 'Viền kim loại',
+										code: t.key.toUpperCase(),
+									};
+									const keepRequired =
+										t.key === 'member' || t.minDeposit <= 0
+											? 0
+											: Math.round((t.minDeposit * keepRatio) / 100);
+									const previewUser = {
+										full_name: currentUser?.full_name || t.label,
+										username: currentUser?.username || t.key,
+										avatar_url: currentUser?.avatar_url || '',
+										role: 'user',
+										tier: t.key,
+										total_deposited: t.key === 'member' ? 10000 : t.minDeposit,
+									};
+									return (
+										<div className='col-sm-6 col-xl-3' key={t.key}>
+											<div
+												className={`s88-vip-tier-card is-rank-${t.key} h-100 ${
+													isCurrent ? 'is-current' : ''
+												}`}>
+												<div className='d-flex justify-content-between align-items-center gap-2 mb-3'>
+													<span className='s88-vip-tier-tag'>
+														{mMeta.code}
+													</span>
+													{isCurrent ? (
+														<span className='s88-vip-status-pill is-current'>
+															Hiện tại
+														</span>
+													) : unlocked ? (
+														<span className='s88-vip-status-pill is-unlocked'>
+															Đã mở
+														</span>
+													) : (
+														<span className='s88-vip-status-pill is-locked'>
+															Chưa đạt
+														</span>
+													)}
+												</div>
+
+												<div className='s88-vip-avatar-stage mb-3'>
 													<UserAvatar
 														user={previewUser}
-														size={38}
+														size={92}
 														showTierRing
 													/>
-													<span className='fw-bold'>{t.label}</span>
 												</div>
-												{isCurrent ? (
-													<span className='badge bg-primary rounded-pill'>
-														Hiện tại
-													</span>
-												) : unlocked ? (
-													<Icon
-														icon='CheckCircle'
-														size='sm'
-														color='success'
-													/>
-												) : null}
-											</div>
-											<div className='h4 fw-bold text-primary mb-1'>
-												Giảm {t.discountPercent}%
-											</div>
-											<div className='small text-muted'>
-												Mốc nạp:{' '}
-												<strong className='text-body'>
-													{formatVnd(t.minDeposit)}
-												</strong>
+
+												<div className='text-center mb-3'>
+													<div className='s88-vip-tier-name'>
+														{t.label}
+													</div>
+													<div className='s88-vip-tier-frame-lbl'>
+														{mMeta.material}
+													</div>
+													<div className='s88-vip-tier-pct s88-num mt-2'>
+														{t.discountPercent > 0
+															? `-${t.discountPercent}%`
+															: '0%'}
+													</div>
+												</div>
+
+												<div className='s88-vip-tier-specs mt-auto'>
+													<div className='s88-vip-spec-row'>
+														<span>Mốc lên hạng</span>
+														<strong className='s88-num'>
+															{t.minDeposit > 0
+																? formatVnd(t.minDeposit)
+																: 'Miễn phí'}
+														</strong>
+													</div>
+													<div className='s88-vip-spec-row'>
+														<span>Giữ hạng / 6 tháng</span>
+														<strong className='s88-num'>
+															{keepRequired > 0 && cycleEnabled
+																? formatVnd(keepRequired)
+																: 'Vĩnh viễn'}
+														</strong>
+													</div>
+												</div>
 											</div>
 										</div>
-									</div>
-								);
-							})}
+									);
+								})}
+							</div>
 						</div>
-					</CardBody>
-				</Card>
+					);
+				})()}
 			</Page>
 		</PageWrapper>
 	);

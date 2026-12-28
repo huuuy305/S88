@@ -3745,7 +3745,7 @@ function migrateMarketingUpgradeV2() {
 			affiliate_min_f1_deposit: '100000',
 			affiliate_max_combined_percent: '15',
 			affiliate_block_same_ip: '1',
-			tier_review_enabled: '0',
+			tier_review_enabled: '1',
 			tier_review_keep_ratio_percent: '30',
 			tier_review_last_cycle: '',
 		};
@@ -5089,7 +5089,25 @@ function migrateExpandedDiverseCatalog() {
 	}
 }
 
-async function initDb() {
+async function migrateShopeeTierCycleDefault() {
+	try {
+		const done = get("SELECT value FROM settings WHERE key = 'shopee_tier_cycle_default_v1'");
+		if (done && done.value === '1') return;
+		const cur = get("SELECT value FROM settings WHERE key = 'tier_review_enabled'");
+		if (!cur || String(cur.value || '') === '0') {
+			setSetting('tier_review_enabled', '1', { skipSave: true });
+		}
+		const ratio = get("SELECT value FROM settings WHERE key = 'tier_review_keep_ratio_percent'");
+		if (!ratio || !Number(ratio.value)) {
+			setSetting('tier_review_keep_ratio_percent', '30', { skipSave: true });
+		}
+		setSetting('shopee_tier_cycle_default_v1', '1', { skipSave: true });
+	} catch (err) {
+		console.error('[S88 DB] migrateShopeeTierCycleDefault error:', err.message);
+	}
+}
+
+function initDb() {
 	if (db) return db;
 	if (initPromise) return initPromise;
 
@@ -5140,6 +5158,7 @@ async function initDb() {
 		migrateMarketingUpgradeV6();
 		migrateMarketingUpgradeV7();
 		migrateExpandedDiverseCatalog();
+		migrateShopeeTierCycleDefault();
 		syncEnvSettingsToDb({ getSetting, setSetting, get, run });
 		saveDb();
 		return db;

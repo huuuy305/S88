@@ -1340,7 +1340,7 @@ const LandingPage = () => {
 															t.minDeposit,
 														),
 													}}
-													size={48}
+													size={72}
 													showTierRing
 												/>
 												<span className='m4y-tier-rank-tag d-inline-flex align-items-center gap-1'>

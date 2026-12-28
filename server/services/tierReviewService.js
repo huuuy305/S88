@@ -29,14 +29,16 @@ function getCurrentReviewCycle(nowMs = Date.now()) {
 
 	const cycleKey = `${y}-${isH1 ? 'H1' : 'H2'}`;
 	const prevCycleKey = isH1 ? `${y - 1}-H2` : `${y}-H1`;
-	const label = isH1 ? `01/01/${y} – 30/06/${y}` : `01/07/${y} – 31/12/${y}`;
+	const label = isH1 ? `01/01/${y} - 30/06/${y}` : `01/07/${y} - 31/12/${y}`;
 	const endDateLabel = isH1 ? `30/06/${y}` : `31/12/${y}`;
+	const nextResetLabel = isH1 ? `01/07/${y}` : `01/01/${y + 1}`;
 	const daysRemaining = Math.max(0, Math.ceil((endUtcMs - nowMs) / 86400000));
 
 	return {
 		cycleKey,
 		label,
 		endDateLabel,
+		nextResetLabel,
 		startUtc: fmtSqlUtc(startUtcMs),
 		endUtc: fmtSqlUtc(endUtcMs),
 		daysRemaining,
@@ -113,16 +115,20 @@ function getUserTierRetentionStatus(userRow, settings = null) {
 	const isLocked = Boolean(userRow.tier_locked);
 
 	if (tierIdx <= 0) {
+		const act = getUserCycleActivity(userRow.id, cycle.startUtc, cycle.endUtc);
 		return {
 			enabled: cfg.enabled,
 			keep_ratio_percent: cfg.keep_ratio_percent,
 			cycle_key: cycle.cycleKey,
 			cycle_label: cycle.label,
 			end_date_label: cycle.endDateLabel,
+			next_reset_label: cycle.nextResetLabel,
 			days_remaining: cycle.daysRemaining,
 			is_locked: isLocked,
 			required_amount: 0,
-			cycle_activity: 0,
+			cycle_deposits: act.cycle_deposits,
+			cycle_spend: act.cycle_spend,
+			cycle_activity: act.cycle_activity,
 			remaining_amount: 0,
 			progress_percent: 100,
 			qualified: true,
@@ -142,6 +148,7 @@ function getUserTierRetentionStatus(userRow, settings = null) {
 		cycle_key: cycle.cycleKey,
 		cycle_label: cycle.label,
 		end_date_label: cycle.endDateLabel,
+		next_reset_label: cycle.nextResetLabel,
 		days_remaining: cycle.daysRemaining,
 		is_locked: isLocked,
 		required_amount: requiredAmount,

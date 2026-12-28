@@ -858,6 +858,7 @@ export interface ITierRetentionStatus {
 	cycle_key: string;
 	cycle_label: string;
 	end_date_label: string;
+	next_reset_label?: string;
 	days_remaining: number;
 	is_locked: boolean;
 	required_amount: number;

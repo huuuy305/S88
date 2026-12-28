@@ -3714,7 +3714,7 @@ body {
 }
 
 // ============================================================================
-// S88 Symmetric Vector VIP Avatar Rings (Unfunded / Member / CTV / Agency / NPP / Admin)
+// S88 Studio-Rendered Photorealistic 3D Brushed-Metal VIP Avatars
 // ============================================================================
 .s88-av-frame {
 	position: relative;
@@ -3724,15 +3724,39 @@ body {
 	border-radius: 999px;
 	flex-shrink: 0;
 	box-sizing: border-box;
+
+	&.has-3d-frame {
+		background: transparent;
+		filter: drop-shadow(0 8px 14px rgba(7, 9, 15, 0.28));
+
+		&.is-rank-npp {
+			filter: drop-shadow(0 8px 18px rgba(180, 128, 36, 0.34));
+		}
+
+		&.is-rank-agency {
+			filter: drop-shadow(0 8px 16px rgba(140, 78, 59, 0.3));
+		}
+
+		&.is-rank-admin {
+			filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.42));
+		}
+	}
+
+	&.has-bezel.is-rank-unfunded {
+		padding: 2px;
+		background: rgba(148, 163, 184, 0.32);
+	}
 }
 
-.s88-av-svg {
+.s88-av-3d-ring {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	height: 100%;
+	object-fit: contain;
 	pointer-events: none;
-	overflow: visible;
+	user-select: none;
+	z-index: 2;
 }
 
 .s88-av-core {
@@ -3748,6 +3772,7 @@ body {
 	letter-spacing: 0.02em;
 	line-height: 1;
 	user-select: none;
+	box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.32);
 
 	img {
 		width: 100%;
@@ -3757,44 +3782,356 @@ body {
 	}
 }
 
-.s88-av-crest {
-	position: absolute;
-	top: -7px;
-	left: 50%;
-	transform: translateX(-50%);
-	z-index: 2;
-	width: 22px;
-	height: 18px;
-	border-radius: 999px;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	border: 2px solid var(--s88-surface);
-	box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+// ============================================================================
+// S88 QUIET LUXURY VIP MEMBERSHIP & SHOPEE-STYLE 6-MONTH CYCLE (ProfilePage.tsx)
+// ============================================================================
+.s88-vip-club-hero {
+	position: relative;
+	overflow: hidden;
+	border-radius: 1.35rem;
+	padding: clamp(1.65rem, 3vw, 2.25rem);
+	border: 1px solid rgba(216, 175, 96, 0.28);
+	background: radial-gradient(circle at 86% 12%, rgba(216, 175, 96, 0.14), transparent 46%),
+		linear-gradient(145deg, #0a0c12 0%, #121621 58%, #0e1017 100%);
+	box-shadow: 0 22px 48px -28px rgba(7, 9, 15, 0.72), inset 0 1px 0 rgba(255, 245, 220, 0.12);
+	color: #f8fafc;
 
-	&.is-admin {
-		background: linear-gradient(135deg, #d92d20 0%, #991b1b 100%);
-		color: #fde047;
-	}
-
-	&.is-npp {
-		background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);
-		color: #ffffff;
-	}
-
-	&.is-agency {
-		background: linear-gradient(135deg, #7c3aed 0%, #db2777 100%);
-		color: #ffffff;
-	}
-
-	&.is-ctv {
-		background: linear-gradient(135deg, #0284c7 0%, #0e7490 100%);
-		color: #ffffff;
+	&::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		left: 10%;
+		right: 10%;
+		height: 1px;
+		background: linear-gradient(90deg, transparent, rgba(243, 220, 163, 0.52), transparent);
+		pointer-events: none;
 	}
 }
 
-[theme='dark'] .s88-av-crest {
-	border-color: #111827;
+.s88-vip-hero-avatar-wrap {
+	padding-top: 6px;
+	flex-shrink: 0;
+}
+
+.s88-vip-club-eyebrow {
+	font-size: 0.66rem;
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	color: rgba(243, 220, 163, 0.85);
+}
+
+.s88-vip-discount-chip {
+	padding: 0.14rem 0.56rem;
+	border-radius: 999px;
+	background: rgba(243, 220, 163, 0.14);
+	border: 1px solid rgba(243, 220, 163, 0.34);
+	color: #f3dca3;
+	font-size: 0.71rem;
+	font-weight: 700;
+}
+
+.s88-vip-hero-name {
+	font-size: clamp(1.3rem, 2.2vw, 1.65rem);
+	font-weight: 800;
+	color: #ffffff;
+	letter-spacing: -0.02em;
+	line-height: 1.2;
+}
+
+.s88-vip-hero-frame-sub {
+	font-size: 0.8rem;
+	color: rgba(203, 213, 225, 0.76);
+}
+
+.s88-vip-topup-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.38rem;
+	height: 34px;
+	padding: 0 0.95rem;
+	border-radius: 0.62rem;
+	border: 1px solid rgba(243, 220, 163, 0.42);
+	background: linear-gradient(135deg, #f5e2b0 0%, #cca04b 100%);
+	color: #161005;
+	font-size: 0.78rem;
+	font-weight: 800;
+	cursor: pointer;
+	transition: transform 0.15s ease, filter 0.15s ease;
+
+	&:hover {
+		transform: translateY(-1px);
+		filter: brightness(1.06);
+	}
+}
+
+.s88-vip-cycle-panel {
+	padding: 1.1rem 1.25rem;
+	border-radius: 1rem;
+	background: rgba(255, 255, 255, 0.04);
+	border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.s88-vip-gauge-block.is-cycle {
+	padding-top: 0.85rem;
+	border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.s88-vip-gauge-lbl {
+	font-size: 0.78rem;
+	font-weight: 700;
+	color: #f1f5f9;
+}
+
+.s88-vip-gauge-val {
+	font-size: 0.76rem;
+	color: rgba(203, 213, 225, 0.8);
+
+	strong {
+		color: #f3dca3;
+	}
+}
+
+.s88-vip-bar-track {
+	width: 100%;
+	height: 5px;
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.1);
+	overflow: hidden;
+}
+
+.s88-vip-bar-fill {
+	height: 100%;
+	border-radius: 999px;
+	transition: width 0.35s ease;
+
+	&.is-gold {
+		background: linear-gradient(90deg, #b88732 0%, #f3dca3 100%);
+	}
+
+	&.is-platinum {
+		background: linear-gradient(90deg, #94a3b8 0%, #f8fafc 100%);
+	}
+}
+
+.s88-vip-cycle-pill {
+	padding: 0.12rem 0.52rem;
+	border-radius: 999px;
+	font-size: 0.68rem;
+	font-weight: 700;
+
+	&.is-days {
+		background: rgba(255, 255, 255, 0.08);
+		color: #cbd5e1;
+	}
+
+	&.is-ok {
+		background: rgba(16, 185, 129, 0.14);
+		border: 1px solid rgba(52, 211, 153, 0.32);
+		color: #6ee7b7;
+	}
+
+	&.is-warn {
+		background: rgba(216, 175, 96, 0.16);
+		border: 1px solid rgba(243, 220, 163, 0.36);
+		color: #f3dca3;
+	}
+}
+
+.s88-vip-cycle-desc {
+	font-size: 0.75rem;
+	color: rgba(203, 213, 225, 0.74);
+	line-height: 1.48;
+}
+
+.s88-vip-cycle-hint {
+	color: #f3dca3;
+	font-weight: 600;
+}
+
+.s88-vip-cycle-rules {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.45rem;
+	padding-top: 0.72rem;
+	border-top: 1px solid rgba(255, 255, 255, 0.08);
+	font-size: 0.71rem;
+	color: rgba(148, 163, 184, 0.9);
+}
+
+// 4-Column Quiet-Luxury Monochrome & Brushed-Metal Tier Cards
+.s88-vip-tier-card {
+	--metal-ink: #475569;
+	--metal-border: rgba(148, 163, 184, 0.32);
+	--metal-tint: rgba(148, 163, 184, 0.08);
+
+	display: flex;
+	flex-direction: column;
+	padding: 1.2rem 1.15rem;
+	border-radius: 1.18rem;
+	background: var(--s88-surface);
+	border: 1px solid var(--s88-border);
+	box-shadow: 0 10px 28px -24px rgba(15, 23, 42, 0.35);
+	transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+
+	&:hover {
+		transform: translateY(-2px);
+		border-color: var(--metal-border);
+		box-shadow: 0 14px 32px -22px rgba(15, 23, 42, 0.25);
+	}
+
+	&.is-rank-member {
+		--metal-ink: #64748b;
+		--metal-border: rgba(148, 163, 184, 0.45);
+		--metal-tint: rgba(148, 163, 184, 0.09);
+	}
+
+	&.is-rank-ctv {
+		--metal-ink: #334155;
+		--metal-border: rgba(100, 116, 139, 0.45);
+		--metal-tint: rgba(100, 116, 139, 0.09);
+	}
+
+	&.is-rank-agency {
+		--metal-ink: #9c614d;
+		--metal-border: rgba(183, 121, 101, 0.46);
+		--metal-tint: rgba(183, 121, 101, 0.09);
+	}
+
+	&.is-rank-npp {
+		--metal-ink: #a17422;
+		--metal-border: rgba(197, 152, 67, 0.56);
+		--metal-tint: rgba(216, 175, 96, 0.12);
+	}
+
+	&.is-current {
+		border-color: var(--metal-border);
+		background: linear-gradient(180deg, var(--metal-tint) 0%, var(--s88-surface) 48%);
+		box-shadow: 0 14px 30px -22px rgba(15, 23, 42, 0.28);
+	}
+}
+
+[theme='dark'] .s88-vip-tier-card {
+	box-shadow: 0 14px 32px -24px rgba(0, 0, 0, 0.72);
+
+	&.is-rank-member {
+		--metal-ink: #94a3b8;
+	}
+
+	&.is-rank-ctv {
+		--metal-ink: #cbd5e1;
+	}
+
+	&.is-rank-agency {
+		--metal-ink: #e2b2a1;
+	}
+
+	&.is-rank-npp {
+		--metal-ink: #f3dca3;
+	}
+}
+
+.s88-vip-tier-tag {
+	font-size: 0.66rem;
+	font-weight: 800;
+	letter-spacing: 0.09em;
+	color: var(--metal-ink);
+}
+
+.s88-vip-status-pill {
+	padding: 0.14rem 0.52rem;
+	border-radius: 999px;
+	font-size: 0.67rem;
+	font-weight: 700;
+
+	&.is-current {
+		background: #0f172a;
+		color: #f8fafc;
+	}
+
+	&.is-unlocked {
+		background: rgba(15, 23, 42, 0.06);
+		color: #334155;
+	}
+
+	&.is-locked {
+		background: transparent;
+		border: 1px solid var(--s88-border);
+		color: #94a3b8;
+	}
+}
+
+[theme='dark'] .s88-vip-status-pill {
+	&.is-current {
+		background: #f3dca3;
+		color: #161005;
+	}
+
+	&.is-unlocked {
+		background: rgba(255, 255, 255, 0.08);
+		color: #e2e8f0;
+	}
+}
+
+.s88-vip-avatar-stage {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0.9rem 0 0.55rem;
+	border-radius: 0.9rem;
+	background: radial-gradient(circle at 50% 52%, var(--metal-tint) 0%, transparent 72%);
+}
+
+.s88-vip-tier-name {
+	font-size: 0.98rem;
+	font-weight: 800;
+	line-height: 1.25;
+}
+
+.s88-vip-tier-frame-lbl {
+	font-size: 0.72rem;
+	font-weight: 600;
+	color: var(--metal-ink);
+	margin-top: 0.14rem;
+}
+
+.s88-vip-tier-pct {
+	font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+	font-size: 1.65rem;
+	font-weight: 900;
+	line-height: 1.08;
+	letter-spacing: -0.02em;
+	color: var(--metal-ink);
+}
+
+.s88-vip-tier-specs {
+	padding-top: 0.78rem;
+	border-top: 1px solid var(--s88-border);
+	display: flex;
+	flex-direction: column;
+	gap: 0.36rem;
+}
+
+.s88-vip-spec-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	font-size: 0.76rem;
+	color: #64748b;
+
+	strong {
+		color: #0f172a;
+		font-weight: 700;
+	}
+}
+
+[theme='dark'] .s88-vip-spec-row {
+	color: #94a3b8;
+
+	strong {
+		color: #f8fafc;
+	}
 }
 
 // ============================================================================

@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 export interface IAvatarUserLike {
 	full_name?: string;
@@ -14,6 +14,7 @@ export type TAvatarRank = 'admin' | 'support' | 'npp' | 'agency' | 'ctv' | 'memb
 export interface IAvatarRankMeta {
 	rank: TAvatarRank;
 	label: string;
+	frameName: string;
 	accentColor: string;
 }
 
@@ -33,19 +34,54 @@ export const getAvatarRankMeta = (user?: IAvatarUserLike | null): IAvatarRankMet
 	const rank = resolveAvatarRank(user);
 	switch (rank) {
 		case 'admin':
-			return { rank, label: 'Admin VIP', accentColor: '#d92d20' };
+			return {
+				rank,
+				label: 'Admin VIP',
+				frameName: 'Titan Đen & Vàng 18K',
+				accentColor: '#c99b44',
+			};
 		case 'support':
-			return { rank, label: 'CSKH', accentColor: '#0d9488' };
+			return {
+				rank,
+				label: 'CSKH',
+				frameName: 'Bạch Kim Phay Xước',
+				accentColor: '#64748b',
+			};
 		case 'npp':
-			return { rank, label: 'Nhà phân phối', accentColor: '#d97706' };
+			return {
+				rank,
+				label: 'Nhà phân phối',
+				frameName: 'Hoàng Kim 18K Vương Miện',
+				accentColor: '#c59843',
+			};
 		case 'agency':
-			return { rank, label: 'Đại lý', accentColor: '#7c3aed' };
+			return {
+				rank,
+				label: 'Đại lý',
+				frameName: 'Vàng Hồng 18K Kim Cương',
+				accentColor: '#b77965',
+			};
 		case 'ctv':
-			return { rank, label: 'Cộng tác viên', accentColor: '#0284c7' };
+			return {
+				rank,
+				label: 'Cộng tác viên',
+				frameName: 'Bạch Kim Phay Xước',
+				accentColor: '#64748b',
+			};
 		case 'member':
-			return { rank, label: 'Thành viên', accentColor: '#059669' };
+			return {
+				rank,
+				label: 'Thành viên',
+				frameName: 'Bạc Titan Phay Xước',
+				accentColor: '#94a3b8',
+			};
 		default:
-			return { rank: 'unfunded', label: 'Mặc định', accentColor: '#94a3b8' };
+			return {
+				rank: 'unfunded',
+				label: 'Mặc định',
+				frameName: 'Viền tối giản',
+				accentColor: '#94a3b8',
+			};
 	}
 };
 
@@ -57,13 +93,22 @@ interface IUserAvatarProps {
 	showCrest?: boolean;
 }
 
+const FRAME_3D_ASSETS: Partial<Record<TAvatarRank, { path: string; coreRatio: number }>> = {
+	member: { path: '/assets/s88/avatars/frame-member.png', coreRatio: 0.825 },
+	ctv: { path: '/assets/s88/avatars/frame-ctv.png', coreRatio: 0.745 },
+	agency: { path: '/assets/s88/avatars/frame-agency.png', coreRatio: 0.745 },
+	npp: { path: '/assets/s88/avatars/frame-npp.png', coreRatio: 0.765 },
+	admin: { path: '/assets/s88/avatars/frame-admin.png', coreRatio: 0.755 },
+	support: { path: '/assets/s88/avatars/frame-ctv.png', coreRatio: 0.745 },
+};
+
 const AVATAR_GRADIENTS = [
-	'linear-gradient(135deg, #0f172a 0%, #334155 100%)',
-	'linear-gradient(135deg, #b42318 0%, #d92d20 100%)',
-	'linear-gradient(135deg, #0e7490 0%, #0284c7 100%)',
-	'linear-gradient(135deg, #047857 0%, #059669 100%)',
-	'linear-gradient(135deg, #b45309 0%, #d97706 100%)',
-	'linear-gradient(135deg, #4338ca 0%, #6366f1 100%)',
+	'linear-gradient(145deg, #111827 0%, #334155 100%)',
+	'linear-gradient(145deg, #1f2937 0%, #4b5563 100%)',
+	'linear-gradient(145deg, #18181b 0%, #3f3f46 100%)',
+	'linear-gradient(145deg, #1e293b 0%, #475569 100%)',
+	'linear-gradient(145deg, #27201a 0%, #574534 100%)',
+	'linear-gradient(145deg, #231b1c 0%, #4c3538 100%)',
 ];
 
 export const getUserInitials = (user?: IAvatarUserLike | null): string => {
@@ -141,27 +186,16 @@ export const compressAvatarFile = (file: File): Promise<string> =>
 		reader.readAsDataURL(file);
 	});
 
-const RING_STOPS: Record<TAvatarRank, [string, string, string]> = {
-	unfunded: ['#cbd5e1', '#94a3b8', '#cbd5e1'],
-	member: ['#34d399', '#10b981', '#059669'],
-	ctv: ['#38bdf8', '#0284c7', '#0e7490'],
-	agency: ['#818cf8', '#9333ea', '#ec4899'],
-	npp: ['#fde047', '#f59e0b', '#b45309'],
-	support: ['#22d3ee', '#0d9488', '#0f766e'],
-	admin: ['#f59e0b', '#d92d20', '#991b1b'],
-};
-
 const UserAvatar: React.FC<IUserAvatarProps> = ({
 	user,
 	size = 42,
 	className = '',
 	showTierRing = true,
-	showCrest = false,
 }) => {
 	const [imgError, setImgError] = useState<boolean>(false);
-	const rawId = useId();
-	const gradId = `s88av-${rawId.replace(/[^a-zA-Z0-9]/g, '')}`;
+	const [frameError, setFrameError] = useState<boolean>(false);
 	const avatarUrl = (user?.avatar_url || '').trim();
+	const publicBase = process.env.PUBLIC_URL || '';
 
 	useEffect(() => {
 		setImgError(false);
@@ -169,88 +203,33 @@ const UserAvatar: React.FC<IUserAvatarProps> = ({
 
 	const meta = getAvatarRankMeta(user);
 	const initials = getUserInitials(user);
-	const stops = RING_STOPS[meta.rank];
+	const frameCfg = showTierRing ? FRAME_3D_ASSETS[meta.rank] : undefined;
+	const use3DFrame = Boolean(frameCfg && !frameError);
 
-	// Crisp mathematical proportions so the ring never feels bulky or off-center
-	const ringInset = showTierRing ? (size >= 72 ? 6 : size >= 40 ? 4 : 3) : 0;
-	const innerSize = Math.max(22, size - ringInset * 2);
-	const fontSize = Math.max(11, Math.round(innerSize * 0.37));
-	const isPrestige = meta.rank === 'admin' || meta.rank === 'npp' || meta.rank === 'agency';
-	const strokeWidth = showTierRing
-		? meta.rank === 'unfunded'
-			? 1.8
-			: size >= 72
-			? 2.8
-			: 2.3
-		: 0;
-	const renderCrest =
-		showCrest &&
-		size >= 68 &&
-		(meta.rank === 'admin' ||
-			meta.rank === 'npp' ||
-			meta.rank === 'agency' ||
-			meta.rank === 'ctv');
+	useEffect(() => {
+		setFrameError(false);
+	}, [meta.rank]);
+
+	const innerSize = use3DFrame
+		? Math.max(18, Math.round(size * (frameCfg?.coreRatio || 0.76)))
+		: showTierRing && meta.rank === 'unfunded'
+		? Math.max(20, size - 4)
+		: size;
+	const fontSize = Math.max(10, Math.round(innerSize * 0.37));
 
 	return (
 		<div
-			className={`s88-av-frame is-rank-${meta.rank} ${className}`}
+			className={`s88-av-frame is-rank-${meta.rank} ${
+				use3DFrame ? 'has-3d-frame' : showTierRing ? 'has-bezel' : ''
+			} ${className}`}
 			style={{
 				width: size,
 				height: size,
 				minWidth: size,
 				minHeight: size,
 			}}
-			title={showTierRing ? meta.label : undefined}>
-			{/* Symmetric Crisp Vector Ring */}
-			{showTierRing && (
-				<svg
-					className='s88-av-svg'
-					viewBox='0 0 100 100'
-					width={size}
-					height={size}
-					aria-hidden='true'>
-					<defs>
-						<linearGradient id={gradId} x1='0%' y1='0%' x2='100%' y2='100%'>
-							<stop offset='0%' stopColor={stops[0]} />
-							<stop offset='52%' stopColor={stops[1]} />
-							<stop offset='100%' stopColor={stops[2]} />
-						</linearGradient>
-					</defs>
-
-					{/* Subtle secondary hairline for Agency / NPP / Admin */}
-					{isPrestige && size >= 64 && (
-						<circle
-							cx='50'
-							cy='50'
-							r='48.2'
-							fill='none'
-							stroke={stops[0]}
-							strokeWidth='0.8'
-							strokeOpacity='0.55'
-						/>
-					)}
-
-					{/* Main crisp metallic ring */}
-					<circle
-						cx='50'
-						cy='50'
-						r='45.5'
-						fill='none'
-						stroke={`url(#${gradId})`}
-						strokeWidth={strokeWidth * (100 / size)}
-					/>
-
-					{/* Subtle symmetric specular tick marks for Admin & NPP on hero sizes */}
-					{(meta.rank === 'admin' || meta.rank === 'npp') && size >= 68 && (
-						<>
-							<circle cx='50' cy='4.5' r='2.1' fill={stops[0]} />
-							<circle cx='50' cy='95.5' r='1.7' fill={stops[1]} />
-						</>
-					)}
-				</svg>
-			)}
-
-			{/* Perfectly centered circular avatar photo or initials */}
+			title={showTierRing ? `${meta.label} - ${meta.frameName}` : undefined}>
+			{/* Circular Avatar Photo / Initials tucked cleanly behind the 3D metal inner bevel */}
 			<div
 				className='s88-av-core'
 				style={{
@@ -270,25 +249,16 @@ const UserAvatar: React.FC<IUserAvatarProps> = ({
 				)}
 			</div>
 
-			{/* Perfectly centered top jewel/crown emblem for VIP ranks on hero size */}
-			{renderCrest && (
-				<span className={`s88-av-crest is-${meta.rank}`} aria-hidden='true'>
-					{meta.rank === 'admin' || meta.rank === 'npp' ? (
-						<svg width='13' height='10' viewBox='0 0 16 12' fill='none'>
-							<path
-								d='M1.5 9.8L2.8 3.2L6.2 6.2L8 1.6L9.8 6.2L13.2 3.2L14.5 9.8H1.5Z'
-								fill='currentColor'
-								stroke='currentColor'
-								strokeWidth='0.8'
-								strokeLinejoin='round'
-							/>
-						</svg>
-					) : (
-						<svg width='10' height='10' viewBox='0 0 12 12' fill='none'>
-							<path d='M6 1L11 6L6 11L1 6L6 1Z' fill='currentColor' />
-						</svg>
-					)}
-				</span>
+			{/* Studio-Rendered Photorealistic 3D Brushed-Metal Circular Frame */}
+			{use3DFrame && frameCfg && (
+				<img
+					src={`${publicBase}${frameCfg.path}`}
+					alt=''
+					aria-hidden='true'
+					className='s88-av-3d-ring'
+					draggable={false}
+					onError={() => setFrameError(true)}
+				/>
 			)}
 		</div>
 	);
