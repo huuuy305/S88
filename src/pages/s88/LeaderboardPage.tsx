@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
 import Page from '../../layout/Page/Page';
@@ -8,7 +9,6 @@ import Card, {
 	CardBody,
 	CardHeader,
 	CardLabel,
-	CardSubTitle,
 	CardTitle,
 } from '../../components/bootstrap/Card';
 import Button from '../../components/bootstrap/Button';
@@ -48,23 +48,265 @@ const getInitials = (name: string): string => {
 	return (clean.slice(0, 2) || 'S8').toUpperCase();
 };
 
-const RACE_ICONS: Record<
+const stripLeadingEmoji = (text: string): string =>
+	String(text || '')
+		.replace(/^[\p{Emoji}\uFE0F\u200D\s]+/u, '')
+		.trim();
+
+const RACE_ORDER: TLeaderboardCategory[] = ['smm', 'resource', 'ai'];
+
+const RACE_META: Record<
 	TLeaderboardCategory,
-	{ icon: 'TrendingUp' | 'Storefront' | 'AutoAwesome'; color: string }
+	{ icon: 'TrendingUp' | 'Storefront' | 'AutoAwesome'; tone: 'crimson' | 'cyan' | 'gold' }
 > = {
-	smm: { icon: 'TrendingUp', color: '#e11d2e' },
-	resource: { icon: 'Storefront', color: '#0ea5e9' },
-	ai: { icon: 'AutoAwesome', color: '#f59e0b' },
+	smm: { icon: 'TrendingUp', tone: 'crimson' },
+	resource: { icon: 'Storefront', tone: 'cyan' },
+	ai: { icon: 'AutoAwesome', tone: 'gold' },
+};
+
+type TMedalVariant = 'gold' | 'silver' | 'bronze' | 'top5' | 'base';
+
+const getRankVariant = (rank: number): TMedalVariant => {
+	if (rank === 1) return 'gold';
+	if (rank === 2) return 'silver';
+	if (rank === 3) return 'bronze';
+	if (rank <= 5) return 'top5';
+	return 'base';
+};
+
+// Integrated Crowned Championship Avatar Frame (Crown + Laurel Wreath + Spinning Halo + Rank Gem)
+const ChampionAvatarFrame: React.FC<{
+	variant: 'gold' | 'silver' | 'bronze';
+	rankNum: 1 | 2 | 3;
+	initials: string;
+}> = ({ variant, rankNum, initials }) => {
+	const uid = useId().replace(/:/g, '');
+	const metalId = `s88-av-metal-${variant}-${uid}`;
+	const rimId = `s88-av-rim-${variant}-${uid}`;
+
+	const stops =
+		variant === 'gold'
+			? ['#fff9db', '#f7d56e', '#c98818', '#7d4d08']
+			: variant === 'silver'
+			? ['#ffffff', '#e2eaf3', '#96a6bc', '#4b5b70']
+			: ['#ffeedb', '#e7a169', '#ae5624', '#60250a'];
+
+	const laurelStroke =
+		variant === 'gold' ? '#f5cf64' : variant === 'silver' ? '#cbd5e1' : '#e0965e';
+
+	const isGold = variant === 'gold';
+
+	return (
+		<div className={`s88-champ-avatar is-${variant}`}>
+			{/* Subtle Ambient Radial Backlight behind Avatar */}
+			<span className={`s88-champ-aura is-${variant}`} aria-hidden='true' />
+
+			{/* Mounted 3D Metallic Crown / Tiara Crest directly perched on the Avatar Ring */}
+			<svg
+				className={`s88-champ-crown is-${variant}`}
+				width={isGold ? 46 : 38}
+				height={isGold ? 32 : 26}
+				viewBox='0 0 48 34'
+				fill='none'
+				aria-hidden='true'>
+				<defs>
+					<linearGradient
+						id={metalId}
+						x1='6'
+						y1='4'
+						x2='42'
+						y2='30'
+						gradientUnits='userSpaceOnUse'>
+						<stop offset='0%' stopColor={stops[0]} />
+						<stop offset='38%' stopColor={stops[1]} />
+						<stop offset='74%' stopColor={stops[2]} />
+						<stop offset='100%' stopColor={stops[3]} />
+					</linearGradient>
+					<linearGradient
+						id={rimId}
+						x1='0'
+						y1='0'
+						x2='48'
+						y2='34'
+						gradientUnits='userSpaceOnUse'>
+						<stop offset='0%' stopColor={stops[0]} />
+						<stop offset='100%' stopColor={stops[3]} />
+					</linearGradient>
+				</defs>
+				{variant === 'gold' ? (
+					<>
+						<path
+							d='M8 26.5L5 11.5L15.5 18.5L24 5.5L32.5 18.5L43 11.5L40 26.5H8Z'
+							fill={`url(#${metalId})`}
+							stroke={`url(#${rimId})`}
+							strokeWidth='1.15'
+							strokeLinejoin='round'
+						/>
+						<rect
+							x='9'
+							y='28.5'
+							width='30'
+							height='3.2'
+							rx='1.6'
+							fill={`url(#${metalId})`}
+						/>
+						<circle cx='24' cy='4' r='2.3' fill='#fffbeb' />
+						<circle cx='5' cy='10' r='1.7' fill='#fde68a' />
+						<circle cx='43' cy='10' r='1.7' fill='#fde68a' />
+						<path d='M24 14L26.2 19.5H21.8L24 14Z' fill='#ffffff' fillOpacity='0.55' />
+					</>
+				) : variant === 'silver' ? (
+					<>
+						<path
+							d='M10 26L8 13.5L17 18.5L24 7L31 18.5L40 13.5L38 26H10Z'
+							fill={`url(#${metalId})`}
+							stroke={`url(#${rimId})`}
+							strokeWidth='1.1'
+							strokeLinejoin='round'
+						/>
+						<rect
+							x='11'
+							y='27.8'
+							width='26'
+							height='2.8'
+							rx='1.4'
+							fill={`url(#${metalId})`}
+						/>
+						<path d='M24 13.5L26 18.5L24 21.5L22 18.5L24 13.5Z' fill='#ffffff' fillOpacity='0.68' />
+					</>
+				) : (
+					<>
+						<path
+							d='M12 26L10.5 15L18.2 19.2L24 9L29.8 19.2L37.5 15L36 26H12Z'
+							fill={`url(#${metalId})`}
+							stroke={`url(#${rimId})`}
+							strokeWidth='1.1'
+							strokeLinejoin='round'
+						/>
+						<rect
+							x='13'
+							y='27.8'
+							width='22'
+							height='2.6'
+							rx='1.3'
+							fill={`url(#${metalId})`}
+						/>
+						<circle cx='24' cy='7.5' r='1.8' fill='#ffedd5' />
+					</>
+				)}
+			</svg>
+
+			{/* Delicate Botanical Floral & Laurel Filigree Wreath Embracing the Slim Avatar Ring */}
+			<svg
+				className={`s88-champ-laurel is-${variant}`}
+				viewBox='0 0 128 128'
+				fill='none'
+				aria-hidden='true'>
+				{/* Graceful Sweeping Stems */}
+				<path
+					d='M29 36 C14 58, 16 92, 46 109'
+					stroke={laurelStroke}
+					strokeWidth='1.15'
+					strokeLinecap='round'
+					strokeOpacity='0.85'
+				/>
+				<path
+					d='M99 36 C114 58, 112 92, 82 109'
+					stroke={laurelStroke}
+					strokeWidth='1.15'
+					strokeLinecap='round'
+					strokeOpacity='0.85'
+				/>
+				{/* Left Tapered Botanical Petals */}
+				<path d='M25 46 C18 43, 15 37, 21 34 C25 36, 26 42, 25 46 Z' fill={`url(#${metalId})`} fillOpacity='0.9' />
+				<path d='M20 59 C12 57, 9 50, 15 47 C20 49, 22 54, 20 59 Z' fill={`url(#${metalId})`} fillOpacity='0.92' />
+				<path d='M18 73 C10 72, 8 65, 14 62 C19 64, 21 69, 18 73 Z' fill={`url(#${metalId})`} fillOpacity='0.94' />
+				<path d='M22 87 C14 88, 11 81, 17 77 C22 78, 24 83, 22 87 Z' fill={`url(#${metalId})`} fillOpacity='0.94' />
+				<path d='M30 98 C23 101, 19 95, 24 90 C29 90, 32 94, 30 98 Z' fill={`url(#${metalId})`} fillOpacity='0.92' />
+				<path d='M42 106 C36 111, 31 106, 35 100 C40 99, 43 102, 42 106 Z' fill={`url(#${metalId})`} fillOpacity='0.88' />
+				{/* Left Inner Accent Leaves */}
+				<path d='M24 55 C28 50, 32 51, 30 57 C28 59, 25 58, 24 55 Z' fill={laurelStroke} fillOpacity='0.58' />
+				<path d='M22 71 C27 67, 31 69, 28 75 C26 77, 23 75, 22 71 Z' fill={laurelStroke} fillOpacity='0.6' />
+				<path d='M27 86 C33 83, 36 86, 33 91 C30 92, 27 90, 27 86 Z' fill={laurelStroke} fillOpacity='0.6' />
+				{/* Right Tapered Botanical Petals */}
+				<path d='M103 46 C110 43, 113 37, 107 34 C103 36, 102 42, 103 46 Z' fill={`url(#${metalId})`} fillOpacity='0.9' />
+				<path d='M108 59 C116 57, 119 50, 113 47 C108 49, 106 54, 108 59 Z' fill={`url(#${metalId})`} fillOpacity='0.92' />
+				<path d='M110 73 C118 72, 120 65, 114 62 C109 64, 107 69, 110 73 Z' fill={`url(#${metalId})`} fillOpacity='0.94' />
+				<path d='M106 87 C114 88, 117 81, 111 77 C106 78, 104 83, 106 87 Z' fill={`url(#${metalId})`} fillOpacity='0.94' />
+				<path d='M98 98 C105 101, 109 95, 104 90 C99 90, 96 94, 98 98 Z' fill={`url(#${metalId})`} fillOpacity='0.92' />
+				<path d='M86 106 C92 111, 97 106, 93 100 C88 99, 85 102, 86 106 Z' fill={`url(#${metalId})`} fillOpacity='0.88' />
+				{/* Right Inner Accent Leaves */}
+				<path d='M104 55 C100 50, 96 51, 98 57 C100 59, 103 58, 104 55 Z' fill={laurelStroke} fillOpacity='0.58' />
+				<path d='M106 71 C101 67, 97 69, 100 75 C102 77, 105 75, 106 71 Z' fill={laurelStroke} fillOpacity='0.6' />
+				<path d='M101 86 C95 83, 92 86, 95 91 C98 92, 101 90, 101 86 Z' fill={laurelStroke} fillOpacity='0.6' />
+				{/* Tiny Floral Blossom Sparkle Buds */}
+				<circle cx='14' cy='58' r='1.7' fill={stops[0]} />
+				<circle cx='114' cy='58' r='1.7' fill={stops[0]} />
+				<circle cx='19' cy='89' r='1.5' fill={stops[0]} />
+				<circle cx='109' cy='89' r='1.5' fill={stops[0]} />
+			</svg>
+
+			{/* Spinning Specular Metallic Halo + Inner Satin Medallion */}
+			<div className={`s88-podium-avatar-wrap is-${variant}`}>
+				<div className={`s88-podium-avatar is-${variant}`}>{initials}</div>
+			</div>
+
+			{/* Embedded Metallic Rank Gem at Bottom of Ring */}
+			<span className={`s88-champ-gem is-${variant} s88-num`}>{rankNum}</span>
+		</div>
+	);
+};
+
+// Sleek Razor-Thin Metallic Rank Shield for Table & Prize Ladder
+const RankShieldBadge: React.FC<{ rank: number; compact?: boolean; rangeEnd?: number }> = ({
+	rank,
+	compact = false,
+	rangeEnd,
+}) => {
+	const variant = getRankVariant(rank);
+	const isRange = rangeEnd !== undefined && rangeEnd !== rank;
+	const text = isRange ? `${rank}-${rangeEnd}` : `#${rank}`;
+
+	return (
+		<span
+			className={classNames('s88-rank-medal s88-num', `is-${variant}`, {
+				'is-sm': compact,
+			})}>
+			{!isRange && rank <= 3 && (
+				<svg
+					width={compact ? 11 : 13}
+					height={compact ? 11 : 13}
+					viewBox='0 0 24 24'
+					fill='currentColor'
+					className='s88-rank-medal-ico'
+					aria-hidden='true'>
+					{rank === 1 ? (
+						<path d='M3 18h18v2H3v-2zm0-2L1 6l6 4 5-7 5 7 6-4-2 10H3z' />
+					) : (
+						<path d='M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z' />
+					)}
+				</svg>
+			)}
+			<span>{text}</span>
+		</span>
+	);
 };
 
 const LeaderboardPage = () => {
 	const navigate = useNavigate();
 	const [category, setCategory] = useState<TLeaderboardCategory>('smm');
 	const [monthKey, setMonthKey] = useState<string>('');
-	const [topLimit, setTopLimit] = useState<10 | 50>(50);
+	const [topLimit, setTopLimit] = useState<10 | 50>(10);
 	const [data, setData] = useState<ILeaderboardResponse | null>(null);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [remainingSec, setRemainingSec] = useState<number>(0);
+
+	// 120fps smooth pointer spotlight on podium cards
+	const handleCardSpot = (e: React.MouseEvent<HTMLDivElement>) => {
+		const rect = e.currentTarget.getBoundingClientRect();
+		e.currentTarget.style.setProperty('--spot-x', `${Math.round(e.clientX - rect.left)}px`);
+		e.currentTarget.style.setProperty('--spot-y', `${Math.round(e.clientY - rect.top)}px`);
+	};
 
 	const loadBoard = useCallback(
 		async (targetCat: TLeaderboardCategory, targetLimit: number, targetMonth?: string) => {
@@ -102,6 +344,14 @@ const LeaderboardPage = () => {
 		return () => window.clearInterval(timer);
 	}, [data?.is_current_month, remainingSec]);
 
+	// Always keep strict unified order: 1. Dịch vụ MXH -> 2. Kho Tài Nguyên -> 3. Phần mềm & AI
+	const orderedCategories = useMemo(() => {
+		const list = data?.categories_list || [];
+		return [...list].sort(
+			(a, b) => RACE_ORDER.indexOf(a.key) - RACE_ORDER.indexOf(b.key),
+		);
+	}, [data?.categories_list]);
+
 	const unit = data?.category_meta?.unit || 'đ';
 	const tiers = data?.category_meta?.tiers || data?.config?.tiers || [];
 	const rankings = data?.rankings || [];
@@ -109,9 +359,10 @@ const LeaderboardPage = () => {
 	const rank2 = rankings[1] || null;
 	const rank3 = rankings[2] || null;
 
-	// Arrange Olympic podium visually: [2nd, 1st (center elevated), 3rd]
+	// Olympic podium visual arrangement: [2nd Silver | 1st Gold elevated | 3rd Bronze]
 	const podiumSlots: {
 		rankNum: 1 | 2 | 3;
+		medalLabel: string;
 		entry: ILeaderboardEntry | null;
 		tier: typeof tiers[number] | null;
 		variant: 'gold' | 'silver' | 'bronze';
@@ -119,6 +370,7 @@ const LeaderboardPage = () => {
 	}[] = [
 		{
 			rankNum: 2,
+			medalLabel: 'Á QUÂN • BẠC',
 			entry: rank2,
 			tier: tiers.find((t) => 2 >= t.rank_from && 2 <= t.rank_to) || null,
 			variant: 'silver',
@@ -126,6 +378,7 @@ const LeaderboardPage = () => {
 		},
 		{
 			rankNum: 1,
+			medalLabel: 'QUÁN QUÂN • VÀNG',
 			entry: rank1,
 			tier: tiers.find((t) => 1 >= t.rank_from && 1 <= t.rank_to) || null,
 			variant: 'gold',
@@ -133,6 +386,7 @@ const LeaderboardPage = () => {
 		},
 		{
 			rankNum: 3,
+			medalLabel: 'HẠNG BA • ĐỒNG',
 			entry: rank3,
 			tier: tiers.find((t) => 3 >= t.rank_from && 3 <= t.rank_to) || null,
 			variant: 'bronze',
@@ -149,7 +403,7 @@ const LeaderboardPage = () => {
 			: 0;
 
 	return (
-		<PageWrapper title='Đua Top Tháng S88 — Thưởng Tiền Mặt & Quà Tặng'>
+		<PageWrapper title='Bảng Xếp Hạng Đua Top Tháng — S88 Social Media'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='EmojiEvents' size='2x' color='warning' className='me-2' />
@@ -158,8 +412,8 @@ const LeaderboardPage = () => {
 							{data?.config.title || 'Đua Top Tháng S88'}
 						</div>
 						<div className='small text-muted'>
-							{data?.config.subtitle ||
-								'3 bảng xếp hạng riêng: Dịch vụ MXH, Kho Tài Nguyên và Dịch vụ AI & Premium • Reset 00:00 mùng 1 hàng tháng'}
+							Đua Top vinh danh theo từng mảng: Dịch vụ MXH, Kho Tài Nguyên MMO và
+							Phần mềm &amp; AI Bản quyền • Reset 00:00 mùng 1 hàng tháng
 						</div>
 					</div>
 				</SubHeaderLeft>
@@ -167,10 +421,10 @@ const LeaderboardPage = () => {
 					<select
 						aria-label='Chọn tháng đua top'
 						className='form-select form-select-sm'
-						style={{ width: 155 }}
+						style={{ width: 152 }}
 						value={monthKey || data?.month_key || ''}
 						onChange={(e) => setMonthKey(e.target.value)}>
-						{(data?.available_months || []).map((mk) => (
+						{(data?.available_months || []).slice(0, 3).map((mk) => (
 							<option key={mk} value={mk}>
 								{formatMonthLabel(mk)}
 							</option>
@@ -180,93 +434,87 @@ const LeaderboardPage = () => {
 						size='sm'
 						color='primary'
 						icon={
-							category === 'ai'
-								? 'AutoAwesome'
-								: category === 'resource'
+							category === 'resource'
 								? 'Storefront'
+								: category === 'ai'
+								? 'AutoAwesome'
 								: 'AddShoppingCart'
 						}
-						className='fw-semibold'
+						className='fw-semibold rounded-pill px-3'
 						onClick={() =>
 							navigate(
-								category === 'ai'
-									? '/resources?group=premium'
-									: category === 'resource'
+								category === 'resource'
 									? '/resources'
+									: category === 'ai'
+									? '/software'
 									: '/new-order',
 							)
 						}>
-						{category === 'ai'
-							? 'Mua Dịch vụ AI'
-							: category === 'resource'
+						{category === 'resource'
 							? 'Mua Kho Tài Nguyên'
-							: 'Đặt đơn tăng tốc'}
+							: category === 'ai'
+							? 'Mua Phần mềm & AI'
+							: 'Đặt đơn MXH'}
 					</Button>
 				</SubHeaderRight>
 			</SubHeader>
 
-			<Page>
+			<Page className='pb-4'>
 				{loading && !data ? (
 					<div className='text-center py-5'>
 						<Spinner color='primary' size='3rem' />
 					</div>
 				) : !data?.config.enabled ? (
-					<Card className='text-center py-5'>
+					<Card className='text-center py-5 border-0 shadow-sm'>
 						<CardBody>
 							<Icon icon='EmojiEvents' size='3x' color='secondary' className='mb-2' />
 							<h5 className='fw-bold'>Chương trình Đua Top Tháng đang tạm nghỉ</h5>
 							<p className='text-muted small mb-0'>
-								Hãy theo dõi Bảng tin Trang chủ để cập nhật kỳ Đua Top tiếp theo!
+								Theo dõi Bảng tin Trang chủ để cập nhật kỳ Đua Top tiếp theo.
 							</p>
 						</CardBody>
 					</Card>
 				) : (
 					<>
 						{/* ============================================================
-						 * 1. 3 RACE CATEGORY TABS (Dịch vụ MXH / Kho Tài Nguyên / Dịch vụ AI & Premium)
+						 * 1. CLEAN 3-RACE SWITCHER (1. MXH -> 2. KHO TÀI NGUYÊN -> 3. PHẦN MỀM & AI)
 						 * ============================================================ */}
 						<div className='row g-3 mb-4'>
-							{(data.categories_list || []).map((cat) => {
+							{orderedCategories.map((cat, idx) => {
 								const isActive = cat.key === category;
-								const meta = RACE_ICONS[cat.key] || RACE_ICONS.smm;
+								const meta = RACE_META[cat.key] || RACE_META.smm;
 								return (
 									<div className='col-md-4' key={cat.key}>
 										<button
 											type='button'
-											className={`s88-race-pill ${
-												isActive ? 'is-active' : ''
-											}`}
+											className={classNames(
+												's88-race-pill',
+												`is-${meta.tone}`,
+												{ 'is-active': isActive },
+											)}
 											onClick={() => setCategory(cat.key)}>
-											<div
-												className='rounded-3 d-flex align-items-center justify-content-center flex-shrink-0'
-												style={{
-													width: 42,
-													height: 42,
-													background: isActive
-														? 'rgba(217, 45, 32, 0.12)'
-														: 'rgba(15, 23, 42, 0.05)',
-												}}>
-												<Icon
-													icon={meta.icon}
-													size='lg'
-													style={{ color: meta.color }}
-												/>
-											</div>
-											<div className='min-w-0 flex-grow-1'>
-												<div className='fw-bold text-truncate'>
+											<span className={`s88-race-ico is-${meta.tone}`}>
+												<Icon icon={meta.icon} />
+											</span>
+											<span className='min-w-0 flex-grow-1'>
+												<span className='s88-race-kicker'>
+													BẢNG 0{idx + 1}
+												</span>
+												<span className='fw-bold text-truncate d-block s88-race-title'>
 													{cat.label}
-												</div>
-												<div
-													className={`text-truncate ${
+												</span>
+											</span>
+											<span
+												className='s88-race-check'
+												aria-hidden='true'>
+												<Icon
+													icon={
 														isActive
-															? 'text-primary fw-semibold'
-															: 'text-muted'
-													}`}
-													style={{ fontSize: '0.76rem' }}>
-													Top 1: +{formatVnd(cat.top_reward)}
-													{cat.top_gift ? ` + ${cat.top_gift}` : ''}
-												</div>
-											</div>
+															? 'CheckCircle'
+															: 'ChevronRight'
+													}
+												/>
+											</span>
 										</button>
 									</div>
 								);
@@ -274,50 +522,58 @@ const LeaderboardPage = () => {
 						</div>
 
 						{/* ============================================================
-						 * 2. GRAND OLYMPIC 3-TIER CHAMPIONSHIP PODIUM ARENA (HARMONIZED)
+						 * 2. CINEMATIC OBSIDIAN CHAMPIONSHIP STAGE (REAL DEPTH + FLOOR + SPARKS)
 						 * ============================================================ */}
 						<div className='s88-podium-arena mb-4'>
-							{/* Arena Top Bar: Race Name + Countdown + Personal Rank Pill */}
-							<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4'>
-								<div>
+							{/* Architectural Volumetric Beams + Reflective Floor Grid + Drifting Embers */}
+							<div className='s88-stage-beams' aria-hidden='true' />
+							<div className='s88-stage-floor' aria-hidden='true' />
+							<div className='s88-stage-sparks' aria-hidden='true'>
+								<span className='s88-spark is-1' />
+								<span className='s88-spark is-2' />
+								<span className='s88-spark is-3' />
+								<span className='s88-spark is-4' />
+								<span className='s88-spark is-5' />
+								<span className='s88-spark is-6' />
+							</div>
+
+							{/* Stage Header Bar */}
+							<div className='s88-podium-head mb-4'>
+								<div className='min-w-0'>
 									<div className='d-flex align-items-center gap-2 flex-wrap mb-1'>
-										<span className='badge bg-l10-warning text-warning fw-bold px-3 py-1 rounded-pill'>
-											🏆 {data.category_meta.label} -{' '}
-											{formatMonthLabel(data.month_key)}
+										<span className='s88-lb-stage-pill'>
+											<Icon icon='EmojiEvents' size='sm' />
+											<span>
+												{data.category_meta.label} •{' '}
+												{formatMonthLabel(data.month_key)}
+											</span>
 										</span>
-										<span className='badge bg-l10-info text-info px-3 py-1 rounded-pill'>
-											⏱️{' '}
-											{data.is_current_month
-												? `Còn ${formatCountdown(remainingSec)}`
-												: 'Đã khép lại'}
+										<span className='s88-lb-time-pill'>
+											<Icon icon='Schedule' size='sm' />
+											<span>
+												{data.is_current_month
+													? `Còn ${formatCountdown(remainingSec)}`
+													: 'Đã khép lại'}
+											</span>
 										</span>
 									</div>
-									<div className='small text-muted'>
+									<div className='small s88-stage-desc'>
 										{data.category_meta.description}
 									</div>
 								</div>
 
-								{/* My Live Rank Compact Summary */}
 								{my && (
-									<div className='px-3 py-2 rounded-3 border bg-light bg-opacity-50 d-flex align-items-center gap-3'>
-										<div className='lh-sm'>
-											<div
-												className='text-muted'
-												style={{ fontSize: '0.72rem' }}>
-												Hạng của bạn
-											</div>
-											<div className='fw-bold text-primary'>
+									<div className='s88-lb-my-pill'>
+										<div>
+											<div className='s88-lb-my-lbl'>Hạng của bạn</div>
+											<div className='s88-lb-my-val is-accent s88-num'>
 												{my.rank ? `Top #${my.rank}` : 'Chưa lên bảng'}
 											</div>
 										</div>
-										<div className='vr opacity-25' />
-										<div className='lh-sm'>
-											<div
-												className='text-muted'
-												style={{ fontSize: '0.72rem' }}>
-												Thành tích tháng
-											</div>
-											<div className='fw-bold'>
+										<div className='s88-lb-my-div' />
+										<div>
+											<div className='s88-lb-my-lbl'>Doanh số tháng</div>
+											<div className='s88-lb-my-val s88-num'>
 												{formatMetric(my.metric_value || 0, unit)}
 											</div>
 										</div>
@@ -325,164 +581,153 @@ const LeaderboardPage = () => {
 								)}
 							</div>
 
-							{/* 3 Grand Podium Cards (Top 2 | Elevated Top 1 | Top 3) */}
-							<div className='row g-3 align-items-end pt-md-2'>
+							{/* 3 Anodized Metallic Podium Plaques (Silver #2 | Gold #1 | Bronze #3) */}
+							<div className='row g-3 g-lg-4 align-items-end pt-md-3 position-relative' style={{ zIndex: 2 }}>
 								{podiumSlots.map((slot) => {
 									const e = slot.entry;
 									const rewardVal = e
 										? e.projected_reward
 										: slot.tier?.reward || 0;
 									const giftText = e ? e.gift_item : slot.tier?.gift_item || '';
-									const badgeLabel =
-										e?.prize_badge ||
-										slot.tier?.badge ||
-										`Top #${slot.rankNum}`;
 
 									return (
 										<div className={slot.colCls} key={slot.rankNum}>
-											<div className={`s88-podium-card is-${slot.variant}`}>
-												<div>
-													<div className='mb-1'>
-														{slot.rankNum === 1 ? (
-															<span className='s88-podium-crown'>
-																👑
-															</span>
-														) : (
-															<span className='fs-3'>
-																{slot.rankNum === 2 ? '🥈' : '🥉'}
-															</span>
-														)}
-													</div>
-
+											<div
+												className={`s88-podium-card is-${slot.variant}`}
+												onMouseMove={handleCardSpot}>
+												<span
+													className={`s88-podium-sheen is-${slot.variant}`}
+													aria-hidden='true'
+												/>
+												<div className='s88-podium-top'>
 													<span
-														className={`badge rounded-pill px-3 py-1 fw-bold ${
-															slot.rankNum === 1
-																? 'bg-warning text-dark'
-																: slot.rankNum === 2
-																? 'bg-secondary bg-opacity-25 text-body'
-																: 'bg-l10-danger text-danger'
-														}`}
-														style={{ fontSize: '0.72rem' }}>
-														TOP {slot.rankNum} • {badgeLabel}
+														className={`s88-podium-rank-pill is-${slot.variant}`}>
+														{slot.medalLabel}
 													</span>
 
-													<div
-														className={`s88-podium-avatar is-${slot.variant}`}>
-														{e ? getInitials(e.display_name) : '?'}
-													</div>
+													<ChampionAvatarFrame
+														variant={slot.variant}
+														rankNum={slot.rankNum}
+														initials={
+															e ? getInitials(e.display_name) : '?'
+														}
+													/>
 
-													<div className='fw-bold fs-6 text-truncate'>
+													<div className='s88-podium-name text-truncate'>
 														{e ? e.display_name : 'Đang chờ chủ nhân'}
 													</div>
 
 													<div
-														className={`fw-bold mt-1 ${
-															slot.rankNum === 1
-																? 'h4 text-primary'
-																: 'h5'
-														} mb-1`}>
+														className={`s88-podium-score s88-num is-${slot.variant}`}>
 														{e
 															? formatMetric(e.metric_value, unit)
-															: '-'}
+															: '—'}
 													</div>
 
-													<div
-														className='text-muted'
-														style={{ fontSize: '0.75rem' }}>
+													<div className='s88-podium-meta'>
 														{e
 															? `${formatNumber(
 																	e.completed_orders,
 															  )} đơn hoàn thành`
-															: `Mốc mở khóa: ≥ ${formatMetric(
+															: `Mốc mở giải: ≥ ${formatMetric(
 																	slot.tier?.min_spend || 0,
 																	unit,
 															  )}`}
 													</div>
 												</div>
 
-												{/* Prominent Cash + Physical/Digital Gift Showcase */}
-												<div className='s88-prize-box'>
-													<div
-														className='text-success fw-bold'
-														style={{ fontSize: '0.9rem' }}>
-														💰 +{formatVnd(rewardVal)}
+												{/* Sleek Smoked-Glass Reward Strip */}
+												<div className={`s88-prize-box is-${slot.variant}`}>
+													<div className='d-flex align-items-center justify-content-between gap-2'>
+														<span className='s88-prize-cash s88-num'>
+															+{formatVnd(rewardVal)}
+														</span>
+														{e && (
+															<span
+																className={classNames(
+																	's88-lb-status-chip',
+																	{
+																		'is-ok':
+																			e.awarded ||
+																			e.qualified,
+																		'is-warn':
+																			!e.awarded &&
+																			!e.qualified,
+																	},
+																)}>
+																{e.awarded
+																	? 'Đã trao'
+																	: e.qualified
+																	? 'Đủ mốc'
+																	: `Thiếu ${formatMetric(
+																			e.shortfall_to_qualify,
+																			unit,
+																	  )}`}
+															</span>
+														)}
 													</div>
 													{giftText && (
-														<div
-															className='fw-semibold mt-1'
-															style={{ fontSize: '0.76rem' }}>
-															🎁 {giftText}
-														</div>
-													)}
-													{e && (
-														<div className='mt-2'>
-															{e.awarded ? (
-																<span className='badge bg-l10-success text-success'>
-																	✓ Đã trao giải
-																</span>
-															) : e.qualified ? (
-																<span className='badge bg-l10-success text-success'>
-																	✅ Đủ mốc nhận thưởng
-																</span>
-															) : (
-																<span className='badge bg-l10-warning text-warning'>
-																	Thiếu{' '}
-																	{formatMetric(
-																		e.shortfall_to_qualify,
-																		unit,
-																	)}
-																</span>
-															)}
+														<div className='s88-prize-gift'>
+															<Icon icon='CardGiftcard' size='sm' />
+															<span className='text-truncate'>
+																{giftText}
+															</span>
 														</div>
 													)}
 												</div>
+
+												{/* Physical 3D Stepped Championship Pedestal Rim */}
+												<div
+													className={`s88-podium-pedestal is-${slot.variant}`}
+													aria-hidden='true'
+												/>
 											</div>
 										</div>
 									);
 								})}
 							</div>
 
-							{/* Personal Progress Bar at Bottom of Arena */}
+							{/* Slim Personal Progress Strip */}
 							{my && my.min_spend > 0 && (
-								<div className='mt-4 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-3'>
-									<div className='flex-grow-1' style={{ minWidth: 240 }}>
+								<div className='s88-lb-progress-strip mt-4'>
+									<div className='flex-grow-1' style={{ minWidth: 230 }}>
 										<div className='d-flex justify-content-between small mb-1'>
-											<span className='text-muted'>
-												Tiến độ đạt mốc nhận quà của bạn:
+											<span className='s88-stage-desc fw-medium'>
+												Tiến độ đạt mốc nhận giải của bạn
 											</span>
-											<strong className='text-primary'>
-												{myProgress}% (
+											<strong className='s88-lb-prog-pct s88-num'>
+												{myProgress}% •{' '}
 												{formatMetric(my.metric_value || 0, unit)} /{' '}
-												{formatMetric(my.min_spend, unit)})
+												{formatMetric(my.min_spend, unit)}
 											</strong>
 										</div>
-										<div className='progress' style={{ height: 7 }}>
+										<div className='s88-lb-prog-track'>
 											<div
-												className={`progress-bar ${
-													my.qualified ? 'bg-success' : 'bg-primary'
-												}`}
-												role='progressbar'
+												className={classNames('s88-lb-prog-fill', {
+													'is-done': my.qualified,
+												})}
 												style={{ width: `${myProgress}%` }}
 											/>
 										</div>
 									</div>
-									<div className='small text-muted'>
+									<div className='small s88-stage-desc flex-shrink-0'>
 										{my.gap_to_above && my.gap_to_above > 0 ? (
 											<span>
 												Còn thiếu{' '}
-												<strong className='text-primary'>
+												<strong className='s88-lb-prog-hl s88-num'>
 													{formatMetric(my.gap_to_above, unit)}
 												</strong>{' '}
-												để vượt lên Hạng #{(my.rank || 2) - 1}
+												để lên Top #{(my.rank || 2) - 1}
 											</span>
 										) : my.qualified ? (
-											<span className='text-success fw-bold'>
-												✅ Bạn đã đủ điều kiện nhận giải!
+											<span className='text-success fw-bold d-inline-flex align-items-center gap-1'>
+												<Icon icon='CheckCircle' size='sm' />
+												<span>Đã đủ mốc nhận giải tháng này</span>
 											</span>
 										) : (
 											<span>
 												Cần thêm{' '}
-												<strong className='text-primary'>
+												<strong className='s88-lb-prog-hl s88-num'>
 													{formatMetric(my.shortfall_to_qualify, unit)}
 												</strong>{' '}
 												để mở khóa giải thưởng
@@ -494,24 +739,14 @@ const LeaderboardPage = () => {
 						</div>
 
 						{/* ============================================================
-						 * 3. FULL RANKING TABLE (8 cols) + PRIZE & RULES SIDEBAR (4 cols)
+						 * 3. EQUAL-HEIGHT RANKING TABLE (8 cols) + PRIZE LADDER (4 cols)
 						 * ============================================================ */}
-						<div className='row g-4 align-items-start'>
-							<div className='col-xl-8'>
-								<Card className='mb-0'>
-									<CardHeader borderSize={1} className='py-3'>
+						<div className='row g-4 align-items-stretch mb-3'>
+							<div className='col-xl-8 d-flex'>
+								<Card className='mb-0 border-0 shadow-sm w-100 d-flex flex-column'>
+									<CardHeader borderSize={1} className='py-3 flex-shrink-0'>
 										<CardLabel icon='Leaderboard' iconColor='primary'>
-											<CardTitle>
-												Bảng xếp hạng {data.category_meta.label}
-											</CardTitle>
-											<CardSubTitle>
-												Đang hiển thị Top {topLimit}
-												{data.total_participants > 0
-													? ` • Tổng ${formatNumber(
-															data.total_participants,
-													  )} thành viên tham gia`
-													: ''}
-											</CardSubTitle>
+											<CardTitle>{data.category_meta.label}</CardTitle>
 										</CardLabel>
 										<CardActions>
 											<div
@@ -532,24 +767,23 @@ const LeaderboardPage = () => {
 											</div>
 										</CardActions>
 									</CardHeader>
-									<CardBody className='p-2 p-sm-3'>
-										<div
-											className='table-responsive s88-slim-scroll'
-											style={{ maxHeight: 540, overflowY: 'auto' }}>
-											<table className='table table-modern table-hover align-middle mb-0 s88-sticky-table'>
+									<CardBody className='p-2 p-sm-3 flex-grow-1 d-flex flex-column'>
+										<div className='s88-lb-table-frame'>
+											<div className='table-responsive s88-slim-scroll s88-lb-table-scroll'>
+												<table className='table table-modern table-hover align-middle mb-0 s88-sticky-table s88-lb-table'>
 												<thead>
 													<tr>
-														<th>Hạng</th>
+														<th style={{ width: 92 }}>Thứ hạng</th>
 														<th>Thành viên</th>
 														<th>
-															{category === 'ai'
-																? 'Chi tiêu Dịch vụ AI'
-																: category === 'resource'
-																? 'Chi tiêu Tài nguyên'
-																: 'Chi tiêu Dịch vụ MXH'}
+															{category === 'resource'
+																? 'Doanh số Tài nguyên'
+																: category === 'ai'
+																? 'Doanh số Phần mềm & AI'
+																: 'Doanh số Dịch vụ MXH'}
 														</th>
-														<th>Tiền thưởng &amp; Quà tặng</th>
-														<th>Trạng thái mốc</th>
+														<th>Giải thưởng</th>
+														<th className='text-end'>Trạng thái</th>
 													</tr>
 												</thead>
 												<tbody>
@@ -558,174 +792,197 @@ const LeaderboardPage = () => {
 															<td
 																colSpan={5}
 																className='text-center py-5 text-muted small'>
-																Chưa có thành viên nào trên đường
-																đua này trong tháng.
+																Chưa có thành viên nào trên bảng xếp
+																hạng này trong tháng.
 															</td>
 														</tr>
 													) : (
-														rankings.map((r) => (
-															<tr
-																key={r.rank}
-																className={
-																	r.is_me
-																		? 'table-warning fw-semibold'
-																		: ''
-																}>
-																<td className='fw-bold'>
-																	{r.rank === 1
-																		? '👑 #1'
-																		: r.rank === 2
-																		? '🥈 #2'
-																		: r.rank === 3
-																		? '🥉 #3'
-																		: `#${r.rank}`}
-																</td>
-																<td>
-																	<div className='fw-bold small'>
-																		{r.display_name}
-																	</div>
-																	<div
-																		className='text-muted'
-																		style={{
-																			fontSize: '0.73rem',
-																		}}>
-																		{r.prize_badge ||
-																			`${formatNumber(
+														rankings.map((r) => {
+															const rv = getRankVariant(r.rank);
+															const cleanBadge = stripLeadingEmoji(
+																r.prize_badge || '',
+															);
+															return (
+																<tr
+																	key={r.rank}
+																	className={classNames(
+																		`is-row-${rv}`,
+																		{ 'is-me-row': r.is_me },
+																	)}>
+																	<td>
+																		<RankShieldBadge
+																			rank={r.rank}
+																		/>
+																	</td>
+																	<td>
+																		<div className='d-flex align-items-center gap-2'>
+																			<span className='fw-bold small'>
+																				{r.display_name}
+																			</span>
+																		</div>
+																		<div
+																			className='text-muted'
+																			style={{
+																				fontSize: '0.73rem',
+																			}}>
+																			{cleanBadge
+																				? `${cleanBadge} • `
+																				: ''}
+																			{formatNumber(
 																				r.completed_orders,
-																			)} đơn hoàn thành`}
-																	</div>
-																</td>
-																<td className='fw-bold text-primary'>
-																	{formatMetric(
-																		r.metric_value,
-																		unit,
-																	)}
-																</td>
-																<td className='small'>
-																	{r.projected_reward > 0 ||
-																	r.gift_item ? (
-																		<>
-																			{r.projected_reward >
-																				0 && (
-																				<div className='fw-bold text-success'>
-																					+
-																					{formatVnd(
-																						r.projected_reward,
-																					)}
-																				</div>
-																			)}
-																			{r.gift_item && (
-																				<div
-																					className='text-warning fw-semibold'
-																					style={{
-																						fontSize:
-																							'0.74rem',
-																					}}>
-																					🎁 {r.gift_item}
-																				</div>
-																			)}
-																		</>
-																	) : (
-																		<span className='text-muted'>
-																			-
-																		</span>
-																	)}
-																</td>
-																<td>
-																	{r.awarded ? (
-																		<span className='badge bg-l10-success text-success'>
-																			Đã trao giải
-																		</span>
-																	) : r.projected_reward <= 0 &&
-																	  !r.gift_item ? (
-																		<span className='small text-muted'>
-																			Đang bám đuổi
-																		</span>
-																	) : r.qualified ? (
-																		<span className='badge bg-l10-success text-success'>
-																			Đủ mốc nhận giải
-																		</span>
-																	) : (
-																		<span className='badge bg-l10-warning text-warning'>
-																			Thiếu{' '}
-																			{formatMetric(
-																				r.shortfall_to_qualify,
-																				unit,
-																			)}
-																		</span>
-																	)}
-																</td>
-															</tr>
-														))
+																			)}{' '}
+																			đơn hoàn thành
+																		</div>
+																	</td>
+																	<td className='fw-bold s88-num'>
+																		{formatMetric(
+																			r.metric_value,
+																			unit,
+																		)}
+																	</td>
+																	<td className='small'>
+																		{r.projected_reward > 0 ||
+																		r.gift_item ? (
+																			<>
+																				{r.projected_reward >
+																					0 && (
+																					<div className='fw-bold text-success s88-num'>
+																						+
+																						{formatVnd(
+																							r.projected_reward,
+																						)}
+																					</div>
+																				)}
+																				{r.gift_item && (
+																					<div
+																						className='text-muted fw-medium text-truncate'
+																						style={{
+																							fontSize:
+																								'0.74rem',
+																							maxWidth: 210,
+																						}}
+																						title={
+																							r.gift_item
+																						}>
+																						{
+																							r.gift_item
+																						}
+																					</div>
+																				)}
+																			</>
+																		) : (
+																			<span className='text-muted'>
+																				—
+																			</span>
+																		)}
+																	</td>
+																	<td className='text-end'>
+																		{r.awarded ? (
+																			<span className='s88-lb-status-chip is-ok'>
+																				Đã trao giải
+																			</span>
+																		) : r.projected_reward <=
+																				0 &&
+																		  !r.gift_item ? (
+																			<span className='small text-muted'>
+																				Đang bám đuổi
+																			</span>
+																		) : r.qualified ? (
+																			<span className='s88-lb-status-chip is-ok'>
+																				Đủ mốc
+																			</span>
+																		) : (
+																			<span className='s88-lb-status-chip is-warn'>
+																				Thiếu{' '}
+																				{formatMetric(
+																					r.shortfall_to_qualify,
+																					unit,
+																				)}
+																			</span>
+																		)}
+																	</td>
+																</tr>
+															);
+														})
 													)}
 												</tbody>
-											</table>
+												</table>
+											</div>
 										</div>
 									</CardBody>
 								</Card>
 							</div>
 
+							{/* Right Sidebar: Brushed Metallic Prize Ladder + Concise Rules */}
 							<div className='col-xl-4 d-flex flex-column gap-3'>
-								<Card className='mb-0'>
+								<Card className='mb-0 border-0 shadow-sm h-100'>
 									<CardHeader borderSize={1} className='py-3'>
 										<CardLabel icon='CardGiftcard' iconColor='warning'>
 											<CardTitle className='fs-6'>
-												Giải thưởng {data.category_meta.short_label}
+												Cơ cấu giải thưởng
 											</CardTitle>
 										</CardLabel>
 									</CardHeader>
 									<CardBody className='p-3 d-flex flex-column gap-2'>
-										{tiers.map((t, idx) => (
-											<div
-												key={idx}
-												className='p-2 px-3 rounded-3 border d-flex flex-column gap-1'>
-												<div className='d-flex justify-content-between align-items-center gap-2'>
-													<span className='fw-bold small'>{t.badge}</span>
-													<span className='badge bg-l10-success text-success fw-bold'>
-														+{formatVnd(t.reward)}
-													</span>
-												</div>
-												{t.gift_item && (
-													<div
-														className='text-primary fw-semibold'
-														style={{ fontSize: '0.76rem' }}>
-														🎁 {t.gift_item}
-													</div>
-												)}
+										{tiers.map((t, idx) => {
+											const tv = getRankVariant(t.rank_from);
+											const cleanTitle =
+												stripLeadingEmoji(t.badge || '') ||
+												(t.rank_from === t.rank_to
+													? `Hạng #${t.rank_from}`
+													: `Top #${t.rank_from} – #${t.rank_to}`);
+											return (
 												<div
-													className='text-muted'
-													style={{ fontSize: '0.73rem' }}>
-													{t.rank_from === t.rank_to
-														? `Hạng #${t.rank_from}`
-														: `Hạng #${t.rank_from} – #${t.rank_to}`}{' '}
-													• Điều kiện ≥{' '}
-													<strong>
-														{formatMetric(t.min_spend, unit)}
-													</strong>
+													key={idx}
+													className={`s88-lb-tier-row is-${tv}`}>
+													<div className='d-flex justify-content-between align-items-center gap-2'>
+														<div className='d-flex align-items-center gap-2 min-w-0'>
+															<RankShieldBadge
+																rank={t.rank_from}
+																rangeEnd={t.rank_to}
+																compact
+															/>
+															<span className='fw-bold small text-truncate'>
+																{cleanTitle}
+															</span>
+														</div>
+														<span className='fw-bold text-success small s88-num flex-shrink-0'>
+															+{formatVnd(t.reward)}
+														</span>
+													</div>
+													{t.gift_item && (
+														<div className='s88-lb-tier-gift'>
+															<Icon icon='CardGiftcard' size='sm' />
+															<span>{t.gift_item}</span>
+														</div>
+													)}
+													<div className='s88-lb-tier-req'>
+														Mốc tối thiểu:{' '}
+														<strong className='s88-num'>
+															≥ {formatMetric(t.min_spend, unit)}
+														</strong>
+													</div>
 												</div>
-											</div>
-										))}
+											);
+										})}
 
-										<div className='p-2 px-3 rounded-3 bg-light border small text-muted mt-1'>
-											<div className='fw-bold text-body mb-1'>
-												Thể lệ chống gian lận:
+										<div className='s88-lb-rules-box mt-1'>
+											<div className='fw-bold small mb-1'>
+												Quy tắc tính điểm minh bạch
 											</div>
 											<ul className='mb-0 ps-3'>
 												<li>
-													<strong>Top Dịch Vụ MXH:</strong> Tính đơn MXH
-													&amp; Gói VIP hoàn thành thực tế (đã trừ
-													hủy/hoàn).
+													<strong>01. Dịch vụ MXH:</strong> Đơn MXH &amp;
+													Gói VIP hoàn thành thật.
 												</li>
 												<li>
-													<strong>Top Kho Tài Nguyên:</strong> Tính đơn
-													mua Via, Clone, BM, Proxy &amp; Email hoàn
-													thành (đã trừ hoàn bảo hành).
+													<strong>02. Kho Tài Nguyên MMO:</strong> Đơn
+													Via, Clone, BM, Proxy &amp; Mail hoàn thành.
 												</li>
 												<li>
-													<strong>Top Dịch Vụ AI &amp; Premium:</strong>{' '}
-													Tính đơn mua Tài khoản AI &amp; Bản quyền
-													(ChatGPT Plus, Claude Pro, Gemini, Canva,
-													Netflix...) hoàn thành thực tế.
+													<strong>03. Phần mềm &amp; AI:</strong> Đơn mua
+													&amp; gia hạn gói AI, Thiết kế, Giải trí, Key
+													bản quyền.
 												</li>
 											</ul>
 										</div>
@@ -733,7 +990,7 @@ const LeaderboardPage = () => {
 								</Card>
 
 								{data.hall_of_fame.length > 0 && (
-									<Card className='mb-0'>
+									<Card className='mb-0 border-0 shadow-sm'>
 										<CardHeader borderSize={1} className='py-3'>
 											<CardLabel icon='Stars' iconColor='success'>
 												<CardTitle className='fs-6'>
@@ -745,26 +1002,29 @@ const LeaderboardPage = () => {
 											{data.hall_of_fame.slice(0, 6).map((w, idx) => (
 												<div
 													key={`${w.month_key}-${w.rank_pos}-${idx}`}
-													className='pb-2 border-bottom small'>
-													<div className='d-flex justify-content-between align-items-center'>
-														<span className='fw-bold'>
-															{w.display_name}{' '}
-															<span className='text-muted fw-normal'>
-																(Top #{w.rank_pos} •{' '}
-																{formatMonthLabel(w.month_key)})
-															</span>
-														</span>
-														<span className='fw-bold text-success'>
-															+{formatVnd(w.reward_amount)}
-														</span>
-													</div>
-													{w.gift_item && (
-														<div
-															className='text-muted'
-															style={{ fontSize: '0.73rem' }}>
-															🎁 {w.gift_item}
+													className='d-flex align-items-center justify-content-between gap-2 pb-2 border-bottom small'>
+													<div className='d-flex align-items-center gap-2 min-w-0'>
+														<RankShieldBadge
+															rank={w.rank_pos}
+															compact
+														/>
+														<div className='min-w-0 lh-sm'>
+															<div className='fw-bold text-truncate'>
+																{w.display_name}
+															</div>
+															<div
+																className='text-muted'
+																style={{ fontSize: '0.71rem' }}>
+																{formatMonthLabel(w.month_key)}
+																{w.gift_item
+																	? ` • ${w.gift_item}`
+																	: ''}
+															</div>
 														</div>
-													)}
+													</div>
+													<span className='fw-bold text-success s88-num flex-shrink-0'>
+														+{formatVnd(w.reward_amount)}
+													</span>
 												</div>
 											))}
 										</CardBody>

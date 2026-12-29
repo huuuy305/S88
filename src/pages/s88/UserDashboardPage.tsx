@@ -35,6 +35,7 @@ import {
 	ISmmOrder,
 	ISmmUser,
 	ITierInfo,
+	ITierRetentionStatus,
 	TLeaderboardCategory,
 } from '../../services/api';
 
@@ -67,6 +68,7 @@ interface IWalletSummary {
 		bonus_promo?: IDepositBonusPromo;
 	};
 	next_tier: ITierInfo | null;
+	tier_retention?: ITierRetentionStatus | null;
 	recent_orders: ISmmOrder[];
 	system_recent_orders?: ISystemRecentOrder[];
 	announcements: IAnnouncement[];
@@ -183,9 +185,16 @@ const UserDashboardPage = () => {
 	};
 
 	const user = data?.user || currentUser;
-	const nextTier = data?.next_tier;
+	const nextTier = user?.role === 'admin' ? null : data?.next_tier;
+	const tierTarget = nextTier ? Math.max(1, Number(nextTier.minDeposit || 0)) : 1;
+	const tierEffectiveAmt = nextTier
+		? Number(user?.total_deposited || 0) < tierTarget
+			? Number(user?.total_deposited || 0)
+			: Math.min(tierTarget, Math.max(0, Number(data?.tier_retention?.cycle_activity || 0)))
+		: tierTarget;
+	const tierRemaining = nextTier ? Math.max(0, tierTarget - tierEffectiveAmt) : 0;
 	const tierProgress = nextTier
-		? Math.min(100, Math.round(((user?.total_deposited || 0) / nextTier.minDeposit) * 100))
+		? Math.min(100, Math.max(0, Math.round((tierEffectiveAmt / tierTarget) * 100)))
 		: 100;
 
 	const announcements = useMemo(() => data?.announcements || [], [data?.announcements]);
@@ -1164,7 +1173,7 @@ const UserDashboardPage = () => {
 								<div className='row g-2'>
 									{[
 										{
-											title: 'Tạo đơn MXH',
+											title: 'Dịch vụ MXH',
 											icon: 'AddShoppingCart' as const,
 											tone: 'is-crimson',
 											path: '/new-order',
@@ -1180,12 +1189,12 @@ const UserDashboardPage = () => {
 											show: modules.resources,
 										},
 										{
-											title: 'Combo & 0đ',
+											title: 'Phần mềm & AI',
 											icon: 'AutoAwesome' as const,
 											tone: 'is-amber',
-											path: '/combos',
+											path: '/software',
 											tourKey: 's88-tile-deposit',
-											show: modules.combos,
+											show: modules.resources,
 										},
 										{
 											title: 'Hỗ trợ & Refill',
@@ -1254,7 +1263,7 @@ const UserDashboardPage = () => {
 													[
 														{ key: 'smm', label: 'Dịch vụ MXH' },
 														{ key: 'resource', label: 'Tài nguyên' },
-														{ key: 'ai', label: 'Dịch vụ AI' },
+														{ key: 'ai', label: 'Phần mềm & AI' },
 													] as const
 												).map((c) => (
 													<button
@@ -1397,13 +1406,7 @@ const UserDashboardPage = () => {
 												style={{ fontSize: '0.75rem' }}>
 												Nạp thêm{' '}
 												<strong className='text-primary'>
-													{formatVnd(
-														Math.max(
-															0,
-															nextTier.minDeposit -
-																(user?.total_deposited || 0),
-														),
-													)}
+													{formatVnd(tierRemaining)}
 												</strong>{' '}
 												để giảm <strong>{nextTier.discountPercent}%</strong>{' '}
 												mọi dịch vụ.

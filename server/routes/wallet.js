@@ -16,6 +16,7 @@ const { getUserTierRetentionStatus } = require('../services/tierReviewService');
 const { sanitizeOrderForCustomer } = require('../services/orderService');
 const { maskUsername } = require('../services/leaderboardService');
 const telegramService = require('../services/telegramService');
+const { getLiveUsdtVndRate } = require('../services/usdtRateService');
 const { DEFAULT_CMS } = require('../config/cmsDefaults');
 
 const router = express.Router();
@@ -30,7 +31,7 @@ function buildVietQrUrl({ bankId, accountNo, accountName, amount, transferCode }
 	)}-compact2.png?${params.toString()}`;
 }
 
-router.get('/summary', requireAuth, (req, res) => {
+router.get('/summary', requireAuth, async (req, res) => {
 	const settings = getAllSettings();
 	const prefix = String(settings.deposit_prefix ?? 'S88').trim().toUpperCase();
 	const transferCode = prefix
@@ -138,6 +139,23 @@ router.get('/summary', requireAuth, (req, res) => {
 	const nextTierKey = currentIdx >= 0 && currentIdx < tierOrder.length - 1 ? tierOrder[currentIdx + 1] : null;
 	const nextTier = nextTierKey ? tierMap[nextTierKey] : null;
 
+	const configuredUsdtRate = Number(settings.usdt_rate_vnd || 25500);
+	const configuredUsdtBonus =
+		settings.usdt_bonus_percent !== undefined && String(settings.usdt_bonus_percent).trim() !== ''
+			? Number(settings.usdt_bonus_percent)
+			: 0;
+	const liveMarketQuote =
+		settings.usdt_enabled === '1'
+			? await getLiveUsdtVndRate({ fallbackRate: configuredUsdtRate })
+			: {
+					rate_vnd: configuredUsdtRate,
+					buy_vnd: configuredUsdtRate,
+					sell_vnd: configuredUsdtRate,
+					source: 'Cấu hình S88',
+					is_live: false,
+					updated_at: null,
+			  };
+
 	return res.json({
 		user: sanitizeUser(req.user),
 		order_stats: {
@@ -168,8 +186,13 @@ router.get('/summary', requireAuth, (req, res) => {
 			enabled: settings.usdt_enabled === '1',
 			wallet_trc20: settings.usdt_wallet_trc20 || '',
 			wallet_bep20: settings.usdt_wallet_bep20 || '',
-			rate_vnd: Number(settings.usdt_rate_vnd || 25500),
-			bonus_percent: Number(settings.usdt_bonus_percent || 3),
+			rate_vnd: liveMarketQuote.rate_vnd || configuredUsdtRate,
+			rate_buy_vnd: liveMarketQuote.buy_vnd || liveMarketQuote.rate_vnd,
+			rate_sell_vnd: liveMarketQuote.sell_vnd || liveMarketQuote.rate_vnd,
+			rate_source: liveMarketQuote.source,
+			rate_is_live: Boolean(liveMarketQuote.is_live),
+			rate_updated_at: liveMarketQuote.updated_at,
+			bonus_percent: configuredUsdtBonus,
 			min_amount: Number(settings.usdt_min_amount || 5),
 		},
 		next_tier: nextTier,
@@ -182,6 +205,18 @@ router.get('/summary', requireAuth, (req, res) => {
 	});
 });
 
+router.get('/usdt-rate', requireAuth, async (req, res) => {
+	try {
+		const settings = getAllSettings();
+		const fallbackRate = Number(settings.usdt_rate_vnd || 25500);
+		const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+		const quote = await getLiveUsdtVndRate({ fallbackRate, forceRefresh });
+		return res.json({ quote });
+	} catch (err) {
+		return res.status(500).json({ error: err.message });
+	}
+});
+
 router.get('/deposits', requireAuth, (req, res) => {
 	const deposits = all('SELECT * FROM deposits WHERE user_id = ? ORDER BY id DESC LIMIT 100', [
 		req.user.id,
@@ -189,7 +224,7 @@ router.get('/deposits', requireAuth, (req, res) => {
 	return res.json({ deposits });
 });
 
-router.post('/deposits', requireAuth, (req, res) => {
+router.post('/deposits', requireAuth, async (req, res) => {
 	try {
 		const settings = getAllSettings();
 		const rawMethod = String(req.body.method || 'vietqr').toLowerCase();
@@ -227,8 +262,15 @@ router.post('/deposits', requireAuth, (req, res) => {
 			}
 			usdtAmount = Number(req.body.usdt_amount || 0);
 			const minUsdt = Number(settings.usdt_min_amount || 5);
-			const rateVnd = Number(settings.usdt_rate_vnd || 25500);
-			const cryptoBonusPct = Number(settings.usdt_bonus_percent || 3);
+			const liveQuote = await getLiveUsdtVndRate({
+				fallbackRate: Number(settings.usdt_rate_vnd || 25500),
+			});
+			const rateVnd = Number(liveQuote.rate_vnd || settings.usdt_rate_vnd || 25500);
+			const cryptoBonusPct =
+				settings.usdt_bonus_percent !== undefined &&
+				String(settings.usdt_bonus_percent).trim() !== ''
+					? Number(settings.usdt_bonus_percent)
+					: 0;
 			network = String(req.body.network || 'TRC20').toUpperCase() === 'BEP20' ? 'BEP20' : 'TRC20';
 			const activeWallet =
 				network === 'BEP20'

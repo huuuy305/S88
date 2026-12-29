@@ -24,6 +24,7 @@ const DefaultAside = () => {
 		};
 		if (modules.resources) {
 			m.resources = dashboardPagesMenu.resources;
+			m.software = dashboardPagesMenu.software;
 		}
 		m.orders = dashboardPagesMenu.orders;
 		if (modules.leaderboard) {
@@ -56,25 +57,50 @@ const DefaultAside = () => {
 							role='presentation'
 							onClick={() => navigate('/deposit')}
 							className='s88-aside-wallet cursor-pointer'>
-							<div className='s88-aside-wallet-label'>
-								<Icon icon='AccountBalanceWallet' size='sm' />
-								<span>Số dư ví</span>
+							<div className='s88-aside-wallet-head'>
+								<div className='s88-aside-wallet-label'>
+									<span className='s88-aside-wallet-ico'>
+										<Icon icon='AccountBalanceWallet' size='sm' />
+									</span>
+									<span>Số dư ví</span>
+								</div>
+								<span
+									className='s88-aside-wallet-chip'
+									aria-hidden='true'
+									title='Ví thanh toán S88'>
+									<svg width='22' height='16' viewBox='0 0 22 16' fill='none'>
+										<rect
+											x='0.75'
+											y='0.75'
+											width='20.5'
+											height='14.5'
+											rx='3.25'
+											stroke='currentColor'
+											strokeOpacity='0.55'
+											strokeWidth='1.1'
+										/>
+										<path
+											d='M7.5 1V15M14.5 1V15M1 6H7.5M14.5 6H21M1 10.5H7.5M14.5 10.5H21'
+											stroke='currentColor'
+											strokeOpacity='0.45'
+											strokeWidth='0.95'
+										/>
+									</svg>
+								</span>
 							</div>
 							<div
 								className='s88-aside-wallet-amount s88-num'
 								title={formatVnd(currentUser.balance)}>
 								{formatVnd(currentUser.balance)}
 							</div>
-							<div className='s88-aside-wallet-tier'>
-								<Icon icon='Stars' size='sm' />
-								<span className='text-truncate'>{currentUser.tier_label}</span>
-							</div>
 							<div className='s88-aside-wallet-cta'>
 								<span className='d-inline-flex align-items-center gap-1'>
 									<Icon icon='QrCode2' size='sm' />
 									<span>Nạp VietQR / USDT</span>
 								</span>
-								<Icon icon='ArrowForward' size='sm' />
+								<span className='s88-aside-wallet-arrow' aria-hidden='true'>
+									<Icon icon='ArrowForward' size='sm' />
+								</span>
 							</div>
 						</div>
 					</div>
@@ -82,7 +108,7 @@ const DefaultAside = () => {
 
 				<nav aria-label='aside-services'>
 					<ul className='navigation'>
-						<NavigationTitle>Dịch vụ &amp; Mua sắm</NavigationTitle>
+						<NavigationTitle>Dịch vụ</NavigationTitle>
 					</ul>
 				</nav>
 				<Navigation menu={coreNavMenu} id='aside-dashboard' />
@@ -90,7 +116,7 @@ const DefaultAside = () => {
 
 				<nav aria-label='aside-wallet'>
 					<ul className='navigation'>
-						<NavigationTitle>Ví tiền &amp; Hỗ trợ</NavigationTitle>
+						<NavigationTitle>Tài khoản &amp; Tiện ích</NavigationTitle>
 					</ul>
 				</nav>
 				<Navigation menu={financeNavMenu} id='aside-finance' />
@@ -112,7 +138,7 @@ const DefaultAside = () => {
 												className='navigation-icon'
 											/>
 											<span className='navigation-text text-warning fw-bold'>
-												Vào Trang Admin riêng →
+												Trang Quản trị →
 											</span>
 										</span>
 									</span>

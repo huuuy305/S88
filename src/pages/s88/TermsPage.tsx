@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
@@ -24,109 +24,99 @@ const DEFAULT_TERMS_SECTIONS: ITermClause[] = [
 	{
 		id: 'dieu-1',
 		code: '01',
-		title: 'Phạm vi dịch vụ & Vai trò hạ tầng trung gian',
+		title: 'Vai trò nền tảng & Điều kiện tham gia',
 		icon: 'Shield',
-		summary: 'Xác định rõ vai trò kỹ thuật của S88 Social Media và điều kiện tham gia.',
+		summary: 'Xác định rõ vai trò hạ tầng kỹ thuật trung gian của S88 Social Media và tư cách người sử dụng.',
 		points: [
-			'S88 Social Media là nền tảng công nghệ cung cấp công cụ hỗ trợ tiếp thị truyền thông mạng xã hội và kho tiện ích số vận hành tự động.',
-			'S88 Social Media đóng vai trò đơn vị cung cấp hạ tầng kỹ thuật trung gian theo yêu cầu khởi tạo trực tiếp từ tài khoản người dùng. Nội dung, đường dẫn, chiến dịch và mục đích sử dụng hoàn toàn thuộc quyền quyết định và trách nhiệm pháp lý độc lập của người đặt đơn.',
-			'Khi đăng ký tài khoản, nạp số dư hoặc sử dụng bất kỳ tính năng nào trên S88 Social Media, bạn xác nhận đủ năng lực hành vi dân sự theo quy định pháp luật và đồng ý tuân thủ toàn bộ điều khoản này.',
+			'**Bản chất dịch vụ:** S88 Social Media là nền tảng cung cấp công cụ tiếp thị số tự động, tiện ích MMO và sản phẩm số theo yêu cầu kỹ thuật do chính tài khoản người dùng khởi tạo.',
+			'**Trách nhiệm độc lập:** S88 chỉ cung cấp hạ tầng trung gian, không sản xuất hay kiểm duyệt nội dung kênh khách hàng. Đường dẫn, nội dung và mục đích sử dụng hoàn toàn do người đặt đơn quyết định và tự chịu trách nhiệm trước pháp luật.',
+			'**Điều kiện năng lực pháp lý:** Người đăng ký xác nhận đủ từ 18 tuổi trở lên (hoặc có giám hộ hợp pháp theo Bộ luật Dân sự 2015) và đồng ý toàn bộ điều khoản khi sử dụng bất kỳ tính năng nào trên hệ thống.',
 		],
 	},
 	{
 		id: 'dieu-2',
 		code: '02',
-		title: 'Tuân thủ Pháp luật Việt Nam về Không gian mạng & Dữ liệu',
+		title: 'Tuân thủ Pháp luật Việt Nam & Hành vi nghiêm cấm',
 		icon: 'Gavel',
-		summary: 'Quy định trực tiếp liên quan đến hoạt động website, nội dung số và an toàn thông tin.',
+		summary: 'Quy định bắt buộc về an toàn thông tin, nội dung hợp pháp và phối hợp cơ quan chức năng.',
 		points: [
-			'Người dùng cam kết tuân thủ Luật An ninh mạng, Luật An toàn thông tin mạng, các quy định hiện hành về quản lý, cung cấp và sử dụng dịch vụ Internet, thông tin trên mạng và Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân tại Việt Nam.',
-			'Nghiêm cấm sử dụng dịch vụ hoặc tài nguyên trên S88 Social Media cho các đường dẫn, tài khoản hoặc chiến dịch có nội dung giả mạo cơ quan, tổ chức, cá nhân; xâm phạm bí mật đời tư, vu khống, bôi nhọ danh dự; lừa đảo trực tuyến (phishing/scam), phát tán mã độc hoặc vi phạm quy định pháp luật về thông tin trên không gian mạng.',
-			'Nghiêm cấm mọi hành vi tấn công kỹ thuật, khai thác lỗ hổng, dò quét trái phép, spam API quá giới hạn, gây gián đoạn hoặc làm ảnh hưởng tới tính ổn định và uy tín vận hành của website S88 Social Media.',
+			'**Tuân thủ quy định hiện hành:** Người dùng cam kết chấp hành Luật An ninh mạng 2018, Nghị định 147/2024/NĐ-CP về quản lý dịch vụ Internet & thông tin trên mạng, Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân và Luật Giao dịch điện tử 2023.',
+			'**Nghiêm cấm nội dung vi phạm:** Tuyệt đối không sử dụng dịch vụ hoặc tài nguyên tại S88 cho nội dung chống phá Nhà nước, bạo lực, đồi trụy, cờ bạc/cá độ trái phép, tín dụng đen, hàng cấm, lừa đảo chiếm đoạt tài sản (scam/phishing), giả mạo cơ quan/tổ chức/ngân hàng hoặc vu khống, xâm phạm đời tư.',
+			'**Nghiêm cấm phá hoại kỹ thuật:** Cấm mọi hành vi tấn công DDoS, khai thác lỗ hổng, dò quét trái phép, spam API quá giới hạn hoặc can thiệp vào dữ liệu hệ thống S88.',
+			'**Biện pháp xử lý & hợp tác pháp lý:** S88 có quyền hủy đơn, khóa vĩnh viễn tài khoản vi phạm (không hoàn số dư liên quan đến hành vi vi phạm) và cung cấp nhật ký truy cập (IP, thời điểm, lịch sử giao dịch) khi có yêu cầu hợp pháp bằng văn bản từ cơ quan nhà nước có thẩm quyền.',
 		],
 	},
 	{
 		id: 'dieu-3',
 		code: '03',
-		title: 'Tính độc lập với Nền tảng Thứ ba & Sở hữu Trí tuệ',
+		title: 'Độc lập với Nền tảng Thứ ba & Bản quyền',
 		icon: 'VerifiedUser',
-		summary: 'Ranh giới pháp lý đối với các mạng xã hội bên thứ ba và bản quyền nội dung.',
+		summary: 'Ranh giới pháp lý đối với các mạng xã hội và quyền sở hữu trí tuệ.',
 		points: [
-			'S88 Social Media là nền tảng công nghệ độc lập, không trực thuộc, không được tài trợ và không đại diện cho Facebook, Instagram, Threads, TikTok, YouTube, Telegram, X, Spotify hay Shopee. Tên gọi và biểu tượng chỉ dùng nhằm mô tả tính tương thích dịch vụ.',
-			'Người dùng có trách nhiệm tự bảo đảm nội dung, hình ảnh, video trên đường dẫn đặt đơn không xâm phạm bản quyền, nhãn hiệu hoặc quyền sở hữu trí tuệ của bên thứ ba, đồng thời tự cân nhắc quy tắc cộng đồng của từng mạng xã hội.',
-			'Giao diện, mã nguồn, tài liệu kỹ thuật và cấu trúc vận hành của website thuộc quyền sở hữu của S88 Social Media; nghiêm cấm sao chép trái phép hoặc sử dụng vào mục đích gây nhầm lẫn thương hiệu.',
+			'**Nền tảng độc lập:** S88 Social Media không trực thuộc, không được tài trợ và không đại diện cho Meta (Facebook/Instagram/Threads), TikTok, Google (YouTube), Telegram, X, Spotify hay Shopee. Tên gọi chỉ dùng để mô tả tính tương thích dịch vụ.',
+			'**Rủi ro thuật toán bên thứ ba:** Các mạng xã hội có thể thay đổi chính sách hoặc thuật toán bất ngờ; người dùng tự cân nhắc quy tắc cộng đồng của nền tảng đang sử dụng. S88 không chịu trách nhiệm đối với thiệt hại gián tiếp phát sinh từ thay đổi chính sách bên thứ ba.',
+			'**Sở hữu trí tuệ:** Người dùng tự bảo đảm nội dung trên đường dẫn đặt đơn không xâm phạm bản quyền bên thứ ba. Giao diện, mã nguồn và tài liệu vận hành thuộc quyền sở hữu riêng của S88 Social Media.',
 		],
 	},
 	{
 		id: 'dieu-4',
 		code: '04',
-		title: 'Tài khoản, Xác thực Định danh & Bảo mật Thông tin',
+		title: 'Tài khoản, Bảo mật 2FA & Bảo vệ Dữ liệu cá nhân',
 		icon: 'Security',
-		summary: 'Trách nhiệm giữ an toàn mật khẩu, Email xác thực, 2FA và API Key cá nhân.',
+		summary: 'Nguyên tắc bảo vệ tài khoản, khóa Email khôi phục và xử lý dữ liệu theo Nghị định 13/2023/NĐ-CP.',
 		points: [
-			'Người dùng cần cung cấp Email chính xác khi đăng ký. Email đăng ký được khóa cố định sau khi tạo tài khoản để phục vụ khôi phục mật khẩu OTP và gửi cảnh báo khi có thiết bị lạ đăng nhập; trường hợp cần cập nhật vui lòng xác minh qua bộ phận Hỗ trợ.',
-			'Mọi giao dịch phát sinh từ phiên đăng nhập hợp lệ hoặc thông qua khóa API cá nhân (API Key) được mặc định do chính chủ tài khoản thực hiện. Bạn có trách nhiệm tự bảo mật mật khẩu, mã 2FA và API Key của mình.',
-			'S88 Social Media áp dụng mã hóa dữ liệu nhạy cảm và chỉ thu thập thông tin cần thiết phục vụ vận hành tài khoản, đối soát giao dịch và hỗ trợ kỹ thuật; không mua bán hay chia sẻ dữ liệu người dùng trái phép.',
+			'**Định danh & Email cố định:** Email đăng ký được khóa cố định để phục vụ khôi phục mật khẩu OTP và gửi cảnh báo đăng nhập từ thiết bị/IP lạ; trường hợp cần đổi Email hoặc SĐT vui lòng xác minh trực tiếp qua Hỗ trợ Admin.',
+			'**Trách nhiệm bảo mật:** Khuyến nghị bật Bảo mật 2FA (Email OTP hoặc Google Authenticator). Mọi giao dịch phát sinh từ phiên đăng nhập hợp lệ hoặc khóa API cá nhân (API Key) được xác định do chính chủ tài khoản thực hiện.',
+			'**Bảo vệ dữ liệu cá nhân:** S88 chỉ thu thập thông tin tối thiểu phục vụ vận hành tài khoản, đối soát thanh toán và lưu vết an ninh; áp dụng mã hóa thông tin nhạy cảm và không mua bán, chia sẻ dữ liệu người dùng trái phép.',
 		],
 	},
 	{
 		id: 'dieu-5',
 		code: '05',
-		title: 'Chính sách Nạp tiền, Số dư Ví & Phòng chống Gian lận',
+		title: 'Thanh toán, Bản chất Số dư Ví & Chống Tiền bẩn',
 		icon: 'AccountBalanceWallet',
-		summary: 'Quy định về nguồn tiền hợp pháp, đối soát giao dịch và nguyên tắc sử dụng số dư.',
+		summary: 'Phân định rõ tín dụng dịch vụ trả trước, nguồn tiền hợp pháp và phòng chống lừa đảo chuyển khoản.',
 		points: [
-			'Toàn bộ giao dịch nạp số dư qua chuyển khoản ngân hàng VietQR, ví điện tử hoặc USDT phải xuất phát từ nguồn tiền hợp pháp thuộc quyền sở hữu của người giao dịch và ghi đúng nội dung cú pháp hệ thống cung cấp.',
-			'Nghiêm cấm sử dụng tài khoản ngân hàng, phương thức thanh toán chiếm đoạt hoặc tạo khiếu nại hoàn tiền gian lận. Hệ thống có quyền tạm giữ giao dịch nghi vấn để đối soát và cung cấp dữ liệu khi có yêu cầu hợp pháp từ ngân hàng hoặc cơ quan chức năng.',
-			'Số dư ví chỉ dùng để thanh toán dịch vụ và tiện ích trên S88 Social Media, không quy đổi ngược thành tiền mặt trừ trường hợp phát sinh lỗi kỹ thuật không thể cung cấp dịch vụ có xác nhận từ bộ phận quản trị.',
+			'**Bản chất số dư Tài khoản chính:** Số dư trên S88 là tín dụng trả trước chỉ dùng để thanh toán dịch vụ và tiện ích trong hệ sinh thái S88 — không phải tiền gửi tiết kiệm, không sinh lãi và không phải dịch vụ ví điện tử trung gian thanh toán. Số dư đã nạp không quy đổi ngược thành tiền mặt, trừ trường hợp lỗi kỹ thuật không thể cung cấp dịch vụ có xác nhận của quản trị viên.',
+			'**Nguồn tiền hợp pháp:** Giao dịch nạp qua chuyển khoản ngân hàng VietQR (hoặc kênh thanh toán quốc tế hỗ trợ trên hệ thống) phải từ nguồn tiền hợp pháp chính chủ và nhập đúng cú pháp đối soát.',
+			'**Chống lừa đảo chuyển khoản tay ba:** Nghiêm cấm dùng tài khoản chiếm đoạt hoặc lừa người khác chuyển tiền trực tiếp vào cú pháp nạp của S88. Hệ thống có quyền tạm đóng băng giao dịch nghi vấn, yêu cầu sao kê xác minh chính chủ và phối hợp ngân hàng, cơ quan công an khi có trình báo.',
 		],
 	},
 	{
 		id: 'dieu-6',
 		code: '06',
-		title: 'Quy định Đặt đơn Dịch vụ MXH & Cơ chế Bảo hành',
+		title: 'Dịch vụ MXH, Bảo hành (Refill) & Kho Tài Nguyên Số',
 		icon: 'AddShoppingCart',
-		summary: 'Điều kiện liên kết hợp lệ, nguyên tắc chống trùng đơn và phạm vi Refill.',
+		summary: 'Quy tắc đặt đơn hợp lệ, phạm vi bảo hành và trách nhiệm sau khi bàn giao sản phẩm số.',
 		points: [
-			'Đường dẫn (Link/UID) đặt đơn phải để ở chế độ Công khai (Public) trước khi khởi tạo và giữ nguyên trạng thái công khai trong suốt thời gian xử lý cũng như thời hạn bảo hành.',
-			'Không tạo đồng thời nhiều đơn cùng loại cho một đường dẫn khi đơn trước chưa hoàn tất; không đổi Username, ẩn hoặc xóa nội dung trong quá trình hệ thống đang xử lý.',
-			'Chính sách bảo hành (Refill) chỉ áp dụng cho các gói có ghi rõ nhãn Bảo hành, trong đúng thời hạn quy định và căn cứ theo chỉ số Start Count ban đầu. Do thuật toán từ mạng xã hội thứ ba có thể thay đổi bất ngờ, các gói không có nhãn bảo hành sẽ không thuộc diện bù lượt.',
+			'**Quy định đặt đơn MXH:** Đường dẫn (Link/UID) phải mở Công khai (Public) trước khi tạo đơn và duy trì trong suốt quá trình chạy/bảo hành; không tạo chồng nhiều đơn cùng loại cho 1 link hoặc đổi Username khi đơn chưa hoàn tất. Bảo hành (Refill) chỉ áp dụng cho gói có nhãn Bảo hành trong thời hạn công bố dựa theo Start Count ban đầu.',
+			'**Kho Tài Nguyên Số:** Sản phẩm giao tự động ngay sau thanh toán nhằm phục vụ mục đích tiếp thị, quản trị nội dung và công việc hợp pháp. Khách hàng cần kiểm tra, đăng nhập thử và đổi thông tin bảo mật ngay khi nhận.',
+			'**Phạm vi bảo hành & miễn trừ sau bàn giao:** Chỉ hỗ trợ đổi mới hoặc hoàn tiền trong khung bảo hành công bố đối với lỗi kỹ thuật phát sinh trước thời điểm khách sử dụng (sai thông tin lần đầu, không đúng mô tả). Sau khi bàn giao thành công, người mua hoàn toàn kiểm soát và chịu trách nhiệm pháp lý độc lập với mọi hoạt động phát sinh từ tài nguyên đó.',
 		],
 	},
 	{
 		id: 'dieu-7',
 		code: '07',
-		title: 'Kho Tài Nguyên Số & Trách nhiệm Sau Bàn Giao',
-		icon: 'Storefront',
-		summary: 'Kiểm tra dữ liệu nhận được, thời hạn bảo hành lỗi kỹ thuật và quyền kiểm soát sau mua.',
+		title: 'Hạng VIP, Affiliate 1 Cấp (F1), Đổi Quà, Web Con & API',
+		icon: 'CardGiftcard',
+		summary: 'Chính sách tri ân khách hàng minh bạch, không mô hình đa cấp và trách nhiệm thuế đối tác.',
 		points: [
-			'Sản phẩm tại Kho Tài Nguyên Số được giao tự động ngay sau khi thanh toán thành công. Khách hàng cần kiểm tra định dạng, đăng nhập thử và đổi thông tin bảo mật ngay khi nhận dữ liệu.',
-			'Chính sách đổi mới hoặc hoàn tiền chỉ áp dụng trong khung bảo hành công bố trên từng sản phẩm đối với lỗi kỹ thuật phát sinh trước thời điểm khách sử dụng (như sai thông tin đăng nhập lần đầu hoặc không đúng mô tả).',
-			'Sau khi bàn giao thành công, toàn bộ quá trình sử dụng tài nguyên thuộc quyền quản lý và trách nhiệm độc lập của người mua. S88 Social Media không chịu trách nhiệm đối với các hành vi sử dụng sai mục đích hoặc vi phạm pháp luật phát sinh sau bàn giao.',
+			'**Cấp bậc VIP & Xét hạng 6 tháng:** Chiết khấu tự động theo tổng nạp tích lũy và xét duy trì định kỳ 2 lần/năm (01/01 & 01/07) với mức giao dịch tối thiểu 20% mốc hạng (chưa đạt hạ tối đa 1 bậc, có thể điều chỉnh công khai bởi quản trị).',
+			'**Affiliate 1 cấp trực tiếp (không đa cấp):** Chỉ ghi nhận hoa hồng trực tiếp 1 tầng duy nhất (F1) trên giao dịch nạp hợp lệ — không thu phí tham gia, không có hoa hồng đa tầng F2/F3. Hoa hồng lưu riêng ở Ví Hoa hồng, có thể quy đổi về Ví chính miễn phí hoặc rút về ngân hàng chính chủ khi đạt hạn mức tối thiểu kèm phí đối soát công bố. Người nhận tự chịu trách nhiệm kê khai thuế TNCN (nếu phát sinh) theo pháp luật thuế hiện hành.',
+			'**Điểm thưởng, Đổi quà & Chống trục lợi:** Điểm thưởng S88 và quà hiện vật thuộc chương trình chăm sóc khách hàng, không quy đổi tiền mặt. Nghiêm cấm tạo nhiều tài khoản trùng IP/thiết bị/STK để tự giới thiệu hoặc gian lận điểm danh, Đua Top; vi phạm sẽ bị hủy quyền lợi.',
+			'**Web Con (Child Panel) & API V2:** Đối tác vận hành độc lập, tự chịu trách nhiệm pháp lý về tên miền, nội dung quảng bá, nghĩa vụ thuế và hỗ trợ khách hàng cuối trên hệ thống của mình.',
 		],
 	},
 	{
 		id: 'dieu-8',
 		code: '08',
-		title: 'Chương trình Affiliate 5 Cấp, Web Con & Kết nối API V2',
-		icon: 'CardGiftcard',
-		summary: 'Quy định minh bạch dành cho cộng tác viên, đối tác giới thiệu và đại lý kỹ thuật.',
-		points: [
-			'Hoa hồng giới thiệu (Affiliate) được ghi nhận dựa trên giao dịch hợp lệ của tài khoản được giới thiệu. Nghiêm cấm tự tạo nhiều tài khoản để tự giới thiệu trục lợi hoa hồng hoặc gian lận bảng xếp hạng.',
-			'Đối tác vận hành Web Con (Child Panel) hoặc tích hợp API V2 hoạt động độc lập, tự chịu trách nhiệm pháp lý đối với nội dung hiển thị, nghĩa vụ thuế và công tác chăm sóc khách hàng trên hệ thống của mình.',
-		],
-	},
-	{
-		id: 'dieu-9',
-		code: '09',
-		title: 'Giới hạn Trách nhiệm, Xử lý Vi phạm & Hiệu lực Cập nhật',
+		title: 'Giới hạn Trách nhiệm, Tranh chấp & Hiệu lực',
 		icon: 'ReceiptLong',
-		summary: 'Bất khả kháng, mức bồi thường tối đa và quyền cập nhật điều khoản công khai.',
+		summary: 'Miễn trừ bất khả kháng, mức bồi thường tối đa và cơ chế cập nhật điều khoản công khai.',
 		points: [
-			'S88 Social Media không chịu trách nhiệm đối với các gián đoạn bất khả kháng ngoài tầm kiểm soát như sự cố đường truyền mạng quốc tế, bảo trì từ ngân hàng thanh toán hoặc thay đổi thuật toán/chính sách từ mạng xã hội thứ ba.',
-			'Trường hợp phát sinh lỗi kỹ thuật được xác minh từ hệ thống, mức bồi thường tối đa của S88 Social Media không vượt quá giá trị thực tế đã thanh toán cho đơn hàng bị ảnh hưởng trực tiếp (hoàn về số dư ví).',
-			'S88 Social Media có quyền từ chối phục vụ, hủy đơn hoặc tạm khóa tài khoản nếu phát hiện hành vi tấn công web, gian lận giao dịch hoặc vi phạm pháp luật trên không gian mạng, đồng thời phối hợp cung cấp nhật ký hệ thống khi có yêu cầu hợp pháp bằng văn bản từ cơ quan nhà nước có thẩm quyền.',
-			'Điều khoản có thể được cập nhật để phù hợp với quy định pháp luật và hoạt động nền tảng, công bố công khai ngay tại trang này. Việc tiếp tục sử dụng dịch vụ đồng nghĩa bạn chấp thuận phiên bản mới nhất.',
+			'**Bất khả kháng:** S88 không chịu trách nhiệm đối với gián đoạn ngoài tầm kiểm soát như sự cố đường truyền, bảo trì ngân hàng hoặc thay đổi thuật toán/chính sách từ nền tảng bên thứ ba.',
+			'**Giới hạn bồi thường:** Khi xác minh có lỗi kỹ thuật trực tiếp từ hệ thống S88, mức bồi thường tối đa không vượt quá giá trị thực tế đã thanh toán cho đơn hàng bị ảnh hưởng (hoàn về số dư ví).',
+			'**Giải quyết tranh chấp & Hiệu lực:** Mọi khiếu nại được ưu tiên giải quyết qua mục Hỗ trợ trong vòng 07 ngày làm việc trên cơ sở pháp luật Việt Nam. Điều khoản có thể được cập nhật công khai tại trang này; việc tiếp tục sử dụng đồng nghĩa bạn chấp thuận phiên bản mới nhất.',
 		],
 	},
 ];
@@ -138,10 +128,20 @@ const CLAUSE_ICONS = [
 	'Security',
 	'AccountBalanceWallet',
 	'AddShoppingCart',
-	'Storefront',
 	'CardGiftcard',
 	'ReceiptLong',
 ];
+
+/** Safe inline formatter for **Bold Lead-In:** text inside Terms bullets */
+const renderPointText = (text: string) => {
+	const m = text.match(/^\*\*(.+?)\*\*\s*(.*)$/);
+	if (!m) return text;
+	return (
+		<>
+			<strong className='s88-terms-lead'>{m[1]}</strong> {m[2]}
+		</>
+	);
+};
 
 function parseStructuredTerms(raw: string): ITermClause[] | null {
 	const trimmed = String(raw || '').trim();
@@ -193,6 +193,9 @@ const TermsPage = () => {
 	const { isAuthenticated } = useContext(AuthContext);
 	const [overview, setOverview] = useState<IPublicOverview | null>(null);
 	const [activeId, setActiveId] = useState<string>(DEFAULT_TERMS_SECTIONS[0].id);
+	const [readProgress, setReadProgress] = useState<number>(0);
+	const scrollPaneRef = useRef<HTMLDivElement | null>(null);
+	const clickLockUntilRef = useRef<number>(0);
 
 	useEffect(() => {
 		apiRequest<IPublicOverview>('/api/public/overview')
@@ -206,32 +209,287 @@ const TermsPage = () => {
 	const displaySections = parsedClauses || (customTerms ? null : DEFAULT_TERMS_SECTIONS);
 
 	useEffect(() => {
-		const list = displaySections;
-		if (!list || list.length === 0) return undefined;
-		setActiveId(list[0].id);
-		const onScroll = () => {
-			const offset = 135;
-			let current = list[0].id;
-			list.forEach((sec) => {
-				const el = document.getElementById(sec.id);
-				if (el && el.getBoundingClientRect().top <= offset) {
-					current = sec.id;
-				}
-			});
-			setActiveId(current);
-		};
-		window.addEventListener('scroll', onScroll, { passive: true });
-		return () => window.removeEventListener('scroll', onScroll);
+		if (displaySections && displaySections.length > 0) {
+			setActiveId(displaySections[0].id);
+			setReadProgress(0);
+		}
 	}, [displaySections]);
 
+	const handlePaneScroll = useCallback(() => {
+		const container = scrollPaneRef.current;
+		if (!container || !displaySections || displaySections.length === 0) return;
+
+		const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+		const pct = maxScroll > 0 ? Math.min(100, Math.round((container.scrollTop / maxScroll) * 100)) : 100;
+		setReadProgress(pct);
+
+		// Respect direct TOC click during smooth scroll animation
+		if (Date.now() < clickLockUntilRef.current) return;
+
+		// If scrolled all the way to the bottom, always highlight the final clause
+		if (maxScroll > 0 && container.scrollTop >= maxScroll - 16) {
+			setActiveId(displaySections[displaySections.length - 1].id);
+			return;
+		}
+
+		const containerTop = container.getBoundingClientRect().top;
+		let current = displaySections[0].id;
+		displaySections.forEach((sec) => {
+			const el = document.getElementById(sec.id);
+			if (el && el.getBoundingClientRect().top - containerTop <= 96) {
+				current = sec.id;
+			}
+		});
+		setActiveId(current);
+	}, [displaySections]);
+
+	const scrollToClause = (id: string) => {
+		setActiveId(id);
+		clickLockUntilRef.current = Date.now() + 700;
+		const container = scrollPaneRef.current;
+		const target = document.getElementById(id);
+		if (container && target) {
+			const top =
+				target.getBoundingClientRect().top -
+				container.getBoundingClientRect().top +
+				container.scrollTop -
+				16;
+			container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+		}
+	};
+
+	const activeIndex = useMemo(() => {
+		if (!displaySections) return 1;
+		const idx = displaySections.findIndex((s) => s.id === activeId);
+		return idx >= 0 ? idx + 1 : 1;
+	}, [displaySections, activeId]);
+
+	const renderReaderShell = () => (
+		<div className='s88-terms-shell'>
+			{/* Unified Rounded Header */}
+			<div className='s88-terms-shell-head'>
+				<div className='d-flex flex-wrap align-items-start justify-content-between gap-3'>
+					<div className='min-w-0'>
+						<div className='d-flex flex-wrap align-items-center gap-2 mb-2'>
+							<span className='s88-terms-pill is-brand'>
+								<Icon icon='VerifiedUser' size='sm' />
+								<span>{brandName}</span>
+							</span>
+							<span className='s88-terms-pill is-law'>
+								<Icon icon='Gavel' size='sm' />
+								<span>Tuân thủ Pháp luật Việt Nam</span>
+							</span>
+						</div>
+						<h1 className='s88-terms-title mb-1'>
+							Điều khoản Sử dụng &amp; Chính sách Dịch vụ
+						</h1>
+						<p className='text-muted mb-0 s88-terms-subtitle'>
+							Quy định minh bạch về quyền, nghĩa vụ, bảo vệ dữ liệu và quy tắc sử
+							dụng dịch vụ trên <strong className='text-body'>{brandName}</strong>.
+						</p>
+					</div>
+
+					<div className='d-flex align-items-center gap-2 flex-shrink-0'>
+						{isAuthenticated && (
+							<Button
+								color='light'
+								isLight={!darkModeStatus}
+								size='sm'
+								className='border fw-semibold'
+								icon='ArrowBack'
+								onClick={() => navigate(-1)}>
+								Quay lại
+							</Button>
+						)}
+						<Button
+							color='light'
+							isLight={!darkModeStatus}
+							size='sm'
+							className='border fw-semibold'
+							icon='SupportAgent'
+							onClick={() =>
+								navigate(isAuthenticated ? '/tickets' : '/auth-pages/login')
+							}>
+							Hỗ trợ
+						</Button>
+					</div>
+				</div>
+
+				<div className='s88-terms-highlights mt-3'>
+					<span className='s88-terms-hl-item'>
+						<Icon icon='CheckCircle' size='sm' color='success' />
+						<span>Hạ tầng kỹ thuật trung gian độc lập</span>
+					</span>
+					<span className='s88-terms-hl-item'>
+						<Icon icon='CheckCircle' size='sm' color='success' />
+						<span>Tuân thủ NĐ 147/2024 &amp; NĐ 13/2023</span>
+					</span>
+					<span className='s88-terms-hl-item'>
+						<Icon icon='CheckCircle' size='sm' color='success' />
+						<span>Minh bạch nạp/rút, chống gian lận</span>
+					</span>
+				</div>
+			</div>
+
+			{/* Slim Live Reading Progress Bar */}
+			{displaySections && (
+				<div className='s88-terms-progress-track' aria-hidden='true'>
+					<div
+						className='s88-terms-progress-fill'
+						style={{ width: `${Math.max(4, readProgress)}%` }}
+					/>
+				</div>
+			)}
+
+			{/* Split Scrollable Document Reader */}
+			{!displaySections ? (
+				<div className='s88-terms-scroll-pane p-4'>
+					<div
+						style={{
+							whiteSpace: 'pre-line',
+							lineHeight: 1.8,
+							fontSize: '0.92rem',
+						}}>
+						{customTerms}
+					</div>
+				</div>
+			) : (
+				<>
+					{/* Mobile Horizontal Quick-Jump Pills */}
+					<div className='s88-terms-mobile-toc d-flex d-lg-none'>
+						{displaySections.map((sec) => (
+							<button
+								key={sec.id}
+								type='button'
+								onClick={() => scrollToClause(sec.id)}
+								className={classNames('s88-terms-mobile-pill', {
+									'is-active': activeId === sec.id,
+								})}>
+								Điều {Number(sec.code)}
+							</button>
+						))}
+					</div>
+
+					<div className='s88-terms-reader-body'>
+						{/* Left Fixed Index Column */}
+						<aside className='s88-terms-sidebar d-none d-lg-flex'>
+							<div className='s88-terms-sidebar-head'>
+								<span className='s88-terms-sidebar-title'>
+									Mục lục ({displaySections.length} điều)
+								</span>
+								<span className='s88-terms-sidebar-step s88-num'>
+									{activeIndex}/{displaySections.length}
+								</span>
+							</div>
+							<div className='s88-terms-sidebar-list'>
+								{displaySections.map((sec) => (
+									<button
+										key={sec.id}
+										type='button'
+										onClick={() => scrollToClause(sec.id)}
+										className={classNames('s88-terms-toc-link', {
+											'is-active': activeId === sec.id,
+										})}>
+										<span className='s88-terms-toc-num'>{sec.code}</span>
+										<span className='min-w-0 text-start'>{sec.title}</span>
+									</button>
+								))}
+							</div>
+						</aside>
+
+						{/* Right Smooth Internal Scroll Pane */}
+						<div
+							ref={scrollPaneRef}
+							onScroll={handlePaneScroll}
+							className='s88-terms-scroll-pane'>
+							<div className='s88-terms-scroll-inner'>
+								{displaySections.map((sec) => {
+									const isCurrent = activeId === sec.id;
+									return (
+										<article
+											key={sec.id}
+											id={sec.id}
+											onClick={() => setActiveId(sec.id)}
+											className={classNames('s88-terms-clause-row', {
+												'is-active': isCurrent,
+											})}>
+											<div className='s88-terms-clause-head'>
+												<div className='s88-terms-clause-num'>
+													{sec.code}
+												</div>
+												<div className='min-w-0 flex-grow-1'>
+													<h5 className='fw-bold mb-0 s88-terms-clause-title'>
+														Điều {Number(sec.code)}: {sec.title}
+													</h5>
+													{sec.summary && (
+														<div className='s88-terms-clause-summary'>
+															{sec.summary}
+														</div>
+													)}
+												</div>
+												<span className='s88-terms-clause-ico d-none d-sm-inline-flex'>
+													<Icon icon={sec.icon} size='sm' />
+												</span>
+											</div>
+
+											<ul className='s88-terms-clause-list mb-0'>
+												{sec.points.map((pt, pIdx) => (
+													<li key={`${sec.id}-pt-${pIdx}`}>
+														{renderPointText(pt)}
+													</li>
+												))}
+											</ul>
+										</article>
+									);
+								})}
+
+								{/* End-of-Document Signoff + Scroll Cushion so Clause 07 & 08 align cleanly at top */}
+								<div className='s88-terms-end-card'>
+									<div className='d-flex align-items-center gap-2 min-w-0'>
+										<Icon icon='VerifiedUser' size='sm' color='success' />
+										<span className='small text-muted'>
+											Bạn đã xem hết{' '}
+											<strong className='text-body'>
+												{displaySections.length} điều khoản
+											</strong>{' '}
+											của <strong className='text-body'>{brandName}</strong>.
+										</span>
+									</div>
+									<button
+										type='button'
+										className='s88-terms-top-btn'
+										onClick={() => scrollToClause(displaySections[0].id)}>
+										<Icon icon='ArrowUpward' size='sm' />
+										<span>Lên đầu</span>
+									</button>
+								</div>
+							</div>
+						</div>
+					</div>
+				</>
+			)}
+		</div>
+	);
+
+	// Authenticated Mode: renders cleanly INSIDE the main Dashboard workspace (no duplicate navbar!)
+	if (isAuthenticated) {
+		return (
+			<PageWrapper isProtected={false} title='Điều khoản & Chính sách sử dụng'>
+				<Page container='fluid' className='py-2'>
+					{renderReaderShell()}
+				</Page>
+			</PageWrapper>
+		);
+	}
+
+	// Guest Mode (from Landing / Sign-up): clean single standalone public top bar + centered rounded card
 	return (
 		<PageWrapper isProtected={false} title='Điều khoản & Chính sách sử dụng'>
 			<Page className='p-0'>
-				{/* Clean Top Nav */}
 				<nav className='sticky-top border-bottom py-3 s88-terms-nav'>
 					<div
 						className='container d-flex align-items-center justify-content-between gap-2'
-						style={{ maxWidth: 1140 }}>
+						style={{ maxWidth: 1120 }}>
 						<Link
 							to='/'
 							className='text-decoration-none d-inline-flex align-items-center'>
@@ -260,208 +518,17 @@ const TermsPage = () => {
 							<Button
 								size='sm'
 								className='s88-hero-btn-primary fw-semibold'
-								onClick={() =>
-									navigate(isAuthenticated ? '/dashboard' : '/auth-pages/sign-up')
-								}>
-								{isAuthenticated ? 'Bảng điều khiển' : 'Tạo tài khoản'}
+								onClick={() => navigate('/auth-pages/sign-up')}>
+								Tạo tài khoản
 							</Button>
 						</div>
 					</div>
 				</nav>
 
-				{/* Editorial Legal Hero */}
-				<section className='s88-terms-hero py-5 border-bottom'>
-					<div className='container' style={{ maxWidth: 1140 }}>
-						<div className='row align-items-center g-4'>
-							<div className='col-lg-8'>
-								<div className='d-flex flex-wrap align-items-center gap-2 mb-3'>
-									<span className='s88-terms-pill is-brand'>
-										<Icon icon='VerifiedUser' size='sm' />
-										<span>{brandName} • Văn bản pháp lý</span>
-									</span>
-									<span className='s88-terms-pill is-law'>
-										<Icon icon='Gavel' size='sm' />
-										<span>Tuân thủ Pháp luật Việt Nam</span>
-									</span>
-								</div>
-								<h1 className='s88-terms-title mb-3'>
-									Điều khoản Sử dụng &amp; Chính sách Dịch vụ
-								</h1>
-								<p className='text-muted mb-0' style={{ fontSize: '0.98rem', lineHeight: 1.65, maxWidth: 680 }}>
-									Quy định rõ ràng về quyền, nghĩa vụ, bảo mật tài khoản, quy tắc
-									đặt đơn và trách nhiệm tuân thủ pháp luật không gian mạng áp
-									dụng cho toàn bộ thành viên và đối tác trên hệ thống{' '}
-									<strong className='text-body'>{brandName}</strong>.
-								</p>
-							</div>
-							<div className='col-lg-4'>
-								<div className='s88-terms-meta-card'>
-									<div className='d-flex align-items-center gap-2 mb-2'>
-										<span className='s88-terms-meta-ico'>
-											<Icon icon='Security' size='sm' />
-										</span>
-										<div className='fw-bold small'>Tóm tắt trọng tâm</div>
-									</div>
-									<ul className='list-unstyled mb-0 d-flex flex-column gap-2 small text-muted'>
-										<li className='d-flex align-items-start gap-2'>
-											<Icon
-												icon='CheckCircle'
-												size='sm'
-												color='success'
-												className='flex-shrink-0 mt-1'
-											/>
-											<span>
-												Hạ tầng kỹ thuật trung gian độc lập, chỉ dùng link
-												công khai
-											</span>
-										</li>
-										<li className='d-flex align-items-start gap-2'>
-											<Icon
-												icon='CheckCircle'
-												size='sm'
-												color='success'
-												className='flex-shrink-0 mt-1'
-											/>
-											<span>
-												Bảo vệ dữ liệu tài khoản, đối soát giao dịch minh
-												bạch
-											</span>
-										</li>
-										<li className='d-flex align-items-start gap-2'>
-											<Icon
-												icon='CheckCircle'
-												size='sm'
-												color='success'
-												className='flex-shrink-0 mt-1'
-											/>
-											<span>
-												Nghiêm cấm gian lận, phá hoại web và nội dung vi
-												phạm Luật An ninh mạng
-											</span>
-										</li>
-									</ul>
-								</div>
-							</div>
-						</div>
-					</div>
-				</section>
+				<div className='container py-4' style={{ maxWidth: 1120 }}>
+					{renderReaderShell()}
 
-				{/* Main Document Layout */}
-				<div className='container py-4 py-lg-5' style={{ maxWidth: 1140 }}>
-					{!displaySections ? (
-						<div className='s88-terms-clause-card p-4 p-md-5'>
-							<div
-								style={{
-									whiteSpace: 'pre-line',
-									lineHeight: 1.8,
-									fontSize: '0.94rem',
-								}}>
-								{customTerms}
-							</div>
-						</div>
-					) : (
-						<div className='row g-4 align-items-start'>
-							{/* Left Sticky Table of Contents */}
-							<div className='col-lg-4 d-none d-lg-block'>
-								<div className='s88-terms-toc'>
-									<div className='d-flex align-items-center justify-content-between mb-3 px-2'>
-										<span className='fw-bold small text-uppercase text-muted'>
-											Mục lục ({displaySections.length} điều)
-										</span>
-									</div>
-									<div className='d-flex flex-column gap-1'>
-										{displaySections.map((sec) => (
-											<a
-												key={sec.id}
-												href={`#${sec.id}`}
-												className={classNames('s88-terms-toc-link', {
-													'is-active': activeId === sec.id,
-												})}>
-												<span className='s88-terms-toc-num'>
-													{sec.code}
-												</span>
-												<span className='min-w-0'>{sec.title}</span>
-											</a>
-										))}
-									</div>
-
-									<div className='mt-3 pt-3 border-top px-2 small text-muted'>
-										<div className='d-flex align-items-center gap-2 fw-semibold text-body mb-1'>
-											<Icon icon='SupportAgent' size='sm' color='primary' />
-											<span>Cần giải đáp thêm?</span>
-										</div>
-										<p className='mb-2' style={{ fontSize: '0.8rem', lineHeight: 1.5 }}>
-											Đội ngũ {brandName} luôn sẵn sàng giải đáp thắc mắc về
-											chính sách bảo hành và giao dịch.
-										</p>
-										<Link
-											to={isAuthenticated ? '/tickets' : '/auth-pages/login'}
-											className='text-primary fw-semibold text-decoration-none'
-											style={{ fontSize: '0.8rem' }}>
-											Mở mục Hỗ trợ →
-										</Link>
-									</div>
-								</div>
-							</div>
-
-							{/* Right Structured Clauses */}
-							<div className='col-lg-8 d-flex flex-column gap-3'>
-								<div className='s88-terms-callout'>
-									<div className='d-flex align-items-start gap-3'>
-										<div className='s88-terms-callout-ico flex-shrink-0'>
-											<Icon icon='Gavel' size='lg' />
-										</div>
-										<div className='small' style={{ lineHeight: 1.65 }}>
-											<div className='fw-bold text-body mb-1'>
-												Nguyên tắc sử dụng nền tảng {brandName}
-											</div>
-											<span className='text-muted'>
-												{brandName} chỉ cung cấp hạ tầng hỗ trợ truyền thông
-												và tiện ích số hợp pháp. Người dùng chịu trách nhiệm
-												đối với nội dung đường dẫn đặt đơn và tuân thủ đầy
-												đủ Luật An ninh mạng cùng quy định pháp luật Việt
-												Nam về hoạt động trên Internet.
-											</span>
-										</div>
-									</div>
-								</div>
-
-								{displaySections.map((sec) => (
-									<article
-										key={sec.id}
-										id={sec.id}
-										className='s88-terms-clause-card'>
-										<div className='s88-terms-clause-head'>
-											<div className='s88-terms-clause-num'>{sec.code}</div>
-											<div className='min-w-0 flex-grow-1'>
-												<div className='d-flex align-items-center gap-2 flex-wrap'>
-													<h5 className='fw-bold mb-0 s88-terms-clause-title'>
-														Điều {Number(sec.code)}: {sec.title}
-													</h5>
-												</div>
-												{sec.summary && (
-													<div className='small text-muted mt-1'>
-														{sec.summary}
-													</div>
-												)}
-											</div>
-											<span className='s88-terms-clause-ico d-none d-sm-inline-flex'>
-												<Icon icon={sec.icon} size='sm' />
-											</span>
-										</div>
-
-										<ul className='s88-terms-clause-list mb-0'>
-											{sec.points.map((pt, pIdx) => (
-												<li key={`${sec.id}-pt-${pIdx}`}>{pt}</li>
-											))}
-										</ul>
-									</article>
-								))}
-							</div>
-						</div>
-					)}
-
-					<div className='d-flex flex-wrap justify-content-between align-items-center gap-3 pt-4 mt-5 border-top small text-muted'>
+					<div className='d-flex flex-wrap justify-content-between align-items-center gap-3 pt-4 mt-4 border-top small text-muted'>
 						<span>
 							© {Math.max(2027, new Date().getFullYear())}{' '}
 							<strong className='text-body'>{brandName}</strong> • Bảo lưu mọi quyền.

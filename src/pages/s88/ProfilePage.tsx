@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
@@ -40,6 +40,330 @@ interface I2FASetupData {
 	otpauth_url: string;
 	qr_url: string;
 }
+
+/** Wide balanced monochrome Earth, planets & satellites orbital backdrop across the banner */
+const RankBannerWatermark: React.FC = () => {
+	const uid = useId().replace(/:/g, '');
+	const clipId = `s88EarthClip_${uid}`;
+	const shadeId = `s88EarthShade_${uid}`;
+
+	// Clean stylized dot-matrix continents centered on Earth (cx=560, cy=172, r=92)
+	const earthDots: [number, number, number][] = [
+		// Europe / Africa
+		[542, 128, 1.8], [552, 124, 1.9], [562, 128, 1.8], [538, 138, 2], [548, 138, 2.1],
+		[558, 140, 2], [544, 150, 2.1], [554, 152, 2.2], [564, 156, 2], [542, 166, 2.1],
+		[552, 170, 2.2], [560, 174, 2], [548, 184, 2.1], [556, 190, 2], [552, 202, 1.9],
+		// Asia / SE Asia
+		[576, 128, 1.9], [588, 126, 2], [600, 132, 2], [612, 140, 1.8], [574, 140, 2.1],
+		[586, 140, 2.2], [598, 144, 2.2], [610, 150, 2], [582, 154, 2.1], [594, 156, 2.2],
+		[606, 162, 2.1], [592, 170, 2.1], [604, 174, 2], [614, 184, 1.9], [608, 198, 2],
+		[618, 204, 1.9],
+		// Americas
+		[492, 136, 1.8], [502, 132, 2], [512, 138, 1.9], [496, 148, 2], [506, 150, 2.1],
+		[504, 162, 2], [512, 172, 2.1], [520, 180, 2.1], [514, 192, 2], [522, 200, 1.9],
+	];
+
+	return (
+		<div className='s88-pm-planet-bg' aria-hidden='true'>
+			<svg
+				viewBox='0 0 1120 340'
+				preserveAspectRatio='xMidYMid slice'
+				fill='none'
+				className='s88-pm-planet-svg'>
+				<defs>
+					<clipPath id={clipId}>
+						<circle cx='560' cy='172' r='92' />
+					</clipPath>
+					<radialGradient id={shadeId} cx='36%' cy='32%' r='68%'>
+						<stop offset='0%' stopColor='currentColor' stopOpacity='0.14' />
+						<stop offset='58%' stopColor='currentColor' stopOpacity='0.04' />
+						<stop offset='100%' stopColor='currentColor' stopOpacity='0.18' />
+					</radialGradient>
+				</defs>
+
+				{/* 3 Wide Balanced Concentric Solar / Satellite Orbits spanning the full banner */}
+				<g transform='rotate(-8 560 172)'>
+					<ellipse
+						cx='560'
+						cy='172'
+						rx='188'
+						ry='62'
+						stroke='currentColor'
+						strokeWidth='1.1'
+						strokeDasharray='5 5'
+						opacity='0.52'
+					/>
+					<ellipse
+						cx='560'
+						cy='172'
+						rx='330'
+						ry='104'
+						stroke='currentColor'
+						strokeWidth='1'
+						opacity='0.38'
+					/>
+					<ellipse
+						cx='560'
+						cy='172'
+						rx='476'
+						ry='144'
+						stroke='currentColor'
+						strokeWidth='0.95'
+						strokeDasharray='8 7'
+						opacity='0.34'
+					/>
+				</g>
+
+				{/* Subtle cross-orbit arc for depth */}
+				<ellipse
+					cx='560'
+					cy='172'
+					rx='268'
+					ry='86'
+					transform='rotate(11 560 172)'
+					stroke='currentColor'
+					strokeWidth='0.85'
+					strokeDasharray='3 6'
+					opacity='0.28'
+				/>
+
+				{/* CENTER: Crisp Monochrome Wireframe Earth */}
+				<g transform='rotate(-12 560 172)'>
+					<circle cx='560' cy='172' r='92' fill={`url(#${shadeId})`} />
+					<g clipPath={`url(#${clipId})`}>
+						<line
+							x1='560'
+							y1='80'
+							x2='560'
+							y2='264'
+							stroke='currentColor'
+							strokeWidth='0.95'
+							opacity='0.46'
+						/>
+						<ellipse
+							cx='560'
+							cy='172'
+							rx='28'
+							ry='92'
+							stroke='currentColor'
+							strokeWidth='0.95'
+							opacity='0.48'
+						/>
+						<ellipse
+							cx='560'
+							cy='172'
+							rx='58'
+							ry='92'
+							stroke='currentColor'
+							strokeWidth='0.95'
+							opacity='0.5'
+						/>
+						<ellipse
+							cx='560'
+							cy='172'
+							rx='80'
+							ry='92'
+							stroke='currentColor'
+							strokeWidth='0.9'
+							opacity='0.42'
+						/>
+
+						<ellipse
+							cx='560'
+							cy='172'
+							rx='92'
+							ry='20'
+							stroke='currentColor'
+							strokeWidth='1.05'
+							opacity='0.54'
+						/>
+						<ellipse
+							cx='560'
+							cy='138'
+							rx='84'
+							ry='16'
+							stroke='currentColor'
+							strokeWidth='0.9'
+							opacity='0.44'
+						/>
+						<ellipse
+							cx='560'
+							cy='108'
+							rx='64'
+							ry='12'
+							stroke='currentColor'
+							strokeWidth='0.85'
+							opacity='0.36'
+						/>
+						<ellipse
+							cx='560'
+							cy='206'
+							rx='84'
+							ry='16'
+							stroke='currentColor'
+							strokeWidth='0.9'
+							opacity='0.44'
+						/>
+						<ellipse
+							cx='560'
+							cy='236'
+							rx='64'
+							ry='12'
+							stroke='currentColor'
+							strokeWidth='0.85'
+							opacity='0.36'
+						/>
+
+						<g opacity='0.78'>
+							{earthDots.map(([x, y, r], i) => (
+								<circle key={i} cx={x} cy={y} r={r} fill='currentColor' />
+							))}
+						</g>
+					</g>
+					<circle
+						cx='560'
+						cy='172'
+						r='92'
+						stroke='currentColor'
+						strokeWidth='1.35'
+						opacity='0.72'
+					/>
+				</g>
+
+				{/* LEFT: Small Ringed Planet (Saturn style) */}
+				<g transform='translate(226 118) rotate(-18)'>
+					<circle
+						cx='0'
+						cy='0'
+						r='16'
+						fill='currentColor'
+						fillOpacity='0.1'
+						stroke='currentColor'
+						strokeWidth='1.2'
+						opacity='0.72'
+					/>
+					<ellipse
+						cx='0'
+						cy='0'
+						rx='34'
+						ry='9'
+						stroke='currentColor'
+						strokeWidth='1.1'
+						opacity='0.68'
+					/>
+					<circle cx='30' cy='-10' r='2.5' fill='currentColor' opacity='0.62' />
+				</g>
+
+				{/* LOWER-LEFT: Tiny Satellite orbiting */}
+				<g transform='translate(342 252) rotate(-22)' opacity='0.68'>
+					<rect
+						x='-5'
+						y='-4'
+						width='10'
+						height='8'
+						rx='1.5'
+						fill='currentColor'
+						fillOpacity='0.22'
+						stroke='currentColor'
+						strokeWidth='1.1'
+					/>
+					<rect x='-18' y='-3' width='10' height='6' rx='1' stroke='currentColor' strokeWidth='1' />
+					<rect x='8' y='-3' width='10' height='6' rx='1' stroke='currentColor' strokeWidth='1' />
+					<line x1='-8' y1='0' x2='-5' y2='0' stroke='currentColor' strokeWidth='1' />
+					<line x1='5' y1='0' x2='8' y2='0' stroke='currentColor' strokeWidth='1' />
+				</g>
+
+				{/* UPPER-RIGHT: Small Geometric Satellite + Signal Arc */}
+				<g transform='translate(744 96) rotate(20)' opacity='0.72'>
+					<rect
+						x='-5'
+						y='-4'
+						width='10'
+						height='8'
+						rx='1.5'
+						fill='currentColor'
+						fillOpacity='0.24'
+						stroke='currentColor'
+						strokeWidth='1.1'
+					/>
+					<rect x='-19' y='-3.5' width='11' height='7' rx='1' stroke='currentColor' strokeWidth='1' />
+					<rect x='8' y='-3.5' width='11' height='7' rx='1' stroke='currentColor' strokeWidth='1' />
+					<line x1='-8' y1='0' x2='-5' y2='0' stroke='currentColor' strokeWidth='1' />
+					<line x1='5' y1='0' x2='8' y2='0' stroke='currentColor' strokeWidth='1' />
+					<path
+						d='M-4 9 Q0 13 4 9'
+						stroke='currentColor'
+						strokeWidth='1'
+						strokeLinecap='round'
+						opacity='0.7'
+					/>
+				</g>
+
+				{/* RIGHT: Medium-Small Crescent Moon Planet + Mini Sub-Orbit */}
+				<g transform='translate(888 188)'>
+					<circle
+						cx='0'
+						cy='0'
+						r='21'
+						fill='currentColor'
+						fillOpacity='0.1'
+						stroke='currentColor'
+						strokeWidth='1.2'
+						opacity='0.72'
+					/>
+					<path
+						d='M6 -18 A19 19 0 0 1 6 18 A13 18 0 0 0 6 -18 Z'
+						fill='currentColor'
+						opacity='0.16'
+					/>
+					<ellipse
+						cx='0'
+						cy='0'
+						rx='36'
+						ry='12'
+						transform='rotate(-26)'
+						stroke='currentColor'
+						strokeWidth='0.9'
+						strokeDasharray='3 4'
+						opacity='0.52'
+					/>
+					<circle cx='28' cy='-16' r='3' fill='currentColor' opacity='0.7' />
+				</g>
+
+				{/* FAR-LEFT & FAR-RIGHT: Tiny Balanced Planetoids & 4-Point Stars */}
+				<circle cx='120' cy='218' r='8' fill='currentColor' fillOpacity='0.08' stroke='currentColor' strokeWidth='1.1' opacity='0.6' />
+				<circle cx='1010' cy='106' r='9' fill='currentColor' fillOpacity='0.08' stroke='currentColor' strokeWidth='1.1' opacity='0.58' />
+				<circle cx='404' cy='76' r='5' fill='currentColor' fillOpacity='0.15' stroke='currentColor' strokeWidth='1' opacity='0.62' />
+				<circle cx='708' cy='254' r='6' fill='currentColor' fillOpacity='0.14' stroke='currentColor' strokeWidth='1' opacity='0.62' />
+
+				{/* Crisp minimal 4-point celestial star markers evenly spaced */}
+				{[
+					[166, 76, 6],
+					[302, 168, 4.5],
+					[458, 266, 5],
+					[666, 74, 5.5],
+					[824, 134, 4.5],
+					[964, 246, 6],
+					[1042, 174, 4.5],
+				].map(([cx, cy, s], idx) => (
+					<path
+						key={idx}
+						d={`M${cx} ${cy - s} L${cx + s * 0.25} ${cy - s * 0.25} L${cx + s} ${cy} L${cx + s * 0.25} ${cy + s * 0.25} L${cx} ${cy + s} L${cx - s * 0.25} ${cy + s * 0.25} L${cx - s} ${cy} L${cx - s * 0.25} ${cy - s * 0.25} Z`}
+						fill='currentColor'
+						opacity='0.52'
+					/>
+				))}
+
+				{/* Subtle starlight dots */}
+				{[
+					[92, 118], [268, 224], [386, 132], [472, 92], [648, 212], [798, 248], [942, 86], [1052, 232],
+				].map(([x, y], idx) => (
+					<circle key={idx} cx={x} cy={y} r='1.7' fill='currentColor' opacity='0.48' />
+				))}
+			</svg>
+		</div>
+	);
+};
 
 const ProfilePage = () => {
 	const { currentUser, setCurrentUser, refreshUser } = useContext(AuthContext);
@@ -339,21 +663,46 @@ const ProfilePage = () => {
 		}
 	};
 
+	const isAdminAccount = currentUser?.role === 'admin';
+	const sortedTiers = useMemo(
+		() => [...tiers].sort((a, b) => a.minDeposit - b.minDeposit),
+		[tiers],
+	);
+	const currentTierIdx = useMemo(() => {
+		if (isAdminAccount) return Math.max(0, sortedTiers.length - 1);
+		const curKey = String(currentUser?.tier || 'member').toLowerCase();
+		const idx = sortedTiers.findIndex((t) => t.key === curKey);
+		return idx >= 0 ? idx : 0;
+	}, [sortedTiers, currentUser?.tier, isAdminAccount]);
+
 	const tierProgress = useMemo(() => {
-		const deposited = Number(currentUser?.total_deposited || 0);
-		const sorted = [...tiers].sort((a, b) => a.minDeposit - b.minDeposit);
-		const nextTier = sorted.find((t) => t.minDeposit > deposited) || null;
+		if (isAdminAccount || currentTierIdx >= sortedTiers.length - 1) {
+			return { nextTier: null, remaining: 0, percent: 100 };
+		}
+		const nextTier = sortedTiers[currentTierIdx + 1] || null;
 		if (!nextTier) return { nextTier: null, remaining: 0, percent: 100 };
-		const prevMin =
-			[...sorted].reverse().find((t) => t.minDeposit <= deposited)?.minDeposit || 0;
-		const span = Math.max(1, nextTier.minDeposit - prevMin);
-		const pct = Math.min(100, Math.max(4, Math.round(((deposited - prevMin) / span) * 100)));
+
+		const target = Math.max(1, Number(nextTier.minDeposit || 0));
+		const totalDeposited = Math.max(0, Number(currentUser?.total_deposited || 0));
+		const effectiveAmount =
+			totalDeposited < target
+				? totalDeposited
+				: Math.min(target, Math.max(0, Number(tierRetention?.cycle_activity || 0)));
+
+		const remaining = Math.max(0, target - effectiveAmount);
+		const percent = Math.min(100, Math.max(0, Math.round((effectiveAmount / target) * 100)));
 		return {
 			nextTier,
-			remaining: Math.max(0, nextTier.minDeposit - deposited),
-			percent: pct,
+			remaining,
+			percent,
 		};
-	}, [tiers, currentUser?.total_deposited]);
+	}, [
+		sortedTiers,
+		currentTierIdx,
+		isAdminAccount,
+		currentUser?.total_deposited,
+		tierRetention?.cycle_activity,
+	]);
 
 	const hasCustomAvatar = Boolean((currentUser?.avatar_url || '').trim());
 	const active2faMethod =
@@ -365,6 +714,16 @@ const ProfilePage = () => {
 	const is2faEnabled = active2faMethod !== 'none';
 	const loginAlertOn = currentUser?.login_alert_email ?? true;
 	const rankMeta = getAvatarRankMeta(currentUser);
+	const keepRatio = tierRetention?.keep_ratio_percent ?? 20;
+	const cycleEnabled = tierRetention?.enabled !== false;
+	const isMemberTier = !currentUser?.tier || currentUser.tier === 'member';
+	const isRetentionLocked = Boolean(tierRetention?.is_locked) || isAdminAccount;
+	const endDateLabel = tierRetention?.end_date_label || '31/12/2026';
+	const nextResetLabel = tierRetention?.next_reset_label || 'kỳ tiếp theo';
+	const daysRemaining = tierRetention?.days_remaining ?? 0;
+	const showUpgradeGauge = Boolean(tierProgress.nextTier) && !isAdminAccount;
+	const showCycleGauge =
+		cycleEnabled && !isMemberTier && Boolean(tierRetention) && !isRetentionLocked;
 
 	return (
 		<PageWrapper title='Tài khoản & Bảo mật'>
@@ -398,12 +757,19 @@ const ProfilePage = () => {
 					onChange={handleAvatarFileChange}
 				/>
 
-				{/* Executive 2-Row Profile Hero Card (Never Crushes or Wraps Awkwardly) */}
-				<Card className='s88-profile-hero-card mb-4'>
-					<CardBody className='p-4'>
-						{/* Row 1: Identity & Avatar Actions */}
-						<div className='d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3'>
-							<div className='d-flex align-items-center gap-3 gap-sm-4 min-w-0'>
+				{/* Unified Luminous Rank-Toned Profile Hero Banner */}
+				<div className={`s88-profile-master-card is-rank-${rankMeta.rank} mb-4`}>
+					{/* Living atmospheric layers (aurora orbs, giant monochrome diagonal S88 silhouette, dot mesh, sheen) */}
+					<span className='s88-pm-orb s88-pm-orb-a' aria-hidden='true' />
+					<span className='s88-pm-orb s88-pm-orb-b' aria-hidden='true' />
+					<RankBannerWatermark />
+					<span className='s88-pm-mesh' aria-hidden='true' />
+					<span className='s88-pm-sheen' aria-hidden='true' />
+
+					<div className='s88-pm-content'>
+						{/* Row 1: Identity (Left) + Next-Rank Progress Meter (Right) */}
+						<div className='s88-pm-header'>
+							<div className='d-flex align-items-center gap-3 min-w-0'>
 								<div
 									className='s88-avatar-uploader'
 									role='button'
@@ -415,22 +781,18 @@ const ProfilePage = () => {
 											avatarInputRef.current?.click();
 										}
 									}}>
-									<UserAvatar
-										user={currentUser}
-										size={92}
-										showTierRing
-									/>
+									<UserAvatar user={currentUser} size={80} showTierRing />
 									<span className='s88-avatar-cam-btn' aria-hidden='true'>
 										{uploadingAvatar ? (
 											<Spinner isSmall />
 										) : (
 											<svg
-												width='14'
-												height='14'
+												width='12'
+												height='12'
 												viewBox='0 0 24 24'
 												fill='none'
 												stroke='currentColor'
-												strokeWidth='2.2'
+												strokeWidth='2.3'
 												strokeLinecap='round'
 												strokeLinejoin='round'>
 												<path d='M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z' />
@@ -442,92 +804,185 @@ const ProfilePage = () => {
 
 								<div className='min-w-0'>
 									<div className='d-flex flex-wrap align-items-center gap-2'>
-										<h2 className='fw-bold fs-4 mb-0 text-truncate'>
+										<h2 className='s88-pm-name mb-0 text-truncate'>
 											{currentUser?.full_name || currentUser?.username}
 										</h2>
-										<span className={`s88-rank-chip is-${rankMeta.rank}`}>
-											{currentUser?.role === 'admin'
-												? 'Admin'
-												: currentUser?.tier_label}
-											{currentUser?.tier_discount
-												? ` • -${currentUser.tier_discount}%`
-												: ''}
+										<span className={`s88-pm-rank-badge is-${rankMeta.rank}`}>
+											<span className='s88-pm-rank-label'>
+												<Icon
+													icon={
+														isAdminAccount ? 'VerifiedUser' : 'Stars'
+													}
+													size='sm'
+												/>
+												<span>
+													{isAdminAccount
+														? 'Admin'
+														: currentUser?.tier_label || 'Thành viên'}
+												</span>
+											</span>
+											{Number(currentUser?.tier_discount || 0) > 0 && (
+												<span className='s88-pm-rank-off s88-num'>
+													-{currentUser?.tier_discount}%
+												</span>
+											)}
+										</span>
+									</div>
+
+									<div className='s88-pm-meta-line mt-1'>
+										<strong>@{currentUser?.username}</strong>
+										<span className='s88-pm-dot'>·</span>
+										<span className='text-truncate'>
+											{currentUser?.email}
+										</span>
+									</div>
+								</div>
+							</div>
+
+							{/* Right: Compact Next-Rank Progress % Widget */}
+							<div className='s88-pm-tier-widget'>
+								<div className='s88-pm-tw-head'>
+									<span className='s88-pm-tw-title'>
+										{showUpgradeGauge && tierProgress.nextTier ? (
+											<>
+												Lên {tierProgress.nextTier.label}{' '}
+												<span className='s88-pm-tw-disc s88-num'>
+													(-{tierProgress.nextTier.discountPercent}%)
+												</span>
+											</>
+										) : isAdminAccount ? (
+											'Đặc quyền Quản trị'
+										) : (
+											`${currentUser?.tier_label || 'Nhà phân phối'} · Cao nhất`
+										)}
+									</span>
+									<span className='s88-pm-tw-pct s88-num'>
+										{tierProgress.percent}%
+									</span>
+								</div>
+								<div className='s88-pm-track'>
+									<div
+										className={`s88-pm-fill ${
+											showUpgradeGauge ? 'is-upgrade' : 'is-ok'
+										}`}
+										style={{ width: `${tierProgress.percent}%` }}
+									/>
+								</div>
+								<div className='s88-pm-tw-foot'>
+									{showUpgradeGauge && tierProgress.nextTier ? (
+										<>
+											<span className='s88-num'>
+												Còn thiếu{' '}
+												<strong>{formatVnd(tierProgress.remaining)}</strong>
+											</span>
+											<button
+												type='button'
+												className='s88-pm-tw-link'
+												onClick={() => navigate('/deposit')}>
+												Nạp ngay →
+											</button>
+										</>
+									) : (
+										<span>Đã mở khóa toàn bộ đặc quyền chiết khấu</span>
+									)}
+								</div>
+							</div>
+						</div>
+
+						{/* Row 2: 3 Harmonized Frosted-Glass Financial Metrics */}
+						<div className='s88-profile-kpi-strip'>
+							<div className='s88-profile-kpi-item'>
+								<span className='s88-profile-kpi-lbl'>Số dư khả dụng</span>
+								<span className='s88-profile-kpi-val is-balance s88-num'>
+									{formatVnd(currentUser?.balance || 0)}
+								</span>
+							</div>
+							<div className='s88-profile-kpi-item'>
+								<span className='s88-profile-kpi-lbl'>Tổng đã nạp</span>
+								<span className='s88-profile-kpi-val is-deposit s88-num'>
+									{formatVnd(currentUser?.total_deposited || 0)}
+								</span>
+							</div>
+							<div className='s88-profile-kpi-item'>
+								<span className='s88-profile-kpi-lbl'>Tổng chi tiêu</span>
+								<span className='s88-profile-kpi-val is-spent s88-num'>
+									{formatVnd(currentUser?.total_spent || 0)}
+								</span>
+							</div>
+						</div>
+
+						{/* Row 3: Slim 6-Month Review & Retention Footer Strip */}
+						<div className='s88-pm-vip-strip'>
+							{showCycleGauge && tierRetention ? (
+								<div className='s88-pm-gauge-item'>
+									<div className='s88-pm-gauge-head'>
+										<span className='s88-pm-gauge-lbl'>
+											Duy trì hạng kỳ này
+											<span className='s88-pm-days-tag s88-num'>
+												Còn {daysRemaining} ngày
+											</span>
+										</span>
+										<span className='s88-pm-gauge-val s88-num'>
+											<strong>
+												{formatVnd(tierRetention.cycle_activity)}
+											</strong>{' '}
+											/ {formatVnd(tierRetention.required_amount)} (
+											{keepRatio}%)
+										</span>
+									</div>
+									<div className='s88-pm-track'>
+										<div
+											className={`s88-pm-fill ${
+												tierRetention.qualified ? 'is-ok' : 'is-cycle'
+											}`}
+											style={{
+												width: `${Math.max(
+													tierRetention.cycle_activity > 0 ? 4 : 0,
+													tierRetention.progress_percent,
+												)}%`,
+											}}
+										/>
+									</div>
+									<div className='s88-pm-gauge-foot'>
+										<span>
+											Thứ hạng sẽ được cập nhật lại sau {endDateLabel}
 										</span>
 										<span
-											className={`s88-status-chip ${
-												is2faEnabled ? 'is-on' : 'is-off'
-											}`}>
-											{is2faEnabled ? '2FA bật' : '2FA tắt'}
-										</span>
-									</div>
-
-									<div className='s88-profile-meta-line mt-1'>
-										<strong>@{currentUser?.username}</strong>
-										<span className='s88-dot'>·</span>
-										<span>{currentUser?.email}</span>
-										<span className='s88-dot d-none d-sm-inline'>·</span>
-										<span className='d-none d-sm-inline'>
-											Tham gia {formatDateTime(currentUser?.created_at)}
+											className={
+												tierRetention.qualified
+													? 's88-pm-ok-txt'
+													: 's88-pm-warn-txt'
+											}>
+											{tierRetention.qualified
+												? `Đủ điều kiện giữ hạng cho ${nextResetLabel}`
+												: `Cần thêm ${formatVnd(
+														tierRetention.remaining_amount,
+												  )} để giữ hạng`}
 										</span>
 									</div>
 								</div>
-							</div>
-
-							{/* Compact horizontal avatar controls */}
-							<div className='d-flex align-items-center gap-2 flex-shrink-0'>
-								<Button
-									size='sm'
-									color='dark'
-									icon='Upload'
-									className='fw-semibold px-3'
-									isDisable={uploadingAvatar}
-									onClick={() => avatarInputRef.current?.click()}>
-									{hasCustomAvatar ? 'Đổi ảnh' : 'Tải ảnh'}
-								</Button>
-								{hasCustomAvatar && (
-									<Button
-										size='sm'
-										color='light'
-										isLight
-										className='border fw-semibold'
-										icon='Refresh'
-										isDisable={uploadingAvatar}
-										onClick={handleRemoveAvatar}>
-										Gỡ ảnh
-									</Button>
-								)}
-							</div>
+							) : (
+								<div className='s88-pm-locked-line'>
+									<span className='s88-pm-verified-badge'>
+										<Icon icon='VerifiedUser' size='sm' />
+										<span>
+											{!cycleEnabled
+												? 'Cấp bậc duy trì trọn đời'
+												: isAdminAccount || isRetentionLocked
+												? 'Bảo lưu hạng vĩnh viễn'
+												: 'Hạng khởi điểm · Không áp dụng hạ bậc'}
+										</span>
+									</span>
+									{cycleEnabled && (
+										<span className='s88-pm-cycle-note s88-num'>
+											Thứ hạng sẽ được cập nhật lại sau {endDateLabel}
+										</span>
+									)}
+								</div>
+							)}
 						</div>
-
-						{/* Row 2: Equal 3-Column Financial Summary Strip */}
-						<div className='row g-3 mt-3 pt-3 border-top'>
-							<div className='col-4'>
-								<div className='s88-profile-stat-pill'>
-									<div className='s88-profile-stat-label'>Số dư khả dụng</div>
-									<div className='s88-profile-stat-value text-primary'>
-										{formatVnd(currentUser?.balance || 0)}
-									</div>
-								</div>
-							</div>
-							<div className='col-4'>
-								<div className='s88-profile-stat-pill'>
-									<div className='s88-profile-stat-label'>Tổng đã nạp</div>
-									<div className='s88-profile-stat-value text-success'>
-										{formatVnd(currentUser?.total_deposited || 0)}
-									</div>
-								</div>
-							</div>
-							<div className='col-4'>
-								<div className='s88-profile-stat-pill'>
-									<div className='s88-profile-stat-label'>Tổng chi tiêu</div>
-									<div className='s88-profile-stat-value'>
-										{formatVnd(currentUser?.total_spent || 0)}
-									</div>
-								</div>
-							</div>
-						</div>
-					</CardBody>
-				</Card>
+					</div>
+				</div>
 
 				<div className='row g-4 mb-4'>
 					{/* LEFT COLUMN: Profile Info + Password */}
@@ -619,18 +1074,34 @@ const ProfilePage = () => {
 												type='button'
 												className='btn btn-link btn-sm p-0 text-decoration-none fw-semibold'
 												onClick={() => navigate('/tickets')}>
-												Báo Admin hỗ trợ đổi →
+												Liên hệ Admin hỗ trợ đổi →
 											</button>
 										</div>
-										<Button
-											type='submit'
-											color='primary'
-											icon='Check'
-											className='fw-semibold px-4'
-											isDisable={savingProfile}>
-											{savingProfile && <Spinner isSmall inButton isGrow />}
-											Lưu họ tên
-										</Button>
+										<div className='d-flex align-items-center gap-2'>
+											{hasCustomAvatar && (
+												<Button
+													type='button'
+													color='light'
+													isLight
+													className='border fw-semibold px-3'
+													icon='HideImage'
+													isDisable={uploadingAvatar}
+													onClick={handleRemoveAvatar}>
+													Gỡ ảnh
+												</Button>
+											)}
+											<Button
+												type='submit'
+												color='primary'
+												icon='Save'
+												className='fw-semibold px-4'
+												isDisable={savingProfile}>
+												{savingProfile && (
+													<Spinner isSmall inButton isGrow />
+												)}
+												Lưu thông tin
+											</Button>
+										</div>
 									</div>
 								</form>
 							</CardBody>
@@ -771,7 +1242,7 @@ const ProfilePage = () => {
 									className={`s88-status-chip ${
 										is2faEnabled ? 'is-on' : 'is-off'
 									}`}>
-									2FA {is2faEnabled ? 'Đang bật' : 'Tùy chọn'}
+									2FA {is2faEnabled ? 'Đang bật' : 'Đang tắt'}
 								</span>
 							</CardHeader>
 							<CardBody className='d-flex flex-column justify-content-between gap-3'>
@@ -1148,220 +1619,40 @@ const ProfilePage = () => {
 					</div>
 				</div>
 
-				{/* Minimalist Real-Metal VIP Membership & Shopee-Style 6-Month Cycle */}
+				{/* Sleek Compact 4-Tier VIP Privilege Rail */}
 				{(() => {
-					const keepRatio = tierRetention?.keep_ratio_percent ?? 30;
-					const cycleEnabled = tierRetention?.enabled !== false;
-					const isMemberTier = !currentUser?.tier || currentUser.tier === 'member';
-					const cycleLabel = tierRetention?.cycle_label || 'Kỳ 6 tháng hiện tại';
-					const endDateLabel = tierRetention?.end_date_label || 'cuối kỳ';
-					const nextResetLabel = tierRetention?.next_reset_label || 'đầu kỳ sau';
-					const daysRemaining = tierRetention?.days_remaining ?? 0;
-
 					const TIER_METAL_META: Record<
 						string,
 						{ material: string; code: string }
 					> = {
-						member: { material: 'Viền Bạc Titan', code: 'TIER 01' },
-						ctv: { material: 'Viền Bạch Kim', code: 'TIER 02' },
-						agency: { material: 'Viền Vàng Hồng', code: 'TIER 03' },
-						npp: { material: 'Viền Hoàng Kim 18K', code: 'TIER 04' },
+						member: { material: 'Viền Xanh Emerald', code: 'HẠNG 01' },
+						ctv: { material: 'Viền Xanh Cobalt', code: 'HẠNG 02' },
+						agency: { material: 'Viền Tím Violet', code: 'HẠNG 03' },
+						npp: { material: 'Viền Vàng Champagne', code: 'HẠNG 04' },
 					};
 
 					return (
-						<div className='s88-vip-section mb-0'>
-							{/* Part A: Quiet Luxury Obsidian-Champagne VIP Header + 6-Month Cycle */}
-							<div className='s88-vip-club-hero mb-4'>
-								<div className='row g-4 align-items-center position-relative'>
-									<div className='col-lg-5'>
-										<div className='d-flex align-items-center gap-3 gap-sm-4'>
-											<div className='s88-vip-hero-avatar-wrap'>
-												<UserAvatar
-													user={currentUser}
-													size={94}
-													showTierRing
-												/>
-											</div>
-											<div className='min-w-0'>
-												<div className='d-flex flex-wrap align-items-center gap-2 mb-1'>
-													<span className='s88-vip-club-eyebrow'>
-														HẠNG THÀNH VIÊN
-													</span>
-													<span className='s88-vip-discount-chip s88-num'>
-														{Number(currentUser?.tier_discount || 0) > 0
-															? `-${currentUser?.tier_discount}% mọi đơn`
-															: 'Tiêu chuẩn'}
-													</span>
-												</div>
-												<h4 className='s88-vip-hero-name mb-1'>
-													{currentUser?.tier_label || 'Thành viên'}
-												</h4>
-												<div className='s88-vip-hero-frame-sub mb-3'>
-													{rankMeta.frameName} · Tổng nạp{' '}
-													<strong className='text-white s88-num'>
-														{formatVnd(currentUser?.total_deposited || 0)}
-													</strong>
-												</div>
-												{tierProgress.nextTier && (
-													<button
-														type='button'
-														className='s88-vip-topup-btn'
-														onClick={() => navigate('/deposit')}>
-														<span>Nạp nâng hạng</span>
-														<Icon icon='ArrowForward' size='sm' />
-													</button>
-												)}
-											</div>
-										</div>
-									</div>
-
-									<div className='col-lg-7'>
-										<div className='s88-vip-cycle-panel'>
-											{/* Progress 1: Instant Upgrade */}
-											<div className='s88-vip-gauge-block mb-3'>
-												<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2'>
-													<span className='s88-vip-gauge-lbl'>
-														Tiến độ thăng hạng
-													</span>
-													<span className='s88-vip-gauge-val s88-num'>
-														{tierProgress.nextTier ? (
-															<>
-																Thêm{' '}
-																<strong>
-																	{formatVnd(
-																		tierProgress.remaining,
-																	)}
-																</strong>{' '}
-																lên {tierProgress.nextTier.label} (-
-																{
-																	tierProgress.nextTier
-																		.discountPercent
-																}
-																%)
-															</>
-														) : (
-															<strong>Đã đạt hạng cao nhất</strong>
-														)}
-													</span>
-												</div>
-												<div className='s88-vip-bar-track'>
-													<div
-														className='s88-vip-bar-fill is-gold'
-														style={{
-															width: `${tierProgress.percent}%`,
-														}}
-													/>
-												</div>
-											</div>
-
-											{/* Progress 2: 6-Month Review Cycle (Shopee Style) */}
-											<div className='s88-vip-gauge-block is-cycle'>
-												<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2'>
-													<span className='s88-vip-gauge-lbl'>
-														Kỳ xét hạng 6 tháng ({cycleLabel})
-													</span>
-													<div className='d-flex align-items-center gap-2'>
-														{cycleEnabled && (
-															<span className='s88-vip-cycle-pill is-days s88-num'>
-																Còn {daysRemaining} ngày
-															</span>
-														)}
-														<span
-															className={`s88-vip-cycle-pill ${
-																!cycleEnabled ||
-																isMemberTier ||
-																tierRetention?.is_locked ||
-																tierRetention?.qualified
-																	? 'is-ok'
-																	: 'is-warn'
-															}`}>
-															{!cycleEnabled
-																? 'Trọn đời'
-																: isMemberTier
-																? 'Không hạ bậc'
-																: tierRetention?.is_locked
-																? 'Khóa hạng'
-																: tierRetention?.qualified
-																? 'Đủ giữ hạng'
-																: 'Đang tích lũy'}
-														</span>
-													</div>
-												</div>
-
-												{cycleEnabled &&
-												!isMemberTier &&
-												tierRetention &&
-												!tierRetention.is_locked ? (
-													<>
-														<div className='s88-vip-bar-track mb-2'>
-															<div
-																className={`s88-vip-bar-fill ${
-																	tierRetention.qualified
-																		? 'is-platinum'
-																		: 'is-gold'
-																}`}
-																style={{
-																	width: `${Math.max(
-																		4,
-																		tierRetention.progress_percent,
-																	)}%`,
-																}}
-															/>
-														</div>
-														<div className='d-flex flex-wrap justify-content-between align-items-center gap-2 s88-vip-cycle-desc'>
-															<span>
-																Giao dịch kỳ này:{' '}
-																<strong className='text-white s88-num'>
-																	{formatVnd(
-																		tierRetention.cycle_activity,
-																	)}
-																</strong>{' '}
-																/{' '}
-																<strong className='text-white s88-num'>
-																	{formatVnd(
-																		tierRetention.required_amount,
-																	)}
-																</strong>{' '}
-																({keepRatio}% mốc hạng)
-															</span>
-															<span className='s88-vip-cycle-hint'>
-																{tierRetention.qualified
-																	? `Giữ vững hạng từ ${nextResetLabel}`
-																	: `Thêm ${formatVnd(
-																			tierRetention.remaining_amount,
-																	  )} trước ${endDateLabel}`}
-															</span>
-														</div>
-													</>
-												) : (
-													<div className='s88-vip-cycle-desc'>
-														{!cycleEnabled
-															? 'Cấp bậc hiện được duy trì trọn đời theo tổng nạp tích lũy.'
-															: isMemberTier
-															? `Hệ thống xét lại hạng vào 01/01 & 01/07 hằng năm. Từ Cộng tác viên trở lên chỉ cần giao dịch ≥ ${keepRatio}% mốc hạng để giữ nguyên chiết khấu, thiếu chỉ hạ tối đa 1 bậc.`
-															: 'Tài khoản được bảo lưu hạng qua mọi kỳ xét duyệt.'}
-													</div>
-												)}
-											</div>
-
-											<div className='s88-vip-cycle-rules mt-3'>
-												<span>Lên hạng ngay khi đạt mốc</span>
-												<span>·</span>
-												<span>Reset kỳ 01/01 &amp; 01/07</span>
-												<span>·</span>
-												<span>Giữ hạng {keepRatio}% · Hạ tối đa 1 bậc</span>
-											</div>
+						<div className='s88-vip-rail-card mb-0'>
+							<div className='s88-vip-rail-head'>
+								<div className='d-flex align-items-center gap-2'>
+									<span className='s88-est-ico'>
+										<Icon icon='EmojiEvents' size='sm' />
+									</span>
+									<div>
+										<div className='s88-est-title'>4 Cấp bậc VIP</div>
+										<div className='s88-est-sub'>
+											{cycleEnabled
+												? `Tự động nâng hạng khi đạt mốc nạp · Duy trì định kỳ mỗi 6 tháng với ${keepRatio}% mốc hạng`
+												: 'Tự động nâng hạng theo tổng nạp tích lũy · Duy trì quyền lợi trọn đời'}
 										</div>
 									</div>
 								</div>
 							</div>
 
-							{/* Part B: 4 Minimalist Brushed-Metal Tier Cards */}
-							<div className='row g-3 g-lg-4'>
-								{tiers.map((t) => {
-									const isCurrent = currentUser?.tier === t.key;
-									const unlocked =
-										Number(currentUser?.total_deposited || 0) >= t.minDeposit;
+							<div className='s88-vip-rail-grid'>
+								{sortedTiers.map((t, idx) => {
+									const isCurrent = idx === currentTierIdx;
+									const unlocked = isAdminAccount || idx < currentTierIdx;
 									const mMeta = TIER_METAL_META[t.key] || {
 										material: 'Viền kim loại',
 										code: t.key.toUpperCase(),
@@ -1379,69 +1670,75 @@ const ProfilePage = () => {
 										total_deposited: t.key === 'member' ? 10000 : t.minDeposit,
 									};
 									return (
-										<div className='col-sm-6 col-xl-3' key={t.key}>
-											<div
-												className={`s88-vip-tier-card is-rank-${t.key} h-100 ${
-													isCurrent ? 'is-current' : ''
-												}`}>
-												<div className='d-flex justify-content-between align-items-center gap-2 mb-3'>
-													<span className='s88-vip-tier-tag'>
-														{mMeta.code}
-													</span>
-													{isCurrent ? (
-														<span className='s88-vip-status-pill is-current'>
-															Hiện tại
-														</span>
-													) : unlocked ? (
-														<span className='s88-vip-status-pill is-unlocked'>
-															Đã mở
-														</span>
-													) : (
-														<span className='s88-vip-status-pill is-locked'>
-															Chưa đạt
-														</span>
-													)}
-												</div>
+										<div
+											key={t.key}
+											className={`s88-vip-tier-tile is-rank-${t.key} ${
+												isCurrent ? 'is-current' : ''
+											}`}>
+											<span className='s88-tier-sheen' aria-hidden='true' />
 
-												<div className='s88-vip-avatar-stage mb-3'>
+											<div className='s88-vip-tile-top'>
+												<span className='s88-vip-tile-code'>
+													{mMeta.code}
+												</span>
+												{isCurrent ? (
+													<span className='s88-vip-tile-badge is-current'>
+														<span
+															className='s88-tier-live-dot'
+															aria-hidden='true'
+														/>
+														Hiện tại
+													</span>
+												) : unlocked ? (
+													<span className='s88-vip-tile-badge is-unlocked'>
+														Đã mở
+													</span>
+												) : (
+													<span className='s88-vip-tile-badge is-locked'>
+														Chưa đạt
+													</span>
+												)}
+											</div>
+
+											<div className='s88-vip-tile-body'>
+												<div className='s88-vip-tile-av'>
 													<UserAvatar
 														user={previewUser}
-														size={92}
+														size={54}
 														showTierRing
 													/>
 												</div>
-
-												<div className='text-center mb-3'>
-													<div className='s88-vip-tier-name'>
-														{t.label}
-													</div>
-													<div className='s88-vip-tier-frame-lbl'>
-														{mMeta.material}
-													</div>
-													<div className='s88-vip-tier-pct s88-num mt-2'>
+												<div className='min-w-0'>
+													<div className='s88-vip-tile-pct s88-num'>
 														{t.discountPercent > 0
 															? `-${t.discountPercent}%`
 															: '0%'}
 													</div>
+													<div className='s88-vip-tile-name text-truncate'>
+														{t.label}
+													</div>
+													<div className='s88-vip-tile-mat text-truncate'>
+														{mMeta.material}
+													</div>
 												</div>
+											</div>
 
-												<div className='s88-vip-tier-specs mt-auto'>
-													<div className='s88-vip-spec-row'>
-														<span>Mốc lên hạng</span>
-														<strong className='s88-num'>
-															{t.minDeposit > 0
-																? formatVnd(t.minDeposit)
-																: 'Miễn phí'}
-														</strong>
-													</div>
-													<div className='s88-vip-spec-row'>
-														<span>Giữ hạng / 6 tháng</span>
-														<strong className='s88-num'>
-															{keepRequired > 0 && cycleEnabled
-																? formatVnd(keepRequired)
-																: 'Vĩnh viễn'}
-														</strong>
-													</div>
+											<div className='s88-vip-tile-specs'>
+												<div className='s88-vip-tile-spec'>
+													<span>Mốc nâng hạng</span>
+													<strong className='s88-num'>
+														{t.minDeposit > 0
+															? formatVnd(t.minDeposit)
+															: 'Miễn phí'}
+													</strong>
+												</div>
+												<div className='s88-vip-tile-spec'>
+													<span>Duy trì / 6 tháng</span>
+													<strong className='s88-num'>
+														{keepRequired > 0 && cycleEnabled
+															? formatVnd(keepRequired)
+															: 'Không giới hạn'}
+													</strong>
 												</div>
 											</div>
 										</div>

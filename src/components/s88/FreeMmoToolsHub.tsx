@@ -504,32 +504,21 @@ const FreeMmoToolsHub: React.FC = () => {
 
 	return (
 		<div className='s88-free-tools-hub'>
-			{/* Balanced 3x3 Tool Selector Grid */}
-			<div className='s88-ft-grid mb-4'>
+			{/* Streamlined Compact Single-Bar Pill Dock (Replaces bulky 3x3 grid!) */}
+			<div className='s88-ft-pill-dock mb-3'>
 				{TOOL_LIST.map((tool) => {
 					const isActive = activeTool === tool.id;
 					return (
 						<button
 							key={tool.id}
 							type='button'
-							className={classNames('s88-ft-card', `is-${tool.tone}`, {
+							className={classNames('s88-ft-pill-btn', `is-${tool.tone}`, {
 								'is-active': isActive,
 							})}
 							onClick={() => setActiveTool(tool.id)}>
-							<span className='s88-ft-card-ico'>
-								<Icon icon={tool.icon} size='lg' />
-							</span>
-							<span className='min-w-0 flex-grow-1 text-start'>
-								<span className='d-flex align-items-center gap-1'>
-									<span className='s88-ft-card-title text-truncate'>
-										{tool.title}
-									</span>
-									{tool.isNew && <span className='s88-ft-new-dot'>Mới</span>}
-								</span>
-								<span className='s88-ft-card-sub text-truncate'>
-									{tool.shortDesc}
-								</span>
-							</span>
+							<Icon icon={tool.icon} size='sm' />
+							<span>{tool.title}</span>
+							{tool.isNew && <span className='s88-ft-new-dot'>Mới</span>}
 						</button>
 					);
 				})}

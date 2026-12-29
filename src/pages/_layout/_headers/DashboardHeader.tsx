@@ -44,7 +44,7 @@ const DashboardHeader = () => {
 							icon='AddShoppingCart'
 							className='border fw-semibold s88-hdr-btn'
 							onClick={() => navigate('/new-order')}>
-							Tạo đơn MXH
+							Dịch vụ MXH
 						</Button>
 					</span>
 					<Button
@@ -54,6 +54,14 @@ const DashboardHeader = () => {
 						className='d-none d-md-inline-flex border fw-semibold s88-hdr-btn'
 						onClick={() => navigate('/resources')}>
 						Kho Tài Nguyên
+					</Button>
+					<Button
+						color='light'
+						isLight={!darkModeStatus}
+						icon='AutoAwesome'
+						className='d-none d-lg-inline-flex border fw-semibold s88-hdr-btn'
+						onClick={() => navigate('/software')}>
+						Phần mềm &amp; AI
 					</Button>
 					{isAdmin && (
 						<Button

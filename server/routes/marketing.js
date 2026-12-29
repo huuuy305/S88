@@ -153,6 +153,37 @@ router.get('/affiliate', requireAuth, (req, res) => {
 	});
 });
 
+// Save or update user's payout bank account details (reused automatically on withdrawals)
+router.put('/affiliate/saved-bank', requireAuth, (req, res) => {
+	const bankName = String(req.body.bank_name || '').trim().slice(0, 60);
+	const bankAccountNo = String(req.body.bank_account_no || '').trim().replace(/\s+/g, '').slice(0, 32);
+	const bankAccountName = String(req.body.bank_account_name || '').trim().toUpperCase().slice(0, 80);
+
+	if (!bankName || bankAccountNo.length < 5 || bankAccountName.length < 3) {
+		return res.status(400).json({
+			error: 'Vui lòng nhập đầy đủ Tên ngân hàng, Số tài khoản (≥ 5 số) và Tên chủ tài khoản.',
+		});
+	}
+
+	run(
+		`UPDATE users
+		 SET aff_saved_bank_name = ?,
+		     aff_saved_bank_account_no = ?,
+		     aff_saved_bank_account_name = ?
+		 WHERE id = ?`,
+		[bankName, bankAccountNo, bankAccountName, req.user.id],
+	);
+
+	return res.json({
+		saved_bank: {
+			bank_name: bankName,
+			bank_account_no: bankAccountNo,
+			bank_account_name: bankAccountName,
+		},
+		message: `Đã lưu tài khoản nhận tiền ${bankName} - ${bankAccountNo}.`,
+	});
+});
+
 // Convert Affiliate Wallet -> Main S88 Wallet (0% fee + bonus %)
 router.post('/affiliate/transfer-to-wallet', requireAuth, (req, res) => {
 	const settings = getAllSettings();
@@ -181,12 +212,9 @@ router.post('/affiliate/transfer-to-wallet', requireAuth, (req, res) => {
 
 			run(
 				`UPDATE users
-				 SET affiliate_balance = COALESCE(affiliate_balance, 0) - ?,
-				     aff_saved_bank_name = ?,
-				     aff_saved_bank_account_no = ?,
-				     aff_saved_bank_account_name = ?
+				 SET affiliate_balance = COALESCE(affiliate_balance, 0) - ?
 				 WHERE id = ?`,
-				[amount, bankName, bankAccountNo, bankAccountName, req.user.id],
+				[amount, req.user.id],
 				{ skipSave: true },
 			);
 

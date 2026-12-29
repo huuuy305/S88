@@ -3746,7 +3746,7 @@ function migrateMarketingUpgradeV2() {
 			affiliate_max_combined_percent: '15',
 			affiliate_block_same_ip: '1',
 			tier_review_enabled: '1',
-			tier_review_keep_ratio_percent: '30',
+			tier_review_keep_ratio_percent: '20',
 			tier_review_last_cycle: '',
 		};
 		Object.entries(defaults).forEach(([k, v]) => {
@@ -5092,16 +5092,374 @@ function migrateExpandedDiverseCatalog() {
 async function migrateShopeeTierCycleDefault() {
 	try {
 		const done = get("SELECT value FROM settings WHERE key = 'shopee_tier_cycle_default_v1'");
-		if (done && done.value === '1') return;
-		const cur = get("SELECT value FROM settings WHERE key = 'tier_review_enabled'");
-		if (!cur || String(cur.value || '') === '0') {
-			setSetting('tier_review_enabled', '1', { skipSave: true });
+		if (!done || done.value !== '1') {
+			const cur = get("SELECT value FROM settings WHERE key = 'tier_review_enabled'");
+			if (!cur || String(cur.value || '') === '0') {
+				setSetting('tier_review_enabled', '1', { skipSave: true });
+			}
+			const ratio = get(
+				"SELECT value FROM settings WHERE key = 'tier_review_keep_ratio_percent'",
+			);
+			if (!ratio || !Number(ratio.value)) {
+				setSetting('tier_review_keep_ratio_percent', '20', { skipSave: true });
+			}
+			setSetting('shopee_tier_cycle_default_v1', '1', { skipSave: true });
 		}
-		const ratio = get("SELECT value FROM settings WHERE key = 'tier_review_keep_ratio_percent'");
-		if (!ratio || !Number(ratio.value)) {
-			setSetting('tier_review_keep_ratio_percent', '30', { skipSave: true });
+
+		// Lower default 6-month retention threshold from 30% -> 20% (still max 1-tier downgrade)
+		const done20 = get("SELECT value FROM settings WHERE key = 'shopee_tier_cycle_keep20_v1'");
+		if (!done20 || done20.value !== '1') {
+			const ratio = get(
+				"SELECT value FROM settings WHERE key = 'tier_review_keep_ratio_percent'",
+			);
+			if (!ratio || !Number(ratio.value) || Number(ratio.value) === 30) {
+				setSetting('tier_review_keep_ratio_percent', '20', { skipSave: true });
+			}
+			setSetting('shopee_tier_cycle_keep20_v1', '1', { skipSave: true });
 		}
-		setSetting('shopee_tier_cycle_default_v1', '1', { skipSave: true });
+
+		// Upgrade legacy default Terms of Service to streamlined 8-clause 2027 Vietnam-compliant version
+		// (only updates if still holding the old unedited default text; never overwrites custom Admin edits)
+		const doneTermsV2 = get("SELECT value FROM settings WHERE key = 'terms_v2_legal_clean'");
+		if (!doneTermsV2 || doneTermsV2.value !== '1') {
+			const termsRow = get("SELECT value FROM settings WHERE key = 'terms_content'");
+			const rawTerms = String(termsRow?.value || '');
+			if (
+				!rawTerms.trim() ||
+				rawTerms.includes('## 01. Phạm vi dịch vụ & Vai trò hạ tầng trung gian')
+			) {
+				setSetting('terms_content', DEFAULT_CMS.terms_content, { skipSave: true });
+			}
+			setSetting('terms_v2_legal_clean', '1', { skipSave: true });
+		}
+
+		// Sync unedited legacy Landing Page CMS defaults to full 2027 ecosystem (AI & Premium, Reward Quest, 3-Race Leaderboard, 5% -> 15% Affiliate)
+		const doneLandingSync = get("SELECT value FROM settings WHERE key = 'landing_cms_sync_v2'");
+		if (!doneLandingSync || doneLandingSync.value !== '1') {
+			const legacyChecks = [
+				['site_tagline', ['Hệ sinh thái tăng tương tác Mạng Xã Hội & Kho Tài Nguyên Số tự động']],
+				['hero_badge', ['S88 SOCIAL MEDIA • GIẢI PHÁP TĂNG TƯƠNG TÁC SỐ']],
+				['hero_description', ['Giúp bài viết, video và livestream trên Facebook, TikTok, Instagram nổi bật chỉ sau 30 giây']],
+				['hero_slide2_badge', ['BẢO HÀNH RÕ RÀNG • ĐỒNG HÀNH LÂU DÀI']],
+				['hero_slide2_title', ['Chạy Đủ Số - Bảo Hành Thật\nAn Tâm Từng Đơn Hàng']],
+				['hero_slide2_desc', ['Công khai tốc độ và thời hạn bảo hành ngay trước khi đặt']],
+				['hero_slide3_badge', ['ĐẶC QUYỀN ĐỐI TÁC • WEB CON & AFFILIATE']],
+				['hero_slide3_title', ['Bán Hàng Nhàn Hơn\nThu Nhập Tăng Đều Mỗi Tháng']],
+				['hero_slide3_desc', ['Kho tài nguyên sẵn hàng giao sau 1 giây', 'hoa hồng giới thiệu tới 12%']],
+				['promo_section_title', ['Các ưu đãi đặc biệt cho thành công của bạn']],
+				['promo_section_desc', ['Tối ưu chi phí quảng bá mỗi ngày với bảng giá giảm tự động theo tổng nạp']],
+				['footer_text', ['S88 Social Media - Nền tảng tăng tương tác Mạng Xã Hội và Kho Tài Nguyên Số tự động dành cho nhà sáng tạo']],
+			];
+			legacyChecks.forEach(([key, legacyPrefixes]) => {
+				const row = get('SELECT value FROM settings WHERE key = ?', [key]);
+				const val = String(row?.value || '').trim();
+				if (!val || legacyPrefixes.some((p) => val.includes(p))) {
+					setSetting(key, DEFAULT_CMS[key], { skipSave: true });
+				}
+			});
+			const faqsRow = get("SELECT value FROM settings WHERE key = 'faqs_json'");
+			const rawFaqs = String(faqsRow?.value || '');
+			if (
+				!rawFaqs.trim() ||
+				rawFaqs.includes('3% → 12%') ||
+				rawFaqs.includes('Phiên bản nâng cấp mới của S88 Social Media có những tiện ích nổi bật nào?')
+			) {
+				setSetting('faqs_json', JSON.stringify(DEFAULT_FAQS), { skipSave: true });
+			}
+			setSetting('landing_cms_sync_v2', '1', { skipSave: true });
+		}
+
+		// Method A Unified Storefront + Community Free MMO Tools Hub migration
+		run(`
+			CREATE TABLE IF NOT EXISTS shared_free_tools (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				title TEXT NOT NULL,
+				category TEXT NOT NULL DEFAULT 'Tool & Extension',
+				version TEXT NOT NULL DEFAULT 'v1.0',
+				platform TEXT NOT NULL DEFAULT 'Web / Chrome',
+				description TEXT NOT NULL DEFAULT '',
+				download_url TEXT NOT NULL DEFAULT '',
+				guide_note TEXT NOT NULL DEFAULT '',
+				badge TEXT NOT NULL DEFAULT 'Miễn phí',
+				icon TEXT NOT NULL DEFAULT 'Extension',
+				downloads_count INTEGER NOT NULL DEFAULT 0,
+				is_featured INTEGER NOT NULL DEFAULT 0,
+				is_active INTEGER NOT NULL DEFAULT 1,
+				sort_order INTEGER NOT NULL DEFAULT 0,
+				created_at TEXT NOT NULL DEFAULT (datetime('now')),
+				updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+			);
+		`, [], { skipSave: true });
+
+		const donePillarA = get("SELECT value FROM settings WHERE key = 'pillar_a_unified_v1'");
+		if (!donePillarA || donePillarA.value !== '1') {
+			// 1. Align catalog_groups names cleanly
+			run(
+				"UPDATE catalog_groups SET name = 'Phần mềm & AI Bản quyền', description = 'Tài khoản AI, Thiết kế, Giải trí & Key bản quyền có thời hạn bảo hành trọn gói' WHERE scope = 'resource' AND slug = 'premium'",
+				[],
+				{ skipSave: true },
+			);
+			run(
+				"UPDATE catalog_groups SET name = 'Kho Tài Nguyên MMO', description = 'Via Facebook, Clone, BM Ads, Proxy IPv4/IPv6 & Mail giao file .TXT sau 1 giây' WHERE scope = 'resource' AND slug = 'marketing'",
+				[],
+				{ skipSave: true },
+			);
+
+			// 2. Expand Phần mềm & AI Bản quyền catalog with realistic high-demand subscriptions & license keys
+			const extraSoftwareSeeds = [
+				{
+					category: 'Tài khoản AI & Trí tuệ nhân tạo',
+					name: 'Cursor Pro IDE AI (Gói 1 Tháng - Riêng tư)',
+					description: 'Trình soạn thảo code tích hợp AI Claude / GPT thế hệ mới cho lập trình viên, 500 Fast Requests/tháng.',
+					country: 'GLOBAL',
+					warranty: 'Bảo hành trọn 30 ngày',
+					format_hint: 'EMAIL|PASS|NOTE',
+					price: 265000,
+					original_price: 520000,
+					cost_price: 185000,
+					badge: 'Dev Hot',
+					duration_days: 30,
+					sort_order: 25,
+				},
+				{
+					category: 'Giải trí & Thiết kế Premium',
+					name: 'Adobe Creative Cloud Full Apps (100GB - 1 Tháng)',
+					description: 'Mở khóa Photoshop, Premiere Pro, After Effects, Illustrator, Firefly AI chính chủ trên tài khoản của bạn.',
+					country: 'GLOBAL',
+					warranty: 'Bảo hành trọn 30 ngày',
+					format_hint: 'EMAIL|PASS|NOTE',
+					price: 149000,
+					original_price: 1490000,
+					cost_price: 95000,
+					badge: 'Tiết kiệm',
+					duration_days: 30,
+					sort_order: 26,
+				},
+				{
+					category: 'Giải trí & Thiết kế Premium',
+					name: 'Spotify Premium Individual (Chính chủ - 3 Tháng)',
+					description: 'Nghe nhạc chất lượng cao không quảng cáo, tải nhạc offline, nâng cấp trực tiếp trên tài khoản cá nhân.',
+					country: 'GLOBAL',
+					warranty: 'Bảo hành trọn 90 ngày',
+					format_hint: 'EMAIL|INVITE_NOTE',
+					price: 99000,
+					original_price: 177000,
+					cost_price: 58000,
+					badge: '3 Tháng',
+					duration_days: 90,
+					sort_order: 27,
+				},
+				{
+					category: 'Key Bản quyền & Văn phòng',
+					name: 'Key Windows 11 Pro + Office 365 Chính Hãng (1 Năm)',
+					description: 'Kích hoạt bản quyền online chính hãng Microsoft, kèm 1TB OneDrive dùng cho 5 thiết bị Windows/Mac.',
+					country: 'GLOBAL',
+					warranty: 'Bảo hành 1 đổi 1 suốt 12 tháng',
+					format_hint: 'LICENSE_KEY|GUIDE',
+					price: 185000,
+					original_price: 1290000,
+					cost_price: 110000,
+					badge: '1 Năm',
+					duration_days: 365,
+					sort_order: 28,
+				},
+			];
+			extraSoftwareSeeds.forEach((p, idx) => {
+				const exists = get('SELECT id FROM resource_products WHERE name = ?', [p.name]);
+				if (!exists) {
+					const ins = run(
+						`INSERT INTO resource_products
+						 (category, name, description, country, warranty, format_hint, price, original_price, cost_price, badge, group_slug, duration_days, is_active, sort_order)
+						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'premium', ?, 1, ?)`,
+						[
+							p.category,
+							p.name,
+							p.description,
+							p.country,
+							p.warranty,
+							p.format_hint,
+							p.price,
+							p.original_price,
+							p.cost_price,
+							p.badge,
+							p.duration_days,
+							p.sort_order,
+						],
+						{ skipSave: true },
+					);
+					const pid = ins.lastInsertRowid;
+					for (let s = 1; s <= 12; s += 1) {
+						run(
+							"INSERT INTO resource_stock_items (product_id, content, status) VALUES (?, ?, 'available')",
+							[
+								pid,
+								`s88sw_${idx + 1}_${String(s).padStart(2, '0')}@s88cloud.vn|S88Pro#${2027 + s}|Goi${p.duration_days}Ngay`,
+							],
+							{ skipSave: true },
+						);
+					}
+				}
+			});
+
+			// 3. Ensure Canva / CapCut product also has duration_days = 30 & group_slug = 'premium'
+			run(
+				"UPDATE resource_products SET group_slug = 'premium', duration_days = CASE WHEN COALESCE(duration_days, 0) = 0 THEN 30 ELSE duration_days END WHERE LOWER(name) LIKE '%canva%' OR LOWER(name) LIKE '%capcut%' OR LOWER(name) LIKE '%chatgpt%' OR LOWER(name) LIKE '%netflix%' OR LOWER(name) LIKE '%claude%' OR LOWER(name) LIKE '%gemini%' OR LOWER(name) LIKE '%youtube premium%' OR LOWER(name) LIKE '%spotify%'",
+				[],
+				{ skipSave: true },
+			);
+
+			// 4. Sync leaderboard subtitle & category labels for Method A
+			const curLbSub = get("SELECT value FROM settings WHERE key = 'leaderboard_subtitle'");
+			const lbSubVal = String(curLbSub?.value || '');
+			if (!lbSubVal || lbSubVal.includes('Dịch vụ AI & Premium')) {
+				setSetting(
+					'leaderboard_subtitle',
+					'3 bảng xếp hạng tách biệt: Dịch vụ MXH, Kho Tài Nguyên MMO và Phần mềm & AI Bản quyền. Chỉ tính đơn hoàn thành thật, cộng thưởng ví S88 đầu tháng sau.',
+					{ skipSave: true },
+				);
+			}
+
+			// 5. Seed starter Community Free MMO Tools (fully editable/deletable by Admin)
+			const existingToolsCnt = get('SELECT COUNT(*) AS cnt FROM shared_free_tools')?.cnt || 0;
+			if (existingToolsCnt === 0) {
+				const starterTools = [
+					{
+						title: 'Extension Lấy Cookie & 2FA Nhanh',
+						category: 'Tool & Extension',
+						version: 'v2.4',
+						platform: 'Chrome / Edge',
+						description: 'Tiện ích mở rộng trình duyệt hỗ trợ xuất Cookie chuẩn JSON/Header và nhập tài khoản 1 chạm cho dân quản trị đa kênh.',
+						download_url: 'https://chromewebstore.google.com',
+						guide_note: 'Cài đặt từ Chrome Web Store hoặc giải nén tải tiện ích ở chế độ Developer Mode.',
+						badge: 'Nổi bật',
+						icon: 'Extension',
+						downloads_count: 418,
+						is_featured: 1,
+						sort_order: 1,
+					},
+					{
+						title: 'Bảng Tính Lợi Nhuận Ads & Giá Đại Lý 2027',
+						category: 'Template & Sheet',
+						version: 'v2027',
+						platform: 'Google Sheet / Excel',
+						description: 'Mẫu bảng tính tự động quy đổi biên lợi nhuận khi bán lẻ dịch vụ MXH, chiết khấu 4 hạng VIP và doanh số F1.',
+						download_url: 'https://sheets.google.com',
+						guide_note: 'Mở link → Chọn Tệp (File) → Tạo bản sao (Make a copy) về Google Drive cá nhân để sử dụng.',
+						badge: 'Phổ biến',
+						icon: 'TableChart',
+						downloads_count: 356,
+						is_featured: 1,
+						sort_order: 2,
+					},
+					{
+						title: 'Bộ 120+ Kịch Bản Seeding & Comment Bán Hàng',
+						category: 'Tài liệu & Kịch bản',
+						version: 'v3.1',
+						platform: 'TikTok / Facebook',
+						description: 'Tổng hợp mẫu bình luận tự nhiên theo 15 ngành hàng (Mỹ phẩm, Thời trang, F&B, Công nghệ, BĐS) tăng tỷ lệ chốt đơn.',
+						download_url: 'https://docs.google.com',
+						guide_note: 'Phù hợp dùng kèm dịch vụ Comment & Tăng tương tác Drip-Feed trên S88 Social Media.',
+						badge: 'Mới',
+						icon: 'Description',
+						downloads_count: 294,
+						is_featured: 1,
+						sort_order: 3,
+					},
+					{
+						title: 'Bộ Khung Ảnh Bìa & Avatar Chuẩn Tỉ Lệ MXH',
+						category: 'Template & Sheet',
+						version: 'v2.0',
+						platform: 'Canva / PSD',
+						description: 'Kích thước chuẩn hiển thị Mobile & Desktop cho Fanpage Facebook, TikTok Shop, YouTube Channel và Zalo OA.',
+						download_url: 'https://www.canva.com',
+						guide_note: 'Dùng tốt nhất với tài khoản Canva Pro trong mục Phần mềm & AI Bản quyền của S88.',
+						badge: 'Miễn phí',
+						icon: 'Brush',
+						downloads_count: 219,
+						is_featured: 0,
+						sort_order: 4,
+					},
+					{
+						title: 'Checklist Kháng Bóp Tương Tác & Chạy Drip-Feed',
+						category: 'Tài liệu & Kịch bản',
+						version: 'v2027',
+						platform: 'Tài liệu S88',
+						description: 'Hướng dẫn chọn tỉ lệ Like/View/Share tự nhiên, cách chia khung giờ chạy nhỏ giọt giúp video dễ vào đề xuất.',
+						download_url: 'https://t.me/s88support',
+						guide_note: 'Cập nhật thường xuyên theo thuật toán mới của TikTok, Reels và Facebook 2027.',
+						badge: 'Khuyên đọc',
+						icon: 'MenuBook',
+						downloads_count: 512,
+						is_featured: 0,
+						sort_order: 5,
+					},
+					{
+						title: 'Script Lọc Proxy Live & Check Tốc Độ (Python)',
+						category: 'Script / Utility',
+						version: 'v1.5',
+						platform: 'Windows / Python',
+						description: 'Đoạn mã nhẹ giúp kiểm tra danh sách Proxy HTTP/SOCKS5 còn sống, đo ping nhanh và xuất file .TXT sạch.',
+						download_url: 'https://github.com',
+						guide_note: 'Yêu cầu Python 3.9+, chạy lệnh python check_proxy.py proxies.txt trên máy cá nhân.',
+						badge: 'Miễn phí',
+						icon: 'Code',
+						downloads_count: 178,
+						is_featured: 0,
+						sort_order: 6,
+					},
+				];
+				starterTools.forEach((t) => {
+					run(
+						`INSERT INTO shared_free_tools
+						 (title, category, version, platform, description, download_url, guide_note, badge, icon, downloads_count, is_featured, is_active, sort_order)
+						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+						[
+							t.title,
+							t.category,
+							t.version,
+							t.platform,
+							t.description,
+							t.download_url,
+							t.guide_note,
+							t.badge,
+							t.icon,
+							t.downloads_count,
+							t.is_featured,
+							t.sort_order,
+						],
+						{ skipSave: true },
+					);
+				});
+			}
+
+			setSetting('pillar_a_unified_v1', '1', { skipSave: true });
+		}
+
+		// Clean any remaining "Đua Top 3 bảng" / "3 bảng xếp hạng" strings stored in SQLite settings
+		const doneCleanDuaTop = get("SELECT value FROM settings WHERE key = 'clean_duatop_copy_v1'");
+		if (!doneCleanDuaTop || doneCleanDuaTop.value !== '1') {
+			const keysToClean = [
+				'promo_section_title',
+				'promo_section_desc',
+				'leaderboard_subtitle',
+				'faqs_json',
+			];
+			keysToClean.forEach((key) => {
+				const row = get('SELECT value FROM settings WHERE key = ?', [key]);
+				const val = String(row?.value || '');
+				if (/3 bảng|3 Bảng/i.test(val)) {
+					const cleaned = val
+						.replace(/Đua Top 3 bảng riêng biệt/gi, 'Đua Top thưởng tháng hấp dẫn')
+						.replace(/Đua Top 3 bảng thưởng tháng/gi, 'Đua Top thưởng tháng hấp dẫn')
+						.replace(/Đua Top tháng 3 bảng riêng/gi, 'Đua Top vinh danh từng mảng')
+						.replace(/Đua Top 3 bảng/gi, 'Đua Top Tháng')
+						.replace(/3 bảng xếp hạng tách biệt:/gi, 'Đua Top vinh danh theo từng mảng:')
+						.replace(/3 bảng xếp hạng riêng:/gi, 'Đua Top vinh danh theo từng mảng:');
+					setSetting(key, cleaned, { skipSave: true });
+				}
+			});
+			setSetting('clean_duatop_copy_v1', '1', { skipSave: true });
+		}
 	} catch (err) {
 		console.error('[S88 DB] migrateShopeeTierCycleDefault error:', err.message);
 	}

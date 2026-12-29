@@ -385,6 +385,11 @@ export interface ICryptoConfig {
 	wallet_trc20: string;
 	wallet_bep20: string;
 	rate_vnd: number;
+	rate_buy_vnd?: number;
+	rate_sell_vnd?: number;
+	rate_source?: string;
+	rate_is_live?: boolean;
+	rate_updated_at?: string | null;
 	bonus_percent: number;
 	min_amount: number;
 }
@@ -551,6 +556,24 @@ export interface IFaqItem {
 	a: string;
 }
 
+export interface ISharedFreeTool {
+	id: number;
+	title: string;
+	category: string;
+	version: string;
+	platform: string;
+	description: string;
+	download_url: string;
+	guide_note: string;
+	badge: string;
+	icon: string;
+	downloads_count: number;
+	is_featured: number | boolean;
+	is_active: number | boolean;
+	sort_order: number;
+	created_at?: string;
+}
+
 export interface IPublicOverview {
 	site: {
 		name: string;
@@ -588,16 +611,30 @@ export interface IPublicOverview {
 	stats: {
 		services: number;
 		resource_products?: number;
+		ai_products?: number;
 		resource_stock?: number;
 		orders: number;
 		users: number;
 		uptime: string;
 	};
 	tiers: ITierInfo[];
+	tier_retention_percent?: number;
+	checkin_daily_reward?: number;
 	affiliate_levels?: IAffiliateLevel[];
 	affiliate_f1_bonus_percent?: number;
 	affiliate_wallet_bonus_percent?: number;
 	child_panel_price_monthly?: number;
+	reward_gifts?: {
+		id: number;
+		slug: string;
+		name: string;
+		description: string;
+		points_cost: number;
+		stock_remaining: number;
+		badge_text: string;
+		image_url: string;
+		wallet_credit_amount: number;
+	}[];
 	platforms: { platform: string; service_count: number; min_rate: number }[];
 	promo_bonus?: IDepositBonusPromo;
 	announcements?: IAnnouncement[];
@@ -1300,6 +1337,7 @@ export interface IResourceOrder {
 	product_id: number;
 	product_name: string;
 	category: string;
+	group_slug?: string;
 	delivery_type?: 'instant_stock' | 'manual_fulfill';
 	customer_input?: string;
 	fulfillment_data?: string;

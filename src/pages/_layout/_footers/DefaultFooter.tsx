@@ -11,23 +11,18 @@ const DefaultFooter = () => {
 						<span className='fw-light text-muted'>
 							© {Math.max(2027, new Date().getFullYear())}{' '}
 							<strong className='text-primary'>S88 Social Media</strong> - Hệ sinh
-							thái Tăng Tương Tác MXH &amp; Kho Tài Nguyên Số tự động.
+							thái Dịch vụ MXH, Kho Tài Nguyên &amp; Phần mềm AI tự động.
 						</span>
 					</div>
 					<div className='col-auto d-flex gap-3'>
-						{/* [TẠM ẨN - Mở comment khi bật lại trang Bảng giá tách riêng & Tài liệu API V2]
-						<Link to='/services' className='text-decoration-none text-muted small'>
-							Bảng giá
-						</Link>
-						<Link to='/api-docs' className='text-decoration-none text-muted small'>
-							API V2
-						</Link>
-						*/}
 						<Link to='/resources' className='text-decoration-none text-muted small'>
 							Kho Tài Nguyên
 						</Link>
+						<Link to='/software' className='text-decoration-none text-muted small'>
+							Phần mềm &amp; AI
+						</Link>
 						<Link to='/tickets' className='text-decoration-none text-muted small'>
-							Hỗ trợ & Bảo hành
+							Hỗ trợ &amp; Bảo hành
 						</Link>
 					</div>
 				</div>

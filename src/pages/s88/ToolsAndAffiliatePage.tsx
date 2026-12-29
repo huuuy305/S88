@@ -599,7 +599,7 @@ const ToolsAndAffiliatePage = () => {
 								</div>
 							</div>
 
-							{/* Block 2: Sleek Horizontal 5-Tier Commission Rail */}
+							{/* Block 2: Luminous 5-Tier Commission Rail */}
 							<div className='s88-tier-rail-card mb-4'>
 								<div className='s88-tier-rail-head'>
 									<div className='d-flex align-items-center gap-2'>
@@ -652,20 +652,30 @@ const ToolsAndAffiliatePage = () => {
 														'is-unlocked': isUnlocked,
 													},
 												)}>
-												<div className='d-flex align-items-center justify-content-between gap-1 mb-2'>
+												<span
+													className='s88-tier-sheen'
+													aria-hidden='true'
+												/>
+												<div className='s88-tier-tile-top'>
 													<span className='s88-tier-emblem s88-num'>
 														LV.{lv.level}
 													</span>
 													{isCurrent ? (
 														<span className='s88-tier-cur-pill'>
+															<span
+																className='s88-tier-live-dot'
+																aria-hidden='true'
+															/>
 															Đang đạt
 														</span>
 													) : isUnlocked ? (
-														<Icon
-															icon='CheckCircle'
-															size='sm'
-															color='success'
-														/>
+														<span className='s88-tier-done-ico'>
+															<Icon icon='CheckCircle' size='sm' />
+														</span>
+													) : tierNum === 5 ? (
+														<span className='s88-tier-max-pill'>
+															MAX
+														</span>
 													) : null}
 												</div>
 												<div className='s88-tier-tile-pct s88-num'>
@@ -674,7 +684,7 @@ const ToolsAndAffiliatePage = () => {
 												<div className='s88-tier-name'>{lv.name}</div>
 												<div className='s88-tier-req s88-num'>
 													{lv.level === 1
-														? 'Mở sẵn'
+														? 'Mở sẵn mặc định'
 														: `${lv.min_active_refs} F1 · ${formatCompactVnd(lv.min_f1_deposited)}`}
 												</div>
 											</div>
@@ -683,142 +693,215 @@ const ToolsAndAffiliatePage = () => {
 								</div>
 							</div>
 
-							{/* Block 3: Ultra-Compact Free-Slide Income & Points Estimator (up to 10k+ top gift) */}
-							<div className='s88-est-strip is-slim mb-4'>
-								<div className='row g-3 align-items-center'>
-									<div className='col-lg-7'>
-										<div className='d-flex align-items-center justify-content-between gap-2 mb-2'>
-											<div className='d-flex align-items-center gap-2'>
-												<span className='s88-est-ico'>
-													<Icon icon='Calculate' size='sm' />
-												</span>
-												<span className='s88-est-title'>
-													Ước tính thu nhập &amp; điểm quà
-												</span>
-											</div>
-											<span className='s88-est-vol-chip s88-num'>
-												Doanh số: {formatVnd(estResult.monthlyVol)}/th
-											</span>
-										</div>
-
-										<div className='row g-3'>
-											<div className='col-sm-6'>
-												<div className='d-flex justify-content-between align-items-center mb-1'>
-													<span className='s88-est-lbl'>
-														Số F1 nạp / tháng
-													</span>
-													<span className='s88-est-val s88-num'>
-														{estRefs} F1
-													</span>
-												</div>
-												<input
-													type='range'
-													className='form-range s88-range-slider mb-0'
-													min={1}
-													max={estBounds.maxRefs}
-													step={1}
-													value={estRefs}
-													onChange={(e) =>
-														setEstRefs(Number(e.target.value))
-													}
-												/>
-											</div>
-											<div className='col-sm-6'>
-												<div className='d-flex justify-content-between align-items-center mb-1'>
-													<span className='s88-est-lbl'>
-														Mức nạp TB / F1
-													</span>
-													<span className='s88-est-val s88-num'>
-														{formatVnd(
-															Math.min(
-																estAvgDeposit,
-																estBounds.maxAvgDep,
-															),
-														)}
-													</span>
-												</div>
-												<input
-													type='range'
-													className='form-range s88-range-slider mb-0'
-													min={200000}
-													max={estBounds.maxAvgDep}
-													step={200000}
-													value={Math.min(
-														estAvgDeposit,
-														estBounds.maxAvgDep,
-													)}
-													onChange={(e) =>
-														setEstAvgDeposit(Number(e.target.value))
-													}
-												/>
-											</div>
-										</div>
-									</div>
-
-									<div className='col-lg-5'>
-										<div className='s88-est-result'>
-											<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1'>
-												<span className='s88-est-rank-pill'>
-													<Icon icon='Stars' size='sm' />
-													<span>
-														LV.{estResult.level.level} ·{' '}
-														{estResult.level.name} ·{' '}
-														{estResult.level.percent}%
-													</span>
-												</span>
-												{showRewardsTab && estResult.monthlyPoints > 0 && (
-													<button
-														type='button'
-														className='s88-est-pts-pill s88-num'
-														onClick={() => setActiveTab('rewards')}>
-														+{formatNumber(estResult.monthlyPoints)}{' '}
-														điểm
-													</button>
-												)}
-											</div>
-											<div className='s88-est-money s88-num'>
-												+{formatVnd(estResult.monthlyIncome)}
-												<span className='s88-est-unit'> / tháng</span>
-											</div>
-											<div className='s88-est-subline'>
-												<span>
-													TK chính:{' '}
-													<strong className='s88-num'>
-														+{formatVnd(estResult.mainAccountIncome)}
-													</strong>
-												</span>
-												{showRewardsTab && estResult.unlockedGift && (
-													<>
-														<span>·</span>
-														<span className='s88-est-gift-hint'>
-															Đủ đổi: {estResult.unlockedGift.name}
+							{/* Block 3: Harmonized Free-Slide Income & Points Estimator */}
+							{(() => {
+								const clampedAvgDep = Math.min(estAvgDeposit, estBounds.maxAvgDep);
+								const refsPct = Math.max(
+									0,
+									Math.min(
+										100,
+										((estRefs - 1) / Math.max(1, estBounds.maxRefs - 1)) * 100,
+									),
+								);
+								const avgDepPct = Math.max(
+									0,
+									Math.min(
+										100,
+										((clampedAvgDep - 200000) /
+											Math.max(1, estBounds.maxAvgDep - 200000)) *
+											100,
+									),
+								);
+								const estTierNum = Math.min(
+									5,
+									Math.max(1, estResult.level.level),
+								);
+								return (
+									<div className='s88-est-strip mb-4'>
+										<div className='row g-3 align-items-center'>
+											<div className='col-lg-7'>
+												<div className='s88-est-head-row'>
+													<div className='d-flex align-items-center gap-2'>
+														<span className='s88-est-ico'>
+															<Icon icon='Calculate' size='sm' />
 														</span>
-													</>
-												)}
+														<div>
+															<div className='s88-est-title'>
+																Ước tính thu nhập &amp; điểm quà
+															</div>
+															<div className='s88-est-sub d-none d-sm-block'>
+																Kéo thanh trượt để xem hoa hồng dự
+																kiến mỗi tháng
+															</div>
+														</div>
+													</div>
+													<span className='s88-est-vol-chip s88-num'>
+														Doanh số:{' '}
+														<strong>
+															{formatVnd(estResult.monthlyVol)}
+														</strong>
+														/th
+													</span>
+												</div>
+
+												<div className='row g-2'>
+													<div className='col-sm-6'>
+														<div className='s88-est-control'>
+															<div className='d-flex justify-content-between align-items-center mb-2'>
+																<span className='s88-est-lbl'>
+																	Số F1 nạp / tháng
+																</span>
+																<span className='s88-est-val s88-num'>
+																	{estRefs} F1
+																</span>
+															</div>
+															<input
+																type='range'
+																className='s88-range-slider'
+																min={1}
+																max={estBounds.maxRefs}
+																step={1}
+																value={estRefs}
+																style={
+																	{
+																		'--range-pct': `${refsPct}%`,
+																	} as React.CSSProperties
+																}
+																onChange={(e) =>
+																	setEstRefs(
+																		Number(e.target.value),
+																	)
+																}
+															/>
+														</div>
+													</div>
+													<div className='col-sm-6'>
+														<div className='s88-est-control'>
+															<div className='d-flex justify-content-between align-items-center mb-2'>
+																<span className='s88-est-lbl'>
+																	Mức nạp TB / F1
+																</span>
+																<span className='s88-est-val s88-num'>
+																	{formatVnd(clampedAvgDep)}
+																</span>
+															</div>
+															<input
+																type='range'
+																className='s88-range-slider'
+																min={200000}
+																max={estBounds.maxAvgDep}
+																step={200000}
+																value={clampedAvgDep}
+																style={
+																	{
+																		'--range-pct': `${avgDepPct}%`,
+																	} as React.CSSProperties
+																}
+																onChange={(e) =>
+																	setEstAvgDeposit(
+																		Number(e.target.value),
+																	)
+																}
+															/>
+														</div>
+													</div>
+												</div>
+											</div>
+
+											<div className='col-lg-5'>
+												<div
+													className={classNames(
+														's88-est-result',
+														`is-tier-${estTierNum}`,
+													)}>
+													<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2'>
+														<span className='s88-est-rank-pill'>
+															<Icon icon='Stars' size='sm' />
+															<span>
+																LV.{estResult.level.level} ·{' '}
+																{estResult.level.name} ·{' '}
+																{estResult.level.percent}%
+															</span>
+														</span>
+														{showRewardsTab &&
+															estResult.monthlyPoints > 0 && (
+																<button
+																	type='button'
+																	className='s88-est-pts-pill s88-num'
+																	onClick={() =>
+																		setActiveTab('rewards')
+																	}>
+																	+
+																	{formatNumber(
+																		estResult.monthlyPoints,
+																	)}{' '}
+																	điểm
+																</button>
+															)}
+													</div>
+													<div className='s88-est-money s88-num'>
+														+{formatVnd(estResult.monthlyIncome)}
+														<span className='s88-est-unit'>
+															{' '}
+															/ tháng
+														</span>
+													</div>
+													<div className='s88-est-subline'>
+														<span>
+															TK chính:{' '}
+															<strong className='s88-num'>
+																+
+																{formatVnd(
+																	estResult.mainAccountIncome,
+																)}
+															</strong>
+														</span>
+														{showRewardsTab &&
+															estResult.unlockedGift && (
+																<>
+																	<span className='opacity-50'>
+																		·
+																	</span>
+																	<span className='s88-est-gift-hint'>
+																		Đủ đổi:{' '}
+																		{
+																			estResult.unlockedGift
+																				.name
+																		}
+																	</span>
+																</>
+															)}
+													</div>
+												</div>
 											</div>
 										</div>
 									</div>
-								</div>
-							</div>
+								);
+							})()}
 
-							{/* Unified Tabbed Activity History Card */}
-							<Card className='mb-0'>
-								<CardHeader borderSize={1}>
-									<CardLabel icon='History' iconColor='info'>
-										<CardTitle>Lịch sử đối tác</CardTitle>
-										<CardSubTitle>
-											Theo dõi bạn bè F1, hoa hồng phát sinh và lệnh rút /
-											quy đổi số dư
-										</CardSubTitle>
-									</CardLabel>
-									<div className='s88-pill-switch'>
+							{/* Block 4: Unified Tabbed Partner Activity History */}
+							<div className='s88-partner-history-card mb-0'>
+								<div className='s88-partner-history-head'>
+									<div className='d-flex align-items-center gap-2'>
+										<span className='s88-est-ico is-indigo'>
+											<Icon icon='History' size='sm' />
+										</span>
+										<div>
+											<div className='s88-est-title'>Lịch sử đối tác</div>
+											<div className='s88-est-sub'>
+												Theo dõi bạn bè F1, hoa hồng phát sinh và lệnh rút
+												/ quy đổi số dư
+											</div>
+										</div>
+									</div>
+									<div className='s88-pill-switch s88-partner-switch'>
 										<button
 											type='button'
 											className={classNames('s88-pill-switch-btn', {
 												'is-active': historyTab === 'refs',
 											})}
 											onClick={() => setHistoryTab('refs')}>
-											Bạn bè F1 ({affiliate?.referred_users.length || 0})
+											Bạn bè F1
 										</button>
 										<button
 											type='button'
@@ -826,7 +909,7 @@ const ToolsAndAffiliatePage = () => {
 												'is-active': historyTab === 'commissions',
 											})}
 											onClick={() => setHistoryTab('commissions')}>
-											Hoa hồng ({affiliate?.commissions.length || 0})
+											Hoa hồng
 										</button>
 										<button
 											type='button'
@@ -834,17 +917,22 @@ const ToolsAndAffiliatePage = () => {
 												'is-active': historyTab === 'payouts',
 											})}
 											onClick={() => setHistoryTab('payouts')}>
-											Rút &amp; Quy đổi (
-											{affiliate?.withdrawals?.length || 0})
+											Rút &amp; Quy đổi
 										</button>
 									</div>
-								</CardHeader>
-								<CardBody>
+								</div>
+
+								<div className='s88-partner-table-wrap'>
 									<div className='table-responsive'>
 										{historyTab === 'refs' && (
-											<table className='table table-modern table-hover align-middle mb-0'>
+											<table className='table table-modern table-hover align-middle mb-0 s88-partner-table'>
 												<thead>
 													<tr>
+														<th
+															className='text-center'
+															style={{ width: 64 }}>
+															STT
+														</th>
 														<th>Tài khoản</th>
 														<th>Tổng nạp</th>
 														<th>Chi tiêu thật</th>
@@ -855,16 +943,29 @@ const ToolsAndAffiliatePage = () => {
 													{!affiliate ||
 													affiliate.referred_users.length === 0 ? (
 														<tr>
-															<td
-																colSpan={4}
-																className='text-center py-4 text-muted small'>
-																Chưa có bạn bè đăng ký qua link của
-																bạn.
+															<td colSpan={5} className='border-0'>
+																<div className='s88-partner-empty'>
+																	<span className='s88-partner-empty-ico'>
+																		<Icon
+																			icon='People'
+																			size='sm'
+																		/>
+																	</span>
+																	<span>
+																		Chưa có bạn bè đăng ký qua
+																		link của bạn.
+																	</span>
+																</div>
 															</td>
 														</tr>
 													) : (
-														affiliate.referred_users.map((u) => (
+														affiliate.referred_users.map((u, idx) => (
 															<tr key={u.id}>
+																<td className='text-center'>
+																	<span className='s88-stt-badge s88-num'>
+																		{idx + 1}
+																	</span>
+																</td>
 																<td>
 																	<div className='fw-bold'>
 																		@{u.username}
@@ -890,9 +991,14 @@ const ToolsAndAffiliatePage = () => {
 										)}
 
 										{historyTab === 'commissions' && (
-											<table className='table table-modern table-hover align-middle mb-0'>
+											<table className='table table-modern table-hover align-middle mb-0 s88-partner-table'>
 												<thead>
 													<tr>
+														<th
+															className='text-center'
+															style={{ width: 64 }}>
+															STT
+														</th>
 														<th>Thành viên</th>
 														<th>Số tiền nạp</th>
 														<th>Hoa hồng nhận</th>
@@ -903,15 +1009,29 @@ const ToolsAndAffiliatePage = () => {
 													{!affiliate ||
 													affiliate.commissions.length === 0 ? (
 														<tr>
-															<td
-																colSpan={4}
-																className='text-center py-4 text-muted small'>
-																Chưa có giao dịch hoa hồng.
+															<td colSpan={5} className='border-0'>
+																<div className='s88-partner-empty'>
+																	<span className='s88-partner-empty-ico'>
+																		<Icon
+																			icon='Payments'
+																			size='sm'
+																		/>
+																	</span>
+																	<span>
+																		Chưa có giao dịch hoa hồng
+																		phát sinh.
+																	</span>
+																</div>
 															</td>
 														</tr>
 													) : (
-														affiliate.commissions.map((c) => (
+														affiliate.commissions.map((c, idx) => (
 															<tr key={c.id}>
+																<td className='text-center'>
+																	<span className='s88-stt-badge s88-num'>
+																		{idx + 1}
+																	</span>
+																</td>
 																<td className='fw-semibold'>
 																	@{c.referred_username}
 																</td>
@@ -935,9 +1055,14 @@ const ToolsAndAffiliatePage = () => {
 										)}
 
 										{historyTab === 'payouts' && (
-											<table className='table table-modern table-hover align-middle mb-0'>
+											<table className='table table-modern table-hover align-middle mb-0 s88-partner-table'>
 												<thead>
 													<tr>
+														<th
+															className='text-center'
+															style={{ width: 64 }}>
+															STT
+														</th>
 														<th>Mã GD</th>
 														<th>Hình thức</th>
 														<th>Trừ Hoa hồng</th>
@@ -950,16 +1075,29 @@ const ToolsAndAffiliatePage = () => {
 													{!affiliate?.withdrawals ||
 													affiliate.withdrawals.length === 0 ? (
 														<tr>
-															<td
-																colSpan={6}
-																className='text-center py-4 text-muted small'>
-																Chưa có giao dịch rút tiền hoặc quy
-																đổi số dư nào.
+															<td colSpan={7} className='border-0'>
+																<div className='s88-partner-empty'>
+																	<span className='s88-partner-empty-ico'>
+																		<Icon
+																			icon='ReceiptLong'
+																			size='sm'
+																		/>
+																	</span>
+																	<span>
+																		Chưa có lệnh rút tiền hoặc
+																		quy đổi số dư nào.
+																	</span>
+																</div>
 															</td>
 														</tr>
 													) : (
-														affiliate.withdrawals.map((w) => (
+														affiliate.withdrawals.map((w, idx) => (
 															<tr key={w.id}>
+																<td className='text-center'>
+																	<span className='s88-stt-badge s88-num'>
+																		{idx + 1}
+																	</span>
+																</td>
 																<td className='font-monospace small fw-bold'>
 																	{w.code}
 																</td>
@@ -967,7 +1105,8 @@ const ToolsAndAffiliatePage = () => {
 																	{w.type ===
 																	'wallet_transfer' ? (
 																		<span className='fw-semibold text-primary'>
-																			Quy đổi về Tài khoản chính
+																			Quy đổi về Tài khoản
+																			chính
 																		</span>
 																	) : (
 																		<div>
@@ -1037,8 +1176,8 @@ const ToolsAndAffiliatePage = () => {
 											</table>
 										)}
 									</div>
-								</CardBody>
-							</Card>
+								</div>
+							</div>
 						</>
 					))}
 

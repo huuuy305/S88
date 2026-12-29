@@ -376,7 +376,7 @@ router.put('/cms', (req, res) => {
 					String(
 						Math.max(
 							5,
-							Math.min(100, Math.round(Number(req.body.tier_review.keep_ratio_percent ?? 30))),
+							Math.min(100, Math.round(Number(req.body.tier_review.keep_ratio_percent ?? 20))),
 						),
 					),
 					{ skipSave: true },

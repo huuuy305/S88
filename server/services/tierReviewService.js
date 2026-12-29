@@ -52,7 +52,7 @@ function getTierReviewConfig(settings = null) {
 	const s = settings || getAllSettings();
 	return {
 		enabled: s.tier_review_enabled === '1',
-		keep_ratio_percent: Math.max(5, Math.min(100, Number(s.tier_review_keep_ratio_percent ?? 30))),
+		keep_ratio_percent: Math.max(5, Math.min(100, Number(s.tier_review_keep_ratio_percent ?? 20))),
 		last_cycle: String(s.tier_review_last_cycle || ''),
 	};
 }
@@ -112,7 +112,7 @@ function getUserTierRetentionStatus(userRow, settings = null) {
 	const tierKey = TIER_ORDER.includes(userRow.tier) ? userRow.tier : 'member';
 	const tierIdx = TIER_ORDER.indexOf(tierKey);
 	const tierInfo = tierMap[tierKey] || tierMap.member;
-	const isLocked = Boolean(userRow.tier_locked);
+	const isLocked = Boolean(userRow.tier_locked) || userRow.role === 'admin';
 
 	if (tierIdx <= 0) {
 		const act = getUserCycleActivity(userRow.id, cycle.startUtc, cycle.endUtc);

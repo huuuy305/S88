@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
@@ -28,12 +28,61 @@ import {
 	IResourceWarrantyClaim,
 } from '../../services/api';
 
+type TTimeRange = 'all' | 'today' | '7d' | '30d';
+
+const parseUtcMs = (raw?: string): number => {
+	if (!raw) return 0;
+	const s = String(raw).trim();
+	const normalized = s.includes('T')
+		? s
+		: `${s.replace(' ', 'T')}${s.endsWith('Z') ? '' : 'Z'}`;
+	const t = Date.parse(normalized);
+	return Number.isNaN(t) ? 0 : t;
+};
+
+const matchesTimeRange = (rawDate: string | undefined, range: TTimeRange): boolean => {
+	if (range === 'all') return true;
+	const ts = parseUtcMs(rawDate);
+	if (!ts) return true;
+	const now = Date.now();
+	if (range === 'today') {
+		const d = new Date();
+		const startOfDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+		return ts >= startOfDay;
+	}
+	const days = range === '7d' ? 7 : 30;
+	return now - ts <= days * 86400 * 1000;
+};
+
+const getResStatusMeta = (status: string) => {
+	if (status === 'completed') return { label: 'Hoàn thành', tone: 'success' };
+	if (status === 'refunded') return { label: 'Đã hoàn tiền', tone: 'danger' };
+	return { label: 'Đang xử lý', tone: 'warning' };
+};
+
+const getWarrantyStatusMeta = (status: string) => {
+	if (status === 'replaced') return { label: 'Đã đổi mới', tone: 'success' };
+	if (status === 'refunded') return { label: 'Đã hoàn ví', tone: 'info' };
+	if (status === 'rejected') return { label: 'Từ chối', tone: 'danger' };
+	return { label: 'Đang xử lý', tone: 'warning' };
+};
+
 const ResourceOrdersPage = () => {
 	const navigate = useNavigate();
 	const [activeTab, setActiveTab] = useState<'orders' | 'warranties'>('orders');
 	const [orders, setOrders] = useState<IResourceOrder[]>([]);
 	const [allClaims, setAllClaims] = useState<IResourceWarrantyClaim[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
+
+	// Order filters
+	const [search, setSearch] = useState<string>('');
+	const [groupFilter, setGroupFilter] = useState<'all' | 'marketing' | 'premium'>('all');
+	const [statusFilter, setStatusFilter] = useState<string>('all');
+	const [timeFilter, setTimeFilter] = useState<TTimeRange>('all');
+
+	// Warranty filters
+	const [claimSearch, setClaimSearch] = useState<string>('');
+	const [claimStatus, setClaimStatus] = useState<string>('all');
 
 	const [viewModalOpen, setViewModalOpen] = useState<boolean>(false);
 	const [viewingOrder, setViewingOrder] = useState<IResourceOrder | null>(null);
@@ -67,6 +116,54 @@ const ResourceOrdersPage = () => {
 	useEffect(() => {
 		loadOrders();
 	}, [loadOrders]);
+
+	const filteredOrders = useMemo(() => {
+		const q = search.trim().toLowerCase();
+		return orders.filter((o) => {
+			const grp = (o.group_slug || 'marketing').toLowerCase();
+			if (groupFilter === 'premium' && grp !== 'premium') return false;
+			if (groupFilter === 'marketing' && grp === 'premium') return false;
+			if (statusFilter !== 'all' && o.status !== statusFilter) return false;
+			if (!matchesTimeRange(o.created_at, timeFilter)) return false;
+			if (q) {
+				const hay = `${o.order_code} ${o.product_name} ${o.category}`.toLowerCase();
+				if (!hay.includes(q)) return false;
+			}
+			return true;
+		});
+	}, [orders, search, groupFilter, statusFilter, timeFilter]);
+
+	const totalSpendFiltered = useMemo(
+		() => filteredOrders.reduce((acc, o) => acc + Number(o.total_price || 0), 0),
+		[filteredOrders],
+	);
+
+	const hasOrderFilters =
+		search.trim().length > 0 ||
+		groupFilter !== 'all' ||
+		statusFilter !== 'all' ||
+		timeFilter !== 'all';
+
+	const resetOrderFilters = () => {
+		setSearch('');
+		setGroupFilter('all');
+		setStatusFilter('all');
+		setTimeFilter('all');
+	};
+
+	const filteredClaims = useMemo(() => {
+		const q = claimSearch.trim().toLowerCase();
+		return allClaims.filter((c) => {
+			if (claimStatus !== 'all' && c.status !== claimStatus) return false;
+			if (q) {
+				const hay = `${c.id} ${c.order_code} ${c.product_name} ${c.reason} ${c.faulty_content}`.toLowerCase();
+				if (!hay.includes(q)) return false;
+			}
+			return true;
+		});
+	}, [allClaims, claimSearch, claimStatus]);
+
+	const hasClaimFilters = claimSearch.trim().length > 0 || claimStatus !== 'all';
 
 	const openOrderItems = async (order: IResourceOrder) => {
 		setViewingOrder(order);
@@ -119,52 +216,37 @@ const ResourceOrdersPage = () => {
 	const joinedText = viewingItems.map((i) => i.content).join('\n');
 
 	return (
-		<PageWrapper title='Tài nguyên đã mua'>
+		<PageWrapper title='Lịch sử đơn hàng'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='ReceiptLong' size='2x' color='primary' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>Lịch sử Tài nguyên số đã mua</div>
+						<div className='fw-bold fs-5'>Tài nguyên &amp; Phần mềm đã mua</div>
 						<div className='small text-muted'>
-							Xem lại dữ liệu tài khoản/proxy đã bàn giao, sao chép hoặc tải file{' '}
-							<code>.txt</code> mọi lúc
+							Tra cứu dữ liệu bàn giao, tải file <code>.txt</code> và theo dõi bảo
+							hành đổi lỗi
 						</div>
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
 					<Button
-						color='primary'
+						color='light'
 						icon='Storefront'
+						className='border fw-semibold'
 						onClick={() => navigate('/resources')}>
-						Mua thêm tài nguyên
+						Kho Tài Nguyên
+					</Button>
+					<Button
+						color='primary'
+						icon='AutoAwesome'
+						onClick={() => navigate('/software')}>
+						Phần mềm &amp; AI
 					</Button>
 				</SubHeaderRight>
 			</SubHeader>
 
 			<Page>
 				<OrderHistoryHubTabs />
-				{/* Cross-Sell SMM Banner */}
-				<div className='p-3 px-4 rounded-3 bg-l10-primary border border-primary mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3'>
-					<div className='d-flex align-items-center gap-3'>
-						<Icon icon='Bolt' size='2x' color='primary' />
-						<div>
-							<div className='fw-bold'>
-								Vừa mua Via / Fanpage / Kênh TikTok? Tăng tương tác ngay để tạo độ
-								uy tín!
-							</div>
-							<div className='small text-muted'>
-								Buff Follow, Like bài viết, Mắt livestream dùng chung Số dư chính - hỗ trợ
-								chạy nhỏ giọt Drip-Feed tự nhiên chống tụt.
-							</div>
-						</div>
-					</div>
-					<Button
-						color='primary'
-						icon='AddShoppingCart'
-						onClick={() => navigate('/new-order')}>
-						Tăng tương tác MXH ngay →
-					</Button>
-				</div>
 
 				<Card className='border-0 shadow-sm'>
 					<CardHeader borderSize={1}>
@@ -174,7 +256,7 @@ const ResourceOrdersPage = () => {
 								isLight={activeTab !== 'orders'}
 								icon='Storefront'
 								onClick={() => setActiveTab('orders')}>
-								Đơn hàng tài nguyên ({orders.length})
+								Đơn hàng đã mua ({orders.length})
 							</Button>
 							<Button
 								color={activeTab === 'warranties' ? 'warning' : 'light'}
@@ -184,246 +266,542 @@ const ResourceOrdersPage = () => {
 								Bảo hành đổi lỗi ({allClaims.length})
 							</Button>
 						</div>
-						<Button size='sm' color='light' icon='Refresh' onClick={loadOrders}>
-							Làm mới
-						</Button>
+						<div className='d-flex align-items-center gap-2 flex-wrap'>
+							{activeTab === 'orders' && (
+								<span className='s88-hist-summary s88-num'>
+									Tổng chi: <strong>{formatVnd(totalSpendFiltered)}</strong>
+								</span>
+							)}
+							<Button size='sm' color='light' icon='Refresh' onClick={loadOrders}>
+								Làm mới
+							</Button>
+						</div>
 					</CardHeader>
 					<CardBody>
+						{activeTab === 'orders' ? (
+							<div className='s88-hist-toolbar mb-3'>
+								<div className='s88-hist-search-wrap'>
+									<Icon icon='Search' size='sm' className='s88-hist-search-ico' />
+									<Input
+										size='sm'
+										className='s88-hist-search-input'
+										placeholder='Tìm mã đơn RES-..., tên sản phẩm, danh mục...'
+										value={search}
+										onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+											setSearch(e.target.value)
+										}
+									/>
+									{search && (
+										<button
+											type='button'
+											className='s88-hist-clear-btn'
+											aria-label='Xóa từ khóa'
+											onClick={() => setSearch('')}>
+											<Icon icon='Close' size='sm' />
+										</button>
+									)}
+								</div>
+
+								<select
+									aria-label='Lọc theo loại kho'
+									className='form-select form-select-sm s88-hist-select'
+									value={groupFilter}
+									onChange={(e) =>
+										setGroupFilter(
+											e.target.value as 'all' | 'marketing' | 'premium',
+										)
+									}>
+									<option value='all'>Tất cả kho</option>
+									<option value='marketing'>Kho Tài Nguyên</option>
+									<option value='premium'>Phần mềm &amp; AI</option>
+								</select>
+
+								<select
+									aria-label='Lọc theo trạng thái'
+									className='form-select form-select-sm s88-hist-select'
+									value={statusFilter}
+									onChange={(e) => setStatusFilter(e.target.value)}>
+									<option value='all'>Tất cả trạng thái</option>
+									<option value='completed'>Hoàn thành</option>
+									<option value='pending'>Đang xử lý</option>
+									<option value='refunded'>Đã hoàn tiền</option>
+								</select>
+
+								<select
+									aria-label='Lọc theo thời gian'
+									className='form-select form-select-sm s88-hist-select'
+									value={timeFilter}
+									onChange={(e) => setTimeFilter(e.target.value as TTimeRange)}>
+									<option value='all'>Mọi thời gian</option>
+									<option value='today'>Hôm nay</option>
+									<option value='7d'>7 ngày qua</option>
+									<option value='30d'>30 ngày qua</option>
+								</select>
+
+								{hasOrderFilters && (
+									<Button
+										size='sm'
+										color='danger'
+										isLight
+										icon='Close'
+										onClick={resetOrderFilters}>
+										Xóa lọc
+									</Button>
+								)}
+							</div>
+						) : (
+							<div className='s88-hist-toolbar mb-3'>
+								<div className='s88-hist-search-wrap'>
+									<Icon icon='Search' size='sm' className='s88-hist-search-ico' />
+									<Input
+										size='sm'
+										className='s88-hist-search-input'
+										placeholder='Tìm mã yêu cầu, mã đơn, sản phẩm, lý do...'
+										value={claimSearch}
+										onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+											setClaimSearch(e.target.value)
+										}
+									/>
+									{claimSearch && (
+										<button
+											type='button'
+											className='s88-hist-clear-btn'
+											aria-label='Xóa từ khóa'
+											onClick={() => setClaimSearch('')}>
+											<Icon icon='Close' size='sm' />
+										</button>
+									)}
+								</div>
+
+								<select
+									aria-label='Lọc trạng thái bảo hành'
+									className='form-select form-select-sm s88-hist-select'
+									value={claimStatus}
+									onChange={(e) => setClaimStatus(e.target.value)}>
+									<option value='all'>Tất cả trạng thái</option>
+									<option value='pending'>Đang xử lý</option>
+									<option value='replaced'>Đã đổi dòng mới</option>
+									<option value='refunded'>Đã hoàn tiền ví</option>
+									<option value='rejected'>Từ chối</option>
+								</select>
+
+								{hasClaimFilters && (
+									<Button
+										size='sm'
+										color='danger'
+										isLight
+										icon='Close'
+										onClick={() => {
+											setClaimSearch('');
+											setClaimStatus('all');
+										}}>
+										Xóa lọc
+									</Button>
+								)}
+							</div>
+						)}
+
 						{loading ? (
 							<div className='text-center py-5'>
 								<Spinner color='primary' />
 							</div>
 						) : activeTab === 'warranties' ? (
-							<div className='table-responsive'>
-								<table className='table table-modern table-hover align-middle mb-0'>
+							<div className='table-responsive s88-orders-table-wrap'>
+								<table className='table table-modern table-hover align-middle mb-0 s88-ord-table'>
+									<colgroup>
+										<col style={{ width: 76 }} />
+										<col style={{ width: 210 }} />
+										<col />
+										<col style={{ width: 128 }} />
+										<col style={{ width: 196 }} />
+										<col style={{ width: 100 }} />
+									</colgroup>
 									<thead>
 										<tr>
 											<th>#YC</th>
 											<th>Đơn / Sản phẩm</th>
-											<th>Dòng lỗi & Lý do</th>
+											<th>Dòng lỗi &amp; Lý do</th>
 											<th>Trạng thái</th>
 											<th>Kết quả đổi / hoàn</th>
 											<th>Thời gian</th>
 										</tr>
 									</thead>
 									<tbody>
-										{allClaims.length === 0 ? (
+										{filteredClaims.length === 0 ? (
 											<tr>
 												<td
 													colSpan={6}
 													className='text-center py-4 text-muted small'>
-													Chưa có yêu cầu bảo hành đổi lỗi nào. Để báo
-													lỗi, bấm “Xem &amp; Tải .TXT” ở đơn đã mua rồi
-													bấm nút Đổi lỗi trên từng dòng.
+													{hasClaimFilters
+														? 'Không có yêu cầu bảo hành nào khớp bộ lọc.'
+														: 'Chưa có yêu cầu bảo hành đổi lỗi nào. Để báo lỗi, bấm “Xem & Tải .TXT” ở đơn đã mua rồi chọn Báo lỗi trên từng dòng.'}
 												</td>
 											</tr>
 										) : (
-											allClaims.map((c) => (
-												<tr key={c.id}>
-													<td className='fw-bold'>#{c.id}</td>
-													<td>
-														<code className='fw-bold'>
-															{c.order_code}
-														</code>
-														<div className='small text-muted'>
-															{c.product_name}
-														</div>
-													</td>
-													<td>
-														<code
-															className='small text-danger d-block text-truncate'
-															style={{ maxWidth: 220 }}>
-															{c.faulty_content}
-														</code>
-														<div className='small text-muted'>
-															{c.reason}
-														</div>
-													</td>
-													<td>
-														{c.status === 'pending' && (
-															<span className='badge bg-l10-warning text-warning'>
-																Đang xử lý
+											filteredClaims.map((c) => {
+												const wm = getWarrantyStatusMeta(c.status);
+												const dtParts = formatDateTime(c.created_at).split(
+													' ',
+												);
+												return (
+													<tr key={c.id} className='s88-order-row'>
+														<td className='text-nowrap'>
+															<span className='s88-order-id-pill s88-num'>
+																#{c.id}
 															</span>
-														)}
-														{c.status === 'replaced' && (
-															<span className='badge bg-l10-success text-success'>
-																Đã đổi dòng mới
-															</span>
-														)}
-														{c.status === 'refunded' && (
-															<span className='badge bg-l10-info text-info'>
-																Đã hoàn tiền ví
-															</span>
-														)}
-														{c.status === 'rejected' && (
-															<span className='badge bg-l10-danger text-danger'>
-																Từ chối
-															</span>
-														)}
-													</td>
-													<td>
-														{c.replacement_content ? (
-															<div className='d-flex align-items-center gap-1'>
-																<code
-																	className='small text-success text-truncate d-inline-block'
-																	style={{ maxWidth: 200 }}>
-																	{c.replacement_content}
-																</code>
-																<Button
-																	size='sm'
-																	color='success'
-																	isLight
-																	icon='ContentCopy'
-																	onClick={async () => {
-																		await copyTextToClipboard(
-																			c.replacement_content,
-																		);
-																		showNotification(
-																			'Đã sao chép dòng đổi mới',
-																			c.replacement_content,
-																			'success',
-																		);
-																	}}
-																/>
+														</td>
+														<td className='s88-ord-service-cell'>
+															<code
+																className='fw-bold d-block text-truncate'
+																title={c.order_code}>
+																{c.order_code}
+															</code>
+															<div
+																className='small text-muted text-truncate'
+																title={c.product_name}>
+																{c.product_name}
 															</div>
-														) : c.refund_amount > 0 ? (
-															<span className='fw-bold text-info'>
-																+{formatVnd(c.refund_amount)}
+														</td>
+														<td className='s88-ord-service-cell'>
+															<code
+																className='small text-danger d-block text-truncate'
+																title={c.faulty_content}>
+																{c.faulty_content}
+															</code>
+															<div
+																className='small text-muted text-truncate'
+																title={c.reason}>
+																{c.reason}
+															</div>
+														</td>
+														<td className='text-nowrap'>
+															<span
+																className={`s88-ord-status-pill is-${wm.tone}`}>
+																<span className='s88-ord-status-dot' />
+																<span>{wm.label}</span>
 															</span>
-														) : (
-															<span className='small text-muted'>
-																{c.admin_note || 'Đang chờ duyệt'}
-															</span>
-														)}
-													</td>
-													<td className='small text-muted'>
-														{formatDateTime(c.created_at)}
-													</td>
-												</tr>
-											))
+														</td>
+														<td>
+															{c.replacement_content ? (
+																<div className='s88-ord-link-row'>
+																	<code
+																		className='s88-ord-link text-success'
+																		title={
+																			c.replacement_content
+																		}>
+																		{c.replacement_content}
+																	</code>
+																	<button
+																		type='button'
+																		className='s88-ord-copy-btn'
+																		title='Sao chép dòng đổi mới'
+																		onClick={async () => {
+																			await copyTextToClipboard(
+																				c.replacement_content,
+																			);
+																			showNotification(
+																				'Đã sao chép dòng đổi mới',
+																				c.replacement_content,
+																				'success',
+																			);
+																		}}>
+																		<Icon
+																			icon='ContentCopy'
+																			size='sm'
+																		/>
+																	</button>
+																</div>
+															) : c.refund_amount > 0 ? (
+																<span className='fw-bold text-info s88-num text-nowrap'>
+																	+{formatVnd(c.refund_amount)}
+																</span>
+															) : (
+																<span
+																	className='small text-muted d-block text-truncate'
+																	title={
+																		c.admin_note ||
+																		'Đang chờ duyệt'
+																	}>
+																	{c.admin_note ||
+																		'Đang chờ duyệt'}
+																</span>
+															)}
+														</td>
+														<td className='text-nowrap'>
+															<div
+																className='fw-medium text-body s88-num'
+																style={{ fontSize: '0.79rem' }}>
+																{dtParts[0] || ''}
+															</div>
+															<div
+																className='text-muted s88-num'
+																style={{ fontSize: '0.72rem' }}>
+																{dtParts.slice(1).join(' ')}
+															</div>
+														</td>
+													</tr>
+												);
+											})
 										)}
 									</tbody>
 								</table>
 							</div>
-						) : orders.length === 0 ? (
+						) : filteredOrders.length === 0 ? (
 							<div className='text-center py-5 text-muted'>
-								Bạn chưa mua tài nguyên nào.{' '}
-								<Button
-									size='sm'
-									color='primary'
-									isLink
-									onClick={() => navigate('/resources')}>
-									Vào kho tài nguyên ngay!
-								</Button>
+								{hasOrderFilters ? (
+									<>
+										<div className='mb-2'>
+											Không tìm thấy đơn hàng nào khớp bộ lọc.
+										</div>
+										<Button
+											size='sm'
+											color='primary'
+											isLight
+											onClick={resetOrderFilters}>
+											Đặt lại bộ lọc
+										</Button>
+									</>
+								) : (
+									<>
+										Bạn chưa mua tài nguyên hoặc phần mềm nào.{' '}
+										<Button
+											size='sm'
+											color='primary'
+											isLink
+											onClick={() => navigate('/resources')}>
+											Mở Kho Tài Nguyên ngay!
+										</Button>
+									</>
+								)}
 							</div>
 						) : (
 							<>
-								<div className='table-responsive d-none d-md-block'>
-									<table className='table table-modern table-hover align-middle mb-0'>
+								{/* Desktop Fixed-Layout Overflow-Proof Table */}
+								<div className='table-responsive s88-orders-table-wrap d-none d-md-block'>
+									<table className='table table-modern table-hover align-middle mb-0 s88-ord-table'>
+										<colgroup>
+											<col style={{ width: 126 }} />
+											<col />
+											<col style={{ width: 132 }} />
+											<col style={{ width: 138 }} />
+											<col style={{ width: 126 }} />
+											<col style={{ width: 96 }} />
+											<col style={{ width: 142 }} />
+										</colgroup>
 										<thead>
 											<tr>
 												<th>Mã đơn</th>
-												<th>Sản phẩm tài nguyên</th>
-												<th>Số lượng</th>
-												<th>Đơn giá</th>
-												<th>Tổng tiền</th>
-												<th>Thời gian mua</th>
+												<th>Sản phẩm &amp; Phân loại</th>
+												<th>SL &amp; Đơn giá</th>
+												<th>Thành tiền</th>
+												<th>Trạng thái</th>
+												<th>Thời gian</th>
 												<th className='text-end'>Dữ liệu</th>
 											</tr>
 										</thead>
 										<tbody>
-											{orders.map((o) => (
-												<tr key={o.id}>
-													<td className='fw-bold'>
-														<code>{o.order_code}</code>
-													</td>
-													<td>
-														<div className='fw-semibold'>
-															{o.product_name}
-														</div>
-														<div className='small text-muted d-flex flex-wrap align-items-center gap-1'>
-															<span>{o.category}</span>
-															<span
-																className={`badge ${
-																	o.status === 'completed'
-																		? 'bg-l10-success text-success'
-																		: o.status === 'refunded'
-																		? 'bg-l10-danger text-danger'
-																		: 'bg-l10-warning text-warning'
-																}`}>
-																{o.status === 'completed'
-																	? 'Hoàn thành'
-																	: o.status === 'refunded'
-																	? 'Đã hoàn tiền'
-																	: 'Đang xử lý'}
-															</span>
-															{o.expires_at ? (
-																<span className='badge bg-l10-info text-info'>
-																	HSD:{' '}
-																	{formatDateTime(o.expires_at)}
+											{filteredOrders.map((o) => {
+												const sm = getResStatusMeta(o.status);
+												const isAi =
+													(o.group_slug || '').toLowerCase() ===
+													'premium';
+												const dtParts = formatDateTime(o.created_at).split(
+													' ',
+												);
+												const timePart = dtParts[0] || '';
+												const datePart = dtParts.slice(1).join(' ');
+
+												return (
+													<tr key={o.id} className='s88-order-row'>
+														<td className='text-nowrap'>
+															<button
+																type='button'
+																className='s88-order-id-pill s88-num text-truncate d-inline-block'
+																style={{ maxWidth: '100%' }}
+																title={`Sao chép mã đơn ${o.order_code}`}
+																onClick={async () => {
+																	await copyTextToClipboard(
+																		o.order_code,
+																	);
+																	showNotification(
+																		'Đã sao chép',
+																		`Mã đơn ${o.order_code}`,
+																		'info',
+																	);
+																}}>
+																{o.order_code}
+															</button>
+														</td>
+														<td className='s88-ord-service-cell'>
+															<div className='s88-ord-title-row mb-1'>
+																<span
+																	className='s88-ord-name fw-semibold small lh-sm'
+																	title={o.product_name}>
+																	{o.product_name}
 																</span>
-															) : null}
-														</div>
-													</td>
-													<td className='fw-bold'>
-														{formatNumber(o.quantity)}
-													</td>
-													<td className='small text-muted'>
-														{formatVnd(o.unit_price)}
-													</td>
-													<td className='fw-bold text-primary'>
-														{formatVnd(o.total_price)}
-													</td>
-													<td className='small text-muted'>
-														{formatDateTime(o.created_at)}
-													</td>
-													<td className='text-end'>
-														<Button
-															size='sm'
-															color='primary'
-															isLight
-															icon='Visibility'
-															onClick={() => openOrderItems(o)}>
-															Xem & Tải .TXT
-														</Button>
-													</td>
-												</tr>
-											))}
+															</div>
+															<div className='s88-ord-link-row'>
+																<span
+																	className={`badge flex-shrink-0 ${
+																		isAi
+																			? 'bg-l10-warning text-warning'
+																			: 'bg-l10-info text-info'
+																	}`}>
+																	{isAi
+																		? 'Phần mềm & AI'
+																		: 'Kho Tài Nguyên'}
+																</span>
+																<span
+																	className='s88-ord-link text-muted'
+																	title={o.category}>
+																	{o.category}
+																</span>
+																{o.expires_at ? (
+																	<span
+																		className='badge bg-l10-primary text-primary flex-shrink-0 s88-num'
+																		title={`HSD: ${formatDateTime(
+																			o.expires_at,
+																		)}`}>
+																		HSD:{' '}
+																		{
+																			formatDateTime(
+																				o.expires_at,
+																			).split(' ')[1]
+																		}
+																	</span>
+																) : null}
+															</div>
+														</td>
+														<td className='text-nowrap'>
+															<div
+																className='fw-semibold s88-num'
+																style={{ fontSize: '0.82rem' }}>
+																SL: {formatNumber(o.quantity)}
+															</div>
+															<div
+																className='text-muted s88-num text-truncate'
+																style={{ fontSize: '0.73rem' }}
+																title={`Đơn giá: ${formatVnd(
+																	o.unit_price,
+																)}`}>
+																{formatVnd(o.unit_price)}
+															</div>
+														</td>
+														<td className='text-nowrap'>
+															<div
+																className='fw-bold text-primary s88-num s88-ord-amt'
+																title={formatVnd(o.total_price)}>
+																{formatVnd(o.total_price)}
+															</div>
+															{Number(o.discount_percent || 0) >
+																0 && (
+																<div
+																	className='text-success s88-num'
+																	style={{ fontSize: '0.72rem' }}>
+																	Giảm {o.discount_percent}%
+																</div>
+															)}
+														</td>
+														<td className='text-nowrap'>
+															<span
+																className={`s88-ord-status-pill is-${sm.tone}`}>
+																<span className='s88-ord-status-dot' />
+																<span>{sm.label}</span>
+															</span>
+														</td>
+														<td className='text-nowrap'>
+															<div
+																className='fw-medium text-body s88-num'
+																style={{ fontSize: '0.79rem' }}>
+																{timePart}
+															</div>
+															<div
+																className='text-muted s88-num'
+																style={{ fontSize: '0.72rem' }}>
+																{datePart}
+															</div>
+														</td>
+														<td className='text-end text-nowrap'>
+															<button
+																type='button'
+																className='s88-ord-act-btn is-primary-soft has-label'
+																onClick={() => openOrderItems(o)}>
+																<Icon
+																	icon='Visibility'
+																	size='sm'
+																/>
+																<span>Xem &amp; .TXT</span>
+															</button>
+														</td>
+													</tr>
+												);
+											})}
 										</tbody>
 									</table>
 								</div>
 
 								{/* Mobile Card View */}
 								<div className='d-md-none d-flex flex-column gap-3'>
-									{orders.map((o) => (
-										<div key={o.id} className='p-3 rounded-3 border'>
-											<div className='d-flex justify-content-between align-items-center mb-1'>
-												<code className='fw-bold'>{o.order_code}</code>
-												<span className='badge bg-l10-success text-success'>
-													SL: {formatNumber(o.quantity)}
-												</span>
+									{filteredOrders.map((o) => {
+										const sm = getResStatusMeta(o.status);
+										const isAi =
+											(o.group_slug || '').toLowerCase() === 'premium';
+										return (
+											<div key={o.id} className='p-3 rounded-3 border'>
+												<div className='d-flex justify-content-between align-items-center gap-2 mb-1'>
+													<code className='fw-bold text-truncate'>
+														{o.order_code}
+													</code>
+													<span
+														className={`s88-ord-status-pill is-${sm.tone}`}>
+														<span className='s88-ord-status-dot' />
+														<span>{sm.label}</span>
+													</span>
+												</div>
+												<div
+													className='fw-bold small mb-1 s88-line-clamp-2'
+													title={o.product_name}>
+													{o.product_name}
+												</div>
+												<div className='small text-muted d-flex flex-wrap align-items-center gap-1 mb-2'>
+													<span
+														className={`badge ${
+															isAi
+																? 'bg-l10-warning text-warning'
+																: 'bg-l10-info text-info'
+														}`}>
+														{isAi ? 'Phần mềm & AI' : 'Kho Tài Nguyên'}
+													</span>
+													<span className='text-truncate'>
+														{o.category}
+													</span>
+													<span className='s88-num'>
+														· SL {formatNumber(o.quantity)}
+													</span>
+												</div>
+												<div className='d-flex justify-content-between align-items-center pt-2 border-top gap-2'>
+													<div>
+														<div className='fw-bold text-primary s88-num text-nowrap'>
+															{formatVnd(o.total_price)}
+														</div>
+														<div
+															className='text-muted s88-num'
+															style={{ fontSize: '0.72rem' }}>
+															{formatDateTime(o.created_at)}
+														</div>
+													</div>
+													<Button
+														size='sm'
+														color='primary'
+														isLight
+														icon='Visibility'
+														onClick={() => openOrderItems(o)}>
+														Xem &amp; .TXT
+													</Button>
+												</div>
 											</div>
-											<div className='fw-bold small mb-1'>
-												{o.product_name}
-											</div>
-											<div className='small text-muted mb-2'>
-												{o.category} • {formatDateTime(o.created_at)}
-											</div>
-											<div className='d-flex justify-content-between align-items-center pt-2 border-top'>
-												<span className='fw-bold text-primary'>
-													{formatVnd(o.total_price)}
-												</span>
-												<Button
-													size='sm'
-													color='primary'
-													isLight
-													icon='Visibility'
-													onClick={() => openOrderItems(o)}>
-													Xem & Tải .TXT
-												</Button>
-											</div>
-										</div>
-									))}
+										);
+									})}
 								</div>
 							</>
 						)}
@@ -452,7 +830,7 @@ const ResourceOrdersPage = () => {
 							<div className='small fw-bold mb-2'>{viewingOrder?.product_name}</div>
 							{viewingOrder?.expires_at && (
 								<div className='alert alert-info py-2 px-3 small mb-2'>
-									📅 <strong>Thời hạn sử dụng đến:</strong>{' '}
+									<strong>Thời hạn sử dụng đến:</strong>{' '}
 									{formatDateTime(viewingOrder.expires_at)}
 								</div>
 							)}
@@ -506,7 +884,7 @@ const ResourceOrdersPage = () => {
 							)}
 
 							{/* Individual items with 1-Click Warranty Report */}
-							<div className='small fw-bold mb-2 d-flex align-items-center justify-content-between'>
+							<div className='small fw-bold mb-2 d-flex align-items-center justify-content-between flex-wrap gap-1'>
 								<span>
 									Chi tiết từng dòng &amp; Bảo hành đổi lỗi 1 chạm (
 									{viewingItems.length})

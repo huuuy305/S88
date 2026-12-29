@@ -37,6 +37,12 @@ import {
 	ISmmUser,
 } from '../../services/api';
 
+const isSoftwareItem = (p: IResourceProduct): boolean =>
+	(p.group_slug || '') === 'premium' ||
+	/chatgpt|claude|gemini|cursor|openai|canva|capcut|netflix|spotify|youtube premium|adobe|windows|office|vpn|\bai\b/i.test(
+		`${p.category || ''} ${p.name || ''}`,
+	);
+
 const ResourcesStorePage = () => {
 	const { currentUser, setCurrentUser } = useContext(AuthContext);
 	const navigate = useNavigate();
@@ -48,7 +54,9 @@ const ResourcesStorePage = () => {
 	const [categories, setCategories] = useState<
 		{ category: string; group_slug?: string; product_count: number }[]
 	>([]);
-	const [selectedGroup, setSelectedGroup] = useState<string>(initialGroup);
+	const [selectedGroup, setSelectedGroup] = useState<string>(
+		initialGroup === 'premium' ? 'all' : initialGroup,
+	);
 	const [selectedCategory, setSelectedCategory] = useState<string>('all');
 	const [selectedCountry, setSelectedCountry] = useState<string>('all');
 	const [search, setSearch] = useState<string>('');
@@ -73,9 +81,23 @@ const ResourcesStorePage = () => {
 				groups?: ICatalogGroup[];
 				categories: { category: string; group_slug?: string; product_count: number }[];
 			}>('/api/resources/products');
-			setProducts(res.products || []);
-			setGroups(res.groups || []);
-			setCategories(res.categories || []);
+			const mmoProducts = (res.products || []).filter((p) => !isSoftwareItem(p));
+			const mmoGroups = (res.groups || []).filter((g) => g.slug !== 'premium');
+			const catCountMap = new Map<string, { category: string; group_slug?: string; product_count: number }>();
+			mmoProducts.forEach((p) => {
+				const key = `${p.group_slug || 'marketing'}::${p.category}`;
+				const prev = catCountMap.get(key);
+				if (prev) prev.product_count += 1;
+				else
+					catCountMap.set(key, {
+						category: p.category,
+						group_slug: p.group_slug || 'marketing',
+						product_count: 1,
+					});
+			});
+			setProducts(mmoProducts);
+			setGroups(mmoGroups);
+			setCategories(Array.from(catCountMap.values()));
 		} catch (err: any) {
 			showNotification('Lỗi tải kho tài nguyên', err.message, 'danger');
 		} finally {
@@ -89,11 +111,15 @@ const ResourcesStorePage = () => {
 
 	useEffect(() => {
 		const g = searchParams.get('group');
+		if (g === 'premium') {
+			navigate('/software', { replace: true });
+			return;
+		}
 		if (g) {
 			setSelectedGroup(g);
 			setSelectedCategory('all');
 		}
-	}, [searchParams]);
+	}, [searchParams, navigate]);
 
 	const visibleCategories = useMemo(() => {
 		if (selectedGroup === 'all') return categories;
@@ -202,31 +228,92 @@ const ResourcesStorePage = () => {
 	};
 
 	return (
-		<PageWrapper title='Mua Tài Nguyên Số'>
+		<PageWrapper title='Kho Tài Nguyên MMO'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<Icon icon='Storefront' size='2x' color='primary' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>Kho Tài Nguyên Số</div>
+						<div className='fw-bold fs-5'>Kho Tài Nguyên MMO</div>
 						<div className='small text-muted'>
-							Giao ngay sau khi thanh toán • Giảm{' '}
+							Via, Clone, BM Ads, Proxy &amp; Mail giao file .TXT 1 giây • Giảm{' '}
 							<strong>{currentUser?.tier_discount || 0}%</strong> (
 							{currentUser?.tier_label})
 						</div>
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<Button
-						color='light'
-						icon='ReceiptLong'
-						className='border fw-semibold s88-subheader-btn'
-						onClick={() => navigate('/my-resources')}>
-						Tài nguyên đã mua
-					</Button>
+					<div className='d-flex align-items-center gap-2'>
+						<Button
+							color='light'
+							icon='AutoAwesome'
+							className='border fw-semibold s88-subheader-btn'
+							onClick={() => navigate('/software')}>
+							Phần mềm &amp; AI
+						</Button>
+						<Button
+							color='light'
+							icon='ReceiptLong'
+							className='border fw-semibold s88-subheader-btn'
+							onClick={() => navigate('/my-resources')}>
+							Tài nguyên đã mua
+						</Button>
+					</div>
 				</SubHeaderRight>
 			</SubHeader>
 
 			<Page>
+				{/* MMO Warehouse Hero Banner */}
+				<div className='s88-store-hero is-mmo mb-4'>
+					<div className='row align-items-center g-3'>
+						<div className='col-lg-8'>
+							<div className='d-flex align-items-center gap-2 flex-wrap mb-2'>
+								<span className='s88-store-pill is-cyan'>
+									<Icon icon='Storefront' size='sm' />
+									<span>KHO NGUYÊN LIỆU MMO &amp; ADS</span>
+								</span>
+								<span className='s88-store-pill'>
+									Kho sẵn + Nguồn dự phòng API • Xuất file .TXT tức thì
+								</span>
+							</div>
+							<h3 className='fw-bold mb-1 text-white'>
+								Via Facebook, Clone, BM Ads, Proxy Sạch &amp; Gmail Cổ
+							</h3>
+							<div className='small s88-store-hero-sub'>
+								Dữ liệu bàn giao chuẩn định dạng <code>UID|PASS|2FA|MAIL</code> hỗ
+								trợ mua số lượng lớn, báo lỗi đổi mới 1 chạm và tính điểm{' '}
+								<strong>Top Kho Tài Nguyên MMO</strong> hằng tháng.
+							</div>
+						</div>
+						<div className='col-lg-4'>
+							<div className='s88-store-hero-stats'>
+								<div className='s88-store-hero-stat'>
+									<div className='s88-store-hero-stat-val s88-num'>
+										{products.length}
+									</div>
+									<div className='s88-store-hero-stat-lbl'>Mã sản phẩm</div>
+								</div>
+								<div className='s88-store-hero-stat'>
+									<div className='s88-store-hero-stat-val is-emerald s88-num'>
+										{formatNumber(
+											products.reduce(
+												(s, x) => s + Number(x.stock_count || 0),
+												0,
+											),
+										)}
+									</div>
+									<div className='s88-store-hero-stat-lbl'>Sẵn trong kho</div>
+								</div>
+								<div className='s88-store-hero-stat'>
+									<div className='s88-store-hero-stat-val is-gold s88-num'>
+										-{currentUser?.tier_discount || 0}%
+									</div>
+									<div className='s88-store-hero-stat-lbl'>Ưu đãi VIP</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+
 				{/* Level 1: Dynamic Vertical Group Tabs (Auto-hidden when only 1 vertical has active products) */}
 				{groups.length > 1 && (
 					<div className='mb-3'>
@@ -304,7 +391,7 @@ const ResourcesStorePage = () => {
 							</div>
 							<div className='col-lg-4'>
 								<Input
-									placeholder='Tìm sản phẩm (Via, Proxy, Netflix, ChatGPT, Canva...)'
+									placeholder='Tìm Via FB, Clone, BM Ads, Proxy IPv4, Gmail cổ...'
 									value={search}
 									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
 										setSearch(e.target.value)

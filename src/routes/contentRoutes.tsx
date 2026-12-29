@@ -16,6 +16,7 @@ const NEW_ORDER = lazy(() => import('../pages/s88/NewOrderPage'));
 const COMBOS = lazy(() => import('../pages/s88/CombosPage'));
 const ORDERS = lazy(() => import('../pages/s88/OrdersPage'));
 const VIP_SUBSCRIPTIONS = lazy(() => import('../pages/s88/VipSubscriptionsPage'));
+const SOFTWARE_STORE = lazy(() => import('../pages/s88/SoftwareStorePage'));
 const RESOURCES_STORE = lazy(() => import('../pages/s88/ResourcesStorePage'));
 const MY_RESOURCES = lazy(() => import('../pages/s88/ResourceOrdersPage'));
 const DEPOSIT = lazy(() => import('../pages/s88/DepositPage'));
@@ -81,6 +82,7 @@ const contents = [
 	{ path: 'combos', element: <COMBOS /> },
 	{ path: dashboardPagesMenu.orders.path, element: <ORDERS /> },
 	{ path: 'vip', element: <VIP_SUBSCRIPTIONS /> },
+	{ path: dashboardPagesMenu.software.path, element: <SOFTWARE_STORE /> },
 	{ path: resourcesStoreMenu.resources.path, element: <RESOURCES_STORE /> },
 	{ path: resourcesStoreMenu.myResources.path, element: <MY_RESOURCES /> },
 	{ path: financeAndSupportMenu.deposit.path, element: <DEPOSIT /> },

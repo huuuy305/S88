@@ -5,6 +5,7 @@ const { getServiceHealthMap, getDefaultHealth } = require('../services/healthMet
 const { getEffectiveDepositBonus } = require('../services/walletService');
 const { getAffiliateLevels, getAffiliateRewardConfig } = require('../services/affiliateService');
 const { getActiveProviderMap, computeProductStockInfo } = require('../services/resourceFulfillmentService');
+const { getTierReviewConfig } = require('../services/tierReviewService');
 const { buildCmsPayload } = require('../config/cmsDefaults');
 
 const router = express.Router();
@@ -19,10 +20,40 @@ router.get('/public/overview', (_req, res) => {
 		 FROM resource_products p WHERE p.is_active = 1`,
 	);
 	const resourceProductCount = activeResRows.length;
+	const aiProductCount = activeResRows.filter(
+		(p) =>
+			p.group_slug === 'premium' ||
+			/chatgpt|claude|gemini|openai|canva|capcut|netflix|spotify|youtube premium|ai\b/i.test(
+				`${p.category || ''} ${p.name || ''}`,
+			),
+	).length;
 	const resourceStockCount = activeResRows.reduce(
 		(sum, p) => sum + computeProductStockInfo(p, activeResProviders).effective_stock,
 		0,
 	);
+	let rewardGifts = [];
+	try {
+		rewardGifts = all(
+			`SELECT id, slug, name, description, points_cost, stock_remaining, badge_text, image_url, wallet_credit_amount
+			 FROM reward_gifts
+			 WHERE is_active = 1
+			 ORDER BY sort_order ASC, id ASC
+			 LIMIT 12`,
+		).map((g) => ({
+			...g,
+			points_cost: Number(g.points_cost || 0),
+			stock_remaining: Number(g.stock_remaining || 0),
+			wallet_credit_amount: Number(g.wallet_credit_amount || 0),
+		}));
+	} catch (_err) {
+		rewardGifts = [];
+	}
+	const tierRetentionCfg = getTierReviewConfig(settings);
+	const checkinDailyReward = (() => {
+		const raw = String(settings.checkin_rewards || '100').split(',')[0];
+		const n = Number(raw);
+		return Number.isFinite(n) && n > 0 ? n : 100;
+	})();
 	const orderCount = get('SELECT COUNT(*) AS count FROM orders')?.count || 0;
 	const resourceOrderCount = get('SELECT COUNT(*) AS count FROM resource_orders')?.count || 0;
 	const userCount = get('SELECT COUNT(*) AS count FROM users')?.count || 0;
@@ -90,6 +121,7 @@ router.get('/public/overview', (_req, res) => {
 		stats: {
 			services: serviceCount,
 			resource_products: resourceProductCount,
+			ai_products: aiProductCount,
 			resource_stock: resourceStockCount,
 			orders: orderCount + resourceOrderCount + 12480,
 			users: userCount + 1850,
@@ -109,10 +141,13 @@ router.get('/public/overview', (_req, res) => {
 			affiliate_rewards: settings.affiliate_rewards_enabled !== '0',
 		},
 		tiers: Object.values(getTierConfigMap()),
+		tier_retention_percent: tierRetentionCfg.keep_ratio_percent,
+		checkin_daily_reward: checkinDailyReward,
 		affiliate_levels: getAffiliateLevels(),
 		affiliate_f1_bonus_percent: getAffiliateRewardConfig(settings).f1_first_deposit_bonus_percent,
 		affiliate_wallet_bonus_percent: getAffiliateRewardConfig(settings).wallet_bonus_percent,
 		child_panel_price_monthly: Number(settings.child_panel_price_monthly || 299000),
+		reward_gifts: rewardGifts,
 		platforms,
 		catalog_groups: {
 			smm: smmGroups,

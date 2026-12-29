@@ -37,20 +37,20 @@ const AdminAside = () => {
 			</AsideHead>
 			<AsideBody>
 				{asideStatus && (
-					<div className='px-3 mb-3'>
+					<div className='px-2 mb-2'>
 						<div className='s88-aside-admin-card'>
 							<div
-								className='d-flex align-items-center gap-2 fw-bold mb-1'
-								style={{ color: '#fbbf24', fontSize: '0.82rem' }}>
-								<Icon icon='AdminPanelSettings' size='lg' color='warning' />
+								className='d-flex align-items-center gap-2 fw-bold'
+								style={{ color: '#fbbf24', fontSize: '0.78rem' }}>
+								<Icon icon='AdminPanelSettings' size='sm' color='warning' />
 								<span>{isAdmin ? 'S88 ADMIN STUDIO' : 'S88 CSKH SUPPORT'}</span>
 							</div>
 							<div
-								className='text-white-50'
-								style={{ fontSize: '0.74rem', lineHeight: 1.45 }}>
+								className='text-white-50 mt-1'
+								style={{ fontSize: '0.7rem', lineHeight: 1.35 }}>
 								{isAdmin
-									? 'Quản trị tập trung nguồn API, giá bán, đơn hàng & giao diện web.'
-									: 'Khu vực Nhân viên CSKH - xử lý đơn nâng cấp, bảo hành & hỗ trợ khách.'}
+									? 'Quản trị API, giá bán, đơn hàng & CMS.'
+									: 'Xử lý đơn hàng, bảo hành & hỗ trợ khách.'}
 							</div>
 						</div>
 					</div>

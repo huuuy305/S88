@@ -154,8 +154,8 @@ const MODULE_CONTROLS: { key: keyof ISiteModules; title: string; desc: string }[
 	},
 	{
 		key: 'leaderboard',
-		title: 'Đua Top Tháng (3 Bảng Xếp Hạng)',
-		desc: '3 bảng xếp hạng tháng (Dịch vụ MXH, Kho Tài Nguyên, Dịch vụ AI & Premium) — tự tính đơn hoàn thành thật.',
+		title: 'Đua Top Tháng Vinh Danh',
+		desc: 'Bảng xếp hạng tháng theo từng mảng (Dịch vụ MXH, Kho Tài Nguyên MMO, Phần mềm & AI Bản quyền) — tự tính đơn hoàn thành thật.',
 	},
 	{
 		key: 'usdt',
@@ -1185,7 +1185,7 @@ const AdminCmsPage = () => {
 																			keep_ratio_percent:
 																				prev.tier_review
 																					?.keep_ratio_percent ??
-																				30,
+																				20,
 																			last_cycle:
 																				prev.tier_review
 																					?.last_cycle,
@@ -1225,7 +1225,7 @@ const AdminCmsPage = () => {
 												type='number'
 												min={5}
 												max={100}
-												value={cms.tier_review?.keep_ratio_percent ?? 30}
+												value={cms.tier_review?.keep_ratio_percent ?? 20}
 												onChange={(
 													e: React.ChangeEvent<HTMLInputElement>,
 												) =>

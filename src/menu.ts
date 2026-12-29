@@ -8,16 +8,23 @@ export const dashboardPagesMenu = {
 	},
 	newOrder: {
 		id: 'newOrder',
-		text: 'Đặt dịch vụ MXH',
+		text: 'Dịch vụ MXH',
 		path: 'new-order',
 		icon: 'AddShoppingCart',
 		subMenu: null,
 	},
 	resources: {
 		id: 'resources',
-		text: 'Kho Tài Nguyên Số',
+		text: 'Kho Tài Nguyên',
 		path: 'resources',
 		icon: 'Storefront',
+		subMenu: null,
+	},
+	software: {
+		id: 'software',
+		text: 'Phần mềm & AI',
+		path: 'software',
+		icon: 'AutoAwesome',
 		subMenu: null,
 	},
 	orders: {
@@ -63,7 +70,7 @@ export const resourcesStoreMenu = {
 export const financeAndSupportMenu = {
 	deposit: {
 		id: 'deposit',
-		text: 'Nạp tiền & Ví',
+		text: 'Nạp & Rút tiền',
 		path: 'deposit',
 		icon: 'AccountBalanceWallet',
 		subMenu: null,
@@ -77,14 +84,14 @@ export const financeAndSupportMenu = {
 	},
 	tools: {
 		id: 'tools',
-		text: 'Đối tác & API',
+		text: 'Đối tác & Quà',
 		path: 'tools',
 		icon: 'CardGiftcard',
 		subMenu: null,
 	},
 	tickets: {
 		id: 'tickets',
-		text: 'Hỗ trợ & Trạng thái',
+		text: 'Hỗ trợ',
 		path: 'tickets',
 		icon: 'SupportAgent',
 		subMenu: null,

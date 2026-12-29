@@ -61,7 +61,7 @@ const DEFAULT_CATEGORIES = {
 	},
 	resource: {
 		key: 'resource',
-		label: 'Top Kho Tài Nguyên',
+		label: 'Top Kho Tài Nguyên MMO',
 		short_label: 'Kho Tài Nguyên',
 		unit: 'đ',
 		description: 'Tổng chi tiêu mua Via, Clone, BM, Proxy & Email hoàn thành thực tế trong tháng',
@@ -106,10 +106,10 @@ const DEFAULT_CATEGORIES = {
 	},
 	ai: {
 		key: 'ai',
-		label: 'Top Dịch Vụ AI & Premium',
-		short_label: 'Dịch vụ AI',
+		label: 'Top Phần Mềm & AI Bản Quyền',
+		short_label: 'Phần mềm & AI',
 		unit: 'đ',
-		description: 'Tổng chi tiêu mua Tài khoản AI & Premium (ChatGPT Plus, Claude Pro, Gemini, Canva, Netflix...) hoàn thành trong tháng',
+		description: 'Tổng chi tiêu mua & gia hạn Tài khoản AI, Thiết kế, Giải trí, Key bản quyền (ChatGPT, Claude, Gemini, Canva, Netflix...) trong tháng',
 		tiers: [
 			{
 				rank_from: 1,
@@ -117,7 +117,7 @@ const DEFAULT_CATEGORIES = {
 				reward: 200000,
 				gift_item: 'Tặng 1 tháng ChatGPT Plus / Claude Pro',
 				min_spend: 3000000,
-				badge: '👑 Quán Quân AI',
+				badge: '👑 Quán Quân AI & PM',
 				bonus_note: 'Cộng 200.000đ ví S88 + 1 tháng ChatGPT Plus hoặc Claude Pro',
 			},
 			{
@@ -126,7 +126,7 @@ const DEFAULT_CATEGORIES = {
 				reward: 100000,
 				gift_item: 'Tặng Canva Pro 3 tháng chính chủ',
 				min_spend: 1500000,
-				badge: '🥈 Á Quân AI',
+				badge: '🥈 Á Quân AI & PM',
 				bonus_note: 'Cộng 100.000đ ví S88 + Canva Pro 3 tháng',
 			},
 			{
@@ -135,16 +135,16 @@ const DEFAULT_CATEGORIES = {
 				reward: 50000,
 				gift_item: 'Tặng YouTube Premium 1 tháng',
 				min_spend: 800000,
-				badge: '🥉 Hạng Ba AI',
+				badge: '🥉 Hạng Ba AI & PM',
 				bonus_note: 'Cộng 50.000đ ví S88 + YouTube Premium 1 tháng',
 			},
 			{
 				rank_from: 4,
 				rank_to: 5,
 				reward: 25000,
-				gift_item: 'Voucher giảm 5% Dịch vụ AI',
+				gift_item: 'Voucher giảm 5% Phần mềm & AI',
 				min_spend: 400000,
-				badge: '🎖️ Top 5 AI',
+				badge: '🎖️ Top 5 AI & PM',
 				bonus_note: 'Cộng 25.000đ ví S88 khuyến khích',
 			},
 		],
@@ -156,7 +156,7 @@ function getCurrentVnMonthKey() {
 	return vn.toISOString().slice(0, 7);
 }
 
-function getPreviousVnMonthKeys(count = 4) {
+function getPreviousVnMonthKeys(count = 3) {
 	const vn = new Date(Date.now() + VN_OFFSET_MS);
 	const y = vn.getUTCFullYear();
 	const m = vn.getUTCMonth();
@@ -244,7 +244,7 @@ function getLeaderboardConfig() {
 		title: s.leaderboard_title || 'Đua Top Tháng S88 — Thưởng Tiền Mặt & Quà Tặng',
 		subtitle:
 			s.leaderboard_subtitle ||
-			'3 bảng xếp hạng riêng: Dịch vụ MXH, Kho Tài Nguyên và Dịch vụ AI & Premium. Chỉ tính đơn hoàn thành thật, thưởng cộng ví S88 đầu tháng sau.',
+			'Đua Top vinh danh theo từng mảng dịch vụ: Dịch vụ MXH, Kho Tài Nguyên MMO và Phần mềm & AI Bản quyền. Chỉ tính đơn hoàn thành thật, thưởng cộng ví S88 đầu tháng sau.',
 		exclude_demo: s.leaderboard_exclude_demo === '1',
 		categories,
 		tiers: categories.smm.tiers,
@@ -360,7 +360,13 @@ function computeMonthlyLeaderboard({
 	const catConfig = config.categories[activeCat] || config.categories.smm;
 	const tiers = catConfig.tiers;
 	const minOrderVal = 5000;
-	const range = parseMonthRangeUtc(monthKey);
+	const recentMonths = getPreviousVnMonthKeys(3);
+	const requestedKey = String(monthKey || '').trim();
+	const effectiveMonthKey =
+		!includeAdminData && requestedKey && !recentMonths.includes(requestedKey)
+			? recentMonths[0]
+			: monthKey;
+	const range = parseMonthRangeUtc(effectiveMonthKey);
 
 	// 1. Aggregate SMM net completed spend, cost, and qualifying order count (>= minOrderVal)
 	const smmRows = all(
@@ -763,7 +769,7 @@ function computeMonthlyLeaderboard({
 		})),
 		month_key: range.monthKey,
 		is_current_month: range.isCurrentMonth,
-		available_months: getPreviousVnMonthKeys(4),
+		available_months: recentMonths,
 		end_at_iso: range.endUtcIso,
 		remaining_seconds: range.remainingSeconds,
 		total_participants: fullRankings.length,

@@ -1,6 +1,6 @@
 const express = require('express');
 const { all, get, run, execTransaction, getAllSettings } = require('../db');
-const { requireAuth, sanitizeUser, getEffectiveRate } = require('../middleware/auth');
+const { requireAuth, requireAdmin, optionalAuth, sanitizeUser, getEffectiveRate } = require('../middleware/auth');
 const { computeOrderCharge, computeProviderCost } = require('../services/pricingEngine');
 const { applyWalletDelta } = require('../services/walletService');
 const telegramService = require('../services/telegramService');
@@ -514,6 +514,109 @@ router.get('/leaderboard', requireAuth, (req, res) => {
 		limit,
 	});
 	return res.json(board);
+});
+
+// ==================== 6. COMMUNITY FREE MMO TOOLS SHARING HUB ====================
+router.get('/shared-tools', optionalAuth, (req, res) => {
+	const includeInactive = req.user?.role === 'admin' && req.query.include_inactive === '1';
+	const tools = all(
+		`SELECT * FROM shared_free_tools
+		 ${includeInactive ? '' : 'WHERE is_active = 1'}
+		 ORDER BY is_featured DESC, sort_order ASC, id DESC`,
+	);
+	return res.json({ tools });
+});
+
+router.post('/shared-tools/:id/download', optionalAuth, (req, res) => {
+	const id = Number(req.params.id);
+	const tool = get('SELECT * FROM shared_free_tools WHERE id = ? AND is_active = 1', [id]);
+	if (!tool) return res.status(404).json({ error: 'Không tìm thấy công cụ chia sẻ này.' });
+	run(
+		"UPDATE shared_free_tools SET downloads_count = downloads_count + 1, updated_at = datetime('now') WHERE id = ?",
+		[id],
+	);
+	const updated = get('SELECT * FROM shared_free_tools WHERE id = ?', [id]);
+	return res.json({ tool: updated });
+});
+
+router.post('/shared-tools', requireAuth, requireAdmin, (req, res) => {
+	const title = String(req.body.title || '').trim();
+	const category = String(req.body.category || 'Tool & Extension').trim() || 'Tool & Extension';
+	const version = String(req.body.version || 'v1.0').trim() || 'v1.0';
+	const platform = String(req.body.platform || 'Web / Chrome').trim() || 'Web / Chrome';
+	const description = String(req.body.description || '').trim();
+	const downloadUrl = String(req.body.download_url || '').trim();
+	const guideNote = String(req.body.guide_note || '').trim();
+	const badge = String(req.body.badge || 'Miễn phí').trim();
+	const icon = String(req.body.icon || 'Extension').trim() || 'Extension';
+	const isFeatured = req.body.is_featured ? 1 : 0;
+	const isActive = req.body.is_active === false ? 0 : 1;
+	const sortOrder = Math.round(Number(req.body.sort_order || 0));
+
+	if (title.length < 3) {
+		return res.status(400).json({ error: 'Tên công cụ chia sẻ phải có ít nhất 3 ký tự.' });
+	}
+	if (!downloadUrl || !/^https?:\/\//i.test(downloadUrl)) {
+		return res.status(400).json({ error: 'Đường dẫn tải/mở công cụ phải bắt đầu bằng http:// hoặc https://.' });
+	}
+
+	const r = run(
+		`INSERT INTO shared_free_tools
+		 (title, category, version, platform, description, download_url, guide_note, badge, icon, is_featured, is_active, sort_order)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		[title, category, version, platform, description, downloadUrl, guideNote, badge, icon, isFeatured, isActive, sortOrder],
+	);
+	return res.status(201).json({
+		tool: get('SELECT * FROM shared_free_tools WHERE id = ?', [r.lastInsertRowid]),
+		message: 'Đã đăng chia sẻ công cụ MMO miễn phí mới.',
+	});
+});
+
+router.put('/shared-tools/:id', requireAuth, requireAdmin, (req, res) => {
+	const id = Number(req.params.id);
+	const existing = get('SELECT * FROM shared_free_tools WHERE id = ?', [id]);
+	if (!existing) return res.status(404).json({ error: 'Không tìm thấy công cụ cần sửa.' });
+
+	const title = String(req.body.title ?? existing.title).trim();
+	const category = String(req.body.category ?? existing.category).trim() || 'Tool & Extension';
+	const version = String(req.body.version ?? existing.version).trim() || 'v1.0';
+	const platform = String(req.body.platform ?? existing.platform).trim() || 'Web / Chrome';
+	const description = String(req.body.description ?? existing.description).trim();
+	const downloadUrl = String(req.body.download_url ?? existing.download_url).trim();
+	const guideNote = String(req.body.guide_note ?? existing.guide_note).trim();
+	const badge = String(req.body.badge ?? existing.badge).trim();
+	const icon = String(req.body.icon ?? existing.icon).trim() || 'Extension';
+	const isFeatured = req.body.is_featured !== undefined ? (req.body.is_featured ? 1 : 0) : existing.is_featured;
+	const isActive = req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active;
+	const sortOrder = req.body.sort_order !== undefined ? Math.round(Number(req.body.sort_order || 0)) : existing.sort_order;
+
+	if (title.length < 3) {
+		return res.status(400).json({ error: 'Tên công cụ chia sẻ phải có ít nhất 3 ký tự.' });
+	}
+	if (!downloadUrl || !/^https?:\/\//i.test(downloadUrl)) {
+		return res.status(400).json({ error: 'Đường dẫn tải/mở công cụ phải bắt đầu bằng http:// hoặc https://.' });
+	}
+
+	run(
+		`UPDATE shared_free_tools
+		 SET title = ?, category = ?, version = ?, platform = ?, description = ?,
+		     download_url = ?, guide_note = ?, badge = ?, icon = ?,
+		     is_featured = ?, is_active = ?, sort_order = ?, updated_at = datetime('now')
+		 WHERE id = ?`,
+		[title, category, version, platform, description, downloadUrl, guideNote, badge, icon, isFeatured, isActive, sortOrder, id],
+	);
+	return res.json({
+		tool: get('SELECT * FROM shared_free_tools WHERE id = ?', [id]),
+		message: 'Đã cập nhật thông tin công cụ chia sẻ.',
+	});
+});
+
+router.delete('/shared-tools/:id', requireAuth, requireAdmin, (req, res) => {
+	const id = Number(req.params.id);
+	const existing = get('SELECT id FROM shared_free_tools WHERE id = ?', [id]);
+	if (!existing) return res.status(404).json({ error: 'Không tìm thấy công cụ cần xóa.' });
+	run('DELETE FROM shared_free_tools WHERE id = ?', [id]);
+	return res.json({ message: 'Đã xóa công cụ khỏi kho chia sẻ.' });
 });
 
 module.exports = router;

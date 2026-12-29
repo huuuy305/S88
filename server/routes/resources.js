@@ -136,7 +136,12 @@ router.post('/buy', requireAuth, async (req, res) => {
 // Customer: Purchased resource order history
 router.get('/orders', requireAuth, (req, res) => {
 	const orders = all(
-		'SELECT * FROM resource_orders WHERE user_id = ? ORDER BY id DESC LIMIT 150',
+		`SELECT o.*, COALESCE(p.group_slug, 'marketing') AS group_slug
+		 FROM resource_orders o
+		 LEFT JOIN resource_products p ON p.id = o.product_id
+		 WHERE o.user_id = ?
+		 ORDER BY o.id DESC
+		 LIMIT 150`,
 		[req.user.id],
 	);
 	return res.json({ orders });

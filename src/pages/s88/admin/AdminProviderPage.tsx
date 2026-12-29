@@ -2478,7 +2478,7 @@ const AdminProviderPage = () => {
 													<Input
 														id='dep-min'
 														type='number'
-														step={5000}
+														step={1000}
 														min={1000}
 														value={bankSettings.deposit_min_amount}
 														onChange={(
