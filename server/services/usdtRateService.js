@@ -199,7 +199,61 @@ function getCachedUsdtVndRate(fallbackRate = 25500) {
 	};
 }
 
+function applyUsdtRatePolicy(quote, { mode = 'auto_spread', spreadVnd = -300, manualRate = 25500 } = {}) {
+	const safeManual =
+		Number.isFinite(Number(manualRate)) && Number(manualRate) > 1000
+			? Math.round(Number(manualRate))
+			: 25500;
+	const safeSpread = Number.isFinite(Number(spreadVnd))
+		? Math.max(-5000, Math.min(5000, Math.round(Number(spreadVnd))))
+		: -300;
+	const normalizedMode = ['auto_spread', 'highest_plus', 'auto_mid', 'manual'].includes(
+		String(mode || ''),
+	)
+		? String(mode)
+		: 'auto_spread';
+
+	const buyVnd = Number(quote?.buy_vnd || quote?.rate_vnd || safeManual);
+	const sellVnd = Number(quote?.sell_vnd || quote?.rate_vnd || safeManual);
+	const midVnd = Number(quote?.rate_vnd || Math.round((buyVnd + sellVnd) / 2) || safeManual);
+	const highVnd = Math.max(buyVnd, sellVnd, midVnd);
+
+	if (normalizedMode === 'manual') {
+		return {
+			...quote,
+			rate_raw_vnd: midVnd,
+			rate_vnd: safeManual,
+			rate_spread_vnd: 0,
+			rate_mode: 'manual',
+			source: 'Tỉ giá S88',
+			is_live: false,
+		};
+	}
+
+	let baseRate = sellVnd;
+	if (normalizedMode === 'highest_plus') {
+		baseRate = highVnd;
+	} else if (normalizedMode === 'auto_mid') {
+		baseRate = midVnd;
+	} else {
+		// auto_spread: base on actual P2P cash-out sell rate so spread goes straight to admin margin
+		baseRate = sellVnd > 0 ? sellVnd : midVnd;
+	}
+
+	// Round to nearest 10đ for crisp, clean banking display
+	const adjusted = Math.max(15000, Math.round((baseRate + safeSpread) / 10) * 10);
+
+	return {
+		...quote,
+		rate_raw_vnd: baseRate,
+		rate_vnd: adjusted,
+		rate_spread_vnd: safeSpread,
+		rate_mode: normalizedMode,
+	};
+}
+
 module.exports = {
 	getLiveUsdtVndRate,
 	getCachedUsdtVndRate,
+	applyUsdtRatePolicy,
 };

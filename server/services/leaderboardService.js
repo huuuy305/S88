@@ -19,7 +19,7 @@ const DEFAULT_CATEGORIES = {
 		label: 'Top Dịch Vụ MXH',
 		short_label: 'Dịch vụ MXH',
 		unit: 'đ',
-		description: 'Tổng chi tiêu đơn Dịch vụ MXH & Gói VIP hoàn thành thực tế trong tháng',
+		description: 'Vinh danh tổng chi tiêu đơn Dịch vụ MXH & Gói VIP hoàn thành trong tháng.',
 		tiers: [
 			{
 				rank_from: 1,
@@ -64,7 +64,7 @@ const DEFAULT_CATEGORIES = {
 		label: 'Top Kho Tài Nguyên MMO',
 		short_label: 'Kho Tài Nguyên',
 		unit: 'đ',
-		description: 'Tổng chi tiêu mua Via, Clone, BM, Proxy & Email hoàn thành thực tế trong tháng',
+		description: 'Vinh danh tổng chi tiêu đơn Via, Clone, BM Ads & Proxy hoàn thành trong tháng.',
 		tiers: [
 			{
 				rank_from: 1,
@@ -109,7 +109,7 @@ const DEFAULT_CATEGORIES = {
 		label: 'Top Phần Mềm & AI Bản Quyền',
 		short_label: 'Phần mềm & AI',
 		unit: 'đ',
-		description: 'Tổng chi tiêu mua & gia hạn Tài khoản AI, Thiết kế, Giải trí, Key bản quyền (ChatGPT, Claude, Gemini, Canva, Netflix...) trong tháng',
+		description: 'Vinh danh tổng chi tiêu mua mới & gia hạn gói AI, Thiết kế và Phần mềm bản quyền trong tháng.',
 		tiers: [
 			{
 				rank_from: 1,
@@ -241,10 +241,10 @@ function getLeaderboardConfig() {
 	const categories = parseCategoriesMap(s.leaderboard_categories_json);
 	return {
 		enabled: s.module_leaderboard !== '0',
-		title: s.leaderboard_title || 'Đua Top Tháng S88 — Thưởng Tiền Mặt & Quà Tặng',
+		title: s.leaderboard_title || 'Đua Top Tháng S88',
 		subtitle:
 			s.leaderboard_subtitle ||
-			'Đua Top vinh danh theo từng mảng dịch vụ: Dịch vụ MXH, Kho Tài Nguyên MMO và Phần mềm & AI Bản quyền. Chỉ tính đơn hoàn thành thật, thưởng cộng ví S88 đầu tháng sau.',
+			'Vinh danh theo 3 mảng dịch vụ • Reset 00:00 mùng 1 hàng tháng',
 		exclude_demo: s.leaderboard_exclude_demo === '1',
 		categories,
 		tiers: categories.smm.tiers,

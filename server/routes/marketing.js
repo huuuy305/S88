@@ -184,6 +184,22 @@ router.put('/affiliate/saved-bank', requireAuth, (req, res) => {
 	});
 });
 
+// Clear user's saved payout bank details
+router.delete('/affiliate/saved-bank', requireAuth, (req, res) => {
+	run(
+		`UPDATE users
+		 SET aff_saved_bank_name = '',
+		     aff_saved_bank_account_no = '',
+		     aff_saved_bank_account_name = ''
+		 WHERE id = ?`,
+		[req.user.id],
+	);
+	return res.json({
+		saved_bank: { bank_name: '', bank_account_no: '', bank_account_name: '' },
+		message: 'Đã xóa thông tin tài khoản nhận tiền đã lưu.',
+	});
+});
+
 // Convert Affiliate Wallet -> Main S88 Wallet (0% fee + bonus %)
 router.post('/affiliate/transfer-to-wallet', requireAuth, (req, res) => {
 	const settings = getAllSettings();
@@ -269,6 +285,7 @@ router.post('/affiliate/withdraw', requireAuth, (req, res) => {
 	const bankAccountNo = String(req.body.bank_account_no || '').trim().replace(/\s+/g, '').slice(0, 40);
 	const bankAccountName = String(req.body.bank_account_name || '').trim().toUpperCase().slice(0, 80);
 	const note = String(req.body.note || '').trim().slice(0, 200);
+	const saveBank = req.body.save_bank !== false;
 
 	if (!Number.isFinite(amount) || amount < cfg.withdraw_min) {
 		return res.status(400).json({
@@ -329,16 +346,26 @@ router.post('/affiliate/withdraw', requireAuth, (req, res) => {
 				err.status = 400;
 				throw err;
 			}
-			run(
-				`UPDATE users
-				 SET affiliate_balance = COALESCE(affiliate_balance, 0) - ?,
-				     aff_saved_bank_name = ?,
-				     aff_saved_bank_account_no = ?,
-				     aff_saved_bank_account_name = ?
-				 WHERE id = ?`,
-				[amount, bankName, bankAccountNo, bankAccountName, req.user.id],
-				{ skipSave: true },
-			);
+			if (saveBank) {
+				run(
+					`UPDATE users
+					 SET affiliate_balance = COALESCE(affiliate_balance, 0) - ?,
+					     aff_saved_bank_name = ?,
+					     aff_saved_bank_account_no = ?,
+					     aff_saved_bank_account_name = ?
+					 WHERE id = ?`,
+					[amount, bankName, bankAccountNo, bankAccountName, req.user.id],
+					{ skipSave: true },
+				);
+			} else {
+				run(
+					`UPDATE users
+					 SET affiliate_balance = COALESCE(affiliate_balance, 0) - ?
+					 WHERE id = ?`,
+					[amount, req.user.id],
+					{ skipSave: true },
+				);
+			}
 			run(
 				`INSERT INTO affiliate_withdrawals (
 					code, user_id, type, gross_amount, fee_percent, fee_amount,

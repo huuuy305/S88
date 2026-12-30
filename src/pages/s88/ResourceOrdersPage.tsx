@@ -20,6 +20,7 @@ import {
 	apiRequest,
 	copyTextToClipboard,
 	downloadTextFile,
+	exportTableToExcel,
 	formatDateTime,
 	formatNumber,
 	formatVnd,
@@ -133,10 +134,91 @@ const ResourceOrdersPage = () => {
 		});
 	}, [orders, search, groupFilter, statusFilter, timeFilter]);
 
-	const totalSpendFiltered = useMemo(
-		() => filteredOrders.reduce((acc, o) => acc + Number(o.total_price || 0), 0),
-		[filteredOrders],
-	);
+	const handleExportExcel = () => {
+		const dateStr = new Date().toISOString().slice(0, 10);
+		if (activeTab === 'warranties') {
+			if (filteredClaims.length === 0) {
+				showNotification(
+					'Chưa có dữ liệu',
+					'Không có yêu cầu bảo hành nào để xuất file Excel.',
+					'info',
+				);
+				return;
+			}
+			exportTableToExcel(
+				`s88-bao-hanh-tai-nguyen-${dateStr}.xlsx`,
+				'Bao hanh doi loi',
+				[
+					{ header: 'Mã YC', type: 'text', width: 10 },
+					{ header: 'Mã đơn', type: 'text', width: 18 },
+					{ header: 'Sản phẩm', type: 'text', width: 30 },
+					{ header: 'Dòng lỗi', type: 'text', width: 30 },
+					{ header: 'Lý do', type: 'text', width: 24 },
+					{ header: 'Trạng thái', type: 'status', width: 16 },
+					{ header: 'Kết quả đổi / hoàn', type: 'text', width: 26 },
+					{ header: 'Thời gian', type: 'text', width: 19 },
+				],
+				filteredClaims.map((c) => [
+					`#${c.id}`,
+					c.order_code,
+					c.product_name,
+					c.faulty_content,
+					c.reason,
+					getWarrantyStatusMeta(c.status).label,
+					c.replacement_content ||
+						(c.refund_amount > 0 ? `+${formatVnd(c.refund_amount)}` : c.admin_note || ''),
+					formatDateTime(c.created_at),
+				]),
+				'S88 SOCIAL MEDIA — LỊCH SỬ BẢO HÀNH ĐỔI LỖI',
+			);
+			showNotification(
+				'Đã xuất file Excel',
+				`Đã tải xuống ${filteredClaims.length} yêu cầu bảo hành.`,
+				'success',
+			);
+			return;
+		}
+		if (filteredOrders.length === 0) {
+			showNotification('Chưa có dữ liệu', 'Không có đơn hàng nào để xuất file Excel.', 'info');
+			return;
+		}
+		exportTableToExcel(
+			`s88-tai-nguyen-phan-mem-${dateStr}.xlsx`,
+			'Tai nguyen Phan mem',
+			[
+				{ header: 'Mã đơn', type: 'text', width: 18 },
+				{ header: 'Loại kho', type: 'text', width: 18 },
+				{ header: 'Danh mục', type: 'text', width: 20 },
+				{ header: 'Sản phẩm', type: 'text', width: 34 },
+				{ header: 'Số lượng', type: 'number', width: 12, sum: true },
+				{ header: 'Đơn giá (VNĐ)', type: 'currency', width: 16 },
+				{ header: 'Thành tiền (VNĐ)', type: 'currency', width: 18, sum: true },
+				{ header: 'Trạng thái', type: 'status', width: 15 },
+				{ header: 'Hạn sử dụng', type: 'text', width: 20 },
+				{ header: 'Thời gian mua', type: 'text', width: 19 },
+			],
+			filteredOrders.map((o) => [
+				o.order_code,
+				(o.group_slug || '').toLowerCase() === 'premium'
+					? 'Phần mềm & AI'
+					: 'Kho Tài Nguyên',
+				o.category,
+				o.product_name,
+				Number(o.quantity || 0),
+				Number(o.unit_price || 0),
+				Number(o.total_price || 0),
+				getResStatusMeta(o.status).label,
+				o.expires_at ? formatDateTime(o.expires_at) : 'Không giới hạn',
+				formatDateTime(o.created_at),
+			]),
+			'S88 SOCIAL MEDIA — LỊCH SỬ TÀI NGUYÊN & PHẦN MỀM ĐÃ MUA',
+		);
+		showNotification(
+			'Đã xuất file Excel',
+			`Đã tải xuống ${filteredOrders.length} đơn tài nguyên & phần mềm.`,
+			'success',
+		);
+	};
 
 	const hasOrderFilters =
 		search.trim().length > 0 ||
@@ -267,23 +349,30 @@ const ResourceOrdersPage = () => {
 							</Button>
 						</div>
 						<div className='d-flex align-items-center gap-2 flex-wrap'>
-							{activeTab === 'orders' && (
-								<span className='s88-hist-summary s88-num'>
-									Tổng chi: <strong>{formatVnd(totalSpendFiltered)}</strong>
-								</span>
-							)}
+							<Button
+								size='sm'
+								color='success'
+								isLight
+								icon='FileDownload'
+								isDisable={
+									activeTab === 'orders'
+										? filteredOrders.length === 0
+										: filteredClaims.length === 0
+								}
+								onClick={handleExportExcel}>
+								Xuất Excel
+							</Button>
 							<Button size='sm' color='light' icon='Refresh' onClick={loadOrders}>
 								Làm mới
 							</Button>
 						</div>
 					</CardHeader>
-					<CardBody>
+					<CardBody className='pt-3'>
 						{activeTab === 'orders' ? (
-							<div className='s88-hist-toolbar mb-3'>
+							<div className='s88-hist-controls mb-3'>
 								<div className='s88-hist-search-wrap'>
 									<Icon icon='Search' size='sm' className='s88-hist-search-ico' />
 									<Input
-										size='sm'
 										className='s88-hist-search-input'
 										placeholder='Tìm mã đơn RES-..., tên sản phẩm, danh mục...'
 										value={search}
@@ -302,59 +391,61 @@ const ResourceOrdersPage = () => {
 									)}
 								</div>
 
-								<select
-									aria-label='Lọc theo loại kho'
-									className='form-select form-select-sm s88-hist-select'
-									value={groupFilter}
-									onChange={(e) =>
-										setGroupFilter(
-											e.target.value as 'all' | 'marketing' | 'premium',
-										)
-									}>
-									<option value='all'>Tất cả kho</option>
-									<option value='marketing'>Kho Tài Nguyên</option>
-									<option value='premium'>Phần mềm &amp; AI</option>
-								</select>
+								<div className='s88-hist-selects'>
+									<select
+										aria-label='Lọc theo loại kho'
+										className='form-select s88-hist-select'
+										value={groupFilter}
+										onChange={(e) =>
+											setGroupFilter(
+												e.target.value as 'all' | 'marketing' | 'premium',
+											)
+										}>
+										<option value='all'>Tất cả kho</option>
+										<option value='marketing'>Kho Tài Nguyên</option>
+										<option value='premium'>Phần mềm &amp; AI</option>
+									</select>
 
-								<select
-									aria-label='Lọc theo trạng thái'
-									className='form-select form-select-sm s88-hist-select'
-									value={statusFilter}
-									onChange={(e) => setStatusFilter(e.target.value)}>
-									<option value='all'>Tất cả trạng thái</option>
-									<option value='completed'>Hoàn thành</option>
-									<option value='pending'>Đang xử lý</option>
-									<option value='refunded'>Đã hoàn tiền</option>
-								</select>
+									<select
+										aria-label='Lọc theo trạng thái'
+										className='form-select s88-hist-select'
+										value={statusFilter}
+										onChange={(e) => setStatusFilter(e.target.value)}>
+										<option value='all'>Tất cả trạng thái</option>
+										<option value='completed'>Hoàn thành</option>
+										<option value='pending'>Đang xử lý</option>
+										<option value='refunded'>Đã hoàn tiền</option>
+									</select>
 
-								<select
-									aria-label='Lọc theo thời gian'
-									className='form-select form-select-sm s88-hist-select'
-									value={timeFilter}
-									onChange={(e) => setTimeFilter(e.target.value as TTimeRange)}>
-									<option value='all'>Mọi thời gian</option>
-									<option value='today'>Hôm nay</option>
-									<option value='7d'>7 ngày qua</option>
-									<option value='30d'>30 ngày qua</option>
-								</select>
+									<select
+										aria-label='Lọc theo thời gian'
+										className='form-select s88-hist-select'
+										value={timeFilter}
+										onChange={(e) =>
+											setTimeFilter(e.target.value as TTimeRange)
+										}>
+										<option value='all'>Mọi thời gian</option>
+										<option value='today'>Hôm nay</option>
+										<option value='7d'>7 ngày qua</option>
+										<option value='30d'>30 ngày qua</option>
+									</select>
 
-								{hasOrderFilters && (
-									<Button
-										size='sm'
-										color='danger'
-										isLight
-										icon='Close'
-										onClick={resetOrderFilters}>
-										Xóa lọc
-									</Button>
-								)}
+									{hasOrderFilters && (
+										<button
+											type='button'
+											className='s88-hist-reset-btn'
+											onClick={resetOrderFilters}>
+											<Icon icon='Close' size='sm' />
+											<span>Xóa lọc</span>
+										</button>
+									)}
+								</div>
 							</div>
 						) : (
-							<div className='s88-hist-toolbar mb-3'>
+							<div className='s88-hist-controls mb-3'>
 								<div className='s88-hist-search-wrap'>
 									<Icon icon='Search' size='sm' className='s88-hist-search-ico' />
 									<Input
-										size='sm'
 										className='s88-hist-search-input'
 										placeholder='Tìm mã yêu cầu, mã đơn, sản phẩm, lý do...'
 										value={claimSearch}
@@ -373,31 +464,32 @@ const ResourceOrdersPage = () => {
 									)}
 								</div>
 
-								<select
-									aria-label='Lọc trạng thái bảo hành'
-									className='form-select form-select-sm s88-hist-select'
-									value={claimStatus}
-									onChange={(e) => setClaimStatus(e.target.value)}>
-									<option value='all'>Tất cả trạng thái</option>
-									<option value='pending'>Đang xử lý</option>
-									<option value='replaced'>Đã đổi dòng mới</option>
-									<option value='refunded'>Đã hoàn tiền ví</option>
-									<option value='rejected'>Từ chối</option>
-								</select>
+								<div className='s88-hist-selects'>
+									<select
+										aria-label='Lọc trạng thái bảo hành'
+										className='form-select s88-hist-select'
+										value={claimStatus}
+										onChange={(e) => setClaimStatus(e.target.value)}>
+										<option value='all'>Tất cả trạng thái</option>
+										<option value='pending'>Đang xử lý</option>
+										<option value='replaced'>Đã đổi dòng mới</option>
+										<option value='refunded'>Đã hoàn tiền ví</option>
+										<option value='rejected'>Từ chối</option>
+									</select>
 
-								{hasClaimFilters && (
-									<Button
-										size='sm'
-										color='danger'
-										isLight
-										icon='Close'
-										onClick={() => {
-											setClaimSearch('');
-											setClaimStatus('all');
-										}}>
-										Xóa lọc
-									</Button>
-								)}
+									{hasClaimFilters && (
+										<button
+											type='button'
+											className='s88-hist-reset-btn'
+											onClick={() => {
+												setClaimSearch('');
+												setClaimStatus('all');
+											}}>
+											<Icon icon='Close' size='sm' />
+											<span>Xóa lọc</span>
+										</button>
+									)}
+								</div>
 							</div>
 						)}
 
@@ -562,16 +654,27 @@ const ResourceOrdersPage = () => {
 										</Button>
 									</>
 								) : (
-									<>
-										Bạn chưa mua tài nguyên hoặc phần mềm nào.{' '}
-										<Button
-											size='sm'
-											color='primary'
-											isLink
-											onClick={() => navigate('/resources')}>
-											Mở Kho Tài Nguyên ngay!
-										</Button>
-									</>
+									<div className='s88-empty-inline'>
+										<span>Bạn chưa mua tài nguyên hoặc phần mềm nào.</span>
+										<div className='d-flex justify-content-center gap-2 mt-3 flex-wrap'>
+											<Button
+												size='sm'
+												color='primary'
+												isLight
+												icon='Storefront'
+												onClick={() => navigate('/resources')}>
+												Mở Kho Tài Nguyên
+											</Button>
+											<Button
+												size='sm'
+												color='warning'
+												isLight
+												icon='AutoAwesome'
+												onClick={() => navigate('/software')}>
+												Xem Phần mềm &amp; AI
+											</Button>
+										</div>
+									</div>
 								)}
 							</div>
 						) : (

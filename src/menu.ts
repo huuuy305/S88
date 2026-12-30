@@ -84,9 +84,9 @@ export const financeAndSupportMenu = {
 	},
 	tools: {
 		id: 'tools',
-		text: 'Đối tác & Quà',
+		text: 'Đặc quyền S88',
 		path: 'tools',
-		icon: 'CardGiftcard',
+		icon: 'MilitaryTech',
 		subMenu: null,
 	},
 	tickets: {

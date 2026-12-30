@@ -1,4 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { TOKEN_STORAGE_KEY } from '../../services/api';
 
 interface IProps {
 	children: ReactNode;
@@ -25,7 +26,7 @@ class AppErrorBoundary extends Component<IProps, IState> {
 	static getDerivedStateFromError(error: Error): Partial<IState> {
 		return {
 			hasError: true,
-			errorMessage: error?.message || 'Đã xảy ra lỗi hiển thị tạm thời.',
+			errorMessage: error?.message || 'Đã xảy ra gián đoạn hiển thị tạm thời.',
 		};
 	}
 
@@ -40,7 +41,7 @@ class AppErrorBoundary extends Component<IProps, IState> {
 
 	handleGoHome = () => {
 		this.setState({ hasError: false, errorMessage: '', showDetails: false });
-		const hasToken = Boolean(localStorage.getItem('s88_token'));
+		const hasToken = Boolean(localStorage.getItem(TOKEN_STORAGE_KEY));
 		window.location.href = hasToken ? '/' : '/landing';
 	};
 
@@ -69,33 +70,19 @@ class AppErrorBoundary extends Component<IProps, IState> {
 
 		return (
 			<div className={`s88-err-screen ${isDark ? 'is-dark' : 'is-light'}`}>
-				<div className='s88-err-ambient' aria-hidden='true' />
-
 				<div className='s88-err-card'>
-					<div className='s88-err-topline' aria-hidden='true' />
-
-					{/* Official S88 Brand Emblem with Animated Metallic Orbit */}
-					<div className='s88-err-logo-wrap'>
-						<span className='s88-err-logo-ring' aria-hidden='true' />
-						<div className='s88-err-logo-core'>
-							<img
-								src={`${publicBase}/assets/s88/s88-logo.png`}
-								alt='S88 Social Media'
-								width={40}
-								height={40}
-							/>
-						</div>
+					<div className='s88-err-logo-box'>
+						<img
+							src={`${publicBase}/assets/s88/s88-logo.png`}
+							alt='S88 Social Media'
+							width={36}
+							height={36}
+						/>
 					</div>
 
-					<div className='s88-err-brand-eyebrow'>
-						<span className='s88-err-status-dot' />
-						<span>S88 SOCIAL MEDIA · TỰ ĐỘNG KHÔI PHỤC</span>
-					</div>
-
-					<h2 className='s88-err-title'>Hệ thống vừa cập nhật phiên bản mới</h2>
+					<h2 className='s88-err-title'>Cần tải lại trang</h2>
 					<p className='s88-err-desc'>
-						Phiên hiển thị hiện tại cần làm mới để đồng bộ giao diện. Số dư ví và toàn
-						bộ đơn hàng của bạn luôn được bảo toàn an toàn.
+						Hệ thống vừa cập nhật giao diện mới. Số dư và đơn hàng của bạn vẫn an toàn.
 					</p>
 
 					<div className='s88-err-actions'>
@@ -109,7 +96,7 @@ class AppErrorBoundary extends Component<IProps, IState> {
 								viewBox='0 0 24 24'
 								fill='none'
 								stroke='currentColor'
-								strokeWidth='2.3'
+								strokeWidth='2.2'
 								strokeLinecap='round'
 								strokeLinejoin='round'
 								aria-hidden='true'>
@@ -129,7 +116,7 @@ class AppErrorBoundary extends Component<IProps, IState> {
 								viewBox='0 0 24 24'
 								fill='none'
 								stroke='currentColor'
-								strokeWidth='2.2'
+								strokeWidth='2.1'
 								strokeLinecap='round'
 								strokeLinejoin='round'
 								aria-hidden='true'>
@@ -162,7 +149,7 @@ class AppErrorBoundary extends Component<IProps, IState> {
 									strokeLinejoin='round'
 									style={{
 										transform: showDetails ? 'rotate(180deg)' : 'rotate(0deg)',
-										transition: 'transform 0.2s ease',
+										transition: 'transform 0.18s ease',
 									}}
 									aria-hidden='true'>
 									<polyline points='6 9 12 15 18 9' />
@@ -176,7 +163,7 @@ class AppErrorBoundary extends Component<IProps, IState> {
 										type='button'
 										className='s88-err-copy-btn'
 										onClick={this.handleCopyError}>
-										{copied ? 'Đã sao chép' : 'Sao chép'}
+										{copied ? 'Đã copy' : 'Copy'}
 									</button>
 								</div>
 							)}

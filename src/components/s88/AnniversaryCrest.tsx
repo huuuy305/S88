@@ -215,7 +215,7 @@ const AnniversaryCrest: FC<IAnniversaryCrestProps> = ({
 			className={classNames('s88-crest-orbital is-medal', className)}
 			aria-label={`${num} Năm đồng hành & phát triển`}>
 			<span className='s88-crest-sheen' aria-hidden='true' />
-			<CrestVisual num={num} size={52} uid={`medal-${uid}`} />
+			<CrestVisual num={num} size={42} uid={`medal-${uid}`} />
 			<div className='s88-crest-copy'>
 				<span className='s88-crest-copy-top'>Năm</span>
 				<span className='s88-crest-copy-main'>Đồng Hành</span>

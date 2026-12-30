@@ -6,7 +6,7 @@ import { ISubHeaderProps } from '../SubHeader/SubHeader';
 import { IPageProps } from '../Page/Page';
 import AuthContext from '../../contexts/authContext';
 import { demoPagesMenu } from '../../menu';
-import Spinner from '../../components/bootstrap/Spinner';
+import S88Loader3D from '../../components/s88/S88Loader3D';
 
 interface IPageWrapperProps {
 	isProtected?: boolean;
@@ -75,14 +75,8 @@ const PageWrapper = forwardRef<HTMLDivElement, IPageWrapperProps>(
 					className={classNames(
 						'page-wrapper container-fluid d-flex align-items-center justify-content-center',
 						className,
-					)}
-					style={{ minHeight: '60vh' }}>
-					<div className='text-center'>
-						<Spinner color='primary' size='3rem' />
-						<div className='mt-3 text-muted fw-semibold'>
-							Đang tải dữ liệu S88 Social Media...
-						</div>
-					</div>
+					)}>
+					<S88Loader3D label='Đang đồng bộ dữ liệu S88...' />
 				</div>
 			);
 		}

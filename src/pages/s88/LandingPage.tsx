@@ -13,6 +13,7 @@ import { CountryBadge, inferServiceOrigin } from '../../components/s88/CountryFl
 import UserAvatar from '../../components/s88/UserAvatar';
 import AnniversaryCrest from '../../components/s88/AnniversaryCrest';
 import PromoPercent3D from '../../components/s88/PromoPercent3D';
+import PaymentBrandLogo, { TPaymentLogoId } from '../../components/s88/PaymentBrandLogo';
 import LanguageToggleButton from '../../components/s88/LanguageToggleButton';
 import {
 	apiRequest,
@@ -72,6 +73,17 @@ const MARQUEE_AWARDS = [
 
 const DEFAULT_REWARD_SHOWCASE = [
 	{
+		id: 101,
+		slug: 'gold-1-cay',
+		name: 'Hoàng Kim Đại Lộc — 1 Cây Vàng 9999',
+		description: 'Vàng miếng 1 lượng 24K 9999 nguyên vỉ, hóa đơn kiểm định chính hãng.',
+		points_cost: 28000,
+		stock_remaining: 3,
+		badge_text: 'Vàng 9999',
+		image_url: '/assets/s88/rewards/gold-1-cay.jpg',
+		wallet_credit_amount: 0,
+	},
+	{
 		id: 1,
 		slug: 'iphone-pro-max',
 		name: 'iPhone 18 Pro Max 256GB',
@@ -94,6 +106,17 @@ const DEFAULT_REWARD_SHOWCASE = [
 		wallet_credit_amount: 0,
 	},
 	{
+		id: 102,
+		slug: 'gold-1-chi',
+		name: 'Phú Quý Kim Hoàn — 1 Chỉ Vàng 9999',
+		description: 'Nhẫn tròn trơn 1 chỉ vàng 24K 9999 hộp nhung sang trọng.',
+		points_cost: 3600,
+		stock_remaining: 15,
+		badge_text: 'Vàng 9999',
+		image_url: '/assets/s88/rewards/gold-1-chi.jpg',
+		wallet_credit_amount: 0,
+	},
+	{
 		id: 3,
 		slug: 'airpods-pro',
 		name: 'AirPods Pro Gen 3',
@@ -102,6 +125,39 @@ const DEFAULT_REWARD_SHOWCASE = [
 		stock_remaining: 18,
 		badge_text: 'VIP',
 		image_url: '/assets/s88/rewards/airpods-pro.jpg',
+		wallet_credit_amount: 0,
+	},
+	{
+		id: 105,
+		slug: 'gold-5-phan',
+		name: 'Ngũ Phúc Kim Bảo — Nửa Chỉ Vàng 9999',
+		description: '0.5 Chỉ Vàng 24K 9999 nguyên vỉ sang trọng, có kiểm định.',
+		points_cost: 1950,
+		stock_remaining: 20,
+		badge_text: 'Vàng 9999',
+		image_url: '/assets/s88/rewards/gold-5-phan.jpg',
+		wallet_credit_amount: 0,
+	},
+	{
+		id: 104,
+		slug: 'gold-3-phan',
+		name: 'Tam Tài Kim Lộc — 3 Phân Vàng 9999',
+		description: '0.3 Chỉ Vàng 24K 9999 ép vỉ tinh xảo — mốc tăng tốc hấp dẫn.',
+		points_cost: 1250,
+		stock_remaining: 25,
+		badge_text: 'Vàng 9999',
+		image_url: '/assets/s88/rewards/gold-3-phan.jpg',
+		wallet_credit_amount: 0,
+	},
+	{
+		id: 103,
+		slug: 'gold-1-phan',
+		name: 'Tiểu Kim Cát — 1 Phân Vàng 9999',
+		description: 'Miếng vàng mini 0.1 chỉ 24K 9999 ép vỉ tinh xảo — mở lộc đầu tay.',
+		points_cost: 550,
+		stock_remaining: 30,
+		badge_text: 'Vàng 9999',
+		image_url: '/assets/s88/rewards/gold-1-phan.jpg',
 		wallet_credit_amount: 0,
 	},
 	{
@@ -174,85 +230,89 @@ const isAiPremiumProduct = (r: IResourceProduct): boolean =>
 		`${r.category || ''} ${r.name || ''}`,
 	);
 
-const PAYMENT_COL_A = [
-	{ name: 'VietQR Tự Động', sub: 'Quét mã tự điền nội dung', accent: '#10b981', code: 'QR' },
-	{ name: 'Vietcombank', sub: 'Chuyển khoản nhanh liên NH', accent: '#059669', code: 'VCB' },
-	{ name: 'USDT TRC20', sub: 'Tỉ giá tự động + Thưởng', accent: '#14b8a6', code: 'TRC' },
-	{ name: 'Ví MoMo', sub: 'Nạp tiện lợi trên di động', accent: '#ec4899', code: 'MM' },
-	{ name: 'MB Bank', sub: 'Đối soát giao dịch tức thì', accent: '#3b82f6', code: 'MB' },
+const PAYMENT_COL_A: { name: string; sub: string; logoId: TPaymentLogoId }[] = [
+	{ name: 'VietQR Tự Động', sub: 'Quét mã tự điền nội dung', logoId: 'vietqr' },
+	{ name: 'Vietcombank', sub: 'Chuyển khoản nhanh liên NH', logoId: 'vcb' },
+	{ name: 'MB Bank', sub: 'Đối soát giao dịch tức thì', logoId: 'mb' },
+	{ name: 'BIDV', sub: 'Hỗ trợ quét QR 24/7', logoId: 'bidv' },
+	{ name: 'VPBank', sub: 'Cộng số dư tự động', logoId: 'vpb' },
+	{ name: 'Ví MoMo', sub: 'Nạp tiện lợi trên di động', logoId: 'momo' },
+	{ name: 'USDT TRC20', sub: 'Tỉ giá Binance P2P trực tiếp', logoId: 'usdt-trc20' },
 ];
 
-const PAYMENT_COL_B = [
-	{ name: 'USDT BEP20', sub: 'Phí mạng lưới siêu thấp', accent: '#f59e0b', code: 'BEP' },
-	{ name: 'Techcombank', sub: 'Miễn phí chuyển liên NH', accent: '#ef4444', code: 'TCB' },
-	{ name: 'Giftcode S88', sub: 'Nhập mã cộng thẳng ví', accent: '#a855f7', code: 'GIFT' },
-	{ name: '2FA Email/App', sub: 'Xác thực 2 lớp an toàn', accent: '#0ea5e9', code: '2FA' },
-	{ name: 'Bảo hành Refill', sub: 'Bù lượt tự động 1 chạm', accent: '#22c55e', code: 'BH' },
+const PAYMENT_COL_B: { name: string; sub: string; logoId: TPaymentLogoId }[] = [
+	{ name: 'Techcombank', sub: 'Miễn phí chuyển liên NH', logoId: 'tcb' },
+	{ name: 'Ngân hàng ACB', sub: 'Xử lý giao dịch siêu tốc', logoId: 'acb' },
+	{ name: 'VietinBank', sub: 'Chuyển nhanh Napas 247', logoId: 'icb' },
+	{ name: 'TPBank', sub: 'Quét mã VietQR tức thì', logoId: 'tpb' },
+	{ name: 'ZaloPay', sub: 'Thanh toán nhanh 1 chạm', logoId: 'zalopay' },
+	{ name: 'VNPay QR', sub: 'Liên kết 40+ ngân hàng VN', logoId: 'vnpay' },
+	{ name: 'USDT BEP20', sub: 'Phí mạng lưới siêu thấp', logoId: 'usdt-bep20' },
 ];
 
 const CLIENT_REVIEWS = [
 	{
 		name: 'Minh Quân',
 		role: 'Chủ Shop TikTok • Hà Nội',
-		avatar: '/assets/s88/avatars/user-av-1.jpg',
+		avatar: '/assets/s88/avatars/user-av-6.jpg',
 		rating: '5.0',
 		quote: 'Mình chạy seeding bán hàng ở S88 mấy năm nay rồi. Ưng nhất là chế độ nhỏ giọt lên đều như người thật, video dễ vào đề xuất mà không lo bị bóp kênh.',
 	},
 	{
 		name: 'Thu Hà',
-		role: 'Quản lý Agency • TP.HCM',
-		avatar: '/assets/s88/avatars/user-av-4.jpg',
+		role: 'Chủ Tiệm Nail & Beauty • TP.HCM',
+		avatar: '/assets/s88/avatars/user-av-10.jpg',
 		rating: '5.0',
-		quote: 'Bên mình nhận dự án cho nhiều thương hiệu nên rất cần nơi làm việc rõ ràng. Ở S88 gói nào có bảo hành ghi rất cụ thể, bấm Refill một chạm là bù ngay.',
+		quote: 'Bên mình làm dịch vụ làm đẹp nên rất cần trang fanpage uy tín. Ở S88 gói nào có bảo hành ghi rất cụ thể, bấm Refill một chạm là bù ngay.',
 	},
 	{
-		name: 'Quốc Khánh',
-		role: 'Team Leader MMO • Đà Nẵng',
-		avatar: '/assets/s88/avatars/user-av-2.jpg',
+		name: 'Khánh Tiến',
+		role: 'Team Leader Kinh Doanh • Đà Nẵng',
+		avatar: '/assets/s88/avatars/user-av-14.jpg',
 		rating: '5.0',
 		quote: 'Mua tài nguyên với ChatGPT Plus xong nhận thông tin và tải file .TXT trong 1 giây không cần chờ duyệt. Hoa hồng giới thiệu 5 cấp tới 15% cộng thêm điểm đổi quà quá hợp lý.',
 	},
 	{
 		name: 'Ngọc Ánh',
-		role: 'Kinh doanh Mỹ phẩm • Hải Phòng',
-		avatar: '/assets/s88/avatars/user-av-5.jpg',
+		role: 'Chủ Shop Hoa Tươi • Hải Phòng',
+		avatar: '/assets/s88/avatars/user-av-7.jpg',
 		rating: '5.0',
-		quote: 'Mỗi lần livestream hoặc ra bài bán hàng mới mình đều chạy Combo 1 chạm và tăng mắt trên S88. Khách vào thấy bài sôi nổi là chốt đơn nhanh hơn hẳn.',
+		quote: 'Mỗi lần ra mẫu hoa mới hay chạy livestream mình đều chạy Combo 1 chạm và tăng tương tác trên S88. Khách vào thấy bài sôi nổi là chốt đơn nhanh hơn hẳn.',
 	},
 	{
-		name: 'Hoàng Nam',
-		role: 'Chủ Web Con Đại Lý • Cần Thơ',
-		avatar: '/assets/s88/avatars/av-5.jpg',
+		name: 'Chị Thanh Hương',
+		role: 'Chủ Cửa Hàng Mẹ & Bé • Cần Thơ',
+		avatar: '/assets/s88/avatars/user-av-8.jpg',
 		rating: '5.0',
-		quote: 'Thuê Web Con ở đây chỉ 299K/tháng mà đồng bộ sạch sẽ toàn bộ dịch vụ, tự chỉnh giá bán riêng. Tháng vừa rồi còn lọt Top Đua Top MXH nhận thưởng nóng về ví.',
+		quote: 'Mình không rành kỹ thuật nhưng giao diện S88 rất dễ bấm, nạp VietQR chục giây là cộng tiền. Đặt đơn cho fanpage cửa hàng nhẹ nhàng, đội ngũ hỗ trợ chỉ rất nhiệt tình.',
 	},
 	{
 		name: 'Lan Phương',
-		role: 'Nhà sáng tạo nội dung • TP.HCM',
-		avatar: '/assets/s88/avatars/user-av-3.jpg',
+		role: 'Quản lý Studio Làm Đẹp • TP.HCM',
+		avatar: '/assets/s88/avatars/user-av-11.jpg',
 		rating: '5.0',
 		quote: 'Giao diện mới dễ dùng hơn nhiều, tìm gói theo cờ Việt Nam hay Quốc tế cực nhanh. Thích nhất là tính năng lưu link khách quen đỡ phải copy đi copy lại.',
 	},
 	{
 		name: 'Đức Anh',
 		role: 'Chạy quảng cáo Facebook • Hà Nội',
-		avatar: '/assets/s88/avatars/av-7.jpg',
+		avatar: '/assets/s88/avatars/user-av-1.jpg',
 		rating: '5.0',
 		quote: 'Mình thường buff like và cảm xúc bài ads trước khi vít ngân sách. Tốc độ khởi chạy sau 30 giây rất đúng nhịp, gói bảo hành chạy ổn định và ít tụt.',
 	},
 	{
 		name: 'Bảo Trâm',
-		role: 'Chủ Thương hiệu Thời trang • Đà Lạt',
-		avatar: '/assets/s88/avatars/av-8.jpg',
+		role: 'Nhà sáng tạo nội dung • Đà Lạt',
+		avatar: '/assets/s88/avatars/user-av-12.jpg',
 		rating: '5.0',
 		quote: 'Đội ngũ hỗ trợ phản hồi rất nhanh và có tâm. Có lần mình dán nhầm link bài viết chưa mở công khai, hệ thống tự hoàn tiền về ví ngay không phải chờ lâu.',
 	},
 	{
-		name: 'Tuấn Kiệt',
-		role: 'Chủ kênh YouTube & Reels • Bình Dương',
-		avatar: '/assets/s88/avatars/av-9.jpg',
+		name: 'Thảo Vy',
+		role: 'Chủ Thương hiệu Mỹ phẩm • Bình Dương',
+		avatar: '/assets/s88/avatars/user-av-9.jpg',
 		rating: '5.0',
-		quote: 'Dùng API V2 kết nối thẳng vào hệ thống nội bộ của team hơn 2 năm nay. Chiết khấu cấp đại lý tốt, đối soát số dư rõ ràng từng đơn nên rất yên tâm.',
+		quote: 'Mua gói Canva Pro với CapCut Pro cho team dựng video tiết kiệm được khối chi phí, hạn dùng rõ ràng và có nhắc gia hạn ngay trong trang tài khoản.',
 	},
 ];
 
@@ -420,9 +480,8 @@ const LandingPage = () => {
 	const [loading, setLoading] = useState<boolean>(true);
 	const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
-	// Dynamic Banner Hero Slider (3 interactive slides with 4.8s auto-advance + touch swipe + 3D tilt)
+	// Dynamic Banner Hero Slider (3 interactive slides — continuous auto-advance even on hover)
 	const [heroSlide, setHeroSlide] = useState<number>(0);
-	const [heroPaused, setHeroPaused] = useState<boolean>(false);
 	const touchStartXRef = useRef<number | null>(null);
 	const heroCardRef = useRef<HTMLDivElement | null>(null);
 	const tiltRafRef = useRef<number>(0);
@@ -434,7 +493,7 @@ const LandingPage = () => {
 	const [search, setSearch] = useState<string>('');
 	const [refillOnly, setRefillOnly] = useState<boolean>(false);
 	const [showAllServices, setShowAllServices] = useState<boolean>(false);
-	const [openFaqIdx, setOpenFaqIdx] = useState<number>(0);
+	const [openFaqIdx, setOpenFaqIdx] = useState<number>(-1);
 
 	// Quick Cost Estimator
 	const [calcServiceId, setCalcServiceId] = useState<number>(0);
@@ -507,14 +566,13 @@ const LandingPage = () => {
 		};
 	}, []);
 
-	// Hero 3-slide auto-rotation (4.8s per slide - crisp rhythm so users can enjoy each visual)
+	// Hero 3-slide continuous auto-rotation (keeps swiping even when mouse hovers; resets cleanly on manual pick)
 	useEffect(() => {
-		if (heroPaused) return undefined;
-		const t = window.setInterval(() => {
+		const t = window.setTimeout(() => {
 			setHeroSlide((s) => (s + 1) % 3);
 		}, 4800);
-		return () => window.clearInterval(t);
-	}, [heroPaused]);
+		return () => window.clearTimeout(t);
+	}, [heroSlide]);
 
 	// Scroll Reveal Observer (triggers entrance choreography on every widget!)
 	useEffect(() => {
@@ -967,8 +1025,6 @@ const LandingPage = () => {
 				 * ================================================================ */}
 				<section
 					className={`m4y-dynamic-banner is-accent-${activeSlide.accent}`}
-					onMouseEnter={() => setHeroPaused(true)}
-					onMouseLeave={() => setHeroPaused(false)}
 					onTouchStart={(e) => {
 						touchStartXRef.current = e.touches[0]?.clientX ?? null;
 					}}
@@ -1164,7 +1220,6 @@ const LandingPage = () => {
 									aria-label={`Slide ${idx + 1}`}
 									className={classNames('m4y-dot-pill', {
 										'is-active': heroSlide === idx,
-										'is-paused': heroPaused,
 									})}
 									onClick={() => setHeroSlide(idx)}>
 									<span className='m4y-dot-pill-fill' />
@@ -1882,6 +1937,13 @@ const LandingPage = () => {
 												<div className='m4y-reward-media'>
 													<img
 														src={imgSrc}
+														alt=''
+														aria-hidden='true'
+														className='m4y-reward-bg-blur'
+														loading='lazy'
+													/>
+													<img
+														src={imgSrc}
 														alt={gift.name}
 														className='m4y-reward-media-img'
 														loading='lazy'
@@ -1953,7 +2015,7 @@ const LandingPage = () => {
 									</h2>
 									<div className='d-flex align-items-center gap-3 flex-wrap'>
 										<div className='m4y-avatar-stack'>
-											{[1, 4, 2, 5, 3].map((n, i) => (
+											{[6, 7, 10, 14, 8].map((n, i) => (
 												<img
 													key={n}
 													src={`${publicBase}/assets/s88/avatars/user-av-${n}.jpg`}
@@ -1962,14 +2024,10 @@ const LandingPage = () => {
 													style={{ zIndex: 6 - i }}
 												/>
 											))}
-											<span className='m4y-stack-av is-count'>+5K</span>
+											<span className='m4y-stack-av is-count'>+6K</span>
 										</div>
 										<div className='fw-bold m4y-ink'>
-											Hơn{' '}
-											{formatNumber(
-												Math.max(5840, (overview?.stats.users || 0) + 5200),
-											)}
-											+ thành viên &amp; đối tác đang đồng hành
+											Hơn 6.512+ thành viên &amp; đối tác đang đồng hành
 										</div>
 									</div>
 								</div>
@@ -2207,10 +2265,37 @@ const LandingPage = () => {
 								</div>
 							</div>
 
-							{/* Inline Quick Cost Estimator (Signature Obsidian-Glass Terminal) */}
+							{/* Inline Quick Cost Estimator (Harmonized Light/Dark Texture Card) */}
 							{catalogTab === 'smm' && services.length > 0 && (
 								<div className='m4y-dark-calc mb-3'>
-									<div className='row g-3 align-items-end'>
+									<svg
+										className='m4y-calc-motif'
+										viewBox='0 0 800 140'
+										fill='none'
+										preserveAspectRatio='none'
+										aria-hidden='true'>
+										<path
+											d='M-20 124 C 140 52, 340 148, 560 66 C 670 25, 745 40, 830 16'
+											stroke='currentColor'
+											strokeWidth='1.4'
+											strokeOpacity='0.22'
+										/>
+										<path
+											d='M-20 142 C 180 76, 370 158, 600 84 C 700 52, 765 66, 830 44'
+											stroke='currentColor'
+											strokeWidth='1.1'
+											strokeOpacity='0.14'
+										/>
+										<circle
+											cx='740'
+											cy='22'
+											r='68'
+											stroke='currentColor'
+											strokeWidth='1'
+											strokeOpacity='0.14'
+										/>
+									</svg>
+									<div className='row g-3 align-items-end position-relative' style={{ zIndex: 2 }}>
 										<div className='col-lg-5'>
 											<label
 												htmlFor='m4y-calc-svc'
@@ -2641,9 +2726,10 @@ const LandingPage = () => {
 										Tận hưởng tính năng nạp tiền &amp; đối soát liền mạch
 									</h2>
 									<p className='m4y-card-p mb-4'>
-										Hỗ trợ đa ngân hàng VietQR, ví điện tử MoMo và cổng Crypto
-										USDT (TRC20 / BEP20). Sổ cái minh bạch 100%, nạp tối thiểu
-										từ 10.000 đ.
+										Hỗ trợ VietQR hơn 40 ngân hàng nội địa (VCB, MB, TCB, BIDV,
+										ACB, VPBank, VietinBank, TPBank...), ví điện tử MoMo,
+										ZaloPay, VNPay và cổng Crypto USDT. Sổ cái minh bạch 100%,
+										nạp tối thiểu từ 10.000 đ.
 									</p>
 									<button
 										type='button'
@@ -2675,14 +2761,10 @@ const LandingPage = () => {
 														<div
 															className='m4y-vcard-item'
 															key={`a-${pm.name}-${i}`}>
-															<span
-																className='m4y-vcard-ico'
-																style={{
-																	backgroundColor: `${pm.accent}22`,
-																	color: pm.accent,
-																}}>
-																{pm.code}
-															</span>
+															<PaymentBrandLogo
+																id={pm.logoId}
+																size={44}
+															/>
 															<div>
 																<div className='fw-bold m4y-ink small'>
 																	{pm.name}
@@ -2701,14 +2783,10 @@ const LandingPage = () => {
 														<div
 															className='m4y-vcard-item'
 															key={`b-${pm.name}-${i}`}>
-															<span
-																className='m4y-vcard-ico'
-																style={{
-																	backgroundColor: `${pm.accent}22`,
-																	color: pm.accent,
-																}}>
-																{pm.code}
-															</span>
+															<PaymentBrandLogo
+																id={pm.logoId}
+																size={44}
+															/>
 															<div>
 																<div className='fw-bold m4y-ink small'>
 																	{pm.name}
@@ -2787,20 +2865,14 @@ const LandingPage = () => {
 									<div className='d-flex align-items-center justify-content-between gap-3 flex-wrap'>
 										<div>
 											<div className='m4y-heritage-stat-num s88-num'>
-												{formatNumber(
-													Math.max(
-														5840,
-														(overview?.stats.users || 0) + 5200,
-													),
-												)}
-												+
+												6.512+
 											</div>
 											<div className='m4y-heritage-stat-lbl'>
 												Thành viên, chủ Shop &amp; Agency đang đồng hành
 											</div>
 										</div>
 										<div className='m4y-avatar-stack'>
-											{[1, 4, 2, 5, 3].map((n, i) => (
+											{[6, 7, 10, 14, 8].map((n, i) => (
 												<img
 													key={n}
 													src={`${publicBase}/assets/s88/avatars/user-av-${n}.jpg`}
@@ -2824,7 +2896,7 @@ const LandingPage = () => {
 
 								<div className='m4y-heritage-stat'>
 									<div className='m4y-heritage-stat-num is-amber s88-num'>
-										4.9 / 5.0
+										4.8 / 5.0
 									</div>
 									<div className='m4y-heritage-stat-lbl'>
 										Đánh giá hài lòng từ khách hàng

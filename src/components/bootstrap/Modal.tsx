@@ -10,6 +10,8 @@ import React, {
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { AnimatePresence, motion } from 'framer-motion';
+
+const MotionAnimatePresence = AnimatePresence as FC<{ mode?: 'sync' | 'popLayout' | 'wait'; children?: ReactNode }>;
 import Portal from '../../layout/Portal/Portal';
 import TagWrapper from '../TagWrapper';
 import useEventListener from '../../hooks/useEventListener';
@@ -211,13 +213,13 @@ const Modal: FC<IModalProps> = ({
 				initial: { opacity: 0, y: '-50%' },
 				animate: { opacity: 1, x: '0%', y: '0%' },
 				exit: { opacity: 0, y: '-50%' },
-				transition: { ease: 'easeInOut', duration: 0.3 },
+				transition: { ease: 'easeInOut' as const, duration: 0.3 },
 		  }
 		: null;
 
 	return (
 		<Portal>
-			<AnimatePresence exitBeforeEnter>
+			<MotionAnimatePresence mode='wait'>
 				{isOpen && (
 					<>
 						<motion.div
@@ -254,7 +256,7 @@ const Modal: FC<IModalProps> = ({
 						/>
 					</>
 				)}
-			</AnimatePresence>
+			</MotionAnimatePresence>
 		</Portal>
 	);
 };

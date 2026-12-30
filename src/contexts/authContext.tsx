@@ -5,10 +5,35 @@ import React, {
 	useCallback,
 	useEffect,
 	useMemo,
+	useRef,
 	useState,
 } from 'react';
 import PropTypes from 'prop-types';
+import showNotification from '../components/extras/showNotification';
 import { apiRequest, ISmmUser, TOKEN_STORAGE_KEY } from '../services/api';
+
+const LAST_ACTIVITY_STORAGE_KEY = 's88_last_activity_at';
+const IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes inactivity auto-logout
+
+const isSessionExpiredByIdle = (): boolean => {
+	try {
+		const raw = localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY);
+		if (!raw) return false;
+		const lastAt = Number(raw);
+		if (!Number.isFinite(lastAt) || lastAt <= 0) return false;
+		return Date.now() - lastAt >= IDLE_TIMEOUT_MS;
+	} catch (_e) {
+		return false;
+	}
+};
+
+const stampActivityNow = (): void => {
+	try {
+		localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(Date.now()));
+	} catch (_e) {
+		// ignore storage quota errors
+	}
+};
 
 export interface IAuthContextProps {
 	user: string;
@@ -46,16 +71,22 @@ interface IAuthContextProviderProps {
 }
 
 export const AuthContextProvider: FC<IAuthContextProviderProps> = ({ children }) => {
-	const [token, setToken] = useState<string | null>(() =>
-		localStorage.getItem(TOKEN_STORAGE_KEY),
-	);
+	const [token, setToken] = useState<string | null>(() => {
+		const stored = localStorage.getItem(TOKEN_STORAGE_KEY);
+		if (stored && isSessionExpiredByIdle()) {
+			localStorage.removeItem(TOKEN_STORAGE_KEY);
+			localStorage.removeItem(LAST_ACTIVITY_STORAGE_KEY);
+			return null;
+		}
+		return stored;
+	});
 	const [currentUser, setCurrentUser] = useState<ISmmUser | null>(null);
-	const [isAuthLoading, setIsAuthLoading] = useState<boolean>(() =>
-		Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)),
-	);
+	const [isAuthLoading, setIsAuthLoading] = useState<boolean>(() => Boolean(token));
+	const idleLogoutFiredRef = useRef<boolean>(false);
 
 	const logout = useCallback(() => {
 		localStorage.removeItem(TOKEN_STORAGE_KEY);
+		localStorage.removeItem(LAST_ACTIVITY_STORAGE_KEY);
 		sessionStorage.removeItem('s88_promo_closed_session_sig');
 		setToken(null);
 		setCurrentUser(null);
@@ -69,10 +100,16 @@ export const AuthContextProvider: FC<IAuthContextProviderProps> = ({ children })
 			setIsAuthLoading(false);
 			return null;
 		}
+		if (isSessionExpiredByIdle()) {
+			logout();
+			return null;
+		}
 		try {
 			const res = await apiRequest<{ user: ISmmUser }>('/api/auth/me', {
 				token: activeToken,
 			});
+			stampActivityNow();
+			idleLogoutFiredRef.current = false;
 			setCurrentUser(res.user);
 			setIsAuthLoading(false);
 			return res.user;
@@ -90,6 +127,109 @@ export const AuthContextProvider: FC<IAuthContextProviderProps> = ({ children })
 			setIsAuthLoading(false);
 		}
 	}, [token, refreshUser]);
+
+	// 5-Minute Inactivity Auto-Logout Security Guard (tracks interaction + tab wake + multi-tab sync)
+	useEffect(() => {
+		if (!token || !currentUser) return undefined;
+
+		idleLogoutFiredRef.current = false;
+		if (!localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY)) {
+			stampActivityNow();
+		}
+
+		let lastThrottleMs = Date.now();
+
+		const triggerIdleLogout = () => {
+			if (idleLogoutFiredRef.current) return;
+			idleLogoutFiredRef.current = true;
+
+			const path = window.location.pathname || '/';
+			const isOnAdminPath = path.startsWith('/admin');
+			const isPublicPath =
+				path === '/' ||
+				path.startsWith('/landing') ||
+				path.startsWith('/terms') ||
+				path.startsWith('/auth-pages');
+
+			logout();
+			showNotification(
+				'Phiên đăng nhập đã hết hạn',
+				'Bạn không thao tác quá 5 phút. Vui lòng đăng nhập lại để bảo mật tài khoản.',
+				'warning',
+			);
+
+			if (!isPublicPath) {
+				window.setTimeout(() => {
+					window.location.replace(isOnAdminPath ? '/admin/login' : '/auth-pages/login');
+				}, 250);
+			}
+		};
+
+		const checkIdle = () => {
+			const currentTok = localStorage.getItem(TOKEN_STORAGE_KEY);
+			if (!currentTok) {
+				logout();
+				return;
+			}
+			if (isSessionExpiredByIdle()) {
+				triggerIdleLogout();
+			}
+		};
+
+		const onUserActivity = () => {
+			const now = Date.now();
+			// First verify the user wasn't already idle past 5 min (e.g., laptop woke from sleep)
+			if (isSessionExpiredByIdle()) {
+				triggerIdleLogout();
+				return;
+			}
+			if (now - lastThrottleMs >= 5000) {
+				lastThrottleMs = now;
+				stampActivityNow();
+			}
+		};
+
+		const onVisibilityOrFocus = () => {
+			if (document.visibilityState === 'visible') {
+				checkIdle();
+			}
+		};
+
+		const onStorageSync = (e: StorageEvent) => {
+			if (e.key === TOKEN_STORAGE_KEY && !e.newValue) {
+				logout();
+			}
+		};
+
+		const activityEvents: (keyof WindowEventMap)[] = [
+			'mousemove',
+			'mousedown',
+			'keydown',
+			'scroll',
+			'touchstart',
+			'pointerdown',
+			'click',
+		];
+
+		activityEvents.forEach((evt) => {
+			window.addEventListener(evt, onUserActivity, { passive: true });
+		});
+		document.addEventListener('visibilitychange', onVisibilityOrFocus);
+		window.addEventListener('focus', onVisibilityOrFocus);
+		window.addEventListener('storage', onStorageSync);
+
+		const timer = window.setInterval(checkIdle, 5000);
+
+		return () => {
+			window.clearInterval(timer);
+			activityEvents.forEach((evt) => {
+				window.removeEventListener(evt, onUserActivity);
+			});
+			document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+			window.removeEventListener('focus', onVisibilityOrFocus);
+			window.removeEventListener('storage', onStorageSync);
+		};
+	}, [token, currentUser, logout]);
 
 	const login = useCallback(
 		async (
@@ -129,6 +269,8 @@ export const AuthContextProvider: FC<IAuthContextProviderProps> = ({ children })
 				throw err;
 			}
 			localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+			stampActivityNow();
+			idleLogoutFiredRef.current = false;
 			sessionStorage.removeItem('s88_promo_closed_session_sig');
 			setToken(res.token);
 			setCurrentUser(res.user);
@@ -153,6 +295,8 @@ export const AuthContextProvider: FC<IAuthContextProviderProps> = ({ children })
 				token: null,
 			});
 			localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+			stampActivityNow();
+			idleLogoutFiredRef.current = false;
 			sessionStorage.removeItem('s88_promo_closed_session_sig');
 			setToken(res.token);
 			setCurrentUser(res.user);

@@ -16,6 +16,7 @@ import {
 	apiRequest,
 	buildPaymentChannelQrUrl,
 	copyTextToClipboard,
+	exportTableToExcel,
 	formatDateTime,
 	formatVnd,
 	ICryptoConfig,
@@ -53,20 +54,128 @@ interface ILiveUsdtQuote {
 }
 
 const PRESET_AMOUNTS = [
-	{ val: 10000, label: '10K' },
-	{ val: 50000, label: '50K' },
-	{ val: 100000, label: '100K' },
-	{ val: 200000, label: '200K' },
-	{ val: 500000, label: '500K' },
-	{ val: 1000000, label: '1TR' },
+	{ val: 10000, label: '10.000 đ' },
+	{ val: 50000, label: '50.000 đ' },
+	{ val: 100000, label: '100.000 đ' },
+	{ val: 200000, label: '200.000 đ' },
+	{ val: 500000, label: '500.000 đ' },
+	{ val: 1000000, label: '1.000.000 đ' },
 ];
 
-const formatShortTime = (iso?: string | null): string => {
-	if (!iso) return '';
-	const d = new Date(iso);
-	if (Number.isNaN(d.getTime())) return '';
-	return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-};
+// Seamless Priority Banking VIP QR Card (Dragon emblem & gold frame integrated directly into the QR — no double white frame!)
+const VipDragonQrCard: React.FC<{
+	variant: 'vietqr' | 'usdt';
+	badgeText: string;
+	ownerLabel: string;
+	qrUrl: string;
+	qrAlt: string;
+	qrSize: number;
+}> = ({ variant, badgeText, ownerLabel, qrUrl, qrAlt, qrSize }) => (
+	<div className={`s88-vip-qr-card is-${variant}`}>
+		{/* Compact Brushed-Gold & Dragon-Filigree Header Ribbon */}
+		<div className='s88-vip-qr-ribbon'>
+			<svg
+				className='s88-vip-qr-ribbon-bg'
+				viewBox='0 0 260 36'
+				fill='none'
+				preserveAspectRatio='none'
+				aria-hidden='true'>
+				<path
+					d='M6 26 C26 8, 52 30, 74 14 C88 4, 102 18, 118 14'
+					stroke='rgba(253,224,71,0.28)'
+					strokeWidth='1.1'
+				/>
+				<path
+					d='M254 26 C234 8, 208 30, 186 14 C172 4, 158 18, 142 14'
+					stroke='rgba(253,224,71,0.28)'
+					strokeWidth='1.1'
+				/>
+			</svg>
+			<svg width='15' height='15' viewBox='0 0 24 24' fill='none' aria-hidden='true'>
+				<path
+					d='M3 17L5.5 7L10 11L12 5L14 11L18.5 7L21 17H3Z'
+					fill='#fde047'
+					stroke='#f59e0b'
+					strokeWidth='0.8'
+					strokeLinejoin='round'
+				/>
+				<rect x='4' y='18.5' width='16' height='1.8' rx='0.9' fill='#f59e0b' />
+			</svg>
+			<span className='s88-vip-qr-badge'>{badgeText}</span>
+		</div>
+
+		{/* Pure QR Matrix with Integrated Golden-Dragon S88 Center Seal (Zero Outer White Clutter) */}
+		<div className='s88-vip-qr-matrix'>
+			<span className='s88-qr-corner is-tl' aria-hidden='true' />
+			<span className='s88-qr-corner is-tr' aria-hidden='true' />
+			<span className='s88-qr-corner is-bl' aria-hidden='true' />
+			<span className='s88-qr-corner is-br' aria-hidden='true' />
+			{qrUrl ? (
+				<>
+					<img
+						src={qrUrl}
+						alt={qrAlt}
+						style={{
+							width: qrSize,
+							height: qrSize,
+							display: 'block',
+							objectFit: 'contain',
+						}}
+					/>
+					<span className='s88-vip-qr-seal' aria-hidden='true'>
+						<svg viewBox='0 0 36 36' width='26' height='26' fill='none'>
+							<circle
+								cx='18'
+								cy='18'
+								r='16'
+								fill='url(#s88SealBg)'
+								stroke='#f5c85b'
+								strokeWidth='1.6'
+							/>
+							<path
+								d='M10 13.5 C12 9.5, 16 8.5, 18 11 C20 8.5, 24 9.5, 26 13.5 C24.5 11.8, 21.5 12, 19.5 13.8 C21.8 14.8, 23 17, 22 19.5 C20.8 22.2, 18 24.5, 18 26.8 C18 24.5, 15.2 22.2, 14 19.5 C13 17, 14.2 14.8, 16.5 13.8 C14.5 12, 11.5 11.8, 10 13.5 Z'
+								fill='url(#s88SealGold)'
+							/>
+							<text
+								x='18'
+								y='20.5'
+								textAnchor='middle'
+								fill='#2a0b10'
+								fontSize='7.2'
+								fontWeight='900'
+								fontFamily='Plus Jakarta Sans, Segoe UI, sans-serif'>
+								S88
+							</text>
+							<defs>
+								<linearGradient id='s88SealBg' x1='2' y1='2' x2='34' y2='34' gradientUnits='userSpaceOnUse'>
+									<stop stopColor='#7f1d1d' />
+									<stop offset='1' stopColor='#1c0a10' />
+								</linearGradient>
+								<linearGradient id='s88SealGold' x1='10' y1='9' x2='26' y2='27' gradientUnits='userSpaceOnUse'>
+									<stop stopColor='#fef9c3' />
+									<stop offset='0.5' stopColor='#f59e0b' />
+									<stop offset='1' stopColor='#d97706' />
+								</linearGradient>
+							</defs>
+						</svg>
+					</span>
+				</>
+			) : (
+				<div
+					className='d-flex align-items-center justify-content-center'
+					style={{ width: qrSize, height: qrSize }}>
+					<Spinner color='primary' />
+				</div>
+			)}
+		</div>
+
+		{ownerLabel && (
+			<div className='s88-vip-qr-foot'>
+				<span className='s88-vip-qr-owner'>{ownerLabel}</span>
+			</div>
+		)}
+	</div>
+);
 
 const DepositPage = () => {
 	const [searchParams, setSearchParams] = useSearchParams();
@@ -256,14 +365,14 @@ const DepositPage = () => {
 			: (crypto?.wallet_trc20 || '').trim();
 
 	const usdtQrUrl = activeUsdtWallet
-		? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=${encodeURIComponent(
+		? `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=4&ecc=H&data=${encodeURIComponent(
 				activeUsdtWallet,
 		  )}`
 		: '';
 
 	const qrUrl =
 		bank && activeChannel
-			? buildPaymentChannelQrUrl(activeChannel, amount, bank.transfer_code)
+			? buildPaymentChannelQrUrl(activeChannel, amount, bank.transfer_code, true)
 			: '';
 
 	const safeAmount = Math.max(0, Number(amount || 0));
@@ -486,11 +595,10 @@ const DepositPage = () => {
 					.map((l) => l.trim())
 					.filter(Boolean)
 			: [
-					'Nhập đúng nội dung chuyển khoản để hệ thống tự động cộng tiền.',
-					`Hỗ trợ nạp từ ${formatVnd(bank?.min_amount || 10000)} qua mọi ngân hàng nội địa.`,
+					'Nhập đúng nội dung chuyển khoản để hệ thống cộng ví tự động.',
 					'Quá 3 phút chưa cộng ví vui lòng gửi phiếu hỗ trợ kèm biên lai.',
 			  ]
-	).slice(0, 4);
+	).slice(0, 3);
 
 	return (
 		<PageWrapper title='Nạp & Rút tiền'>
@@ -568,11 +676,11 @@ const DepositPage = () => {
 							</div>
 						)}
 
-						<div className='row g-4 mb-4 align-items-stretch'>
-							{/* LEFT COLUMN (7/12): Clean Transfer Form + Compact Giftcode Card Below */}
+						<div className='row g-4 mb-4 align-items-start'>
+							{/* LEFT COLUMN (7/12): Clean Compact Transfer Form + Giftcode Bar */}
 							<div className='col-lg-7 d-flex flex-column gap-3'>
 								{payMethod === 'usdt' && hasAnyUsdtWallet && crypto ? (
-									<Card className='border-0 shadow-sm mb-0 flex-grow-1'>
+									<Card className='border-0 shadow-sm mb-0'>
 										<CardHeader borderSize={1}>
 											<div className='d-flex align-items-center gap-3'>
 												<span className='s88-ico-sq-40 is-cyan'>
@@ -592,8 +700,8 @@ const DepositPage = () => {
 											</div>
 											{renderMethodSwitcher()}
 										</CardHeader>
-										<CardBody className='p-4 d-flex flex-column gap-4'>
-											{/* Live Market Exchange Rate Bar (Binance P2P / CoinGecko) */}
+										<CardBody className='p-4 d-flex flex-column gap-3 flex-grow-1'>
+											{/* Live Market Exchange Rate Bar */}
 											<div className='s88-rate-ticker'>
 												<div className='min-w-0'>
 													<div className='d-flex align-items-center gap-2 flex-wrap mb-1'>
@@ -609,35 +717,9 @@ const DepositPage = () => {
 																	  'Tỉ giá S88'}
 															</span>
 														</span>
-														{crypto.rate_updated_at && (
-															<span className='small text-muted s88-num'>
-																Cập nhật{' '}
-																{formatShortTime(
-																	crypto.rate_updated_at,
-																)}
-															</span>
-														)}
 													</div>
-													<div className='d-flex align-items-baseline gap-2 flex-wrap'>
-														<span className='fw-bold fs-5 s88-num'>
-															1 USDT = {formatVnd(liveUsdtRate)}
-														</span>
-														{crypto.rate_buy_vnd &&
-															crypto.rate_sell_vnd &&
-															crypto.rate_buy_vnd !==
-																crypto.rate_sell_vnd && (
-																<span
-																	className='text-muted s88-num'
-																	style={{ fontSize: '0.76rem' }}>
-																	(Mua{' '}
-																	{formatVnd(crypto.rate_buy_vnd)}{' '}
-																	· Bán{' '}
-																	{formatVnd(
-																		crypto.rate_sell_vnd,
-																	)}
-																	)
-																</span>
-															)}
+													<div className='fw-bold fs-5 s88-num'>
+														1 USDT = {formatVnd(liveUsdtRate)}
 													</div>
 												</div>
 												<button
@@ -783,7 +865,7 @@ const DepositPage = () => {
 												/>
 											</div>
 
-											<div className='mt-auto'>
+											<div className='pt-1'>
 												<button
 													type='button'
 													disabled={submitting}
@@ -803,7 +885,7 @@ const DepositPage = () => {
 										</CardBody>
 									</Card>
 								) : (
-									<Card className='border-0 shadow-sm mb-0 flex-grow-1'>
+									<Card className='border-0 shadow-sm mb-0'>
 										<CardHeader borderSize={1}>
 											<div className='d-flex align-items-center gap-3'>
 												<span className='s88-ico-sq-40 is-emerald'>
@@ -824,7 +906,7 @@ const DepositPage = () => {
 											</div>
 											{renderMethodSwitcher()}
 										</CardHeader>
-										<CardBody className='p-4 d-flex flex-column gap-4'>
+										<CardBody className='p-4 d-flex flex-column gap-3 flex-grow-1'>
 											{bank && bank.bonus_percent > 0 && (
 												<div className='s88-dep-promo-strip'>
 													<span className='small'>
@@ -832,7 +914,7 @@ const DepositPage = () => {
 															{bank.bonus_promo?.label ||
 																`Khuyến mãi +${bank.bonus_percent}%`}
 														</strong>{' '}
-														· Tổng cộng ví:{' '}
+														· Thực nhận:{' '}
 														<strong className='text-success s88-num'>
 															{formatVnd(totalExpectedVnd)}
 														</strong>
@@ -843,7 +925,7 @@ const DepositPage = () => {
 												</div>
 											)}
 
-											{/* Open Clean Amount Input (NO Box-in-Box) */}
+											{/* Open Clean Amount Input (Clear Full Denominations) */}
 											<div>
 												<div className='d-flex align-items-center justify-content-between gap-2 mb-2'>
 													<label
@@ -851,12 +933,14 @@ const DepositPage = () => {
 														className='s88-field-lbl mb-0'>
 														Số tiền cần nạp
 													</label>
-													<span className='small text-muted s88-num'>
-														Thực nhận:{' '}
-														<strong className='text-success'>
-															{formatVnd(totalExpectedVnd)}
-														</strong>
-													</span>
+													{totalExpectedVnd > safeAmount && (
+														<span className='small text-muted s88-num'>
+															Thực nhận:{' '}
+															<strong className='text-success'>
+																{formatVnd(totalExpectedVnd)}
+															</strong>
+														</span>
+													)}
 												</div>
 												<div className='s88-dep-amt-input-wrap'>
 													<Input
@@ -1029,7 +1113,7 @@ const DepositPage = () => {
 												/>
 											)}
 
-											<div className='mt-auto'>
+											<div className='pt-1'>
 												<button
 													type='button'
 													disabled={submitting || cooldownSec > 0}
@@ -1071,27 +1155,20 @@ const DepositPage = () => {
 									</Card>
 								)}
 
-								{/* Clean Standalone Slim Giftcode Card Aligned Beneath Left Card */}
+								{/* Compact Giftcode Strip Tucked Directly Beneath Left Transfer Card */}
 								<form
 									onSubmit={handleRedeemGiftcode}
-									className='s88-gift-bar shadow-sm'>
+									className='s88-gift-bar is-compact shadow-sm'>
 									<div className='d-flex align-items-center gap-2 flex-shrink-0'>
 										<span className='s88-ico-sq-38 is-crimson'>
 											<Icon icon='CardGiftcard' />
 										</span>
-										<div className='lh-sm'>
-											<div className='fw-bold small'>Đổi Giftcode</div>
-											<div
-												className='text-muted d-none d-sm-block'
-												style={{ fontSize: '0.73rem' }}>
-												Cộng thẳng vào ví S88
-											</div>
-										</div>
+										<div className='fw-bold small text-nowrap'>Đổi Giftcode</div>
 									</div>
 									<Input
 										id='deposit-giftcode'
 										className='s88-gift-bar-input s88-clean-input'
-										placeholder='Nhập mã quà tặng...'
+										placeholder='Nhập mã quà tặng S88...'
 										value={giftcode}
 										onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
 											setGiftcode(e.target.value.toUpperCase())
@@ -1109,10 +1186,10 @@ const DepositPage = () => {
 								</form>
 							</div>
 
-							{/* RIGHT COLUMN (5/12): Clean QR Card + Concise Notice (Matches Left Height Naturally) */}
+							{/* RIGHT COLUMN (5/12): Clean Compact VIP QR Card (Zero Layout Stretching) */}
 							<div className='col-lg-5'>
 								{payMethod === 'usdt' && hasAnyUsdtWallet && crypto ? (
-									<Card stretch className='border-0 shadow-sm mb-0'>
+									<Card className='border-0 shadow-sm mb-0'>
 										<CardHeader borderSize={1}>
 											<div className='d-flex align-items-center gap-3'>
 												<span className='s88-ico-sq-40 is-emerald'>
@@ -1131,22 +1208,21 @@ const DepositPage = () => {
 												{safeUsdt} USDT
 											</span>
 										</CardHeader>
-										<CardBody className='p-4 d-flex flex-column justify-content-between gap-3'>
+										<CardBody className='p-3 d-flex flex-column gap-3'>
 											{usdtQrUrl && (
 												<div className='s88-qr-stage'>
-													<div className='s88-qr-clean-box'>
-														<img
-															src={usdtQrUrl}
-															alt={`QR ví USDT ${usdtNetwork}`}
-															width={205}
-															height={205}
-															style={{ display: 'block' }}
-														/>
-													</div>
+													<VipDragonQrCard
+														variant='usdt'
+														badgeText={`S88 VIP • USDT ${usdtNetwork}`}
+														ownerLabel={`Mạng ${usdtNetwork}`}
+														qrUrl={usdtQrUrl}
+														qrAlt={`QR ví USDT ${usdtNetwork}`}
+														qrSize={204}
+													/>
 													<div
-														className='text-muted mt-3'
-														style={{ fontSize: '0.78rem' }}>
-														Quét trực tiếp bằng Remitano, Binance, OKX
+														className='text-muted mt-2'
+														style={{ fontSize: '0.76rem' }}>
+														Quét trực tiếp bằng Binance, OKX, Remitano
 														hoặc TrustWallet
 													</div>
 												</div>
@@ -1190,7 +1266,7 @@ const DepositPage = () => {
 										</CardBody>
 									</Card>
 								) : (
-									<Card stretch className='border-0 shadow-sm mb-0'>
+									<Card className='border-0 shadow-sm mb-0'>
 										<CardHeader borderSize={1}>
 											<div className='d-flex align-items-center gap-3'>
 												<span className='s88-ico-sq-40 is-crimson'>
@@ -1211,54 +1287,37 @@ const DepositPage = () => {
 												{formatVnd(safeAmount)}
 											</span>
 										</CardHeader>
-										<CardBody className='p-4 d-flex flex-column justify-content-between gap-3'>
+										<CardBody className='p-3 d-flex flex-column gap-3'>
 											<div className='s88-qr-stage'>
-												<div className='s88-qr-clean-box'>
-													{qrUrl ? (
-														<img
-															src={qrUrl}
-															alt='Mã QR chuyển khoản S88'
-															style={{
-																maxWidth: 230,
-																width: '100%',
-																height: 'auto',
-																display: 'block',
-															}}
-														/>
-													) : (
-														<Spinner color='primary' />
-													)}
-												</div>
-
-												<button
-													type='button'
-													className='s88-qr-meta-chip mt-3'
-													title='Bấm để sao chép nội dung'
-													onClick={() =>
-														handleCopy(
-															'Nội dung chuyển khoản',
-															bank?.transfer_code || '',
-														)
-													}>
-													<span className='text-muted'>Nội dung:</span>
-													<strong className='text-danger s88-num'>
-														{bank?.transfer_code}
-													</strong>
-													<Icon icon='ContentCopy' size='sm' />
-												</button>
+												<VipDragonQrCard
+													variant='vietqr'
+													badgeText={
+														activeChannel?.type === 'momo'
+															? 'S88 VIP • MOMO QR'
+															: 'S88 VIP • VIETQR'
+													}
+													ownerLabel={`${
+														activeChannel?.account_name ||
+														bank?.bank_account_name ||
+														''
+													} · ${
+														activeChannel?.bank_name ||
+														bank?.bank_name ||
+														''
+													}`}
+													qrUrl={qrUrl}
+													qrAlt='Mã QR chuyển khoản S88 VIP'
+													qrSize={216}
+												/>
 												<div
 													className='text-muted mt-2'
-													style={{ fontSize: '0.77rem' }}>
+													style={{ fontSize: '0.76rem' }}>
 													Mở ứng dụng Ngân hàng quét mã để chuyển khoản
 													chính xác
 												</div>
 											</div>
 
 											<div className='s88-deposit-guide-box text-start small'>
-												<div className='d-flex align-items-center gap-2 fw-bold mb-2'>
-													<Icon icon='Info' size='md' color='warning' />
-													<span>Lưu ý nạp tiền</span>
-												</div>
 												<ul className='mb-0 ps-3 d-flex flex-column gap-1'>
 													{noticeLines.map((line) => (
 														<li key={line}>{line}</li>
@@ -1330,6 +1389,88 @@ const DepositPage = () => {
 											<option value='out'>Trừ tiền (-)</option>
 										</select>
 									)}
+									<Button
+										size='sm'
+										color='success'
+										isLight
+										icon='FileDownload'
+										isDisable={
+											activeTab === 'deposits'
+												? filteredDeposits.length === 0
+												: filteredTransactions.length === 0
+										}
+										onClick={() => {
+											const dateStr = new Date().toISOString().slice(0, 10);
+											if (activeTab === 'deposits') {
+												if (filteredDeposits.length === 0) return;
+												exportTableToExcel(
+													`s88-lich-su-nap-${dateStr}.xlsx`,
+													'Lich su nap tien',
+													[
+														{ header: 'Mã GD', type: 'text', width: 11 },
+														{ header: 'Kênh nạp', type: 'text', width: 20 },
+														{ header: 'Nội dung CK', type: 'text', width: 18 },
+														{ header: 'Số tiền nạp (VNĐ)', type: 'currency', width: 19, sum: true },
+														{ header: 'Thưởng (VNĐ)', type: 'currency', width: 16, sum: true },
+														{ header: 'Tổng cộng ví (VNĐ)', type: 'currency', width: 20, sum: true },
+														{ header: 'Trạng thái', type: 'status', width: 16 },
+														{ header: 'Ghi chú', type: 'text', width: 26 },
+														{ header: 'Thời gian', type: 'text', width: 19 },
+													],
+													filteredDeposits.map((d) => [
+														`#${d.id}`,
+														d.bank_name,
+														d.transfer_code,
+														Number(d.amount || 0),
+														Number(d.bonus || 0),
+														Number(d.amount || 0) + Number(d.bonus || 0),
+														d.status === 'approved'
+															? 'Đã cộng tiền'
+															: d.status === 'rejected'
+															? 'Từ chối'
+															: 'Chờ duyệt',
+														d.note || '',
+														formatDateTime(d.created_at),
+													]),
+													'S88 SOCIAL MEDIA — LỊCH SỬ NẠP TIỀN',
+												);
+												showNotification(
+													'Đã xuất file Excel',
+													`Đã tải xuống ${filteredDeposits.length} giao dịch nạp tiền.`,
+													'success',
+												);
+											} else {
+												if (filteredTransactions.length === 0) return;
+												exportTableToExcel(
+													`s88-bien-dong-so-du-${dateStr}.xlsx`,
+													'Bien dong so du',
+													[
+														{ header: 'Mã GD', type: 'text', width: 18 },
+														{ header: 'Biến động (VNĐ)', type: 'currency', width: 18, sum: true },
+														{ header: 'Số dư trước (VNĐ)', type: 'currency', width: 18 },
+														{ header: 'Số dư sau (VNĐ)', type: 'currency', width: 18 },
+														{ header: 'Nội dung', type: 'text', width: 38 },
+														{ header: 'Thời gian', type: 'text', width: 19 },
+													],
+													filteredTransactions.map((t) => [
+														t.ref_id || `TX-${t.id}`,
+														Number(t.amount || 0),
+														Number(t.balance_before || 0),
+														Number(t.balance_after || 0),
+														t.description,
+														formatDateTime(t.created_at),
+													]),
+													'S88 SOCIAL MEDIA — SAO KÊ BIẾN ĐỘNG SỐ DƯ',
+												);
+												showNotification(
+													'Đã xuất file Excel',
+													`Đã tải xuống ${filteredTransactions.length} dòng biến động số dư.`,
+													'success',
+												);
+											}
+										}}>
+										Xuất Excel
+									</Button>
 									<Button
 										size='sm'
 										color='light'

@@ -16,7 +16,7 @@ const { getUserTierRetentionStatus } = require('../services/tierReviewService');
 const { sanitizeOrderForCustomer } = require('../services/orderService');
 const { maskUsername } = require('../services/leaderboardService');
 const telegramService = require('../services/telegramService');
-const { getLiveUsdtVndRate } = require('../services/usdtRateService');
+const { getLiveUsdtVndRate, applyUsdtRatePolicy } = require('../services/usdtRateService');
 const { DEFAULT_CMS } = require('../config/cmsDefaults');
 
 const router = express.Router();
@@ -140,11 +140,17 @@ router.get('/summary', requireAuth, async (req, res) => {
 	const nextTier = nextTierKey ? tierMap[nextTierKey] : null;
 
 	const configuredUsdtRate = Number(settings.usdt_rate_vnd || 25500);
+	const configuredUsdtMode = String(settings.usdt_rate_mode || 'auto_spread');
+	const configuredUsdtSpread =
+		settings.usdt_rate_spread_vnd !== undefined &&
+		String(settings.usdt_rate_spread_vnd).trim() !== ''
+			? Number(settings.usdt_rate_spread_vnd)
+			: -300;
 	const configuredUsdtBonus =
 		settings.usdt_bonus_percent !== undefined && String(settings.usdt_bonus_percent).trim() !== ''
 			? Number(settings.usdt_bonus_percent)
 			: 0;
-	const liveMarketQuote =
+	const rawMarketQuote =
 		settings.usdt_enabled === '1'
 			? await getLiveUsdtVndRate({ fallbackRate: configuredUsdtRate })
 			: {
@@ -155,6 +161,11 @@ router.get('/summary', requireAuth, async (req, res) => {
 					is_live: false,
 					updated_at: null,
 			  };
+	const liveMarketQuote = applyUsdtRatePolicy(rawMarketQuote, {
+		mode: configuredUsdtMode,
+		spreadVnd: configuredUsdtSpread,
+		manualRate: configuredUsdtRate,
+	});
 
 	return res.json({
 		user: sanitizeUser(req.user),
@@ -187,6 +198,9 @@ router.get('/summary', requireAuth, async (req, res) => {
 			wallet_trc20: settings.usdt_wallet_trc20 || '',
 			wallet_bep20: settings.usdt_wallet_bep20 || '',
 			rate_vnd: liveMarketQuote.rate_vnd || configuredUsdtRate,
+			rate_raw_vnd: liveMarketQuote.rate_raw_vnd || liveMarketQuote.rate_vnd,
+			rate_spread_vnd: liveMarketQuote.rate_spread_vnd ?? configuredUsdtSpread,
+			rate_mode: liveMarketQuote.rate_mode || configuredUsdtMode,
 			rate_buy_vnd: liveMarketQuote.buy_vnd || liveMarketQuote.rate_vnd,
 			rate_sell_vnd: liveMarketQuote.sell_vnd || liveMarketQuote.rate_vnd,
 			rate_source: liveMarketQuote.source,
@@ -209,8 +223,19 @@ router.get('/usdt-rate', requireAuth, async (req, res) => {
 	try {
 		const settings = getAllSettings();
 		const fallbackRate = Number(settings.usdt_rate_vnd || 25500);
+		const mode = String(settings.usdt_rate_mode || 'auto_spread');
+		const spreadVnd =
+			settings.usdt_rate_spread_vnd !== undefined &&
+			String(settings.usdt_rate_spread_vnd).trim() !== ''
+				? Number(settings.usdt_rate_spread_vnd)
+				: -300;
 		const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
-		const quote = await getLiveUsdtVndRate({ fallbackRate, forceRefresh });
+		const rawQuote = await getLiveUsdtVndRate({ fallbackRate, forceRefresh });
+		const quote = applyUsdtRatePolicy(rawQuote, {
+			mode,
+			spreadVnd,
+			manualRate: fallbackRate,
+		});
 		return res.json({ quote });
 	} catch (err) {
 		return res.status(500).json({ error: err.message });
@@ -262,10 +287,18 @@ router.post('/deposits', requireAuth, async (req, res) => {
 			}
 			usdtAmount = Number(req.body.usdt_amount || 0);
 			const minUsdt = Number(settings.usdt_min_amount || 5);
-			const liveQuote = await getLiveUsdtVndRate({
-				fallbackRate: Number(settings.usdt_rate_vnd || 25500),
+			const fallbackUsdtRate = Number(settings.usdt_rate_vnd || 25500);
+			const rawQuote = await getLiveUsdtVndRate({ fallbackRate: fallbackUsdtRate });
+			const liveQuote = applyUsdtRatePolicy(rawQuote, {
+				mode: String(settings.usdt_rate_mode || 'auto_spread'),
+				spreadVnd:
+					settings.usdt_rate_spread_vnd !== undefined &&
+					String(settings.usdt_rate_spread_vnd).trim() !== ''
+						? Number(settings.usdt_rate_spread_vnd)
+						: -300,
+				manualRate: fallbackUsdtRate,
 			});
-			const rateVnd = Number(liveQuote.rate_vnd || settings.usdt_rate_vnd || 25500);
+			const rateVnd = Number(liveQuote.rate_vnd || fallbackUsdtRate);
 			const cryptoBonusPct =
 				settings.usdt_bonus_percent !== undefined &&
 				String(settings.usdt_bonus_percent).trim() !== ''

@@ -1507,7 +1507,9 @@ function migratePhase2Competitive() {
 		usdt_wallet_trc20: 'TBRqQMxULDh87RFXPHqTvVNyMjVH3p6ayy',
 		usdt_wallet_bep20: '',
 		usdt_rate_vnd: '25500',
-		usdt_bonus_percent: '3',
+		usdt_rate_mode: 'auto_spread',
+		usdt_rate_spread_vnd: '-300',
+		usdt_bonus_percent: '0',
 		usdt_min_amount: '5',
 		checkin_enabled: '1',
 		checkin_rewards: '100,100,100,100,100,100,100',
@@ -4479,6 +4481,238 @@ function migrateMarketingUpgradeV7() {
 	}
 }
 
+function migrateMarketingUpgradeV8() {
+	try {
+		const alreadyMigrated = get("SELECT value FROM settings WHERE key = 'marketing_v8_migrated'");
+		if (alreadyMigrated && alreadyMigrated.value === '1') return;
+
+		// 1. Add 3 calibrated 24K 9999 Gold bullion rewards (market-proportional zero-loss points)
+		const goldRewards = [
+			{
+				slug: 'gold-1-cay',
+				name: '1 Cây Vàng 9999 (1 Lượng)',
+				description:
+					'Vàng miếng 24K 9999 chuẩn 1 lượng (10 chỉ) nguyên vỉ, có hóa đơn & kiểm định chính hãng.',
+				badge_text: 'Vàng 9999',
+				points_cost: 28000,
+				stock_remaining: 3,
+				image_url: '/assets/s88/rewards/gold-1-cay.jpg',
+				sort_order: 1,
+			},
+			{
+				slug: 'gold-1-chi',
+				name: '1 Chỉ Vàng 9999 (Nhẫn 24K)',
+				description:
+					'Nhẫn tròn trơn 1 chỉ vàng 24K 9999 ép vỉ hộp nhung sang trọng, đủ hóa đơn kiểm định.',
+				badge_text: 'Vàng 9999',
+				points_cost: 3600,
+				stock_remaining: 15,
+				image_url: '/assets/s88/rewards/gold-1-chi.jpg',
+				sort_order: 4,
+			},
+			{
+				slug: 'gold-1-phan',
+				name: '1 Phân Vàng 9999 (0.1 Chỉ)',
+				description:
+					'Miếng vàng mini 1 phân 24K 9999 ép vỉ sang trọng — mốc thưởng vàng dễ chạm nhất.',
+				badge_text: 'Vàng 9999',
+				points_cost: 550,
+				stock_remaining: 30,
+				image_url: '/assets/s88/rewards/gold-1-phan.jpg',
+				sort_order: 6,
+			},
+		];
+
+		goldRewards.forEach((g) => {
+			run(
+				`INSERT OR IGNORE INTO reward_gifts
+				 (slug, name, description, badge_text, points_cost, stock_remaining, image_url, sort_order, is_active, gift_type, wallet_credit_amount)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'physical', 0)`,
+				[
+					g.slug,
+					g.name,
+					g.description,
+					g.badge_text,
+					g.points_cost,
+					g.stock_remaining,
+					g.image_url,
+					g.sort_order,
+				],
+				{ skipSave: true },
+			);
+		});
+
+		// Re-order display cleanly from highest value -> starter wallet cards
+		const orderedSlugs = [
+			['gold-1-cay', 1],
+			['iphone-pro-max', 2],
+			['jbl-speaker', 3],
+			['gold-1-chi', 4],
+			['airpods-pro', 5],
+			['gold-1-phan', 6],
+			['s88-jacket', 7],
+			['s88-backpack', 8],
+			['s88-powerbank', 9],
+			['s88-tumbler', 10],
+			['s88-umbrella', 11],
+			['quick-wallet-135k', 12],
+			['quick-wallet-65k', 13],
+			['quick-wallet-25k', 14],
+		];
+		orderedSlugs.forEach(([slug, order]) => {
+			run(
+				"UPDATE reward_gifts SET sort_order = ?, updated_at = datetime('now') WHERE slug = ?",
+				[order, slug],
+				{ skipSave: true },
+			);
+		});
+
+		// 2. Shorten verbose default leaderboard title & subtitle
+		const curLbTitle = get("SELECT value FROM settings WHERE key = 'leaderboard_title'");
+		if (
+			!curLbTitle ||
+			String(curLbTitle.value || '').trim() === 'Đua Top Tháng S88 — Thưởng Tiền Mặt & Quà Tặng'
+		) {
+			setSetting('leaderboard_title', 'Đua Top Tháng S88', { skipSave: true });
+		}
+		const curLbSub = get("SELECT value FROM settings WHERE key = 'leaderboard_subtitle'");
+		if (
+			!curLbSub ||
+			String(curLbSub.value || '').includes('3 bảng xếp hạng riêng:') ||
+			String(curLbSub.value || '').includes('Đua Top vinh danh theo từng mảng')
+		) {
+			setSetting(
+				'leaderboard_subtitle',
+				'Vinh danh theo 3 mảng dịch vụ • Reset 00:00 mùng 1 hàng tháng',
+				{ skipSave: true },
+			);
+		}
+
+		setSetting('marketing_v8_migrated', '1', { skipSave: true });
+	} catch (err) {
+		console.error('[S88 DB] migrateMarketingUpgradeV8 error:', err.message);
+	}
+}
+
+function migrateMarketingUpgradeV9() {
+	try {
+		const alreadyMigrated = get("SELECT value FROM settings WHERE key = 'marketing_v9_migrated'");
+		if (alreadyMigrated && alreadyMigrated.value === '1') return;
+
+		// Upgrade the 3 Gold 9999 rewards to prestigious Vietnamese auspicious names
+		const goldRenames = [
+			[
+				'gold-1-cay',
+				'Hoàng Kim Đại Lộc — 1 Cây Vàng 9999',
+				'Vàng miếng 1 lượng 24K 9999 nguyên vỉ, có hóa đơn & kiểm định chính hãng.',
+			],
+			[
+				'gold-1-chi',
+				'Phú Quý Kim Hoàn — 1 Chỉ Vàng 9999',
+				'Nhẫn tròn trơn 1 chỉ vàng 24K 9999 hộp nhung cao cấp, đủ hóa đơn kiểm định.',
+			],
+			[
+				'gold-1-phan',
+				'Tiểu Kim Cát — 1 Phân Vàng 9999',
+				'Miếng vàng mini 0.1 chỉ 24K 9999 ép vỉ tinh xảo — mở lộc đầu tay dễ chạm.',
+			],
+		];
+		goldRenames.forEach(([slug, name, desc]) => {
+			run(
+				"UPDATE reward_gifts SET name = ?, description = ?, updated_at = datetime('now') WHERE slug = ?",
+				[name, desc, slug],
+				{ skipSave: true },
+			);
+		});
+
+		setSetting('marketing_v9_migrated', '1', { skipSave: true });
+	} catch (err) {
+		console.error('[S88 DB] migrateMarketingUpgradeV9 error:', err.message);
+	}
+}
+
+function migrateMarketingUpgradeV10() {
+	try {
+		const alreadyMigrated = get("SELECT value FROM settings WHERE key = 'marketing_v10_migrated'");
+		if (alreadyMigrated && alreadyMigrated.value === '1') return;
+
+		// Add 0.3 chỉ & 0.5 chỉ 9999 Gold rewards to bridge the gap between 550đ (0.1 chỉ) and 2.400đ (AirPods)
+		const midGoldRewards = [
+			{
+				slug: 'gold-5-phan',
+				name: 'Ngũ Phúc Kim Bảo — Nửa Chỉ Vàng 9999',
+				description:
+					'0.5 Chỉ Vàng 24K 9999 nguyên vỉ sang trọng, có hóa đơn & kiểm định chính hãng.',
+				badge_text: 'Vàng 9999',
+				points_cost: 1950,
+				stock_remaining: 20,
+				image_url: '/assets/s88/rewards/gold-5-phan.jpg',
+				sort_order: 6,
+			},
+			{
+				slug: 'gold-3-phan',
+				name: 'Tam Tài Kim Lộc — 3 Phân Vàng 9999',
+				description:
+					'0.3 Chỉ Vàng 24K 9999 ép vỉ tinh xảo — bậc tăng tốc hấp dẫn cho đối tác mới.',
+				badge_text: 'Vàng 9999',
+				points_cost: 1250,
+				stock_remaining: 25,
+				image_url: '/assets/s88/rewards/gold-3-phan.jpg',
+				sort_order: 7,
+			},
+		];
+
+		midGoldRewards.forEach((g) => {
+			run(
+				`INSERT OR IGNORE INTO reward_gifts
+				 (slug, name, description, badge_text, points_cost, stock_remaining, image_url, sort_order, is_active, gift_type, wallet_credit_amount)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'physical', 0)`,
+				[
+					g.slug,
+					g.name,
+					g.description,
+					g.badge_text,
+					g.points_cost,
+					g.stock_remaining,
+					g.image_url,
+					g.sort_order,
+				],
+				{ skipSave: true },
+			);
+		});
+
+		const orderedSlugs = [
+			['gold-1-cay', 1],
+			['iphone-pro-max', 2],
+			['jbl-speaker', 3],
+			['gold-1-chi', 4],
+			['airpods-pro', 5],
+			['gold-5-phan', 6],
+			['gold-3-phan', 7],
+			['gold-1-phan', 8],
+			['s88-jacket', 9],
+			['s88-backpack', 10],
+			['s88-powerbank', 11],
+			['s88-tumbler', 12],
+			['s88-umbrella', 13],
+			['quick-wallet-135k', 14],
+			['quick-wallet-65k', 15],
+			['quick-wallet-25k', 16],
+		];
+		orderedSlugs.forEach(([slug, order]) => {
+			run(
+				"UPDATE reward_gifts SET sort_order = ?, updated_at = datetime('now') WHERE slug = ?",
+				[order, slug],
+				{ skipSave: true },
+			);
+		});
+
+		setSetting('marketing_v10_migrated', '1', { skipSave: true });
+	} catch (err) {
+		console.error('[S88 DB] migrateMarketingUpgradeV10 error:', err.message);
+	}
+}
+
 function migrateExpandedDiverseCatalog() {
 	try {
 		const extraServices = [
@@ -5515,6 +5749,9 @@ function initDb() {
 		migrateMarketingUpgradeV5();
 		migrateMarketingUpgradeV6();
 		migrateMarketingUpgradeV7();
+		migrateMarketingUpgradeV8();
+		migrateMarketingUpgradeV9();
+		migrateMarketingUpgradeV10();
 		migrateExpandedDiverseCatalog();
 		migrateShopeeTierCycleDefault();
 		syncEnvSettingsToDb({ getSetting, setSetting, get, run });

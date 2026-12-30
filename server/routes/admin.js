@@ -824,7 +824,15 @@ router.get('/integrations', (_req, res) => {
 			usdt_wallet_trc20: s.usdt_wallet_trc20 || '',
 			usdt_wallet_bep20: s.usdt_wallet_bep20 || '',
 			usdt_rate_vnd: Number(s.usdt_rate_vnd || 25500),
-			usdt_bonus_percent: Number(s.usdt_bonus_percent || 3),
+			usdt_rate_mode: s.usdt_rate_mode || 'auto_spread',
+			usdt_rate_spread_vnd:
+				s.usdt_rate_spread_vnd !== undefined && String(s.usdt_rate_spread_vnd).trim() !== ''
+					? Number(s.usdt_rate_spread_vnd)
+					: -300,
+			usdt_bonus_percent:
+				s.usdt_bonus_percent !== undefined && String(s.usdt_bonus_percent).trim() !== ''
+					? Number(s.usdt_bonus_percent)
+					: 0,
 			usdt_min_amount: Number(s.usdt_min_amount || 5),
 			checkin_enabled: s.checkin_enabled === '1',
 			checkin_rewards: s.checkin_rewards || '100,100,100,100,100,100,100',
@@ -902,6 +910,16 @@ router.put('/integrations', (req, res) => {
 		}
 		if (b.usdt_rate_vnd !== undefined && Number(b.usdt_rate_vnd) > 0) {
 			setSetting('usdt_rate_vnd', String(Math.round(Number(b.usdt_rate_vnd))), { skipSave: true });
+		}
+		if (
+			b.usdt_rate_mode !== undefined &&
+			['auto_spread', 'highest_plus', 'auto_mid', 'manual'].includes(String(b.usdt_rate_mode))
+		) {
+			setSetting('usdt_rate_mode', String(b.usdt_rate_mode), { skipSave: true });
+		}
+		if (b.usdt_rate_spread_vnd !== undefined && Number.isFinite(Number(b.usdt_rate_spread_vnd))) {
+			const clamped = Math.max(-5000, Math.min(5000, Math.round(Number(b.usdt_rate_spread_vnd))));
+			setSetting('usdt_rate_spread_vnd', String(clamped), { skipSave: true });
 		}
 		if (b.usdt_bonus_percent !== undefined && Number.isFinite(Number(b.usdt_bonus_percent))) {
 			setSetting('usdt_bonus_percent', String(Math.max(0, Math.min(50, Number(b.usdt_bonus_percent)))), {

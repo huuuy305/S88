@@ -371,16 +371,16 @@ const ToolsAndAffiliatePage = () => {
 	);
 
 	return (
-		<PageWrapper title='Đối tác & API S88'>
+		<PageWrapper title='Đặc quyền S88'>
 			<SubHeader>
 				<SubHeaderLeft>
 					<div className='s88-hub-icon-chip is-crimson is-lg me-3'>
-						<Icon icon='CardGiftcard' size='2x' />
+						<Icon icon='MilitaryTech' size='2x' />
 					</div>
 					<div>
-						<div className='fw-bold fs-5'>Đối tác &amp; Đại lý S88</div>
+						<div className='fw-bold fs-5'>Đặc quyền &amp; Hợp tác S88</div>
 						<div className='small text-muted'>
-							Hoa hồng đối tác 5 cấp, đổi quà tích điểm, Web Con đại lý &amp; API V2
+							Hoa hồng 5 cấp • Đổi quà tích điểm • Web Con &amp; API V2
 						</div>
 					</div>
 				</SubHeaderLeft>
@@ -468,16 +468,14 @@ const ToolsAndAffiliatePage = () => {
 											)}
 										</div>
 										<h3 className='s88-partner-hero-title mb-2'>
-											Đồng hành cùng S88 - Hoa hồng trọn đời đến{' '}
+											Hoa hồng trọn đời đến{' '}
 											<span className='s88-partner-gold-text'>
 												{affiliate?.max_commission_percent || 15}%
 											</span>
 										</h3>
 										<p className='s88-partner-hero-sub mb-3'>
-											Chia sẻ link giới thiệu để nhận hoa hồng tự động mỗi khi
-											F1 nạp tiền. Quy đổi về Tài khoản chính (+
-											{wdCfg.wallet_bonus_percent}%) hoặc rút ngân hàng ngay
-											tại mục Nạp tiền &amp; Ví.
+											Chia sẻ link giới thiệu để tự động nhận hoa hồng khi F1
+											nạp tiền và tích điểm đổi Vàng 9999, công nghệ VIP.
 										</p>
 										<div className='s88-aff-ref-capsule'>
 											<Input
@@ -599,102 +597,9 @@ const ToolsAndAffiliatePage = () => {
 								</div>
 							</div>
 
-							{/* Block 2: Luminous 5-Tier Commission Rail */}
-							<div className='s88-tier-rail-card mb-4'>
-								<div className='s88-tier-rail-head'>
-									<div className='d-flex align-items-center gap-2'>
-										<span className='s88-est-ico is-crimson'>
-											<Icon icon='EmojiEvents' size='sm' />
-										</span>
-										<div>
-											<div className='s88-est-title'>
-												Lộ trình 5 Cấp bậc hoa hồng
-											</div>
-											<div className='s88-est-sub d-none d-sm-block'>
-												F1 hợp lệ nạp từ{' '}
-												{formatVnd(wdCfg.min_f1_deposit || 100000)} · Tổng
-												ưu đãi VIP F1 + Hoa hồng tối đa{' '}
-												{wdCfg.max_combined_percent || 15}%
-											</div>
-										</div>
-									</div>
-									{showRewardsTab && (
-										<button
-											type='button'
-											className='s88-vault-rewards-link'
-											onClick={() => setActiveTab('rewards')}>
-											<Icon icon='CardGiftcard' size='sm' />
-											<span>
-												Kho Quà ·{' '}
-												{formatNumber(
-													affiliate?.rewards?.points_available || 0,
-												)}{' '}
-												điểm
-											</span>
-											<Icon icon='ArrowForward' size='sm' />
-										</button>
-									)}
-								</div>
-
-								<div className='s88-tier-rail'>
-									{affLevels.map((lv) => {
-										const isCurrent = lv.level === currentAffLevel.level;
-										const isUnlocked = lv.level < currentAffLevel.level;
-										const tierNum = Math.min(5, Math.max(1, lv.level));
-										return (
-											<div
-												key={lv.level}
-												className={classNames(
-													's88-tier-tile',
-													`tier-${tierNum}`,
-													{
-														'is-current': isCurrent,
-														'is-unlocked': isUnlocked,
-													},
-												)}>
-												<span
-													className='s88-tier-sheen'
-													aria-hidden='true'
-												/>
-												<div className='s88-tier-tile-top'>
-													<span className='s88-tier-emblem s88-num'>
-														LV.{lv.level}
-													</span>
-													{isCurrent ? (
-														<span className='s88-tier-cur-pill'>
-															<span
-																className='s88-tier-live-dot'
-																aria-hidden='true'
-															/>
-															Đang đạt
-														</span>
-													) : isUnlocked ? (
-														<span className='s88-tier-done-ico'>
-															<Icon icon='CheckCircle' size='sm' />
-														</span>
-													) : tierNum === 5 ? (
-														<span className='s88-tier-max-pill'>
-															MAX
-														</span>
-													) : null}
-												</div>
-												<div className='s88-tier-tile-pct s88-num'>
-													{lv.percent}%
-												</div>
-												<div className='s88-tier-name'>{lv.name}</div>
-												<div className='s88-tier-req s88-num'>
-													{lv.level === 1
-														? 'Mở sẵn mặc định'
-														: `${lv.min_active_refs} F1 · ${formatCompactVnd(lv.min_f1_deposited)}`}
-												</div>
-											</div>
-										);
-									})}
-								</div>
-							</div>
-
-							{/* Block 3: Harmonized Free-Slide Income & Points Estimator */}
+							{/* Block 2 + 3: Richly Ornamented Parallel 5-Tier Roadmap (6 cols) & Income + Gift Estimator (6 cols) */}
 							{(() => {
+								const publicBase = process.env.PUBLIC_URL || '';
 								const clampedAvgDep = Math.min(estAvgDeposit, estBounds.maxAvgDep);
 								const refsPct = Math.max(
 									0,
@@ -716,160 +621,442 @@ const ToolsAndAffiliatePage = () => {
 									5,
 									Math.max(1, estResult.level.level),
 								);
+								const tierIcons = [
+									'Stars',
+									'Bolt',
+									'Verified',
+									'MilitaryTech',
+									'EmojiEvents',
+								] as const;
+								const quickScenarios = [
+									{ label: 'Mới (3 F1)', refs: 3, avg: 1000000 },
+									{ label: 'Cộng tác (10 F1)', refs: 10, avg: 2000000 },
+									{ label: 'Đại sứ (25 F1)', refs: 25, avg: 3000000 },
+									{ label: 'Kim Cương (50 F1)', refs: 50, avg: 4000000 },
+								];
+								const giftThumbSrc = estResult.unlockedGift?.image_url
+									? estResult.unlockedGift.image_url.startsWith('/assets/')
+										? `${publicBase}${estResult.unlockedGift.image_url}?v=9`
+										: estResult.unlockedGift.image_url
+									: `${publicBase}/assets/s88/rewards/gold-1-phan.jpg?v=9`;
+
 								return (
-									<div className='s88-est-strip mb-4'>
-										<div className='row g-3 align-items-center'>
-											<div className='col-lg-7'>
-												<div className='s88-est-head-row'>
+									<div className='row g-4 mb-4 align-items-stretch'>
+										{/* Left Card (6 cols): Ornate Vertical 5-Tier Roadmap */}
+										<div className='col-xl-6 d-flex'>
+											<div className='s88-tier-rail-card is-ornate w-100 d-flex flex-column'>
+												<svg
+													className='s88-card-ornament'
+													viewBox='0 0 260 220'
+													fill='none'
+													aria-hidden='true'>
+													<circle
+														cx='220'
+														cy='30'
+														r='120'
+														stroke='rgba(217,119,6,0.14)'
+														strokeWidth='1'
+													/>
+													<circle
+														cx='220'
+														cy='30'
+														r='86'
+														stroke='rgba(225,29,46,0.12)'
+														strokeWidth='1'
+														strokeDasharray='4 5'
+													/>
+													<circle
+														cx='220'
+														cy='30'
+														r='52'
+														stroke='rgba(217,119,6,0.16)'
+														strokeWidth='1'
+													/>
+												</svg>
+
+												<div className='s88-tier-rail-head position-relative'>
 													<div className='d-flex align-items-center gap-2'>
-														<span className='s88-est-ico'>
-															<Icon icon='Calculate' size='sm' />
+														<span className='s88-est-ico is-crimson'>
+															<Icon icon='EmojiEvents' size='sm' />
 														</span>
 														<div>
 															<div className='s88-est-title'>
-																Ước tính thu nhập &amp; điểm quà
+																Lộ trình 5 Cấp bậc hoa hồng
 															</div>
 															<div className='s88-est-sub d-none d-sm-block'>
-																Kéo thanh trượt để xem hoa hồng dự
-																kiến mỗi tháng
+																F1 nạp từ{' '}
+																{formatVnd(
+																	wdCfg.min_f1_deposit || 100000,
+																)}{' '}
+																· Tổng ưu đãi tối đa{' '}
+																{wdCfg.max_combined_percent || 15}%
 															</div>
 														</div>
 													</div>
-													<span className='s88-est-vol-chip s88-num'>
-														Doanh số:{' '}
-														<strong>
-															{formatVnd(estResult.monthlyVol)}
-														</strong>
-														/th
-													</span>
+													{showRewardsTab && (
+														<button
+															type='button'
+															className='s88-vault-rewards-link'
+															onClick={() => setActiveTab('rewards')}>
+															<Icon icon='CardGiftcard' size='sm' />
+															<span>
+																Kho Quà ·{' '}
+																{formatNumber(
+																	affiliate?.rewards
+																		?.points_available || 0,
+																)}{' '}
+																đ
+															</span>
+															<Icon icon='ArrowForward' size='sm' />
+														</button>
+													)}
 												</div>
 
-												<div className='row g-2'>
-													<div className='col-sm-6'>
-														<div className='s88-est-control'>
-															<div className='d-flex justify-content-between align-items-center mb-2'>
-																<span className='s88-est-lbl'>
-																	Số F1 nạp / tháng
-																</span>
-																<span className='s88-est-val s88-num'>
-																	{estRefs} F1
-																</span>
-															</div>
-															<input
-																type='range'
-																className='s88-range-slider'
-																min={1}
-																max={estBounds.maxRefs}
-																step={1}
-																value={estRefs}
-																style={
+												<div className='s88-tier-vlist flex-grow-1 position-relative'>
+													{affLevels.map((lv, idx) => {
+														const isCurrent =
+															lv.level === currentAffLevel.level;
+														const isUnlocked =
+															lv.level < currentAffLevel.level;
+														const tierNum = Math.min(
+															5,
+															Math.max(1, lv.level),
+														);
+														const rowIcon =
+															tierIcons[idx] || 'Stars';
+														return (
+															<div
+																key={lv.level}
+																className={classNames(
+																	's88-tier-vrow',
+																	`tier-${tierNum}`,
 																	{
-																		'--range-pct': `${refsPct}%`,
-																	} as React.CSSProperties
-																}
-																onChange={(e) =>
-																	setEstRefs(
-																		Number(e.target.value),
-																	)
-																}
-															/>
-														</div>
-													</div>
-													<div className='col-sm-6'>
-														<div className='s88-est-control'>
-															<div className='d-flex justify-content-between align-items-center mb-2'>
-																<span className='s88-est-lbl'>
-																	Mức nạp TB / F1
-																</span>
-																<span className='s88-est-val s88-num'>
-																	{formatVnd(clampedAvgDep)}
-																</span>
+																		'is-current': isCurrent,
+																		'is-unlocked': isUnlocked,
+																	},
+																)}>
+																<span
+																	className='s88-tier-vrow-motif'
+																	aria-hidden='true'
+																/>
+																<div className='d-flex align-items-center gap-3 min-w-0 position-relative'>
+																	<span className='s88-tier-vico'>
+																		<Icon
+																			icon={rowIcon}
+																			size='sm'
+																		/>
+																	</span>
+																	<div className='min-w-0 lh-sm'>
+																		<div className='d-flex align-items-center gap-2'>
+																			<span className='s88-tier-vcode s88-num'>
+																				LV.{lv.level}
+																			</span>
+																			<span className='s88-tier-vname text-truncate'>
+																				{lv.name}
+																			</span>
+																		</div>
+																		<div className='s88-tier-vreq s88-num text-truncate'>
+																			{lv.level === 1
+																				? 'Mở sẵn cho mọi thành viên'
+																				: `Yêu cầu ${lv.min_active_refs} F1 hợp lệ · ${formatCompactVnd(
+																						lv.min_f1_deposited,
+																				  )}`}
+																		</div>
+																	</div>
+																</div>
+																<div className='d-flex align-items-center gap-2 flex-shrink-0 position-relative'>
+																	{isCurrent ? (
+																		<span className='s88-tier-cur-pill'>
+																			<span
+																				className='s88-tier-live-dot'
+																				aria-hidden='true'
+																			/>
+																			Đang đạt
+																		</span>
+																	) : isUnlocked ? (
+																		<span className='s88-tier-done-ico'>
+																			<Icon
+																				icon='CheckCircle'
+																				size='sm'
+																			/>
+																		</span>
+																	) : tierNum === 5 ? (
+																		<span className='s88-tier-max-pill'>
+																			MAX
+																		</span>
+																	) : null}
+																	<span className='s88-tier-vpct s88-num'>
+																		{lv.percent}%
+																	</span>
+																</div>
 															</div>
-															<input
-																type='range'
-																className='s88-range-slider'
-																min={200000}
-																max={estBounds.maxAvgDep}
-																step={200000}
-																value={clampedAvgDep}
-																style={
-																	{
-																		'--range-pct': `${avgDepPct}%`,
-																	} as React.CSSProperties
-																}
-																onChange={(e) =>
-																	setEstAvgDeposit(
-																		Number(e.target.value),
-																	)
-																}
-															/>
-														</div>
-													</div>
+														);
+													})}
 												</div>
 											</div>
+										</div>
 
-											<div className='col-lg-5'>
+										{/* Right Card (6 cols): Ornate Income & Gift Unlock Estimator */}
+										<div className='col-xl-6 d-flex'>
+											<div className='s88-est-strip is-ornate w-100 d-flex flex-column justify-content-between gap-3'>
+												<svg
+													className='s88-card-ornament'
+													viewBox='0 0 260 220'
+													fill='none'
+													aria-hidden='true'>
+													<circle
+														cx='225'
+														cy='25'
+														r='115'
+														stroke='rgba(225,29,46,0.12)'
+														strokeWidth='1'
+													/>
+													<circle
+														cx='225'
+														cy='25'
+														r='78'
+														stroke='rgba(245,158,11,0.16)'
+														strokeWidth='1'
+														strokeDasharray='3 5'
+													/>
+												</svg>
+
+												<div className='position-relative'>
+													<div className='s88-est-head-row mb-2'>
+														<div className='d-flex align-items-center gap-2'>
+															<span className='s88-est-ico'>
+																<Icon icon='Calculate' size='sm' />
+															</span>
+															<div>
+																<div className='s88-est-title'>
+																	Ước tính thu nhập &amp; điểm quà
+																</div>
+																<div className='s88-est-sub d-none d-sm-block'>
+																	Chọn mốc nhanh hoặc kéo thanh
+																	trượt để tính thưởng
+																</div>
+															</div>
+														</div>
+														<span className='s88-est-vol-chip s88-num'>
+															Doanh số:{' '}
+															<strong>
+																{formatCompactVnd(
+																	estResult.monthlyVol,
+																)}
+															</strong>
+															/th
+														</span>
+													</div>
+
+													{/* 4 Instant Scenario Pills */}
+													<div className='s88-est-presets mb-3'>
+														{quickScenarios.map((sc) => {
+															const isSel =
+																estRefs === sc.refs &&
+																clampedAvgDep === sc.avg;
+															return (
+																<button
+																	key={sc.label}
+																	type='button'
+																	className={classNames(
+																		's88-est-preset s88-num',
+																		{ 'is-active': isSel },
+																	)}
+																	onClick={() => {
+																		setEstRefs(sc.refs);
+																		setEstAvgDeposit(sc.avg);
+																	}}>
+																	{sc.label}
+																</button>
+															);
+														})}
+													</div>
+
+													<div className='row g-2'>
+														<div className='col-sm-6'>
+															<div className='s88-est-control'>
+																<div className='d-flex justify-content-between align-items-center mb-2'>
+																	<span className='s88-est-lbl'>
+																		Số F1 nạp / tháng
+																	</span>
+																	<span className='s88-est-val s88-num'>
+																		{estRefs} F1
+																	</span>
+																</div>
+																<input
+																	type='range'
+																	className='s88-range-slider'
+																	min={1}
+																	max={estBounds.maxRefs}
+																	step={1}
+																	value={estRefs}
+																	style={
+																		{
+																			'--range-pct': `${refsPct}%`,
+																		} as React.CSSProperties
+																	}
+																	onChange={(e) =>
+																		setEstRefs(
+																			Number(e.target.value),
+																		)
+																	}
+																/>
+															</div>
+														</div>
+														<div className='col-sm-6'>
+															<div className='s88-est-control'>
+																<div className='d-flex justify-content-between align-items-center mb-2'>
+																	<span className='s88-est-lbl'>
+																		Mức nạp TB / F1
+																	</span>
+																	<span className='s88-est-val s88-num'>
+																		{formatVnd(clampedAvgDep)}
+																	</span>
+																</div>
+																<input
+																	type='range'
+																	className='s88-range-slider'
+																	min={200000}
+																	max={estBounds.maxAvgDep}
+																	step={200000}
+																	value={clampedAvgDep}
+																	style={
+																		{
+																			'--range-pct': `${avgDepPct}%`,
+																		} as React.CSSProperties
+																	}
+																	onChange={(e) =>
+																		setEstAvgDeposit(
+																			Number(e.target.value),
+																		)
+																	}
+																/>
+															</div>
+														</div>
+													</div>
+												</div>
+
 												<div
 													className={classNames(
-														's88-est-result',
+														's88-est-result is-rich',
 														`is-tier-${estTierNum}`,
 													)}>
-													<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2'>
-														<span className='s88-est-rank-pill'>
-															<Icon icon='Stars' size='sm' />
-															<span>
-																LV.{estResult.level.level} ·{' '}
-																{estResult.level.name} ·{' '}
-																{estResult.level.percent}%
+													<svg
+														className='s88-est-result-pattern'
+														viewBox='0 0 420 180'
+														fill='none'
+														preserveAspectRatio='xMidYMid slice'
+														aria-hidden='true'>
+														<circle
+															cx='370'
+															cy='24'
+															r='112'
+															stroke='rgba(255,255,255,0.07)'
+															strokeWidth='1'
+														/>
+														<circle
+															cx='370'
+															cy='24'
+															r='76'
+															stroke='rgba(253,224,71,0.1)'
+															strokeWidth='1'
+														/>
+														<path
+															d='M-10 148 C90 105, 195 170, 310 120 C365 95, 400 106, 435 84'
+															stroke='rgba(255,255,255,0.065)'
+															strokeWidth='1.1'
+														/>
+														<path
+															d='M-10 166 C100 124, 205 182, 325 138 C375 114, 405 124, 435 104'
+															stroke='rgba(253,224,71,0.08)'
+															strokeWidth='1'
+														/>
+													</svg>
+
+													<div className='position-relative'>
+														<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2'>
+															<span className='s88-est-rank-pill'>
+																<Icon icon='Stars' size='sm' />
+																<span>
+																	LV.{estResult.level.level} ·{' '}
+																	{estResult.level.name} ·{' '}
+																	{estResult.level.percent}%
+																</span>
 															</span>
-														</span>
+															{showRewardsTab &&
+																estResult.monthlyPoints > 0 && (
+																	<button
+																		type='button'
+																		className='s88-est-pts-pill s88-num'
+																		onClick={() =>
+																			setActiveTab('rewards')
+																		}>
+																		+
+																		{formatNumber(
+																			estResult.monthlyPoints,
+																		)}{' '}
+																		điểm / tháng
+																	</button>
+																)}
+														</div>
+
+														<div className='s88-est-money s88-num mb-2'>
+															+{formatVnd(estResult.monthlyIncome)}
+															<span className='s88-est-unit'>
+																{' '}
+																/ tháng
+															</span>
+														</div>
+
+														<div className='s88-est-subline mb-3'>
+															<span>
+																Quy đổi TK chính (+
+																{wdCfg.wallet_bonus_percent}%):{' '}
+																<strong className='s88-num'>
+																	+
+																	{formatVnd(
+																		estResult.mainAccountIncome,
+																	)}
+																</strong>
+															</span>
+														</div>
+
 														{showRewardsTab &&
-															estResult.monthlyPoints > 0 && (
+															estResult.unlockedGift && (
 																<button
 																	type='button'
-																	className='s88-est-pts-pill s88-num'
+																	className='s88-est-gift-card'
 																	onClick={() =>
 																		setActiveTab('rewards')
 																	}>
-																	+
-																	{formatNumber(
-																		estResult.monthlyPoints,
-																	)}{' '}
-																	điểm
-																</button>
-															)}
-													</div>
-													<div className='s88-est-money s88-num'>
-														+{formatVnd(estResult.monthlyIncome)}
-														<span className='s88-est-unit'>
-															{' '}
-															/ tháng
-														</span>
-													</div>
-													<div className='s88-est-subline'>
-														<span>
-															TK chính:{' '}
-															<strong className='s88-num'>
-																+
-																{formatVnd(
-																	estResult.mainAccountIncome,
-																)}
-															</strong>
-														</span>
-														{showRewardsTab &&
-															estResult.unlockedGift && (
-																<>
-																	<span className='opacity-50'>
-																		·
-																	</span>
-																	<span className='s88-est-gift-hint'>
-																		Đủ đổi:{' '}
-																		{
+																	<img
+																		src={giftThumbSrc}
+																		alt={
 																			estResult.unlockedGift
 																				.name
 																		}
+																		className='s88-est-gift-thumb'
+																	/>
+																	<div className='min-w-0 text-start flex-grow-1'>
+																		<div className='s88-est-gift-kicker'>
+																			ĐỦ ĐIỂM ĐỔI QUÀ MỖI
+																			THÁNG
+																		</div>
+																		<div className='s88-est-gift-name text-truncate'>
+																			{
+																				estResult
+																					.unlockedGift
+																					.name
+																			}
+																		</div>
+																	</div>
+																	<span className='s88-est-gift-go'>
+																		<Icon
+																			icon='ArrowForward'
+																			size='sm'
+																		/>
 																	</span>
-																</>
+																</button>
 															)}
 													</div>
 												</div>

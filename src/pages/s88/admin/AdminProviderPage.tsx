@@ -3730,11 +3730,95 @@ const AdminProviderPage = () => {
 															}
 														/>
 													</div>
+													<div className='col-sm-6'>
+														<label
+															htmlFor='usdt-rate-mode'
+															className='form-label small fw-bold'>
+															Chế độ tính tỉ giá USDT
+														</label>
+														<select
+															id='usdt-rate-mode'
+															className='form-select'
+															value={
+																integrations.usdt_rate_mode ||
+																'auto_spread'
+															}
+															onChange={(e) =>
+																setIntegrations((prev) =>
+																	prev
+																		? {
+																				...prev,
+																				usdt_rate_mode: e
+																					.target
+																					.value as
+																					| 'auto_spread'
+																					| 'highest_plus'
+																					| 'auto_mid'
+																					| 'manual',
+																		  }
+																		: prev,
+																)
+															}>
+															<option value='auto_spread'>
+																Ăn chênh lệch (Thu mua sàn + biên
+																độ)
+															</option>
+															<option value='highest_plus'>
+																Giá cao nhất sàn + biên độ
+															</option>
+															<option value='auto_mid'>
+																Trung bình sàn + biên độ
+															</option>
+															<option value='manual'>
+																Cố định theo tỉ giá nhập tay
+															</option>
+														</select>
+													</div>
+													<div className='col-sm-6'>
+														<label
+															htmlFor='usdt-spread'
+															className='form-label small fw-bold'>
+															Biên độ chênh lệch (VNĐ / 1 USDT)
+														</label>
+														<Input
+															id='usdt-spread'
+															type='number'
+															min={-5000}
+															max={5000}
+															step={50}
+															value={
+																integrations.usdt_rate_spread_vnd ??
+																-300
+															}
+															onChange={(
+																e: React.ChangeEvent<HTMLInputElement>,
+															) =>
+																setIntegrations((prev) =>
+																	prev
+																		? {
+																				...prev,
+																				usdt_rate_spread_vnd:
+																					Number(
+																						e.target
+																							.value,
+																					),
+																		  }
+																		: prev,
+																)
+															}
+														/>
+														<div className='form-text'>
+															Nhập số âm (VD: <code>-300</code>) để ăn
+															lãi chênh lệch khi khách nạp USDT; nhập
+															số dương (VD: <code>+200</code>) để cộng
+															nhỉnh hơn giá sàn.
+														</div>
+													</div>
 													<div className='col-sm-4'>
 														<label
 															htmlFor='usdt-rate'
 															className='form-label small fw-bold'>
-															Tỉ giá 1 USDT → VNĐ
+															Tỉ giá dự phòng / cố định (VNĐ)
 														</label>
 														<Input
 															id='usdt-rate'
@@ -3772,7 +3856,7 @@ const AdminProviderPage = () => {
 															min={0}
 															max={50}
 															value={
-																integrations.usdt_bonus_percent ?? 3
+																integrations.usdt_bonus_percent ?? 0
 															}
 															onChange={(
 																e: React.ChangeEvent<HTMLInputElement>,

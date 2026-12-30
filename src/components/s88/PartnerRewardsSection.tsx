@@ -43,6 +43,15 @@ const formatEndDateShort = (iso: string) => {
 	)}/${d.getFullYear()}`;
 };
 
+const isGoldGift = (g: IRewardGift): boolean =>
+	String(g.slug || '').startsWith('gold-') ||
+	String(g.badge_text || '')
+		.toLowerCase()
+		.includes('vàng') ||
+	String(g.name || '')
+		.toLowerCase()
+		.includes('vàng 9999');
+
 const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 	rewards,
 	activeRefs,
@@ -54,7 +63,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 	const { setCurrentUser } = useContext(AuthContext);
 	const publicBase = process.env.PUBLIC_URL || '';
 	const [bottomTab, setBottomTab] = useState<'missions' | 'history'>('missions');
-	const [giftFilter, setGiftFilter] = useState<'all' | 'credit' | 'physical'>('all');
+	const [giftFilter, setGiftFilter] = useState<'all' | 'gold' | 'physical' | 'credit'>('all');
 	const [selectedGift, setSelectedGift] = useState<IRewardGift | null>(null);
 	const [instantGift, setInstantGift] = useState<IRewardGift | null>(null);
 	const [redeemingInstantId, setRedeemingInstantId] = useState<number | null>(null);
@@ -69,15 +78,16 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 	const deadlineLabel = hasDeadline ? formatEndDateShort(rewards.end_date) : '';
 
 	const resolveGiftImg = (url: string) => {
-		if (!url) return `${publicBase}/assets/s88/rewards/s88-tumbler.jpg?v=5`;
+		if (!url) return `${publicBase}/assets/s88/rewards/s88-tumbler.jpg?v=9`;
 		const base = url.startsWith('/assets/') ? `${publicBase}${url}` : url;
-		return base.includes('/assets/s88/rewards/') && !base.includes('?') ? `${base}?v=5` : base;
+		return base.includes('/assets/s88/rewards/') && !base.includes('?') ? `${base}?v=9` : base;
 	};
 
 	const bannerImg = (() => {
 		const raw = String(rewards.banner_url || '').trim();
-		if (!raw) return `${publicBase}/assets/s88/rewards/quest-hero-banner.jpg`;
-		return raw.startsWith('/assets/') ? `${publicBase}${raw}` : raw;
+		if (!raw) return `${publicBase}/assets/s88/rewards/quest-hero-banner.jpg?v=9`;
+		const base = raw.startsWith('/assets/') ? `${publicBase}${raw}` : raw;
+		return base.includes('/assets/s88/rewards/') && !base.includes('?') ? `${base}?v=9` : base;
 	})();
 
 	const openRedeemModal = (gift: IRewardGift) => {
@@ -155,37 +165,42 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 		return Math.round((completedSpendCount / rewards.spend_missions.length) * 100);
 	}, [completedSpendCount, rewards.spend_missions.length]);
 
+	const goldGiftCount = useMemo(
+		() => rewards.gifts.filter((g) => isGoldGift(g)).length,
+		[rewards.gifts],
+	);
 	const creditGiftCount = useMemo(
 		() => rewards.gifts.filter((g) => g.gift_type === 'wallet_credit').length,
 		[rewards.gifts],
 	);
 	const physicalGiftCount = useMemo(
-		() => rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit').length,
+		() => rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit' && !isGoldGift(g)).length,
 		[rewards.gifts],
 	);
 	const filteredGifts = useMemo(() => {
+		if (giftFilter === 'gold') return rewards.gifts.filter((g) => isGoldGift(g));
 		if (giftFilter === 'credit') {
 			return rewards.gifts.filter((g) => g.gift_type === 'wallet_credit');
 		}
 		if (giftFilter === 'physical') {
-			return rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit');
+			return rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit' && !isGoldGift(g));
 		}
 		return rewards.gifts;
 	}, [rewards.gifts, giftFilter]);
 
 	return (
 		<div className='s88-rw-wrap'>
-			{/* Block 1: Streamlined Luxury Photo Showroom Hero (100% Admin-editable) */}
+			{/* Block 1: Refined Luxury Showroom Hero (Full Product Lineup + S88 Brand Mark) */}
 			<div
 				className='s88-rw-hero-lux mb-4'
 				style={{
-					backgroundImage: `linear-gradient(96deg, rgba(7,9,15,0.97) 0%, rgba(7,9,15,0.9) 48%, rgba(7,9,15,0.34) 78%, rgba(7,9,15,0.14) 100%), url(${bannerImg})`,
+					backgroundImage: `linear-gradient(94deg, rgba(20,10,16,0.92) 0%, rgba(20,10,16,0.74) 44%, rgba(20,10,16,0.16) 72%, rgba(20,10,16,0.02) 100%), url(${bannerImg})`,
 				}}>
 				<div className='s88-rw-hero-lux-inner'>
 					<div className='d-flex flex-wrap align-items-center gap-2 mb-2'>
 						<span className='s88-rw-eyebrow'>
-							<Icon icon='CardGiftcard' size='lg' />
-							<span>S88 PARTNER REWARDS</span>
+							<Icon icon='CardGiftcard' size='sm' />
+							<span>KHO QUÀ ĐỐI TÁC S88</span>
 						</span>
 						{hasDeadline && (
 							<span
@@ -197,9 +212,10 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 						)}
 					</div>
 					<h3 className='s88-rw-hero-title mb-2'>{rewards.title}</h3>
-					<p className='s88-rw-hero-sub mb-4'>
-						{rewards.subtitle ||
-							`Mỗi ${formatVnd(rewards.vnd_per_point)} F1 chi tiêu = +1 Điểm · Đổi quà không trừ Hoa hồng.`}
+					<p className='s88-rw-hero-sub mb-3'>
+						Mỗi <strong>{formatVnd(rewards.vnd_per_point)}</strong> F1 chi tiêu ={' '}
+						<strong>+1 Điểm</strong> · Đổi Vàng 9999, công nghệ VIP &amp; Thẻ Ví S88
+						không trừ Hoa hồng.
 					</p>
 
 					<div className='s88-rw-hero-hud'>
@@ -225,19 +241,39 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 				</div>
 			</div>
 
-			{/* Block 2: Clean Filter Bar + Luxury Gift Gallery */}
-			{creditGiftCount > 0 && physicalGiftCount > 0 && (
-				<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3'>
-					<div className='fw-bold fs-6'>Danh mục quà đổi thưởng</div>
-					<div className='s88-pill-switch'>
+			{/* Block 2: Compact Filter Bar + 5-Col Responsive Compact Gift Gallery */}
+			<div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3'>
+				<div className='fw-bold fs-6'>Danh mục quà đổi thưởng</div>
+				<div className='s88-pill-switch'>
+					<button
+						type='button'
+						className={classNames('s88-pill-switch-btn', {
+							'is-active': giftFilter === 'all',
+						})}
+						onClick={() => setGiftFilter('all')}>
+						Tất cả ({rewards.gifts.length})
+					</button>
+					{goldGiftCount > 0 && (
 						<button
 							type='button'
 							className={classNames('s88-pill-switch-btn', {
-								'is-active': giftFilter === 'all',
+								'is-active': giftFilter === 'gold',
 							})}
-							onClick={() => setGiftFilter('all')}>
-							Tất cả ({rewards.gifts.length})
+							onClick={() => setGiftFilter('gold')}>
+							Vàng 9999 ({goldGiftCount})
 						</button>
+					)}
+					{physicalGiftCount > 0 && (
+						<button
+							type='button'
+							className={classNames('s88-pill-switch-btn', {
+								'is-active': giftFilter === 'physical',
+							})}
+							onClick={() => setGiftFilter('physical')}>
+							Hiện vật ({physicalGiftCount})
+						</button>
+					)}
+					{creditGiftCount > 0 && (
 						<button
 							type='button'
 							className={classNames('s88-pill-switch-btn', {
@@ -246,22 +282,15 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 							onClick={() => setGiftFilter('credit')}>
 							Thẻ số dư ({creditGiftCount})
 						</button>
-						<button
-							type='button'
-							className={classNames('s88-pill-switch-btn', {
-								'is-active': giftFilter === 'physical',
-							})}
-							onClick={() => setGiftFilter('physical')}>
-							Quà hiện vật ({physicalGiftCount})
-						</button>
-					</div>
+					)}
 				</div>
-			)}
+			</div>
 
-			<div className='row g-3 g-lg-4 mb-4'>
+			<div className='s88-gift-grid mb-4'>
 				{filteredGifts.map((gift) => {
 					const isInstant = gift.gift_type === 'wallet_credit';
-					const isVip = gift.badge_text?.trim().toUpperCase() === 'VIP';
+					const isGold = isGoldGift(gift);
+					const isVip = !isGold && gift.badge_text?.trim().toUpperCase() === 'VIP';
 					const outOfStock = gift.stock_remaining <= 0;
 					const canRedeem =
 						!outOfStock && !eventEnded && rewards.points_available >= gift.points_cost;
@@ -275,105 +304,94 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 							),
 						),
 					);
-					const creditGiftCount = useMemo(
-		() => rewards.gifts.filter((g) => g.gift_type === 'wallet_credit').length,
-		[rewards.gifts],
-	);
-	const physicalGiftCount = useMemo(
-		() => rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit').length,
-		[rewards.gifts],
-	);
-	const filteredGifts = useMemo(() => {
-		if (giftFilter === 'credit') {
-			return rewards.gifts.filter((g) => g.gift_type === 'wallet_credit');
-		}
-		if (giftFilter === 'physical') {
-			return rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit');
-		}
-		return rewards.gifts;
-	}, [rewards.gifts, giftFilter]);
-
-	return (
-						<div className='col-6 col-md-4 col-xl-3' key={gift.id}>
-							<div
-								className={classNames('s88-gift-card h-100', {
-									'is-vip': isVip,
-								})}>
-								<div className='s88-gift-media'>
-									<img
-										src={resolveGiftImg(gift.image_url)}
-										alt={gift.name}
-										className='s88-gift-img'
-										loading='lazy'
-									/>
-									{gift.badge_text && (
-										<span
-											className={classNames('s88-gift-float-badge', {
-												'is-vip': isVip,
-												'is-auto': !isVip && isInstant,
-											})}>
-											{isVip ? 'VIP' : gift.badge_text}
-										</span>
-									)}
-									{outOfStock && (
-										<div className='s88-gift-soldout-veil'>
-											<span>Hết quà</span>
-										</div>
-									)}
-								</div>
-								<div className='s88-gift-body'>
-									<div className='s88-gift-name mb-2'>{gift.name}</div>
-									<div className='d-flex align-items-center justify-content-between gap-2 mb-2'>
-										<span className='s88-gift-pts s88-num'>
-											{formatNumber(gift.points_cost)} Điểm
-										</span>
-										<span className='s88-gift-stock'>
-											Còn {formatNumber(gift.stock_remaining)}
-										</span>
+					return (
+						<div
+							key={gift.id}
+							className={classNames('s88-gift-card h-100', {
+								'is-vip': isVip,
+								'is-gold': isGold,
+							})}>
+							<div className='s88-gift-media'>
+								<img
+									src={resolveGiftImg(gift.image_url)}
+									alt=''
+									aria-hidden='true'
+									className='s88-gift-bg-blur'
+									loading='lazy'
+								/>
+								<img
+									src={resolveGiftImg(gift.image_url)}
+									alt={gift.name}
+									className='s88-gift-img'
+									loading='lazy'
+								/>
+								{gift.badge_text && (
+									<span
+										className={classNames('s88-gift-float-badge', {
+											'is-gold': isGold,
+											'is-vip': isVip,
+											'is-auto': !isGold && !isVip && isInstant,
+										})}>
+										{isGold ? 'Vàng 9999' : isVip ? 'VIP' : gift.badge_text}
+									</span>
+								)}
+								{outOfStock && (
+									<div className='s88-gift-soldout-veil'>
+										<span>Hết quà</span>
 									</div>
-									{!outOfStock && !canRedeem && !eventEnded && (
-										<div className='s88-gift-progress mb-2'>
-											<div
-												className='s88-gift-progress-fill'
-												style={{ width: `${progressPct}%` }}
-											/>
-										</div>
-									)}
-									<button
-										type='button'
-										className={classNames('s88-gift-btn w-100', {
-											'is-ready': canRedeem,
-											'is-out': outOfStock || eventEnded,
-										})}
-										disabled={
-											!canRedeem ||
-											(isInstant && redeemingInstantId === gift.id)
-										}
-										onClick={() =>
-											isInstant
-												? setInstantGift(gift)
-												: openRedeemModal(gift)
-										}>
-										{isInstant && redeemingInstantId === gift.id
-											? 'Đang cộng số dư...'
-											: outOfStock
-											? 'Hết suất'
-											: eventEnded
-											? 'Đã kết thúc'
-											: canRedeem
-											? isInstant
-												? 'Đổi cộng số dư'
-												: 'Đổi quà'
-											: `Thiếu ${formatNumber(missingPts)} điểm`}
-									</button>
+								)}
+							</div>
+							<div className='s88-gift-body'>
+								<div className='s88-gift-name mb-1' title={gift.name}>
+									{gift.name}
 								</div>
+								<div className='d-flex align-items-center justify-content-between gap-2 mb-2'>
+									<span className='s88-gift-pts s88-num'>
+										{formatNumber(gift.points_cost)} điểm
+									</span>
+									<span className='s88-gift-stock'>
+										Còn {formatNumber(gift.stock_remaining)}
+									</span>
+								</div>
+								{!outOfStock && !canRedeem && !eventEnded && (
+									<div className='s88-gift-progress mb-2'>
+										<div
+											className='s88-gift-progress-fill'
+											style={{ width: `${progressPct}%` }}
+										/>
+									</div>
+								)}
+								<button
+									type='button'
+									className={classNames('s88-gift-btn w-100', {
+										'is-ready': canRedeem,
+										'is-out': outOfStock || eventEnded,
+									})}
+									disabled={
+										!canRedeem || (isInstant && redeemingInstantId === gift.id)
+									}
+									onClick={() =>
+										isInstant ? setInstantGift(gift) : openRedeemModal(gift)
+									}>
+									{isInstant && redeemingInstantId === gift.id
+										? 'Đang cộng...'
+										: outOfStock
+										? 'Hết suất'
+										: eventEnded
+										? 'Đã kết thúc'
+										: canRedeem
+										? isInstant
+											? 'Đổi cộng ví'
+											: 'Đổi quà'
+										: `Thiếu ${formatNumber(missingPts)} đ`}
+								</button>
 							</div>
 						</div>
 					);
 				})}
 			</div>
 
-			{/* Block 3: Elevated Gamified Missions & Redemption History Hub */}
+			{/* Block 3: Missions & Redemption History Hub */}
 			<div className='s88-vault-hub is-elevated'>
 				<div className='s88-vault-hub-head'>
 					<div className='s88-pill-switch'>
@@ -395,9 +413,8 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 						</button>
 					</div>
 					<div className='d-flex align-items-center gap-3 small'>
-						<span className='text-muted d-none d-sm-inline'>
-							Hạng: <strong className='text-body'>{currentLevelLabel}</strong> · Tổng
-							F1 nạp:{' '}
+						<span className='text-muted d-none d-md-inline'>
+							{currentLevelLabel} · F1 nạp:{' '}
 							<strong className='text-body'>{formatVnd(totalF1Deposited)}</strong>
 						</span>
 						<Link
@@ -410,10 +427,10 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 
 				{bottomTab === 'missions' ? (
 					<div className='p-3 p-lg-4'>
-						<div className='row g-4'>
+						<div className='row g-4 align-items-stretch'>
 							{/* Track 1: F1 Count Milestones */}
-							<div className='col-lg-6'>
-								<div className='s88-mission-panel is-crimson h-100'>
+							<div className='col-lg-6 d-flex'>
+								<div className='s88-mission-panel is-crimson w-100'>
 									<div className='d-flex align-items-start justify-content-between gap-3 mb-3'>
 										<div className='d-flex align-items-center gap-3 min-w-0'>
 											<div className='s88-hub-icon-chip is-crimson'>
@@ -451,25 +468,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 													(activeRefs / Math.max(1, m.target)) * 100,
 												),
 											);
-											const creditGiftCount = useMemo(
-		() => rewards.gifts.filter((g) => g.gift_type === 'wallet_credit').length,
-		[rewards.gifts],
-	);
-	const physicalGiftCount = useMemo(
-		() => rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit').length,
-		[rewards.gifts],
-	);
-	const filteredGifts = useMemo(() => {
-		if (giftFilter === 'credit') {
-			return rewards.gifts.filter((g) => g.gift_type === 'wallet_credit');
-		}
-		if (giftFilter === 'physical') {
-			return rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit');
-		}
-		return rewards.gifts;
-	}, [rewards.gifts, giftFilter]);
-
-	return (
+											return (
 												<div
 													key={m.key}
 													className={classNames('s88-mission-node', {
@@ -515,8 +514,8 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 							</div>
 
 							{/* Track 2: F1 Spend Milestones */}
-							<div className='col-lg-6'>
-								<div className='s88-mission-panel is-gold h-100'>
+							<div className='col-lg-6 d-flex'>
+								<div className='s88-mission-panel is-gold w-100'>
 									<div className='d-flex align-items-start justify-content-between gap-3 mb-3'>
 										<div className='d-flex align-items-center gap-3 min-w-0'>
 											<div className='s88-hub-icon-chip is-gold'>
@@ -566,25 +565,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 													(totalF1Spent / Math.max(1, m.target)) * 100,
 												),
 											);
-											const creditGiftCount = useMemo(
-		() => rewards.gifts.filter((g) => g.gift_type === 'wallet_credit').length,
-		[rewards.gifts],
-	);
-	const physicalGiftCount = useMemo(
-		() => rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit').length,
-		[rewards.gifts],
-	);
-	const filteredGifts = useMemo(() => {
-		if (giftFilter === 'credit') {
-			return rewards.gifts.filter((g) => g.gift_type === 'wallet_credit');
-		}
-		if (giftFilter === 'physical') {
-			return rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit');
-		}
-		return rewards.gifts;
-	}, [rewards.gifts, giftFilter]);
-
-	return (
+											return (
 												<div
 													key={m.key}
 													className={classNames('s88-mission-node', {
@@ -632,8 +613,9 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 					</div>
 				) : (
 					<div className='p-3 p-lg-4'>
-						<div className='table-responsive'>
-							<table className='table table-modern table-hover align-middle mb-0'>
+						<div className='s88-partner-table-wrap'>
+							<div className='table-responsive'>
+								<table className='table table-modern table-hover align-middle mb-0 s88-partner-table'>
 								<thead>
 									<tr>
 										<th>Mã đơn</th>
@@ -660,25 +642,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 												label: r.status,
 												color: 'secondary',
 											};
-											const creditGiftCount = useMemo(
-		() => rewards.gifts.filter((g) => g.gift_type === 'wallet_credit').length,
-		[rewards.gifts],
-	);
-	const physicalGiftCount = useMemo(
-		() => rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit').length,
-		[rewards.gifts],
-	);
-	const filteredGifts = useMemo(() => {
-		if (giftFilter === 'credit') {
-			return rewards.gifts.filter((g) => g.gift_type === 'wallet_credit');
-		}
-		if (giftFilter === 'physical') {
-			return rewards.gifts.filter((g) => g.gift_type !== 'wallet_credit');
-		}
-		return rewards.gifts;
-	}, [rewards.gifts, giftFilter]);
-
-	return (
+											return (
 												<tr key={r.id}>
 													<td className='font-monospace small fw-bold'>
 														{r.code}
@@ -733,6 +697,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 									)}
 								</tbody>
 							</table>
+							</div>
 						</div>
 					</div>
 				)}
@@ -757,8 +722,8 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 								<img
 									src={resolveGiftImg(instantGift.image_url)}
 									alt={instantGift.name}
-									width={68}
-									height={90}
+									width={84}
+									height={64}
 									className='rounded-2 object-fit-cover flex-shrink-0'
 								/>
 								<div>
@@ -823,8 +788,8 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 								<img
 									src={resolveGiftImg(selectedGift.image_url)}
 									alt={selectedGift.name}
-									width={68}
-									height={90}
+									width={84}
+									height={64}
 									className='rounded-2 object-fit-cover flex-shrink-0'
 								/>
 								<div>
@@ -896,8 +861,8 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 							</div>
 						</div>
 						<div className='small text-muted mt-3'>
-							Quà hiện vật được xác minh trong 24h và giao tận nơi miễn phí (có mã vận
-							đơn theo dõi).
+							Quà hiện vật &amp; Vàng 9999 được xác minh trong 24h và bàn giao bảo đảm
+							tận nơi (có mã vận đơn theo dõi).
 						</div>
 					</ModalBody>
 					<ModalFooter>

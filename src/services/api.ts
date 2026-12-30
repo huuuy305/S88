@@ -1,5 +1,6 @@
 import { TColor } from '../type/color-type';
 import { TIcons } from '../type/icons-type';
+import { downloadXlsxWorkbook, IXlsxColumnSpec } from '../utils/xlsxExporter';
 
 export interface ISmmUser {
 	id: number;
@@ -350,6 +351,8 @@ export interface IIntegrationsConfig {
 	usdt_wallet_trc20?: string;
 	usdt_wallet_bep20?: string;
 	usdt_rate_vnd?: number;
+	usdt_rate_mode?: 'auto_spread' | 'highest_plus' | 'auto_mid' | 'manual';
+	usdt_rate_spread_vnd?: number;
 	usdt_bonus_percent?: number;
 	usdt_min_amount?: number;
 	checkin_enabled?: boolean;
@@ -385,6 +388,9 @@ export interface ICryptoConfig {
 	wallet_trc20: string;
 	wallet_bep20: string;
 	rate_vnd: number;
+	rate_raw_vnd?: number;
+	rate_spread_vnd?: number;
+	rate_mode?: string;
 	rate_buy_vnd?: number;
 	rate_sell_vnd?: number;
 	rate_source?: string;
@@ -1633,20 +1639,23 @@ export function buildVietQrUrl(
 	accountName: string,
 	amount: number,
 	transferCode: string,
+	qrOnly = false,
 ): string {
 	const params = new URLSearchParams();
 	if (amount > 0) params.set('amount', String(Math.round(amount)));
 	if (transferCode) params.set('addInfo', transferCode);
 	if (accountName) params.set('accountName', accountName);
+	const tpl = qrOnly ? 'qr_only' : 'compact2';
 	return `https://img.vietqr.io/image/${encodeURIComponent(bankId)}-${encodeURIComponent(
 		accountNo,
-	)}-compact2.png?${params.toString()}`;
+	)}-${tpl}.png?${params.toString()}`;
 }
 
 export function buildPaymentChannelQrUrl(
 	channel: IPaymentChannel,
 	amount: number,
 	transferCode: string,
+	qrOnly = false,
 ): string {
 	const customUrl = String(channel.qr_image_url || '').trim();
 	if (/^https?:\/\//i.test(customUrl)) {
@@ -1659,7 +1668,7 @@ export function buildPaymentChannelQrUrl(
 			0,
 			Math.round(amount || 0),
 		)}|${transferCode || ''}|transfer_myqr`;
-		return `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=8&data=${encodeURIComponent(
+		return `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=4&ecc=H&data=${encodeURIComponent(
 			momoData,
 		)}`;
 	}
@@ -1670,6 +1679,7 @@ export function buildPaymentChannelQrUrl(
 		channel.account_name,
 		amount,
 		transferCode,
+		qrOnly,
 	);
 }
 
@@ -1743,6 +1753,44 @@ export function downloadTextFile(filename: string, content: string): void {
 	a.click();
 	document.body.removeChild(a);
 	URL.revokeObjectURL(url);
+}
+
+export type { IXlsxColumnSpec };
+
+/**
+ * Exports tabular data to a genuine native Microsoft Excel (.xlsx) workbook
+ * with title banner, styled crimson table headers, auto-fitted column widths,
+ * frozen panes, auto-filter, numeric currency formatting, and optional SUM row.
+ */
+export function exportTableToExcel(
+	filename: string,
+	sheetTitle: string,
+	headers: (string | IXlsxColumnSpec)[],
+	rows: (string | number | null | undefined)[][],
+	reportTitle?: string,
+): void {
+	const columns: IXlsxColumnSpec[] = headers.map((h) => {
+		if (typeof h !== 'string') return h;
+		const lower = h.toLowerCase();
+		if (lower.includes('vnđ') || lower.includes('thành tiền') || lower.includes('số tiền') || lower.includes('thực nhận')) {
+			return { header: h, type: 'currency', sum: true };
+		}
+		if (lower.includes('trạng thái')) {
+			return { header: h, type: 'status' };
+		}
+		if (lower.includes('số lượng') || lower === 'gốc' || lower === 'còn lại') {
+			return { header: h, type: 'number' };
+		}
+		return { header: h, type: 'text' };
+	});
+
+	downloadXlsxWorkbook({
+		filename,
+		sheetTitle,
+		reportTitle,
+		columns,
+		rows,
+	});
 }
 
 export async function downloadAdminCsv(

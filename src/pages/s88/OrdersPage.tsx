@@ -15,6 +15,7 @@ import BrandLogo from '../../components/s88/BrandLogo';
 import {
 	apiRequest,
 	copyTextToClipboard,
+	exportTableToExcel,
 	formatDateTime,
 	formatNumber,
 	formatServiceDisplayName,
@@ -135,10 +136,54 @@ const OrdersPage = () => {
 		[orders, timeFilter],
 	);
 
-	const totalSpendFiltered = useMemo(
-		() => filteredOrders.reduce((acc, o) => acc + Number(o.charge || 0), 0),
-		[filteredOrders],
-	);
+	const handleExportExcel = () => {
+		if (filteredOrders.length === 0) {
+			showNotification('Chưa có dữ liệu', 'Không có đơn hàng nào để xuất file Excel.', 'info');
+			return;
+		}
+		exportTableToExcel(
+			`s88-don-hang-mxh-${new Date().toISOString().slice(0, 10)}.xlsx`,
+			'Don hang MXH',
+			[
+				{ header: 'Mã đơn', type: 'text', width: 11 },
+				{ header: 'Nền tảng', type: 'text', width: 13 },
+				{ header: 'Dịch vụ', type: 'text', width: 34 },
+				{ header: 'Link mục tiêu', type: 'text', width: 36 },
+				{ header: 'Tiến độ', type: 'text', width: 18 },
+				{ header: 'Số lượng', type: 'number', width: 13, sum: true },
+				{ header: 'Thành tiền (VNĐ)', type: 'currency', width: 18, sum: true },
+				{ header: 'Trạng thái', type: 'status', width: 16 },
+				{ header: 'Thời gian', type: 'text', width: 19 },
+			],
+			filteredOrders.map((o) => {
+				const qty = Number(o.quantity || 0);
+				const delivered = Math.max(0, qty - Number(o.remains || 0));
+				const pct =
+					o.status === 'Completed'
+						? 100
+						: qty > 0
+						? Math.min(100, Math.round((delivered / qty) * 100))
+						: 0;
+				return [
+					`#${o.id}`,
+					String(o.platform || '').toUpperCase(),
+					formatServiceDisplayName(o.service_name),
+					o.link,
+					`${formatNumber(delivered)} / ${formatNumber(qty)} (${pct}%)`,
+					qty,
+					Number(o.charge || 0),
+					getOrderStatusMeta(o.status).label,
+					formatDateTime(o.created_at),
+				];
+			}),
+			'S88 SOCIAL MEDIA — LỊCH SỬ ĐƠN HÀNG DỊCH VỤ MXH',
+		);
+		showNotification(
+			'Đã xuất file Excel',
+			`Đã tải xuống ${filteredOrders.length} đơn hàng dịch vụ MXH.`,
+			'success',
+		);
+	};
 
 	const hasActiveFilters =
 		statusFilter !== 'all' ||
@@ -273,27 +318,32 @@ const OrdersPage = () => {
 				<OrderHistoryHubTabs />
 				<Card className='border-0 shadow-sm'>
 					<CardHeader borderSize={1}>
-						<CardLabel icon='FilterList' iconColor='primary'>
+						<CardLabel icon='ReceiptLong' iconColor='primary'>
 							<CardTitle>Danh sách đơn hàng ({filteredOrders.length})</CardTitle>
 						</CardLabel>
 						<div className='d-flex align-items-center gap-2 flex-wrap'>
-							<span className='s88-hist-summary s88-num'>
-								Tổng chi: <strong>{formatVnd(totalSpendFiltered)}</strong>
-							</span>
+							<Button
+								size='sm'
+								color='success'
+								isLight
+								icon='FileDownload'
+								isDisable={filteredOrders.length === 0}
+								onClick={handleExportExcel}>
+								Xuất Excel
+							</Button>
 							<Button size='sm' color='light' icon='Refresh' onClick={loadOrders}>
 								Làm mới
 							</Button>
 						</div>
 					</CardHeader>
-					<CardBody>
-						{/* Standardized Compact Filter Bar */}
-						<div className='s88-hist-toolbar mb-3'>
+					<CardBody className='pt-3'>
+						{/* Clean Integrated Filter Bar (No Boxy Frame) */}
+						<div className='s88-hist-controls mb-3'>
 							<div className='s88-hist-search-wrap'>
 								<Icon icon='Search' size='sm' className='s88-hist-search-ico' />
 								<Input
-									size='sm'
 									className='s88-hist-search-input'
-									placeholder='Tìm mã đơn #, link, tên dịch vụ...'
+									placeholder='Tìm mã đơn #, link bài viết, tên dịch vụ...'
 									value={search}
 									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
 										setSearch(e.target.value)
@@ -310,64 +360,59 @@ const OrdersPage = () => {
 								)}
 							</div>
 
-							<select
-								aria-label='Lọc theo nền tảng'
-								className='form-select form-select-sm s88-hist-select'
-								value={platformFilter}
-								onChange={(e) => setPlatformFilter(e.target.value)}>
-								<option value='all'>Tất cả nền tảng</option>
-								{platformOptions.map((p) => (
-									<option key={p.key} value={p.key}>
-										{p.label}
-									</option>
-								))}
-							</select>
+							<div className='s88-hist-selects'>
+								<select
+									aria-label='Lọc theo nền tảng'
+									className='form-select s88-hist-select'
+									value={platformFilter}
+									onChange={(e) => setPlatformFilter(e.target.value)}>
+									<option value='all'>Tất cả nền tảng</option>
+									{platformOptions.map((p) => (
+										<option key={p.key} value={p.key}>
+											{p.label}
+										</option>
+									))}
+								</select>
 
-							<select
-								aria-label='Lọc theo thời gian'
-								className='form-select form-select-sm s88-hist-select'
-								value={timeFilter}
-								onChange={(e) => setTimeFilter(e.target.value as TTimeRange)}>
-								<option value='all'>Mọi thời gian</option>
-								<option value='today'>Hôm nay</option>
-								<option value='7d'>7 ngày qua</option>
-								<option value='30d'>30 ngày qua</option>
-							</select>
+								<select
+									aria-label='Lọc theo thời gian'
+									className='form-select s88-hist-select'
+									value={timeFilter}
+									onChange={(e) => setTimeFilter(e.target.value as TTimeRange)}>
+									<option value='all'>Mọi thời gian</option>
+									<option value='today'>Hôm nay</option>
+									<option value='7d'>7 ngày qua</option>
+									<option value='30d'>30 ngày qua</option>
+								</select>
 
-							{hasActiveFilters && (
-								<Button
-									size='sm'
-									color='danger'
-									isLight
-									icon='Close'
-									onClick={resetFilters}>
-									Xóa lọc
-								</Button>
-							)}
+								{hasActiveFilters && (
+									<button
+										type='button'
+										className='s88-hist-reset-btn'
+										onClick={resetFilters}>
+										<Icon icon='Close' size='sm' />
+										<span>Xóa lọc</span>
+									</button>
+								)}
+							</div>
 						</div>
 
-						{/* Status Quick Pills */}
-						<div className='s88-scroll-x mb-3'>
+						{/* Clean Status Filter Tabs */}
+						<div className='s88-hist-status-bar mb-3'>
 							{STATUS_TABS.map((tab) => {
 								const cnt = statusCounts[tab.key.toLowerCase()];
 								const active = statusFilter === tab.key;
 								return (
-									<Button
+									<button
 										key={tab.key}
-										size='sm'
-										color={active ? 'primary' : 'light'}
-										isLight={!active}
+										type='button'
+										className={`s88-hist-pill ${active ? 'is-active' : ''}`}
 										onClick={() => setStatusFilter(tab.key)}>
 										<span>{tab.label}</span>
 										{typeof cnt === 'number' && cnt > 0 && (
-											<span
-												className={`s88-tab-cnt s88-num ${
-													active ? 'is-active' : ''
-												}`}>
-												{cnt}
-											</span>
+											<span className='s88-hist-pill-cnt s88-num'>{cnt}</span>
 										)}
-									</Button>
+									</button>
 								);
 							})}
 						</div>

@@ -10,7 +10,7 @@ import showNotification from '../extras/showNotification';
 import AuthContext from '../../contexts/authContext';
 import {
 	apiRequest,
-	copyTextToClipboard,
+	exportTableToExcel,
 	formatDateTime,
 	formatVnd,
 	IAffiliateSummary,
@@ -35,9 +35,10 @@ const POPULAR_BANKS = [
 	'Agribank',
 ];
 
-const formatBankCardNo = (raw: string): string => {
+const maskBankNo = (raw: string): string => {
 	const clean = String(raw || '').replace(/\s+/g, '');
-	return clean.replace(/(.{4})/g, '$1 ').trim();
+	if (clean.length <= 6) return clean;
+	return `${clean.slice(0, 4)} •••• ${clean.slice(-3)}`;
 };
 
 const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
@@ -59,14 +60,10 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 	const [wdAccountNo, setWdAccountNo] = useState<string>('');
 	const [wdAccountName, setWdAccountName] = useState<string>('');
 	const [wdNote, setWdNote] = useState<string>('');
+	const [showWdNote, setShowWdNote] = useState<boolean>(false);
+	const [saveBankForNext, setSaveBankForNext] = useState<boolean>(true);
+	const [clearingSavedBank, setClearingSavedBank] = useState<boolean>(false);
 	const [withdrawing, setWithdrawing] = useState<boolean>(false);
-
-	// Dedicated Saved Bank Editor state
-	const [editingBank, setEditingBank] = useState<boolean>(false);
-	const [bankDraftName, setBankDraftName] = useState<string>('');
-	const [bankDraftNo, setBankDraftNo] = useState<string>('');
-	const [bankDraftOwner, setBankDraftOwner] = useState<string>('');
-	const [savingBank, setSavingBank] = useState<boolean>(false);
 
 	useEffect(() => {
 		setPayoutMode(initialMode);
@@ -85,12 +82,6 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 				setWdBankName(sb.bank_name);
 				setWdAccountNo(sb.bank_account_no);
 				setWdAccountName(sb.bank_account_name);
-				setBankDraftName(sb.bank_name);
-				setBankDraftNo(sb.bank_account_no);
-				setBankDraftOwner(sb.bank_account_name);
-				setEditingBank(false);
-			} else {
-				setEditingBank(true);
 			}
 			const loadedAffBal = Number(res.affiliate?.affiliate_balance || 0);
 			const minTr = Number(res.affiliate?.withdraw_config?.wallet_transfer_min || 10000);
@@ -150,35 +141,30 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 		safeWdAmt <= affBalance &&
 		!hasPendingWd;
 
-	const handleSaveBankInfo = async (e: React.FormEvent) => {
-		e.preventDefault();
-		setSavingBank(true);
+	const handleClearSavedBank = async () => {
+		setClearingSavedBank(true);
 		try {
-			const res = await apiRequest<{
-				saved_bank: {
-					bank_name: string;
-					bank_account_no: string;
-					bank_account_name: string;
-				};
-				message: string;
-			}>('/api/marketing/affiliate/saved-bank', {
-				method: 'PUT',
-				body: {
-					bank_name: bankDraftName.trim(),
-					bank_account_no: bankDraftNo.trim(),
-					bank_account_name: bankDraftOwner.trim().toUpperCase(),
-				},
-			});
-			setAffiliate((prev) => (prev ? { ...prev, saved_bank: res.saved_bank } : prev));
-			setWdBankName(res.saved_bank.bank_name);
-			setWdAccountNo(res.saved_bank.bank_account_no);
-			setWdAccountName(res.saved_bank.bank_account_name);
-			setEditingBank(false);
-			showNotification('Đã lưu tài khoản ngân hàng', res.message, 'success');
+			await apiRequest('/api/marketing/affiliate/saved-bank', { method: 'DELETE' });
+			setAffiliate((prev) =>
+				prev
+					? {
+							...prev,
+							saved_bank: {
+								bank_name: '',
+								bank_account_no: '',
+								bank_account_name: '',
+							},
+					  }
+					: prev,
+			);
+			setWdBankName('');
+			setWdAccountNo('');
+			setWdAccountName('');
+			showNotification('Đã xóa STK đã lưu', 'Bạn có thể nhập tài khoản ngân hàng mới.', 'info');
 		} catch (err: any) {
-			showNotification('Không thể lưu STK', err.message, 'danger');
+			showNotification('Không thể xóa STK đã lưu', err.message, 'danger');
 		} finally {
-			setSavingBank(false);
+			setClearingSavedBank(false);
 		}
 	};
 
@@ -212,8 +198,9 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 						amount: safeWdAmt,
 						bank_name: wdBankName.trim(),
 						bank_account_no: wdAccountNo.trim(),
-						bank_account_name: wdAccountName.trim(),
+						bank_account_name: wdAccountName.trim().toUpperCase(),
 						note: wdNote.trim(),
+						save_bank: saveBankForNext,
 					},
 				},
 			);
@@ -228,6 +215,57 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 		}
 	};
 
+	const handleExportWithdrawalsExcel = () => {
+		const list = affiliate?.withdrawals || [];
+		if (list.length === 0) {
+			showNotification('Chưa có dữ liệu', 'Chưa có giao dịch rút/quy đổi để xuất.', 'info');
+			return;
+		}
+		const dateStr = new Date().toISOString().slice(0, 10);
+		exportTableToExcel(
+			`s88-rut-quy-doi-hoa-hong-${dateStr}.xlsx`,
+			'Rut quy doi hoa hong',
+			[
+				{ header: 'Mã GD', type: 'text', width: 18 },
+				{ header: 'Hình thức', type: 'text', width: 24 },
+				{ header: 'Ngân hàng / STK', type: 'text', width: 28 },
+				{ header: 'Trừ hoa hồng (VNĐ)', type: 'currency', width: 20, sum: true },
+				{ header: 'Thực nhận (VNĐ)', type: 'currency', width: 20, sum: true },
+				{ header: 'Phí / Thưởng', type: 'text', width: 18 },
+				{ header: 'Trạng thái', type: 'status', width: 18 },
+				{ header: 'Thời gian', type: 'text', width: 19 },
+			],
+			list.map((w) => [
+				w.code,
+				w.type === 'wallet_transfer' ? 'Quy đổi về TK chính' : 'Rút về Ngân hàng',
+				w.type === 'wallet_transfer'
+					? 'Tài khoản chính S88'
+					: `${w.bank_name} • ${w.bank_account_no}`,
+				Number(w.gross_amount || 0),
+				Number(w.net_amount || 0),
+				w.bonus_amount > 0
+					? `+${formatVnd(w.bonus_amount)}`
+					: w.fee_amount > 0
+					? `Phí ${w.fee_percent}% (-${formatVnd(w.fee_amount)})`
+					: '0 đ',
+				w.status === 'approved'
+					? w.type === 'wallet_transfer'
+						? 'Đã cộng TK chính'
+						: 'Đã chuyển khoản'
+					: w.status === 'rejected'
+					? 'Đã hoàn HH'
+					: 'Đang đối soát',
+				formatDateTime(w.created_at),
+			]),
+			'S88 SOCIAL MEDIA — LỊCH SỬ RÚT & QUY ĐỔI HOA HỒNG',
+		);
+		showNotification(
+			'Đã xuất file Excel',
+			`Đã tải xuống ${list.length} giao dịch rút & quy đổi.`,
+			'success',
+		);
+	};
+
 	if (loading) {
 		return (
 			<div className='text-center py-5'>
@@ -236,12 +274,29 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 		);
 	}
 
+	const walletPresets = [
+		{ val: wdCfg.wallet_transfer_min, lbl: formatVnd(wdCfg.wallet_transfer_min) },
+		{ val: 50000, lbl: '50.000 đ' },
+		{ val: 100000, lbl: '100.000 đ' },
+		{ val: 200000, lbl: '200.000 đ' },
+		{ val: 500000, lbl: '500.000 đ' },
+		...(affBalance >= wdCfg.wallet_transfer_min ? [{ val: affBalance, lbl: 'Tối đa' }] : []),
+	].filter((opt, idx, arr) => arr.findIndex((o) => o.val === opt.val) === idx);
+
+	const bankPresets = [
+		{ val: wdCfg.min_amount, lbl: formatVnd(wdCfg.min_amount) },
+		{ val: 200000, lbl: '200.000 đ' },
+		{ val: 500000, lbl: '500.000 đ' },
+		{ val: 1000000, lbl: '1.000.000 đ' },
+		...(affBalance >= wdCfg.min_amount ? [{ val: affBalance, lbl: 'Tối đa' }] : []),
+	].filter((opt, idx, arr) => arr.findIndex((o) => o.val === opt.val) === idx);
+
 	return (
 		<>
-			<div className='row g-4 mb-4 align-items-stretch'>
-				{/* LEFT COLUMN (7/12): Clean Action Card + Crisp 3-Col Policy Bar */}
-				<div className='col-lg-7 d-flex flex-column gap-3'>
-					<Card className='border-0 shadow-sm mb-0 flex-grow-1'>
+			<div className='row g-4 mb-4 align-items-start'>
+				{/* LEFT COLUMN (7/12): Clean Compact Action Form */}
+				<div className='col-lg-7'>
+					<Card className='border-0 shadow-sm mb-0'>
 						<CardHeader borderSize={1}>
 							<div className='d-flex align-items-center gap-3'>
 								<span className='s88-ico-sq-40 is-gold'>
@@ -251,10 +306,10 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 									<div className='fw-bold fs-6'>Quy đổi &amp; Rút hoa hồng</div>
 									<div className='small text-muted'>
 										{payoutMode === 'wallet'
-											? `Miễn phí 0% · Thưởng +${wdCfg.wallet_bonus_percent}% · Cộng ví tức thì`
+											? `Phí 0% · Thưởng +${wdCfg.wallet_bonus_percent}% · Cộng ví ngay`
 											: `Tối thiểu ${formatVnd(wdCfg.min_amount)} · Phí ${
 													wdCfg.fee_percent
-											  }% · Xử lý 15p–2h`}
+											  }% · Duyệt 15p–2h`}
 									</div>
 								</div>
 							</div>
@@ -278,29 +333,11 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 							</div>
 						</CardHeader>
 
-						<CardBody className='p-4 d-flex flex-column'>
+						<CardBody className='p-4'>
 							{payoutMode === 'wallet' ? (
 								<form
 									onSubmit={handleTransferToWallet}
-									className='d-flex flex-column flex-grow-1 gap-4'>
-									<div className='s88-dep-promo-strip'>
-										<div className='d-flex align-items-center gap-2'>
-											<Icon icon='Bolt' size='md' color='success' />
-											<span className='small'>
-												Tặng thêm{' '}
-												<strong className='text-success'>
-													+{wdCfg.wallet_bonus_percent}%
-												</strong>{' '}
-												khi quy đổi về Tài khoản chính · Không giới hạn số
-												lần
-											</span>
-										</div>
-										<span className='badge bg-success rounded-pill text-nowrap'>
-											Khuyên dùng
-										</span>
-									</div>
-
-									{/* Open Clean Amount Input */}
+									className='d-flex flex-column gap-3'>
 									<div>
 										<div className='d-flex justify-content-between align-items-center gap-2 mb-2'>
 											<label
@@ -331,45 +368,20 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 											<span className='s88-dep-amt-unit'>VNĐ</span>
 										</div>
 										<div className='d-flex flex-wrap gap-2 mt-2'>
-											{(() => {
-												const baseMin = wdCfg.wallet_transfer_min;
-												const halfVal = Math.max(
-													baseMin,
-													Math.floor((affBalance * 0.5) / 1000) * 1000,
-												);
-												const opts = [
-													{ lbl: '10K', val: baseMin },
-													{ lbl: '50K', val: 50000 },
-													{ lbl: '100K', val: 100000 },
-													...(affBalance > baseMin &&
-													halfVal > baseMin &&
-													halfVal < affBalance
-														? [{ lbl: '50% số dư', val: halfVal }]
-														: []),
-													...(affBalance >= baseMin
-														? [{ lbl: 'Tối đa', val: affBalance }]
-														: []),
-												];
-												return opts.map((q) => (
-													<button
-														key={q.lbl}
-														type='button'
-														className={classNames(
-															's88-amt-pill s88-num',
-															{
-																'is-active':
-																	transferAmount === q.val,
-															},
-														)}
-														onClick={() => setTransferAmount(q.val)}>
-														{q.lbl}
-													</button>
-												));
-											})()}
+											{walletPresets.map((q) => (
+												<button
+													key={q.lbl}
+													type='button'
+													className={classNames('s88-amt-pill s88-num', {
+														'is-active': transferAmount === q.val,
+													})}
+													onClick={() => setTransferAmount(q.val)}>
+													{q.lbl}
+												</button>
+											))}
 										</div>
 									</div>
 
-									{/* Unified Flat Receipt Sheet */}
 									<div className='s88-pay-sheet'>
 										<div className='s88-pay-sheet-row'>
 											<span className='s88-pay-sheet-lbl'>
@@ -379,14 +391,17 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 												{formatVnd(safeTransferAmt)}
 											</span>
 										</div>
-										<div className='s88-pay-sheet-row'>
-											<span className='s88-pay-sheet-lbl'>
-												Thưởng ưu đãi (+{wdCfg.wallet_bonus_percent}%)
-											</span>
-											<span className='fw-bold text-success s88-num'>
-												+{formatVnd(trBonusAmount)}
-											</span>
-										</div>
+										{wdCfg.wallet_bonus_percent > 0 && (
+											<div className='s88-pay-sheet-row'>
+												<span className='s88-pay-sheet-lbl'>
+													Thưởng cộng thêm (+{wdCfg.wallet_bonus_percent}
+													%)
+												</span>
+												<span className='fw-bold text-success s88-num'>
+													+{formatVnd(trBonusAmount)}
+												</span>
+											</div>
+										)}
 										<div className='s88-pay-sheet-row is-total'>
 											<span className='fw-bold text-body'>
 												Thực nhận Tài khoản chính
@@ -397,7 +412,7 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 										</div>
 									</div>
 
-									<div className='mt-auto'>
+									<div className='pt-1'>
 										<button
 											type='submit'
 											disabled={transferring || !canTransferWallet}
@@ -408,8 +423,7 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 												<Icon icon='Bolt' />
 											)}
 											<span>
-												Quy đổi về Tài khoản chính ({formatVnd(trNetAmount)}
-												)
+												Quy đổi về TK chính ({formatVnd(trNetAmount)})
 											</span>
 										</button>
 										{affBalance < wdCfg.wallet_transfer_min && (
@@ -426,8 +440,8 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 							) : (
 								<form
 									onSubmit={handleSubmitWithdraw}
-									className='d-flex flex-column flex-grow-1 gap-3'>
-									{/* Clean Condition Status Bar */}
+									className='d-flex flex-column gap-3'>
+									{/* Compact Live Eligibility Pills */}
 									<div className='d-flex flex-wrap align-items-center gap-2'>
 										<span
 											className={classNames(
@@ -463,60 +477,104 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 												{activeRefs}/{wdCfg.min_f1} F1 đã nạp
 											</span>
 										</span>
-										<span
-											className={classNames(
-												's88-req-pill',
-												!hasPendingWd ? 'is-ok' : 'is-wait',
-											)}>
-											<Icon
-												icon={
-													!hasPendingWd ? 'CheckCircle' : 'ErrorOutline'
-												}
-												size='sm'
-											/>
-											<span>
-												{hasPendingWd
-													? 'Đang có lệnh chờ'
-													: 'Không lệnh chờ'}
+										{hasPendingWd && (
+											<span className='s88-req-pill is-wait'>
+												<Icon icon='Schedule' size='sm' />
+												<span>Đang có lệnh chờ duyệt</span>
 											</span>
-										</span>
+										)}
 									</div>
 
-									{/* Open Clean Withdraw Inputs */}
-									<div className='row g-3'>
-										<div className='col-sm-6'>
-											<div className='d-flex justify-content-between align-items-center mb-1'>
-												<label
-													htmlFor='dep-wd-amt'
-													className='s88-field-lbl mb-0'>
-													Số tiền rút
-												</label>
-												{affBalance >= wdCfg.min_amount && (
-													<button
-														type='button'
-														className='s88-text-toggle-btn'
-														onClick={() => setWdAmount(affBalance)}>
-														Rút tối đa
-													</button>
-												)}
-											</div>
-											<div className='s88-dep-amt-input-wrap'>
-												<Input
-													id='dep-wd-amt'
-													type='number'
-													className='fw-bold s88-num s88-dep-amt-input'
-													min={wdCfg.min_amount}
-													step={10000}
-													value={wdAmount}
-													onChange={(
-														e: React.ChangeEvent<HTMLInputElement>,
-													) => setWdAmount(Number(e.target.value))}
-													required
+									{/* Amount + Full Value Presets */}
+									<div>
+										<div className='d-flex justify-content-between align-items-center mb-2'>
+											<label
+												htmlFor='dep-wd-amt'
+												className='s88-field-lbl mb-0'>
+												Số tiền rút
+											</label>
+											<span className='small text-muted s88-num'>
+												Khả dụng:{' '}
+												<strong className='text-body'>
+													{formatVnd(affBalance)}
+												</strong>
+											</span>
+										</div>
+										<div className='s88-dep-amt-input-wrap'>
+											<Input
+												id='dep-wd-amt'
+												type='number'
+												className='fw-bold s88-num s88-dep-amt-input'
+												min={wdCfg.min_amount}
+												step={10000}
+												value={wdAmount}
+												onChange={(
+													e: React.ChangeEvent<HTMLInputElement>,
+												) => setWdAmount(Number(e.target.value))}
+												required
+											/>
+											<span className='s88-dep-amt-unit'>VNĐ</span>
+										</div>
+										<div className='d-flex flex-wrap gap-2 mt-2'>
+											{bankPresets.map((q) => (
+												<button
+													key={q.lbl}
+													type='button'
+													className={classNames('s88-amt-pill s88-num', {
+														'is-active': wdAmount === q.val,
+													})}
+													onClick={() => setWdAmount(q.val)}>
+													{q.lbl}
+												</button>
+											))}
+										</div>
+									</div>
+
+									{/* Subtle Inline Auto-Fill Chip If User Previously Saved Bank */}
+									{hasSavedBank && savedBank && (
+										<div className='s88-saved-inline-bar'>
+											<div className='d-flex align-items-center gap-2 min-w-0'>
+												<Icon
+													icon='CheckCircle'
+													size='sm'
+													color='success'
 												/>
-												<span className='s88-dep-amt-unit'>VNĐ</span>
+												<span className='text-truncate'>
+													STK đã lưu:{' '}
+													<strong>{savedBank.bank_name}</strong> ·{' '}
+													<span className='s88-num'>
+														{maskBankNo(savedBank.bank_account_no)}
+													</span>
+												</span>
+											</div>
+											<div className='d-flex align-items-center gap-2 flex-shrink-0'>
+												<button
+													type='button'
+													className='s88-text-toggle-btn'
+													onClick={() => {
+														setWdBankName(savedBank.bank_name);
+														setWdAccountNo(savedBank.bank_account_no);
+														setWdAccountName(
+															savedBank.bank_account_name,
+														);
+													}}>
+													Điền lại
+												</button>
+												<span className='text-muted opacity-50'>·</span>
+												<button
+													type='button'
+													className='s88-text-toggle-btn text-danger'
+													disabled={clearingSavedBank}
+													onClick={handleClearSavedBank}>
+													Xóa đã lưu
+												</button>
 											</div>
 										</div>
-										<div className='col-sm-6'>
+									)}
+
+									{/* Clean 3-Field Bank Info Row */}
+									<div className='row g-3'>
+										<div className='col-sm-4'>
 											<label htmlFor='dep-wd-bank' className='s88-field-lbl'>
 												Ngân hàng nhận
 											</label>
@@ -524,7 +582,7 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 												id='dep-wd-bank'
 												list={POPULAR_BANKS}
 												className='s88-clean-input'
-												placeholder='Vietcombank, MB Bank...'
+												placeholder='Vietcombank, MB...'
 												value={wdBankName}
 												onChange={(
 													e: React.ChangeEvent<HTMLInputElement>,
@@ -532,7 +590,7 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 												required
 											/>
 										</div>
-										<div className='col-sm-6'>
+										<div className='col-sm-4'>
 											<label htmlFor='dep-wd-no' className='s88-field-lbl'>
 												Số tài khoản
 											</label>
@@ -547,7 +605,7 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 												required
 											/>
 										</div>
-										<div className='col-sm-6'>
+										<div className='col-sm-4'>
 											<label htmlFor='dep-wd-name' className='s88-field-lbl'>
 												Chủ tài khoản
 											</label>
@@ -562,26 +620,41 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 												required
 											/>
 										</div>
-										<div className='col-12'>
-											<Input
-												id='dep-wd-note'
-												className='s88-clean-input'
-												placeholder='Ghi chú (tùy chọn — tự động cập nhật STK đã lưu)'
-												value={wdNote}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) => setWdNote(e.target.value)}
-											/>
-										</div>
 									</div>
 
+									{/* Modern Inline Checkbox: Save Bank Details Only If User Opts In */}
+									<div className='d-flex align-items-center justify-content-between flex-wrap gap-2'>
+										<label className='s88-save-bank-check'>
+											<input
+												type='checkbox'
+												checked={saveBankForNext}
+												onChange={(e) =>
+													setSaveBankForNext(e.target.checked)
+												}
+											/>
+											<span>Lưu tài khoản này cho lần rút sau</span>
+										</label>
+										<button
+											type='button'
+											className='s88-text-toggle-btn'
+											onClick={() => setShowWdNote((v) => !v)}>
+											{showWdNote ? 'Ẩn ghi chú' : '+ Thêm ghi chú'}
+										</button>
+									</div>
+
+									{showWdNote && (
+										<Input
+											id='dep-wd-note'
+											className='s88-clean-input'
+											placeholder='Ghi chú cho bộ phận kế toán (tùy chọn)...'
+											value={wdNote}
+											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+												setWdNote(e.target.value)
+											}
+										/>
+									)}
+
 									<div className='s88-pay-sheet'>
-										<div className='s88-pay-sheet-row'>
-											<span className='s88-pay-sheet-lbl'>Số tiền rút</span>
-											<span className='fw-semibold text-body s88-num'>
-												{formatVnd(safeWdAmt)}
-											</span>
-										</div>
 										<div className='s88-pay-sheet-row'>
 											<span className='s88-pay-sheet-lbl'>
 												Phí đối soát ({wdCfg.fee_percent}%)
@@ -600,7 +673,7 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 										</div>
 									</div>
 
-									<div className='mt-auto'>
+									<div className='pt-1'>
 										<button
 											type='submit'
 											disabled={withdrawing || !canWithdrawBank}
@@ -634,113 +707,126 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 							)}
 						</CardBody>
 					</Card>
-
-					{/* Crisp 3-Point Policy Strip with Proportional 20px Icons */}
-					<Card className='border-0 shadow-sm mb-0'>
-						<CardBody className='p-3'>
-							<div className='row g-3'>
-								<div className='col-md-4'>
-									<div className='d-flex align-items-start gap-2'>
-										<span className='s88-ico-sq-38 is-emerald'>
-											<Icon icon='Bolt' />
-										</span>
-										<div className='small lh-sm'>
-											<div className='fw-bold text-body mb-1'>
-												Quy đổi tức thì
-											</div>
-											<div className='text-muted'>
-												Từ {formatVnd(wdCfg.wallet_transfer_min)} · Phí 0% ·
-												+{wdCfg.wallet_bonus_percent}%
-											</div>
-										</div>
-									</div>
-								</div>
-								<div className='col-md-4'>
-									<div className='d-flex align-items-start gap-2'>
-										<span className='s88-ico-sq-38 is-gold'>
-											<Icon icon='AccountBalance' />
-										</span>
-										<div className='small lh-sm'>
-											<div className='fw-bold text-body mb-1'>
-												Rút Ngân hàng
-											</div>
-											<div className='text-muted'>
-												Từ {formatVnd(wdCfg.min_amount)} · Phí{' '}
-												{wdCfg.fee_percent}% · ≥ {wdCfg.min_f1} F1
-											</div>
-										</div>
-									</div>
-								</div>
-								<div className='col-md-4'>
-									<div className='d-flex align-items-start gap-2'>
-										<span className='s88-ico-sq-38 is-cyan'>
-											<Icon icon='Verified' />
-										</span>
-										<div className='small lh-sm'>
-											<div className='fw-bold text-body mb-1'>
-												Đối soát minh bạch
-											</div>
-											<div className='text-muted'>
-												F1 tiêu ≥ {wdCfg.f1_min_spend_ratio_percent || 20}%
-												nạp · Không trùng IP
-											</div>
-										</div>
-									</div>
-								</div>
-							</div>
-						</CardBody>
-					</Card>
 				</div>
 
-				{/* RIGHT COLUMN (5/12): Refined Commission Balance Card + Saved Bank Manager */}
+				{/* RIGHT COLUMN (5/12): Harmonious ATM-Style Commission Card + Compact Policy Card */}
 				<div className='col-lg-5 d-flex flex-column gap-3'>
-					{/* Executive Commission Balance Card */}
+					{/* Executive ATM-Style Commission Card with Subtle Guilloché & Chip */}
 					<div className='s88-comm-card'>
-						<div className='s88-comm-card-top'>
-							<div>
-								<span className='s88-comm-kicker'>HOA HỒNG KHẢ DỤNG</span>
-								<div className='s88-comm-bal s88-num'>{formatVnd(affBalance)}</div>
-							</div>
-							<div className='d-flex flex-column align-items-end gap-2'>
+						{/* Decorative ATM Guilloché Wave & Concentric Security Arcs */}
+						<svg
+							className='s88-comm-pattern'
+							viewBox='0 0 420 240'
+							fill='none'
+							preserveAspectRatio='xMidYMid slice'
+							aria-hidden='true'>
+							<circle
+								cx='360'
+								cy='30'
+								r='130'
+								stroke='rgba(255,255,255,0.065)'
+								strokeWidth='1'
+							/>
+							<circle
+								cx='360'
+								cy='30'
+								r='96'
+								stroke='rgba(255,255,255,0.055)'
+								strokeWidth='1'
+							/>
+							<circle
+								cx='360'
+								cy='30'
+								r='64'
+								stroke='rgba(253,230,138,0.09)'
+								strokeWidth='1'
+							/>
+							<path
+								d='M-20 185 C 75 130, 175 215, 290 155 C 355 122, 395 135, 445 105'
+								stroke='rgba(255,255,255,0.075)'
+								strokeWidth='1.1'
+							/>
+							<path
+								d='M-20 205 C 85 150, 185 232, 305 172 C 365 142, 405 152, 445 125'
+								stroke='rgba(253,230,138,0.08)'
+								strokeWidth='1'
+							/>
+							<path
+								d='M-20 225 C 95 172, 195 245, 315 190 C 375 162, 415 170, 445 146'
+								stroke='rgba(255,255,255,0.05)'
+								strokeWidth='0.9'
+							/>
+						</svg>
+
+						<div className='s88-comm-card-head'>
+							<div className='d-flex align-items-center gap-2'>
+								<span className='s88-comm-brand'>S88 PARTNER</span>
 								<span className='s88-comm-tier-pill'>
 									LV.{affiliate?.current_level?.level || 1} ·{' '}
 									{affiliate?.current_level?.percent || 5}%
 								</span>
-								<svg
-									width='30'
-									height='22'
-									viewBox='0 0 28 21'
-									fill='none'
-									aria-hidden='true'>
-									<rect
-										x='0.75'
-										y='0.75'
-										width='26.5'
-										height='19.5'
-										rx='4'
-										fill='url(#s88CommChip)'
-										stroke='rgba(255,255,255,0.35)'
-										strokeWidth='0.8'
-									/>
-									<path
-										d='M9 1V20M19 1V20M1 10.5H27'
-										stroke='rgba(92,58,10,0.45)'
-										strokeWidth='0.85'
-									/>
-									<defs>
-										<linearGradient
-											id='s88CommChip'
-											x1='0'
-											y1='0'
-											x2='28'
-											y2='21'
-											gradientUnits='userSpaceOnUse'>
-											<stop stopColor='#fef08a' />
-											<stop offset='0.5' stopColor='#f59e0b' />
-											<stop offset='1' stopColor='#b45309' />
-										</linearGradient>
-									</defs>
-								</svg>
+							</div>
+							{/* Contactless Wave Icon */}
+							<svg
+								width='20'
+								height='20'
+								viewBox='0 0 24 24'
+								fill='none'
+								className='s88-comm-nfc'
+								aria-hidden='true'>
+								<path
+									d='M8.5 14.5C9.7 13.3 9.7 10.7 8.5 9.5M12 16.5C14.2 14.3 14.2 9.7 12 7.5M15.5 18.5C18.8 15.2 18.8 8.8 15.5 5.5'
+									stroke='currentColor'
+									strokeWidth='1.75'
+									strokeLinecap='round'
+								/>
+							</svg>
+						</div>
+
+						<div className='s88-comm-card-mid'>
+							{/* Brushed-Gold ATM EMV Smart Chip */}
+							<svg
+								width='38'
+								height='28'
+								viewBox='0 0 38 28'
+								fill='none'
+								className='flex-shrink-0'
+								aria-hidden='true'>
+								<rect
+									x='0.75'
+									y='0.75'
+									width='36.5'
+									height='26.5'
+									rx='5.5'
+									fill='url(#s88AtmChip)'
+									stroke='rgba(255,255,255,0.42)'
+									strokeWidth='0.9'
+								/>
+								<path
+									d='M13 1V27M25 1V27M1 9.5H13M25 9.5H37M1 18.5H13M25 18.5H37M13 14H25'
+									stroke='rgba(92,58,10,0.45)'
+									strokeWidth='0.9'
+								/>
+								<defs>
+									<linearGradient
+										id='s88AtmChip'
+										x1='0'
+										y1='0'
+										x2='38'
+										y2='28'
+										gradientUnits='userSpaceOnUse'>
+										<stop stopColor='#fef9c3' />
+										<stop offset='0.48' stopColor='#f59e0b' />
+										<stop offset='1' stopColor='#b45309' />
+									</linearGradient>
+								</defs>
+							</svg>
+
+							<div className='min-w-0'>
+								<span className='s88-comm-kicker'>HOA HỒNG KHẢ DỤNG</span>
+								<div className='s88-comm-bal s88-num text-truncate'>
+									{formatVnd(affBalance)}
+								</div>
 							</div>
 						</div>
 
@@ -779,172 +865,62 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 						</div>
 					</div>
 
-					{/* Dedicated Saved Bank Account Card */}
-					<Card className='border-0 shadow-sm mb-0 flex-grow-1'>
-						<CardHeader borderSize={1}>
-							<div className='d-flex align-items-center gap-3'>
-								<span className='s88-ico-sq-38 is-crimson'>
-									<Icon icon='CreditCard' />
-								</span>
-								<div>
-									<div className='fw-bold small'>Tài khoản nhận tiền đã lưu</div>
-									<div className='text-muted' style={{ fontSize: '0.75rem' }}>
-										Tự động điền sẵn khi tạo lệnh rút
+					{/* Concise Policy Card — Compact & Natural */}
+					<Card className='border-0 shadow-sm mb-0'>
+						<CardBody className='p-3'>
+							<div className='s88-payout-policy-list'>
+								<div className='s88-payout-policy-item'>
+									<span className='s88-ico-sq-38 is-emerald'>
+										<Icon icon='Bolt' />
+									</span>
+									<div className='small lh-sm'>
+										<div className='fw-bold text-body'>
+											Quy đổi về TK chính
+										</div>
+										<div className='text-muted'>
+											Từ {formatVnd(wdCfg.wallet_transfer_min)} · Phí 0% ·
+											Thưởng +{wdCfg.wallet_bonus_percent}% cộng ngay
+										</div>
+									</div>
+								</div>
+
+								<div className='s88-payout-policy-item'>
+									<span className='s88-ico-sq-38 is-gold'>
+										<Icon icon='AccountBalance' />
+									</span>
+									<div className='small lh-sm'>
+										<div className='fw-bold text-body'>
+											Rút tiền về Ngân hàng
+										</div>
+										<div className='text-muted'>
+											Từ {formatVnd(wdCfg.min_amount)} · Phí{' '}
+											{wdCfg.fee_percent}% · Yêu cầu tối thiểu {wdCfg.min_f1}{' '}
+											F1 đã nạp
+										</div>
+									</div>
+								</div>
+
+								<div className='s88-payout-policy-item'>
+									<span className='s88-ico-sq-38 is-cyan'>
+										<Icon icon='Verified' />
+									</span>
+									<div className='small lh-sm'>
+										<div className='fw-bold text-body'>
+											Đối soát &amp; Giải ngân
+										</div>
+										<div className='text-muted'>
+											F1 chi tiêu ≥ {wdCfg.f1_min_spend_ratio_percent || 20}%
+											nạp · Không trùng IP · Xử lý 15p–2h
+										</div>
 									</div>
 								</div>
 							</div>
-							{hasSavedBank && !editingBank && (
-								<Button
-									size='sm'
-									color='light'
-									icon='Edit'
-									className='border fw-semibold'
-									onClick={() => {
-										setBankDraftName(savedBank?.bank_name || '');
-										setBankDraftNo(savedBank?.bank_account_no || '');
-										setBankDraftOwner(savedBank?.bank_account_name || '');
-										setEditingBank(true);
-									}}>
-									Sửa
-								</Button>
-							)}
-						</CardHeader>
-						<CardBody className='p-3 d-flex flex-column justify-content-between'>
-							{hasSavedBank && !editingBank && savedBank ? (
-								<div className='d-flex flex-column gap-3 flex-grow-1'>
-									{/* Sleek Saved Bank Card Visual */}
-									<div className='s88-saved-bank-visual'>
-										<div className='d-flex align-items-center justify-content-between gap-2 mb-3'>
-											<span className='s88-saved-bank-name'>
-												{savedBank.bank_name}
-											</span>
-											<span className='s88-saved-bank-ok'>
-												<Icon icon='CheckCircle' size='sm' />
-												<span>Mặc định</span>
-											</span>
-										</div>
-										<div className='d-flex align-items-center justify-content-between gap-2 mb-2'>
-											<div className='s88-saved-bank-no s88-num'>
-												{formatBankCardNo(savedBank.bank_account_no)}
-											</div>
-											<button
-												type='button'
-												className='s88-copy-chip'
-												onClick={async () => {
-													await copyTextToClipboard(
-														savedBank.bank_account_no,
-													);
-													showNotification(
-														'Đã sao chép STK',
-														savedBank.bank_account_no,
-														'info',
-													);
-												}}>
-												<Icon icon='ContentCopy' size='sm' />
-												<span>Copy</span>
-											</button>
-										</div>
-										<div className='s88-saved-bank-owner'>
-											{savedBank.bank_account_name}
-										</div>
-									</div>
-
-									<div className='d-flex align-items-center justify-content-between gap-2 mt-auto pt-2 border-top'>
-										<span className='small text-muted'>
-											Sẵn sàng rút nhanh về STK này
-										</span>
-										<Button
-											size='sm'
-											color='primary'
-											isLight
-											icon='Payments'
-											onClick={() => {
-												setWdBankName(savedBank.bank_name);
-												setWdAccountNo(savedBank.bank_account_no);
-												setWdAccountName(savedBank.bank_account_name);
-												setPayoutMode('bank');
-											}}>
-											Dùng để rút ngay
-										</Button>
-									</div>
-								</div>
-							) : (
-								<form
-									onSubmit={handleSaveBankInfo}
-									className='d-flex flex-column gap-2 flex-grow-1'>
-									<div>
-										<label htmlFor='sb-bank' className='s88-field-lbl'>
-											Ngân hàng
-										</label>
-										<Input
-											id='sb-bank'
-											list={POPULAR_BANKS}
-											className='s88-clean-input'
-											placeholder='Chọn hoặc gõ: Vietcombank, MB Bank...'
-											value={bankDraftName}
-											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-												setBankDraftName(e.target.value)
-											}
-											required
-										/>
-									</div>
-									<div>
-										<label htmlFor='sb-no' className='s88-field-lbl'>
-											Số tài khoản
-										</label>
-										<Input
-											id='sb-no'
-											className='font-monospace s88-clean-input'
-											placeholder='VD: 1013398629'
-											value={bankDraftNo}
-											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-												setBankDraftNo(e.target.value)
-											}
-											required
-										/>
-									</div>
-									<div>
-										<label htmlFor='sb-owner' className='s88-field-lbl'>
-											Chủ tài khoản (không dấu)
-										</label>
-										<Input
-											id='sb-owner'
-											className='text-uppercase s88-clean-input'
-											placeholder='VD: NGUYEN VAN A'
-											value={bankDraftOwner}
-											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-												setBankDraftOwner(e.target.value)
-											}
-											required
-										/>
-									</div>
-									<div className='d-flex gap-2 mt-auto pt-2'>
-										<Button
-											type='submit'
-											color='primary'
-											icon='Save'
-											className='flex-grow-1 fw-bold'
-											isDisable={savingBank}>
-											{savingBank && <Spinner isSmall inButton isGrow />}
-											Lưu thông tin STK
-										</Button>
-										{hasSavedBank && (
-											<Button
-												color='light'
-												className='border'
-												onClick={() => setEditingBank(false)}>
-												Hủy
-											</Button>
-										)}
-									</div>
-								</form>
-							)}
 						</CardBody>
 					</Card>
 				</div>
 			</div>
 
-			{/* Withdrawal & Conversion History */}
+			{/* Withdrawal & Conversion History with Native .xlsx Excel Export */}
 			<Card className='border-0 shadow-sm mb-0'>
 				<CardHeader borderSize={1}>
 					<div className='d-flex align-items-center gap-3'>
@@ -955,6 +931,15 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 							Lịch sử rút &amp; quy đổi ({affiliate?.withdrawals?.length || 0})
 						</div>
 					</div>
+					<Button
+						size='sm'
+						color='success'
+						isLight
+						icon='FileDownload'
+						isDisable={!affiliate?.withdrawals || affiliate.withdrawals.length === 0}
+						onClick={handleExportWithdrawalsExcel}>
+						Xuất Excel
+					</Button>
 				</CardHeader>
 				<CardBody>
 					<div className='table-responsive s88-orders-table-wrap'>

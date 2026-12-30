@@ -57,11 +57,15 @@ const RACE_ORDER: TLeaderboardCategory[] = ['smm', 'resource', 'ai'];
 
 const RACE_META: Record<
 	TLeaderboardCategory,
-	{ icon: 'TrendingUp' | 'Storefront' | 'AutoAwesome'; tone: 'crimson' | 'cyan' | 'gold' }
+	{
+		icon: 'TrendingUp' | 'Storefront' | 'AutoAwesome';
+		tone: 'crimson' | 'cyan' | 'gold';
+		sub: string;
+	}
 > = {
-	smm: { icon: 'TrendingUp', tone: 'crimson' },
-	resource: { icon: 'Storefront', tone: 'cyan' },
-	ai: { icon: 'AutoAwesome', tone: 'gold' },
+	smm: { icon: 'TrendingUp', tone: 'crimson', sub: 'Đơn MXH & Gói VIP' },
+	resource: { icon: 'Storefront', tone: 'cyan', sub: 'Via, Clone, BM & Proxy' },
+	ai: { icon: 'AutoAwesome', tone: 'gold', sub: 'AI, Thiết kế & Key bản quyền' },
 };
 
 type TMedalVariant = 'gold' | 'silver' | 'bronze' | 'top5' | 'base';
@@ -395,12 +399,6 @@ const LeaderboardPage = () => {
 	];
 
 	const my = data?.my_status;
-	const myProgress =
-		my && my.min_spend > 0
-			? Math.min(100, Math.round(((my.metric_value || 0) / my.min_spend) * 100))
-			: my?.qualified
-			? 100
-			: 0;
 
 	return (
 		<PageWrapper title='Bảng Xếp Hạng Đua Top Tháng — S88 Social Media'>
@@ -412,8 +410,7 @@ const LeaderboardPage = () => {
 							{data?.config.title || 'Đua Top Tháng S88'}
 						</div>
 						<div className='small text-muted'>
-							Đua Top vinh danh theo từng mảng: Dịch vụ MXH, Kho Tài Nguyên MMO và
-							Phần mềm &amp; AI Bản quyền • Reset 00:00 mùng 1 hàng tháng
+							Vinh danh theo 3 mảng dịch vụ • Reset 00:00 mùng 1 hàng tháng
 						</div>
 					</div>
 				</SubHeaderLeft>
@@ -479,44 +476,40 @@ const LeaderboardPage = () => {
 						{/* ============================================================
 						 * 1. CLEAN 3-RACE SWITCHER (1. MXH -> 2. KHO TÀI NGUYÊN -> 3. PHẦN MỀM & AI)
 						 * ============================================================ */}
-						<div className='row g-3 mb-4'>
-							{orderedCategories.map((cat, idx) => {
+						<div className='s88-race-tabs mb-4' role='tablist' aria-label='Chọn bảng đua top'>
+							{orderedCategories.map((cat) => {
 								const isActive = cat.key === category;
 								const meta = RACE_META[cat.key] || RACE_META.smm;
 								return (
-									<div className='col-md-4' key={cat.key}>
-										<button
-											type='button'
-											className={classNames(
-												's88-race-pill',
-												`is-${meta.tone}`,
-												{ 'is-active': isActive },
-											)}
-											onClick={() => setCategory(cat.key)}>
-											<span className={`s88-race-ico is-${meta.tone}`}>
-												<Icon icon={meta.icon} />
+									<button
+										key={cat.key}
+										type='button'
+										role='tab'
+										aria-selected={isActive}
+										className={classNames(
+											's88-race-pill',
+											`is-${meta.tone}`,
+											{ 'is-active': isActive },
+										)}
+										onClick={() => setCategory(cat.key)}>
+										<span className={`s88-race-ico is-${meta.tone}`}>
+											<Icon icon={meta.icon} />
+										</span>
+										<span className='min-w-0 flex-grow-1'>
+											<span className='fw-bold text-truncate d-block s88-race-title'>
+												{cat.label}
 											</span>
-											<span className='min-w-0 flex-grow-1'>
-												<span className='s88-race-kicker'>
-													BẢNG 0{idx + 1}
-												</span>
-												<span className='fw-bold text-truncate d-block s88-race-title'>
-													{cat.label}
-												</span>
+											<span className='s88-race-sub text-truncate'>
+												{meta.sub}
 											</span>
+										</span>
+										{isActive && (
 											<span
-												className='s88-race-check'
-												aria-hidden='true'>
-												<Icon
-													icon={
-														isActive
-															? 'CheckCircle'
-															: 'ChevronRight'
-													}
-												/>
-											</span>
-										</button>
-									</div>
+												className={`s88-race-live-dot is-${meta.tone}`}
+												aria-hidden='true'
+											/>
+										)}
+									</button>
 								);
 							})}
 						</div>
@@ -686,56 +679,6 @@ const LeaderboardPage = () => {
 									);
 								})}
 							</div>
-
-							{/* Slim Personal Progress Strip */}
-							{my && my.min_spend > 0 && (
-								<div className='s88-lb-progress-strip mt-4'>
-									<div className='flex-grow-1' style={{ minWidth: 230 }}>
-										<div className='d-flex justify-content-between small mb-1'>
-											<span className='s88-stage-desc fw-medium'>
-												Tiến độ đạt mốc nhận giải của bạn
-											</span>
-											<strong className='s88-lb-prog-pct s88-num'>
-												{myProgress}% •{' '}
-												{formatMetric(my.metric_value || 0, unit)} /{' '}
-												{formatMetric(my.min_spend, unit)}
-											</strong>
-										</div>
-										<div className='s88-lb-prog-track'>
-											<div
-												className={classNames('s88-lb-prog-fill', {
-													'is-done': my.qualified,
-												})}
-												style={{ width: `${myProgress}%` }}
-											/>
-										</div>
-									</div>
-									<div className='small s88-stage-desc flex-shrink-0'>
-										{my.gap_to_above && my.gap_to_above > 0 ? (
-											<span>
-												Còn thiếu{' '}
-												<strong className='s88-lb-prog-hl s88-num'>
-													{formatMetric(my.gap_to_above, unit)}
-												</strong>{' '}
-												để lên Top #{(my.rank || 2) - 1}
-											</span>
-										) : my.qualified ? (
-											<span className='text-success fw-bold d-inline-flex align-items-center gap-1'>
-												<Icon icon='CheckCircle' size='sm' />
-												<span>Đã đủ mốc nhận giải tháng này</span>
-											</span>
-										) : (
-											<span>
-												Cần thêm{' '}
-												<strong className='s88-lb-prog-hl s88-num'>
-													{formatMetric(my.shortfall_to_qualify, unit)}
-												</strong>{' '}
-												để mở khóa giải thưởng
-											</span>
-										)}
-									</div>
-								</div>
-							)}
 						</div>
 
 						{/* ============================================================
@@ -816,7 +759,11 @@ const LeaderboardPage = () => {
 																	</td>
 																	<td>
 																		<div className='d-flex align-items-center gap-2'>
-																			<span className='fw-bold small'>
+																			<span
+																				className={classNames(
+																					'fw-bold small s88-lb-row-name',
+																					`is-${rv}`,
+																				)}>
 																				{r.display_name}
 																			</span>
 																		</div>
@@ -834,7 +781,11 @@ const LeaderboardPage = () => {
 																			đơn hoàn thành
 																		</div>
 																	</td>
-																	<td className='fw-bold s88-num'>
+																	<td
+																		className={classNames(
+																			'fw-bold s88-num s88-lb-row-score',
+																			`is-${rv}`,
+																		)}>
 																		{formatMetric(
 																			r.metric_value,
 																			unit,
@@ -972,17 +923,17 @@ const LeaderboardPage = () => {
 											</div>
 											<ul className='mb-0 ps-3'>
 												<li>
-													<strong>01. Dịch vụ MXH:</strong> Đơn MXH &amp;
-													Gói VIP hoàn thành thật.
+													<strong>Dịch vụ MXH:</strong> Đơn MXH &amp; Gói
+													VIP hoàn thành trong tháng.
 												</li>
 												<li>
-													<strong>02. Kho Tài Nguyên MMO:</strong> Đơn
-													Via, Clone, BM, Proxy &amp; Mail hoàn thành.
+													<strong>Kho Tài Nguyên MMO:</strong> Đơn Via,
+													Clone, BM Ads &amp; Proxy hoàn thành.
 												</li>
 												<li>
-													<strong>03. Phần mềm &amp; AI:</strong> Đơn mua
-													&amp; gia hạn gói AI, Thiết kế, Giải trí, Key
-													bản quyền.
+													<strong>Phần mềm &amp; AI:</strong> Đơn mua mới
+													&amp; gia hạn gói AI, Thiết kế và Phần mềm bản
+													quyền.
 												</li>
 											</ul>
 										</div>
