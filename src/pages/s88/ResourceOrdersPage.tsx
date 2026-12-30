@@ -301,7 +301,7 @@ const ResourceOrdersPage = () => {
 		<PageWrapper title='Lịch sử đơn hàng'>
 			<SubHeader>
 				<SubHeaderLeft>
-					<Icon icon='ReceiptLong' size='2x' color='primary' className='me-2' />
+					<Icon icon='ShoppingBag' size='2x' color='primary' className='me-2' />
 					<div>
 						<div className='fw-bold fs-5'>Tài nguyên &amp; Phần mềm đã mua</div>
 						<div className='small text-muted'>
@@ -313,14 +313,14 @@ const ResourceOrdersPage = () => {
 				<SubHeaderRight>
 					<Button
 						color='light'
-						icon='Storefront'
+						icon='Inventory2'
 						className='border fw-semibold'
 						onClick={() => navigate('/resources')}>
 						Kho Tài Nguyên
 					</Button>
 					<Button
 						color='primary'
-						icon='AutoAwesome'
+						icon='Memory'
 						onClick={() => navigate('/software')}>
 						Phần mềm &amp; AI
 					</Button>
@@ -336,7 +336,7 @@ const ResourceOrdersPage = () => {
 							<Button
 								color={activeTab === 'orders' ? 'primary' : 'light'}
 								isLight={activeTab !== 'orders'}
-								icon='Storefront'
+								icon='ShoppingBag'
 								onClick={() => setActiveTab('orders')}>
 								Đơn hàng đã mua ({orders.length})
 							</Button>
@@ -661,7 +661,7 @@ const ResourceOrdersPage = () => {
 												size='sm'
 												color='primary'
 												isLight
-												icon='Storefront'
+												icon='Inventory2'
 												onClick={() => navigate('/resources')}>
 												Mở Kho Tài Nguyên
 											</Button>
@@ -669,7 +669,7 @@ const ResourceOrdersPage = () => {
 												size='sm'
 												color='warning'
 												isLight
-												icon='AutoAwesome'
+												icon='Memory'
 												onClick={() => navigate('/software')}>
 												Xem Phần mềm &amp; AI
 											</Button>

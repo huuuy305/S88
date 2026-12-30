@@ -13,9 +13,9 @@ interface IMobileNavItem {
 }
 
 const CUSTOMER_MOBILE_TABS: IMobileNavItem[] = [
-	{ path: '/dashboard', label: 'Tổng quan', icon: 'Dashboard' },
+	{ path: '/dashboard', label: 'Tổng quan', icon: 'SpaceDashboard' },
 	{ path: '/new-order', label: 'Đơn MXH', icon: 'AddShoppingCart' },
-	{ path: '/resources', label: 'Tài nguyên', icon: 'Storefront' },
+	{ path: '/resources', label: 'Tài nguyên', icon: 'Inventory2' },
 	{ path: '/deposit', label: 'Nạp QR', icon: 'QrCode2' },
 	{ path: '/orders', label: 'Lịch sử', icon: 'ReceiptLong' },
 ];

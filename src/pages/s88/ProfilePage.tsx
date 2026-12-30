@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageWrapper from '../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../layout/SubHeader/SubHeader';
@@ -10,7 +10,12 @@ import Input from '../../components/bootstrap/forms/Input';
 import Spinner from '../../components/bootstrap/Spinner';
 import showNotification from '../../components/extras/showNotification';
 import AuthContext from '../../contexts/authContext';
-import UserAvatar, { compressAvatarFile, getAvatarRankMeta } from '../../components/s88/UserAvatar';
+import { RANK_TOTEM_META, RankBannerBackdrop, RankTotemGlyph } from '../../components/s88/RankTotemArt';
+import UserAvatar, {
+	compressAvatarFile,
+	getAvatarRankMeta,
+	TAvatarRank,
+} from '../../components/s88/UserAvatar';
 import {
 	apiRequest,
 	copyTextToClipboard,
@@ -41,336 +46,13 @@ interface I2FASetupData {
 	qr_url: string;
 }
 
-/** Wide balanced monochrome Earth, planets & satellites orbital backdrop across the banner */
-const RankBannerWatermark: React.FC = () => {
-	const uid = useId().replace(/:/g, '');
-	const clipId = `s88EarthClip_${uid}`;
-	const shadeId = `s88EarthShade_${uid}`;
-
-	// Clean stylized dot-matrix continents centered on Earth (cx=560, cy=172, r=92)
-	const earthDots: [number, number, number][] = [
-		// Europe / Africa
-		[542, 128, 1.8], [552, 124, 1.9], [562, 128, 1.8], [538, 138, 2], [548, 138, 2.1],
-		[558, 140, 2], [544, 150, 2.1], [554, 152, 2.2], [564, 156, 2], [542, 166, 2.1],
-		[552, 170, 2.2], [560, 174, 2], [548, 184, 2.1], [556, 190, 2], [552, 202, 1.9],
-		// Asia / SE Asia
-		[576, 128, 1.9], [588, 126, 2], [600, 132, 2], [612, 140, 1.8], [574, 140, 2.1],
-		[586, 140, 2.2], [598, 144, 2.2], [610, 150, 2], [582, 154, 2.1], [594, 156, 2.2],
-		[606, 162, 2.1], [592, 170, 2.1], [604, 174, 2], [614, 184, 1.9], [608, 198, 2],
-		[618, 204, 1.9],
-		// Americas
-		[492, 136, 1.8], [502, 132, 2], [512, 138, 1.9], [496, 148, 2], [506, 150, 2.1],
-		[504, 162, 2], [512, 172, 2.1], [520, 180, 2.1], [514, 192, 2], [522, 200, 1.9],
-	];
-
-	return (
-		<div className='s88-pm-planet-bg' aria-hidden='true'>
-			<svg
-				viewBox='0 0 1120 340'
-				preserveAspectRatio='xMidYMid slice'
-				fill='none'
-				className='s88-pm-planet-svg'>
-				<defs>
-					<clipPath id={clipId}>
-						<circle cx='560' cy='172' r='92' />
-					</clipPath>
-					<radialGradient id={shadeId} cx='36%' cy='32%' r='68%'>
-						<stop offset='0%' stopColor='currentColor' stopOpacity='0.14' />
-						<stop offset='58%' stopColor='currentColor' stopOpacity='0.04' />
-						<stop offset='100%' stopColor='currentColor' stopOpacity='0.18' />
-					</radialGradient>
-				</defs>
-
-				{/* 3 Wide Balanced Concentric Solar / Satellite Orbits spanning the full banner */}
-				<g transform='rotate(-8 560 172)'>
-					<ellipse
-						cx='560'
-						cy='172'
-						rx='188'
-						ry='62'
-						stroke='currentColor'
-						strokeWidth='1.1'
-						strokeDasharray='5 5'
-						opacity='0.52'
-					/>
-					<ellipse
-						cx='560'
-						cy='172'
-						rx='330'
-						ry='104'
-						stroke='currentColor'
-						strokeWidth='1'
-						opacity='0.38'
-					/>
-					<ellipse
-						cx='560'
-						cy='172'
-						rx='476'
-						ry='144'
-						stroke='currentColor'
-						strokeWidth='0.95'
-						strokeDasharray='8 7'
-						opacity='0.34'
-					/>
-				</g>
-
-				{/* Subtle cross-orbit arc for depth */}
-				<ellipse
-					cx='560'
-					cy='172'
-					rx='268'
-					ry='86'
-					transform='rotate(11 560 172)'
-					stroke='currentColor'
-					strokeWidth='0.85'
-					strokeDasharray='3 6'
-					opacity='0.28'
-				/>
-
-				{/* CENTER: Crisp Monochrome Wireframe Earth */}
-				<g transform='rotate(-12 560 172)'>
-					<circle cx='560' cy='172' r='92' fill={`url(#${shadeId})`} />
-					<g clipPath={`url(#${clipId})`}>
-						<line
-							x1='560'
-							y1='80'
-							x2='560'
-							y2='264'
-							stroke='currentColor'
-							strokeWidth='0.95'
-							opacity='0.46'
-						/>
-						<ellipse
-							cx='560'
-							cy='172'
-							rx='28'
-							ry='92'
-							stroke='currentColor'
-							strokeWidth='0.95'
-							opacity='0.48'
-						/>
-						<ellipse
-							cx='560'
-							cy='172'
-							rx='58'
-							ry='92'
-							stroke='currentColor'
-							strokeWidth='0.95'
-							opacity='0.5'
-						/>
-						<ellipse
-							cx='560'
-							cy='172'
-							rx='80'
-							ry='92'
-							stroke='currentColor'
-							strokeWidth='0.9'
-							opacity='0.42'
-						/>
-
-						<ellipse
-							cx='560'
-							cy='172'
-							rx='92'
-							ry='20'
-							stroke='currentColor'
-							strokeWidth='1.05'
-							opacity='0.54'
-						/>
-						<ellipse
-							cx='560'
-							cy='138'
-							rx='84'
-							ry='16'
-							stroke='currentColor'
-							strokeWidth='0.9'
-							opacity='0.44'
-						/>
-						<ellipse
-							cx='560'
-							cy='108'
-							rx='64'
-							ry='12'
-							stroke='currentColor'
-							strokeWidth='0.85'
-							opacity='0.36'
-						/>
-						<ellipse
-							cx='560'
-							cy='206'
-							rx='84'
-							ry='16'
-							stroke='currentColor'
-							strokeWidth='0.9'
-							opacity='0.44'
-						/>
-						<ellipse
-							cx='560'
-							cy='236'
-							rx='64'
-							ry='12'
-							stroke='currentColor'
-							strokeWidth='0.85'
-							opacity='0.36'
-						/>
-
-						<g opacity='0.78'>
-							{earthDots.map(([x, y, r], i) => (
-								<circle key={i} cx={x} cy={y} r={r} fill='currentColor' />
-							))}
-						</g>
-					</g>
-					<circle
-						cx='560'
-						cy='172'
-						r='92'
-						stroke='currentColor'
-						strokeWidth='1.35'
-						opacity='0.72'
-					/>
-				</g>
-
-				{/* LEFT: Small Ringed Planet (Saturn style) */}
-				<g transform='translate(226 118) rotate(-18)'>
-					<circle
-						cx='0'
-						cy='0'
-						r='16'
-						fill='currentColor'
-						fillOpacity='0.1'
-						stroke='currentColor'
-						strokeWidth='1.2'
-						opacity='0.72'
-					/>
-					<ellipse
-						cx='0'
-						cy='0'
-						rx='34'
-						ry='9'
-						stroke='currentColor'
-						strokeWidth='1.1'
-						opacity='0.68'
-					/>
-					<circle cx='30' cy='-10' r='2.5' fill='currentColor' opacity='0.62' />
-				</g>
-
-				{/* LOWER-LEFT: Tiny Satellite orbiting */}
-				<g transform='translate(342 252) rotate(-22)' opacity='0.68'>
-					<rect
-						x='-5'
-						y='-4'
-						width='10'
-						height='8'
-						rx='1.5'
-						fill='currentColor'
-						fillOpacity='0.22'
-						stroke='currentColor'
-						strokeWidth='1.1'
-					/>
-					<rect x='-18' y='-3' width='10' height='6' rx='1' stroke='currentColor' strokeWidth='1' />
-					<rect x='8' y='-3' width='10' height='6' rx='1' stroke='currentColor' strokeWidth='1' />
-					<line x1='-8' y1='0' x2='-5' y2='0' stroke='currentColor' strokeWidth='1' />
-					<line x1='5' y1='0' x2='8' y2='0' stroke='currentColor' strokeWidth='1' />
-				</g>
-
-				{/* UPPER-RIGHT: Small Geometric Satellite + Signal Arc */}
-				<g transform='translate(744 96) rotate(20)' opacity='0.72'>
-					<rect
-						x='-5'
-						y='-4'
-						width='10'
-						height='8'
-						rx='1.5'
-						fill='currentColor'
-						fillOpacity='0.24'
-						stroke='currentColor'
-						strokeWidth='1.1'
-					/>
-					<rect x='-19' y='-3.5' width='11' height='7' rx='1' stroke='currentColor' strokeWidth='1' />
-					<rect x='8' y='-3.5' width='11' height='7' rx='1' stroke='currentColor' strokeWidth='1' />
-					<line x1='-8' y1='0' x2='-5' y2='0' stroke='currentColor' strokeWidth='1' />
-					<line x1='5' y1='0' x2='8' y2='0' stroke='currentColor' strokeWidth='1' />
-					<path
-						d='M-4 9 Q0 13 4 9'
-						stroke='currentColor'
-						strokeWidth='1'
-						strokeLinecap='round'
-						opacity='0.7'
-					/>
-				</g>
-
-				{/* RIGHT: Medium-Small Crescent Moon Planet + Mini Sub-Orbit */}
-				<g transform='translate(888 188)'>
-					<circle
-						cx='0'
-						cy='0'
-						r='21'
-						fill='currentColor'
-						fillOpacity='0.1'
-						stroke='currentColor'
-						strokeWidth='1.2'
-						opacity='0.72'
-					/>
-					<path
-						d='M6 -18 A19 19 0 0 1 6 18 A13 18 0 0 0 6 -18 Z'
-						fill='currentColor'
-						opacity='0.16'
-					/>
-					<ellipse
-						cx='0'
-						cy='0'
-						rx='36'
-						ry='12'
-						transform='rotate(-26)'
-						stroke='currentColor'
-						strokeWidth='0.9'
-						strokeDasharray='3 4'
-						opacity='0.52'
-					/>
-					<circle cx='28' cy='-16' r='3' fill='currentColor' opacity='0.7' />
-				</g>
-
-				{/* FAR-LEFT & FAR-RIGHT: Tiny Balanced Planetoids & 4-Point Stars */}
-				<circle cx='120' cy='218' r='8' fill='currentColor' fillOpacity='0.08' stroke='currentColor' strokeWidth='1.1' opacity='0.6' />
-				<circle cx='1010' cy='106' r='9' fill='currentColor' fillOpacity='0.08' stroke='currentColor' strokeWidth='1.1' opacity='0.58' />
-				<circle cx='404' cy='76' r='5' fill='currentColor' fillOpacity='0.15' stroke='currentColor' strokeWidth='1' opacity='0.62' />
-				<circle cx='708' cy='254' r='6' fill='currentColor' fillOpacity='0.14' stroke='currentColor' strokeWidth='1' opacity='0.62' />
-
-				{/* Crisp minimal 4-point celestial star markers evenly spaced */}
-				{[
-					[166, 76, 6],
-					[302, 168, 4.5],
-					[458, 266, 5],
-					[666, 74, 5.5],
-					[824, 134, 4.5],
-					[964, 246, 6],
-					[1042, 174, 4.5],
-				].map(([cx, cy, s], idx) => (
-					<path
-						key={idx}
-						d={`M${cx} ${cy - s} L${cx + s * 0.25} ${cy - s * 0.25} L${cx + s} ${cy} L${cx + s * 0.25} ${cy + s * 0.25} L${cx} ${cy + s} L${cx - s * 0.25} ${cy + s * 0.25} L${cx - s} ${cy} L${cx - s * 0.25} ${cy - s * 0.25} Z`}
-						fill='currentColor'
-						opacity='0.52'
-					/>
-				))}
-
-				{/* Subtle starlight dots */}
-				{[
-					[92, 118], [268, 224], [386, 132], [472, 92], [648, 212], [798, 248], [942, 86], [1052, 232],
-				].map(([x, y], idx) => (
-					<circle key={idx} cx={x} cy={y} r='1.7' fill='currentColor' opacity='0.48' />
-				))}
-			</svg>
-		</div>
-	);
-};
-
 const ProfilePage = () => {
 	const { currentUser, setCurrentUser, refreshUser } = useContext(AuthContext);
 	const navigate = useNavigate();
 	const avatarInputRef = useRef<HTMLInputElement | null>(null);
 	const [tiers, setTiers] = useState<ITierInfo[]>(FALLBACK_TIERS);
 	const [tierRetention, setTierRetention] = useState<ITierRetentionStatus | null>(null);
+	const [previewRank, setPreviewRank] = useState<TAvatarRank | null>(null);
 
 	useEffect(() => {
 		apiRequest<{ tiers: ITierInfo[] }>('/api/public/overview')
@@ -714,6 +396,8 @@ const ProfilePage = () => {
 	const is2faEnabled = active2faMethod !== 'none';
 	const loginAlertOn = currentUser?.login_alert_email ?? true;
 	const rankMeta = getAvatarRankMeta(currentUser);
+	const activeBannerRank: TAvatarRank = previewRank || rankMeta.rank;
+	const activeSymbol = RANK_TOTEM_META[activeBannerRank] || RANK_TOTEM_META.member;
 	const keepRatio = tierRetention?.keep_ratio_percent ?? 20;
 	const cycleEnabled = tierRetention?.enabled !== false;
 	const isMemberTier = !currentUser?.tier || currentUser.tier === 'member';
@@ -757,16 +441,27 @@ const ProfilePage = () => {
 					onChange={handleAvatarFileChange}
 				/>
 
-				{/* Unified Luminous Rank-Toned Profile Hero Banner */}
-				<div className={`s88-profile-master-card is-rank-${rankMeta.rank} mb-4`}>
-					{/* Living atmospheric layers (aurora orbs, giant monochrome diagonal S88 silhouette, dot mesh, sheen) */}
-					<span className='s88-pm-orb s88-pm-orb-a' aria-hidden='true' />
-					<span className='s88-pm-orb s88-pm-orb-b' aria-hidden='true' />
-					<RankBannerWatermark />
-					<span className='s88-pm-mesh' aria-hidden='true' />
+				{/* Bold Priority-Banking Symbolic Rank Profile Hero Banner */}
+				<div className={`s88-profile-master-card is-rank-${activeBannerRank} mb-4`}>
+					<RankBannerBackdrop rank={activeBannerRank} />
 					<span className='s88-pm-sheen' aria-hidden='true' />
 
 					<div className='s88-pm-content'>
+						{previewRank && (
+							<div className='d-flex justify-content-end mb-2'>
+								<button
+									type='button'
+									className='s88-pm-preview-pill'
+									onClick={() => setPreviewRank(null)}>
+									<span>
+										Đang xem thử: <strong>{activeSymbol.shortLabel}</strong> ·{' '}
+										Quay về hạng của tôi
+									</span>
+									<Icon icon='Close' size='sm' />
+								</button>
+							</div>
+						)}
+
 						{/* Row 1: Identity (Left) + Next-Rank Progress Meter (Right) */}
 						<div className='s88-pm-header'>
 							<div className='d-flex align-items-center gap-3 min-w-0'>
@@ -803,6 +498,11 @@ const ProfilePage = () => {
 								</div>
 
 								<div className='min-w-0'>
+									<div className='mb-1'>
+										<span className='s88-pm-symbol-pill'>
+											{activeSymbol.badge}
+										</span>
+									</div>
 									<div className='d-flex flex-wrap align-items-center gap-2'>
 										<h2 className='s88-pm-name mb-0 text-truncate'>
 											{currentUser?.full_name || currentUser?.username}
@@ -1625,10 +1325,10 @@ const ProfilePage = () => {
 						string,
 						{ material: string; code: string }
 					> = {
-						member: { material: 'Viền Xanh Emerald', code: 'HẠNG 01' },
-						ctv: { material: 'Viền Xanh Cobalt', code: 'HẠNG 02' },
-						agency: { material: 'Viền Tím Violet', code: 'HẠNG 03' },
-						npp: { material: 'Viền Vàng Champagne', code: 'HẠNG 04' },
+						member: { material: RANK_TOTEM_META.member.roleTitle, code: 'HẠNG 01' },
+						ctv: { material: RANK_TOTEM_META.ctv.roleTitle, code: 'HẠNG 02' },
+						agency: { material: RANK_TOTEM_META.agency.roleTitle, code: 'HẠNG 03' },
+						npp: { material: RANK_TOTEM_META.npp.roleTitle, code: 'HẠNG 04' },
 					};
 
 					return (
@@ -1643,7 +1343,7 @@ const ProfilePage = () => {
 										<div className='s88-est-sub'>
 											{cycleEnabled
 												? `Tự động nâng hạng khi đạt mốc nạp · Duy trì định kỳ mỗi 6 tháng với ${keepRatio}% mốc hạng`
-												: 'Tự động nâng hạng theo tổng nạp tích lũy · Duy trì quyền lợi trọn đời'}
+												: 'Tự động nâng hạng theo tổng nạp tích lũy'}
 										</div>
 									</div>
 								</div>
@@ -1652,6 +1352,7 @@ const ProfilePage = () => {
 							<div className='s88-vip-rail-grid'>
 								{sortedTiers.map((t, idx) => {
 									const isCurrent = idx === currentTierIdx;
+									const isPreviewed = previewRank === (t.key as TAvatarRank);
 									const unlocked = isAdminAccount || idx < currentTierIdx;
 									const mMeta = TIER_METAL_META[t.key] || {
 										material: 'Viền kim loại',
@@ -1672,10 +1373,34 @@ const ProfilePage = () => {
 									return (
 										<div
 											key={t.key}
-											className={`s88-vip-tier-tile is-rank-${t.key} ${
+											role='button'
+											tabIndex={0}
+											title='Bấm để xem thử banner hạng này'
+											onClick={() =>
+												setPreviewRank((prev) =>
+													prev === (t.key as TAvatarRank)
+														? null
+														: (t.key as TAvatarRank),
+												)
+											}
+											onKeyDown={(e) => {
+												if (e.key === 'Enter' || e.key === ' ') {
+													e.preventDefault();
+													setPreviewRank((prev) =>
+														prev === (t.key as TAvatarRank)
+															? null
+															: (t.key as TAvatarRank),
+													);
+												}
+											}}
+											className={`s88-vip-tier-tile is-rank-${t.key} is-clickable ${
 												isCurrent ? 'is-current' : ''
-											}`}>
+											} ${isPreviewed ? 'is-previewing' : ''}`}>
 											<span className='s88-tier-sheen' aria-hidden='true' />
+											<RankTotemGlyph
+												rank={t.key as TAvatarRank}
+												className='s88-vip-tile-totem'
+											/>
 
 											<div className='s88-vip-tile-top'>
 												<span className='s88-vip-tile-code'>

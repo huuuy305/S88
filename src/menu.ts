@@ -1,14 +1,14 @@
 export const dashboardPagesMenu = {
 	dashboard: {
 		id: 'dashboard',
-		text: 'Tổng quan',
+		text: 'Tổng Quan',
 		path: 'dashboard',
-		icon: 'Dashboard',
+		icon: 'SpaceDashboard',
 		subMenu: null,
 	},
 	newOrder: {
 		id: 'newOrder',
-		text: 'Dịch vụ MXH',
+		text: 'Dịch Vụ MXH',
 		path: 'new-order',
 		icon: 'AddShoppingCart',
 		subMenu: null,
@@ -17,26 +17,26 @@ export const dashboardPagesMenu = {
 		id: 'resources',
 		text: 'Kho Tài Nguyên',
 		path: 'resources',
-		icon: 'Storefront',
+		icon: 'Inventory2',
 		subMenu: null,
 	},
 	software: {
 		id: 'software',
-		text: 'Phần mềm & AI',
+		text: 'Phần Mềm & AI',
 		path: 'software',
-		icon: 'AutoAwesome',
+		icon: 'Memory',
 		subMenu: null,
 	},
 	orders: {
 		id: 'orders',
-		text: 'Lịch sử đơn hàng',
+		text: 'Lịch Sử Đơn Hàng',
 		path: 'orders',
 		icon: 'ReceiptLong',
 		subMenu: null,
 	},
 	leaderboard: {
 		id: 'leaderboard',
-		text: 'Bảng xếp hạng',
+		text: 'Bảng Xếp Hạng',
 		path: 'leaderboard',
 		icon: 'EmojiEvents',
 		subMenu: null,
@@ -55,14 +55,14 @@ export const resourcesStoreMenu = {
 		id: 'resources',
 		text: 'Kho Tài Nguyên Số',
 		path: 'resources',
-		icon: 'Storefront',
+		icon: 'Inventory2',
 		subMenu: null,
 	},
 	myResources: {
 		id: 'myResources',
 		text: 'Tài nguyên đã mua',
 		path: 'my-resources',
-		icon: 'ReceiptLong',
+		icon: 'ShoppingBag',
 		subMenu: null,
 	},
 };
@@ -70,34 +70,35 @@ export const resourcesStoreMenu = {
 export const financeAndSupportMenu = {
 	deposit: {
 		id: 'deposit',
-		text: 'Nạp & Rút tiền',
+		text: 'Nạp & Rút Tiền',
 		path: 'deposit',
 		icon: 'AccountBalanceWallet',
 		subMenu: null,
 	},
+	tools: {
+		id: 'tools',
+		text: 'Phòng Đối Tác',
+		path: 'tools',
+		icon: 'BusinessCenter',
+		subMenu: null,
+	},
 	freeTools: {
 		id: 'freeTools',
-		text: 'Tiện ích MMO',
+		text: 'Tiện Ích MMO',
 		path: 'free-tools',
 		icon: 'Handyman',
 		subMenu: null,
 	},
-	tools: {
-		id: 'tools',
-		text: 'Đặc quyền S88',
-		path: 'tools',
-		icon: 'MilitaryTech',
-		subMenu: null,
-	},
 	tickets: {
 		id: 'tickets',
-		text: 'Hỗ trợ',
+		text: 'Hỗ Trợ',
 		path: 'tickets',
 		icon: 'SupportAgent',
 		subMenu: null,
 	},
 	/* =========================================================================
 	 * [TINH GỌN SIDEBAR]
+	 * - Hỗ trợ (/tickets) mở nhanh từ nút Hỗ trợ nổi ở góc màn hình (không hiện trên Sidebar).
 	 * - Nhật ký & Sức khỏe Server (/updates) mở nhanh ngay từ thanh Hỗ trợ & Đặt đơn.
 	 * - Hồ sơ tài khoản (/profile) bấm trực tiếp vào Avatar góc dưới Sidebar.
 	 * ========================================================================= */
@@ -106,16 +107,16 @@ export const financeAndSupportMenu = {
 export const adminCoreMenu = {
 	adminDashboard: {
 		id: 'adminDashboard',
-		text: 'Quản trị tổng quan',
+		text: 'Quản Trị Tổng Quan',
 		path: 'admin',
 		icon: 'AdminPanelSettings',
 		subMenu: null,
 	},
 	adminCms: {
 		id: 'adminCms',
-		text: 'Giao diện & Nội dung (CMS)',
+		text: 'Giao Diện & Nội Dung (CMS)',
 		path: 'admin/cms',
-		icon: 'Edit',
+		icon: 'DesignServices',
 		subMenu: null,
 	},
 	adminProvider: {
@@ -132,33 +133,33 @@ export const adminOperationsMenu = {
 		id: 'adminResources',
 		text: 'Kho Tài Nguyên Số',
 		path: 'admin/resources',
-		icon: 'Storefront',
+		icon: 'Inventory2',
 		subMenu: null,
 	},
 	adminServices: {
 		id: 'adminServices',
-		text: 'Quản lý dịch vụ SMM',
+		text: 'Quản Lý Dịch Vụ SMM',
 		path: 'admin/services',
 		icon: 'Tune',
 		subMenu: null,
 	},
 	adminOrders: {
 		id: 'adminOrders',
-		text: 'Quản lý đơn hàng',
+		text: 'Quản Lý Đơn Hàng',
 		path: 'admin/orders',
 		icon: 'Assignment',
 		subMenu: null,
 	},
 	adminUsers: {
 		id: 'adminUsers',
-		text: 'Thành viên & Duyệt nạp',
+		text: 'Thành Viên & Duyệt Nạp',
 		path: 'admin/users',
 		icon: 'People',
 		subMenu: null,
 	},
 	adminTickets: {
 		id: 'adminTickets',
-		text: 'Hỗ trợ & Bảo hành',
+		text: 'Hỗ Trợ & Bảo Hành',
 		path: 'admin/tickets',
 		icon: 'SupportAgent',
 		subMenu: null,

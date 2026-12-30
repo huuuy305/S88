@@ -165,7 +165,7 @@ const CombosPage = () => {
 		<PageWrapper title='Combo 1 Chạm & Dùng thử 0đ'>
 			<SubHeader>
 				<SubHeaderLeft>
-					<Icon icon='AutoAwesome' size='2x' color='warning' className='me-2' />
+					<Icon icon='Layers' size='2x' color='warning' className='me-2' />
 					<div>
 						<div className='fw-bold fs-5'>
 							Combo 1 Chạm Theo Mục Tiêu &amp; Quà Dùng Thử 0đ

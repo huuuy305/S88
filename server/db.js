@@ -4713,6 +4713,127 @@ function migrateMarketingUpgradeV10() {
 	}
 }
 
+function migrateMarketingUpgradeV11() {
+	try {
+		const alreadyMigrated = get("SELECT value FROM settings WHERE key = 'marketing_v11_migrated'");
+		if (alreadyMigrated && alreadyMigrated.value === '1') return;
+
+		const conciseRenames = [
+			['s88-backpack', 'Ba Lô Laptop S88'],
+			['s88-umbrella', 'Ô Dù Gấp Gọn Tự Động S88'],
+			['quick-wallet-135k', 'Thẻ S88 - 200.000đ'],
+			['quick-wallet-65k', 'Thẻ S88 - 100.000đ'],
+			['quick-wallet-25k', 'Thẻ S88 - 50.000đ'],
+			['s88-voucher-200k', 'Thẻ S88 - 200.000đ'],
+			['s88-voucher-100k', 'Thẻ S88 - 100.000đ'],
+			['s88-voucher-50k', 'Thẻ S88 - 50.000đ'],
+			['gold-1-cay', 'Hoàng Kim Đại Lộc - 1 Cây 24K'],
+			['gold-1-chi', 'Phú Quý Kim Hoàn - 1 Chỉ 24K'],
+			['gold-5-phan', 'Ngũ Phúc Kim Bảo - Nửa Chỉ 24K'],
+			['gold-3-phan', 'Tam Tài Kim Lộc - 3 Phân 24K'],
+			['gold-1-phan', 'Tiểu Kim Cát - 1 Phân 24K'],
+		];
+		conciseRenames.forEach(([slug, name]) => {
+			run(
+				"UPDATE reward_gifts SET name = ?, updated_at = datetime('now') WHERE slug = ?",
+				[name, slug],
+				{ skipSave: true },
+			);
+		});
+
+		// Clean any em-dashes in reward_gifts descriptions
+		const gifts = all('SELECT id, name, description FROM reward_gifts');
+		gifts.forEach((g) => {
+			const cleanName = String(g.name || '').replace(/\s*—\s*/g, ' - ');
+			const cleanDesc = String(g.description || '').replace(/\s*—\s*/g, ' - ');
+			if (cleanName !== g.name || cleanDesc !== g.description) {
+				run(
+					"UPDATE reward_gifts SET name = ?, description = ?, updated_at = datetime('now') WHERE id = ?",
+					[cleanName, cleanDesc, g.id],
+					{ skipSave: true },
+				);
+			}
+		});
+
+		setSetting('marketing_v11_migrated', '1', { skipSave: true });
+	} catch (err) {
+		console.error('[S88 DB] migrateMarketingUpgradeV11 error:', err.message);
+	}
+}
+
+function migrateSupportLiveChatAndGoldV12() {
+	try {
+		const tkCols = all('PRAGMA table_info(tickets)').map((c) => c.name);
+		if (!tkCols.includes('mode')) {
+			run("ALTER TABLE tickets ADD COLUMN mode TEXT DEFAULT 'staff'", [], { skipSave: true });
+		}
+		const msgCols = all('PRAGMA table_info(ticket_messages)').map((c) => c.name);
+		if (!msgCols.includes('attachments')) {
+			run("ALTER TABLE ticket_messages ADD COLUMN attachments TEXT DEFAULT '[]'", [], {
+				skipSave: true,
+			});
+		}
+
+		const alreadyMigrated = get("SELECT value FROM settings WHERE key = 'marketing_v12_migrated'");
+		if (alreadyMigrated && alreadyMigrated.value === '1') return;
+
+		run(
+			"UPDATE reward_gifts SET badge_text = 'GOLD 24K', updated_at = datetime('now') WHERE slug LIKE 'gold-%' OR badge_text LIKE '%9999%'",
+			[],
+			{ skipSave: true },
+		);
+
+		const gifts = all('SELECT id, name, description FROM reward_gifts');
+		gifts.forEach((g) => {
+			const cleanName = String(g.name || '')
+				.replace(/24K\s*9999/gi, '24K')
+				.replace(/\b9999\b/g, '24K')
+				.replace(/\s*—\s*/g, ' - ');
+			const cleanDesc = String(g.description || '')
+				.replace(/24K\s*9999/gi, '24K')
+				.replace(/\b9999\b/g, '24K')
+				.replace(/\s*—\s*/g, ' - ');
+			if (cleanName !== g.name || cleanDesc !== g.description) {
+				run(
+					"UPDATE reward_gifts SET name = ?, description = ?, updated_at = datetime('now') WHERE id = ?",
+					[cleanName, cleanDesc, g.id],
+					{ skipSave: true },
+				);
+			}
+		});
+
+		setSetting('marketing_v12_migrated', '1', { skipSave: true });
+	} catch (err) {
+		console.error('[S88 DB] migrateSupportLiveChatAndGoldV12 error:', err.message);
+	}
+}
+
+function migrateGiftCardHyphenV13() {
+	try {
+		const alreadyMigrated = get("SELECT value FROM settings WHERE key = 'marketing_v13_migrated'");
+		if (alreadyMigrated && alreadyMigrated.value === '1') return;
+
+		const gifts = all('SELECT id, name, description FROM reward_gifts');
+		gifts.forEach((g) => {
+			const cleanName = String(g.name || '')
+				.replace(/^Thẻ\s+S88\s+(\d)/i, 'Thẻ S88 - $1')
+				.replace(/\s*—\s*/g, ' - ');
+			const cleanDesc = String(g.description || '').replace(/\s*—\s*/g, ' - ');
+			if (cleanName !== g.name || cleanDesc !== g.description) {
+				run(
+					"UPDATE reward_gifts SET name = ?, description = ?, updated_at = datetime('now') WHERE id = ?",
+					[cleanName, cleanDesc, g.id],
+					{ skipSave: true },
+				);
+			}
+		});
+
+		setSetting('marketing_v13_migrated', '1', { skipSave: true });
+	} catch (err) {
+		console.error('[S88 DB] migrateGiftCardHyphenV13 error:', err.message);
+	}
+}
+
 function migrateExpandedDiverseCatalog() {
 	try {
 		const extraServices = [
@@ -5752,6 +5873,9 @@ function initDb() {
 		migrateMarketingUpgradeV8();
 		migrateMarketingUpgradeV9();
 		migrateMarketingUpgradeV10();
+		migrateMarketingUpgradeV11();
+		migrateSupportLiveChatAndGoldV12();
+		migrateGiftCardHyphenV13();
 		migrateExpandedDiverseCatalog();
 		migrateShopeeTierCycleDefault();
 		syncEnvSettingsToDb({ getSetting, setSetting, get, run });

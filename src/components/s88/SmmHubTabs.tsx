@@ -37,7 +37,7 @@ export const SmmHubTabs = () => {
 						aria-selected={isCombo}
 						className={classNames('s88-hub-tab', { active: isCombo })}
 						onClick={() => navigate('/combos')}>
-						<Icon icon='AutoAwesome' size='md' />
+						<Icon icon='Layers' size='md' />
 						<span>Combo 1 chạm &amp; 0đ</span>
 					</button>
 				)}
@@ -100,7 +100,7 @@ export const OrderHistoryHubTabs = () => {
 					aria-selected={isRes}
 					className={classNames('s88-hub-tab', { active: isRes })}
 					onClick={() => navigate('/my-resources')}>
-					<Icon icon='Storefront' size='md' />
+					<Icon icon='ShoppingBag' size='md' />
 					<span>Tài nguyên đã mua &amp; Bảo hành</span>
 				</button>
 			</div>

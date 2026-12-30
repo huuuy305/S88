@@ -84,7 +84,7 @@ const AdminAside = () => {
 							<span className='navigation-link navigation-link-pill'>
 								<span className='navigation-link-info'>
 									<Icon
-										icon='Dashboard'
+										icon='SpaceDashboard'
 										color='info'
 										className='navigation-icon'
 									/>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import classNames from 'classnames';
 import PageWrapper from '../../../layout/PageWrapper/PageWrapper';
 import SubHeader, { SubHeaderLeft, SubHeaderRight } from '../../../layout/SubHeader/SubHeader';
@@ -15,27 +15,59 @@ import Input from '../../../components/bootstrap/forms/Input';
 import Spinner from '../../../components/bootstrap/Spinner';
 import showNotification from '../../../components/extras/showNotification';
 import useDarkMode from '../../../hooks/useDarkMode';
-import { apiRequest, formatDateTime, ITicket, ITicketMessage } from '../../../services/api';
+import IosEmojiPicker from '../../../components/s88/IosEmojiPicker';
+import {
+	apiRequest,
+	formatDateTime,
+	ITicket,
+	ITicketAttachment,
+	ITicketMessage,
+} from '../../../services/api';
+
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const ACCEPT_FILES =
+	'.jpg,.jpeg,.png,.webp,.gif,.pdf,.txt,.csv,.xlsx,.xls,.doc,.docx,.zip,image/jpeg,image/png,image/webp,image/gif';
+
+function formatFileSize(bytes: number): string {
+	if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+	return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function fileToBase64(file: File): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => resolve(String(reader.result || ''));
+		reader.onerror = () => reject(new Error('Không đọc được file.'));
+		reader.readAsDataURL(file);
+	});
+}
 
 const AdminTicketsPage = () => {
 	const { darkModeStatus } = useDarkMode();
+	const fileInputRef = useRef<HTMLInputElement | null>(null);
 	const [tickets, setTickets] = useState<ITicket[]>([]);
 	const [selected, setSelected] = useState<ITicket | null>(null);
 	const [messages, setMessages] = useState<ITicketMessage[]>([]);
 	const [statusFilter, setStatusFilter] = useState<string>('all');
 	const [loading, setLoading] = useState<boolean>(true);
 	const [replyText, setReplyText] = useState<string>('');
+	const [pendingAtts, setPendingAtts] = useState<ITicketAttachment[]>([]);
+	const [uploading, setUploading] = useState<boolean>(false);
 	const [replying, setReplying] = useState<boolean>(false);
+	const [takingOver, setTakingOver] = useState<boolean>(false);
+	const [emojiOpen, setEmojiOpen] = useState<boolean>(false);
+	const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
-	const loadTickets = useCallback(async () => {
-		setLoading(true);
+	const loadTickets = useCallback(async (silent = false) => {
+		if (!silent) setLoading(true);
 		try {
 			const res = await apiRequest<{ tickets: ITicket[] }>('/api/tickets?all=1');
 			setTickets(res.tickets || []);
 		} catch (err: any) {
-			showNotification('Lỗi tải phiếu hỗ trợ', err.message, 'danger');
+			if (!silent) showNotification('Lỗi tải phiếu hỗ trợ', err.message, 'danger');
 		} finally {
-			setLoading(false);
+			if (!silent) setLoading(false);
 		}
 	}, []);
 
@@ -43,7 +75,7 @@ const AdminTicketsPage = () => {
 		loadTickets();
 	}, [loadTickets]);
 
-	const openTicket = async (id: number) => {
+	const openTicket = useCallback(async (id: number, silent = false) => {
 		try {
 			const res = await apiRequest<{ ticket: ITicket; messages: ITicketMessage[] }>(
 				`/api/tickets/${id}`,
@@ -51,23 +83,97 @@ const AdminTicketsPage = () => {
 			setSelected(res.ticket);
 			setMessages(res.messages || []);
 		} catch (err: any) {
-			showNotification('Lỗi mở phiếu', err.message, 'danger');
+			if (!silent) showNotification('Lỗi mở phiếu', err.message, 'danger');
+		}
+	}, []);
+
+	// Poll selected open room every 5s so live customer messages appear automatically
+	useEffect(() => {
+		if (!selected || selected.status === 'closed') return undefined;
+		const timer = setInterval(() => {
+			openTicket(selected.id, true);
+			loadTickets(true);
+		}, 5000);
+		return () => clearInterval(timer);
+	}, [selected, openTicket, loadTickets]);
+
+	const handleUploadFiles = async (fileList: FileList | null) => {
+		if (!fileList || fileList.length === 0) return;
+		setUploading(true);
+		try {
+			const files = Array.from(fileList).slice(0, 4);
+			const next: ITicketAttachment[] = [];
+			for (let i = 0; i < files.length; i += 1) {
+				const f = files[i];
+				if (f.size > MAX_FILE_SIZE_BYTES) {
+					showNotification('File quá lớn', `"${f.name}" vượt quá 5 MB.`, 'warning');
+					// eslint-disable-next-line no-continue
+					continue;
+				}
+				// eslint-disable-next-line no-await-in-loop
+				const dataBase64 = await fileToBase64(f);
+				// eslint-disable-next-line no-await-in-loop
+				const res = await apiRequest<{ attachment: ITicketAttachment }>(
+					'/api/tickets/upload',
+					{ method: 'POST', body: { fileName: f.name, mimeType: f.type, dataBase64 } },
+				);
+				if (res.attachment) next.push(res.attachment);
+			}
+			if (next.length > 0) setPendingAtts((prev) => [...prev, ...next].slice(0, 4));
+		} catch (err: any) {
+			showNotification('Lỗi tải file', err.message, 'danger');
+		} finally {
+			setUploading(false);
+		}
+	};
+
+	const handleTakeover = async () => {
+		if (!selected) return;
+		setTakingOver(true);
+		try {
+			const res = await apiRequest<{ ticket: ITicket; messages: ITicketMessage[] }>(
+				`/api/tickets/${selected.id}/takeover`,
+				{
+					method: 'PATCH',
+					body: {
+						message:
+							'Xin chào! Nhân viên CSKH S88 đã tiếp nhận phòng hỗ trợ thay Trợ lý AI. Mình đang kiểm tra yêu cầu của bạn ngay đây.',
+					},
+				},
+			);
+			setSelected(res.ticket);
+			setMessages(res.messages || []);
+			await loadTickets(true);
+			showNotification(
+				'Đã tiếp nhận phòng',
+				`Bạn đã vào phòng #${selected.id} thay AI.`,
+				'success',
+			);
+		} catch (err: any) {
+			showNotification('Lỗi tiếp nhận', err.message, 'danger');
+		} finally {
+			setTakingOver(false);
 		}
 	};
 
 	const handleReply = async (e: React.FormEvent) => {
 		e.preventDefault();
-		if (!selected || !replyText.trim()) return;
+		if (!selected || (!replyText.trim() && pendingAtts.length === 0)) return;
 		setReplying(true);
+		setEmojiOpen(false);
 		try {
 			const res = await apiRequest<{ ticket: ITicket; messages: ITicketMessage[] }>(
 				`/api/tickets/${selected.id}/reply`,
-				{ method: 'POST', body: { message: replyText.trim() } },
+				{
+					method: 'POST',
+					body: { message: replyText.trim(), attachments: pendingAtts },
+				},
 			);
 			setSelected(res.ticket);
 			setMessages(res.messages || []);
 			setReplyText('');
-			await loadTickets();
+			setPendingAtts([]);
+			await loadTickets(true);
 			showNotification('Đã gửi phản hồi', `Đã trả lời phiếu #${selected.id}`, 'success');
 		} catch (err: any) {
 			showNotification('Lỗi gửi phản hồi', err.message, 'danger');
@@ -82,13 +188,10 @@ const AdminTicketsPage = () => {
 			const next = selected.status === 'closed' ? 'open' : 'closed';
 			const res = await apiRequest<{ ticket: ITicket }>(
 				`/api/tickets/${selected.id}/status`,
-				{
-					method: 'PATCH',
-					body: { status: next },
-				},
+				{ method: 'PATCH', body: { status: next } },
 			);
 			setSelected(res.ticket);
-			await loadTickets();
+			await loadTickets(true);
 		} catch (err: any) {
 			showNotification('Lỗi cập nhật trạng thái', err.message, 'danger');
 		}
@@ -105,15 +208,15 @@ const AdminTicketsPage = () => {
 				<SubHeaderLeft>
 					<Icon icon='SupportAgent' size='2x' color='primary' className='me-2' />
 					<div>
-						<div className='fw-bold fs-5'>Trung tâm xử lý Phiếu hỗ trợ & Bảo hành</div>
+						<div className='fw-bold fs-5'>Trung tâm xử lý Phiếu hỗ trợ &amp; Bảo hành</div>
 						<div className='small text-muted'>
 							Hiện có <strong className='text-warning'>{openCount}</strong> phiếu đang
-							chờ Admin phản hồi
+							chờ phản hồi (có thể trả lời nhanh qua Telegram: <code>/traloi</code>)
 						</div>
 					</div>
 				</SubHeaderLeft>
 				<SubHeaderRight>
-					<Button color='light' icon='Refresh' onClick={loadTickets}>
+					<Button color='light' icon='Refresh' onClick={() => loadTickets()}>
 						Làm mới
 					</Button>
 				</SubHeaderRight>
@@ -185,17 +288,23 @@ const AdminTicketsPage = () => {
 														</div>
 														<span
 															className={`badge ${
-																t.status === 'open'
+																t.status === 'closed'
+																	? 'bg-l10-light text-muted'
+																	: t.mode === 'waiting_staff' &&
+																	  t.status === 'open'
+																	? 'bg-danger text-white'
+																	: t.status === 'open'
 																	? 'bg-l10-warning text-warning'
-																	: t.status === 'answered'
-																	? 'bg-l10-success text-success'
-																	: 'bg-l10-light text-muted'
+																	: 'bg-l10-success text-success'
 															}`}>
-															{t.status === 'open'
+															{t.status === 'closed'
+																? 'Đã đóng'
+																: t.mode === 'waiting_staff' &&
+																  t.status === 'open'
+																? 'Chờ NV thay AI'
+																: t.status === 'open'
 																? 'Chờ trả lời'
-																: t.status === 'answered'
-																? 'Đã trả lời'
-																: 'Đã đóng'}
+																: 'Đã trả lời'}
 														</span>
 													</div>
 													<div className='small text-muted d-flex justify-content-between'>
@@ -227,12 +336,27 @@ const AdminTicketsPage = () => {
 									</CardTitle>
 								</CardLabel>
 								{selected && (
-									<Button
-										size='sm'
-										color={selected.status === 'closed' ? 'success' : 'light'}
-										onClick={handleToggleClose}>
-										{selected.status === 'closed' ? 'Mở lại' : 'Đóng phiếu'}
-									</Button>
+									<div className='d-flex gap-2'>
+										{selected.mode === 'waiting_staff' &&
+											selected.status !== 'closed' && (
+												<Button
+													size='sm'
+													color='danger'
+													icon='SupportAgent'
+													isDisable={takingOver}
+													onClick={handleTakeover}>
+													Tiếp nhận thay AI
+												</Button>
+											)}
+										<Button
+											size='sm'
+											color={
+												selected.status === 'closed' ? 'success' : 'light'
+											}
+											onClick={handleToggleClose}>
+											{selected.status === 'closed' ? 'Mở lại' : 'Đóng phiếu'}
+										</Button>
+									</div>
 								)}
 							</CardHeader>
 							<CardBody className='d-flex flex-column justify-content-between'>
@@ -253,7 +377,7 @@ const AdminTicketsPage = () => {
 									<>
 										<div
 											className='d-flex flex-column gap-3 mb-4 pe-2'
-											style={{ maxHeight: 460, overflowY: 'auto' }}>
+											style={{ maxHeight: 440, overflowY: 'auto' }}>
 											{messages.map((m) => {
 												const isStaff = m.sender_role === 'admin';
 												return (
@@ -266,47 +390,195 @@ const AdminTicketsPage = () => {
 														<div className='d-flex justify-content-between small mb-1'>
 															<span className='fw-bold'>
 																{isStaff
-																	? '🛡 Admin S88'
-																	: `👤 @${m.username}`}
+																	? 'Admin S88'
+																	: `@${m.username}`}
 															</span>
 															<span className='text-muted'>
 																{formatDateTime(m.created_at)}
 															</span>
 														</div>
-														<div
-															className='small'
-															style={{ whiteSpace: 'pre-wrap' }}>
-															{m.message}
-														</div>
+														{m.message && (
+															<div
+																className='small'
+																style={{ whiteSpace: 'pre-wrap' }}>
+																{m.message}
+															</div>
+														)}
+														{m.attachments && m.attachments.length > 0 && (
+															<div className='s88-hd-att-list mt-2'>
+																{m.attachments.map((att) =>
+																	att.is_image ? (
+																		<button
+																			key={att.url}
+																			type='button'
+																			className='s88-hd-att-img-btn'
+																			onClick={() =>
+																				setLightboxUrl(
+																					att.url,
+																				)
+																			}>
+																			<img
+																				src={att.url}
+																				alt={att.name}
+																				className='s88-hd-att-img'
+																			/>
+																		</button>
+																	) : (
+																		<a
+																			key={att.url}
+																			href={att.url}
+																			download={att.name}
+																			className='s88-hd-att-file'>
+																			<Icon
+																				icon='InsertDriveFile'
+																				size='sm'
+																			/>
+																			<span className='s88-hd-att-file-meta'>
+																				<span className='s88-hd-att-file-name'>
+																					{att.name}
+																				</span>
+																				<span className='s88-hd-att-file-size'>
+																					{formatFileSize(
+																						att.size,
+																					)}
+																				</span>
+																			</span>
+																			<Icon
+																				icon='Download'
+																				size='sm'
+																			/>
+																		</a>
+																	),
+																)}
+															</div>
+														)}
 													</div>
 												);
 											})}
 										</div>
 
-										<form onSubmit={handleReply} className='d-flex gap-2'>
-											<Input
-												placeholder='Nhập câu trả lời của Admin cho khách hàng...'
-												value={replyText}
-												onChange={(
-													e: React.ChangeEvent<HTMLInputElement>,
-												) => setReplyText(e.target.value)}
-												required
+										<div className='position-relative'>
+											<IosEmojiPicker
+												isOpen={emojiOpen}
+												onSelect={(em) => setReplyText((v) => `${v}${em}`)}
+												onClose={() => setEmojiOpen(false)}
 											/>
-											<Button
-												type='submit'
-												color='success'
-												icon='Send'
-												isDisable={replying}>
-												{replying && <Spinner isSmall inButton isGrow />}
-												Trả lời
-											</Button>
-										</form>
+											{pendingAtts.length > 0 && (
+												<div className='s88-hd-attach-strip mb-2'>
+													{pendingAtts.map((att) => (
+														<div
+															key={att.url}
+															className='s88-hd-attach-pill'>
+															{att.is_image ? (
+																<img
+																	src={att.url}
+																	alt={att.name}
+																	className='s88-hd-attach-thumb'
+																/>
+															) : (
+																<Icon
+																	icon='InsertDriveFile'
+																	size='sm'
+																/>
+															)}
+															<span className='s88-hd-attach-name'>
+																{att.name}
+															</span>
+															<button
+																type='button'
+																className='s88-hd-attach-rm'
+																onClick={() =>
+																	setPendingAtts((prev) =>
+																		prev.filter(
+																			(a) =>
+																				a.url !== att.url,
+																		),
+																	)
+																}>
+																<Icon icon='Close' size='sm' />
+															</button>
+														</div>
+													))}
+												</div>
+											)}
+											<form onSubmit={handleReply} className='d-flex gap-2'>
+												<input
+													ref={fileInputRef}
+													type='file'
+													accept={ACCEPT_FILES}
+													multiple
+													hidden
+													onChange={(e) => {
+														handleUploadFiles(e.target.files);
+														e.target.value = '';
+													}}
+												/>
+												<Button
+													type='button'
+													color='light'
+													icon='AttachFile'
+													title='Đính kèm ảnh/file (tối đa 5MB)'
+													isDisable={uploading}
+													onClick={() => fileInputRef.current?.click()}
+												/>
+												<Button
+													type='button'
+													color='light'
+													icon='Mood'
+													title='Chèn icon cảm xúc'
+													onClick={() => setEmojiOpen((v) => !v)}
+												/>
+												<Input
+													placeholder='Nhập câu trả lời của Admin...'
+													value={replyText}
+													onChange={(
+														e: React.ChangeEvent<HTMLInputElement>,
+													) => setReplyText(e.target.value)}
+												/>
+												<Button
+													type='submit'
+													color='success'
+													icon='Send'
+													isDisable={
+														replying ||
+														uploading ||
+														(!replyText.trim() &&
+															pendingAtts.length === 0)
+													}>
+													{replying && (
+														<Spinner isSmall inButton isGrow />
+													)}
+													Trả lời
+												</Button>
+											</form>
+										</div>
 									</>
 								)}
 							</CardBody>
 						</Card>
 					</div>
 				</div>
+
+				{lightboxUrl && (
+					<div
+						className='s88-hd-lightbox'
+						role='presentation'
+						onClick={() => setLightboxUrl(null)}>
+						<button
+							type='button'
+							className='s88-hd-lightbox-close'
+							aria-label='Đóng ảnh'
+							onClick={() => setLightboxUrl(null)}>
+							<Icon icon='Close' size='lg' />
+						</button>
+						<img
+							src={lightboxUrl}
+							alt='Xem ảnh đính kèm'
+							className='s88-hd-lightbox-img'
+							onClick={(e) => e.stopPropagation()}
+						/>
+					</div>
+				)}
 			</Page>
 		</PageWrapper>
 	);

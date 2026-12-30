@@ -467,7 +467,7 @@ const AdminResourcesPage = () => {
 		<PageWrapper requireStaff title='Quản lý Kho Tài Nguyên Số (Admin)'>
 			<SubHeader>
 				<SubHeaderLeft>
-					<Icon icon='Storefront' size='2x' color='primary' className='me-2' />
+					<Icon icon='Inventory2' size='2x' color='primary' className='me-2' />
 					<div>
 						<div className='fw-bold fs-5'>
 							Cửa hàng Số: Marketing, Proxy, Premium &amp; Phần mềm
@@ -518,7 +518,7 @@ const AdminResourcesPage = () => {
 										activeTab === 'products' ? 'is-active' : ''
 									}`}
 									onClick={() => setActiveTab('products')}>
-									<Icon icon='Storefront' size='sm' />
+									<Icon icon='Inventory2' size='sm' />
 									<span>Sản phẩm &amp; Tồn kho ({products.length})</span>
 								</button>
 								<button
@@ -736,7 +736,7 @@ const AdminResourcesPage = () => {
 				) : activeTab === 'products' ? (
 					<Card className='border-0 shadow-sm'>
 						<CardHeader borderSize={1}>
-							<CardLabel icon='Storefront' iconColor='primary'>
+							<CardLabel icon='Inventory2' iconColor='primary'>
 								<CardTitle>Danh sách sản phẩm kho ({products.length})</CardTitle>
 							</CardLabel>
 							<div className='d-flex align-items-center gap-2 flex-wrap'>

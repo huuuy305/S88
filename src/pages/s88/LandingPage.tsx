@@ -75,11 +75,11 @@ const DEFAULT_REWARD_SHOWCASE = [
 	{
 		id: 101,
 		slug: 'gold-1-cay',
-		name: 'Hoàng Kim Đại Lộc — 1 Cây Vàng 9999',
-		description: 'Vàng miếng 1 lượng 24K 9999 nguyên vỉ, hóa đơn kiểm định chính hãng.',
+		name: 'Hoàng Kim Đại Lộc - 1 Cây 24K',
+		description: 'Vàng miếng 1 lượng 24K nguyên vỉ, hóa đơn kiểm định chính hãng.',
 		points_cost: 28000,
 		stock_remaining: 3,
-		badge_text: 'Vàng 9999',
+		badge_text: 'GOLD 24K',
 		image_url: '/assets/s88/rewards/gold-1-cay.jpg',
 		wallet_credit_amount: 0,
 	},
@@ -108,11 +108,11 @@ const DEFAULT_REWARD_SHOWCASE = [
 	{
 		id: 102,
 		slug: 'gold-1-chi',
-		name: 'Phú Quý Kim Hoàn — 1 Chỉ Vàng 9999',
-		description: 'Nhẫn tròn trơn 1 chỉ vàng 24K 9999 hộp nhung sang trọng.',
+		name: 'Phú Quý Kim Hoàn - 1 Chỉ 24K',
+		description: 'Nhẫn tròn trơn 1 chỉ vàng 24K hộp nhung sang trọng.',
 		points_cost: 3600,
 		stock_remaining: 15,
-		badge_text: 'Vàng 9999',
+		badge_text: 'GOLD 24K',
 		image_url: '/assets/s88/rewards/gold-1-chi.jpg',
 		wallet_credit_amount: 0,
 	},
@@ -130,33 +130,33 @@ const DEFAULT_REWARD_SHOWCASE = [
 	{
 		id: 105,
 		slug: 'gold-5-phan',
-		name: 'Ngũ Phúc Kim Bảo — Nửa Chỉ Vàng 9999',
-		description: '0.5 Chỉ Vàng 24K 9999 nguyên vỉ sang trọng, có kiểm định.',
+		name: 'Ngũ Phúc Kim Bảo - Nửa Chỉ 24K',
+		description: '0.5 Chỉ Vàng 24K nguyên vỉ sang trọng, có kiểm định.',
 		points_cost: 1950,
 		stock_remaining: 20,
-		badge_text: 'Vàng 9999',
+		badge_text: 'GOLD 24K',
 		image_url: '/assets/s88/rewards/gold-5-phan.jpg',
 		wallet_credit_amount: 0,
 	},
 	{
 		id: 104,
 		slug: 'gold-3-phan',
-		name: 'Tam Tài Kim Lộc — 3 Phân Vàng 9999',
-		description: '0.3 Chỉ Vàng 24K 9999 ép vỉ tinh xảo — mốc tăng tốc hấp dẫn.',
+		name: 'Tam Tài Kim Lộc - 3 Phân 24K',
+		description: '0.3 Chỉ Vàng 24K ép vỉ tinh xảo - mốc tăng tốc hấp dẫn.',
 		points_cost: 1250,
 		stock_remaining: 25,
-		badge_text: 'Vàng 9999',
+		badge_text: 'GOLD 24K',
 		image_url: '/assets/s88/rewards/gold-3-phan.jpg',
 		wallet_credit_amount: 0,
 	},
 	{
 		id: 103,
 		slug: 'gold-1-phan',
-		name: 'Tiểu Kim Cát — 1 Phân Vàng 9999',
-		description: 'Miếng vàng mini 0.1 chỉ 24K 9999 ép vỉ tinh xảo — mở lộc đầu tay.',
+		name: 'Tiểu Kim Cát - 1 Phân 24K',
+		description: 'Miếng vàng mini 0.1 chỉ 24K ép vỉ tinh xảo - mở lộc đầu tay.',
 		points_cost: 550,
 		stock_remaining: 30,
-		badge_text: 'Vàng 9999',
+		badge_text: 'GOLD 24K',
 		image_url: '/assets/s88/rewards/gold-1-phan.jpg',
 		wallet_credit_amount: 0,
 	},
@@ -758,7 +758,7 @@ const LandingPage = () => {
 				ctaAction: () =>
 					document.getElementById('rewards')?.scrollIntoView({ behavior: 'smooth' }),
 				accent: 'teal',
-				imageSrc: `${publicBase}/assets/s88/rewards/quest-hero-banner.jpg`,
+				imageSrc: `${publicBase}/assets/s88/rewards/quest-hero-banner.jpg?v=13`,
 				imagePos: '78% center',
 				floatTitle: 'Kho Quà Công Nghệ VIP & Đua Top Tháng',
 				floatSub: `Hoa hồng tới ${maxAffPct}% • Tích điểm đổi quà không trừ hoa hồng`,
@@ -1579,11 +1579,11 @@ const LandingPage = () => {
 											<span>Dịch vụ MXH</span>
 										</span>
 										<span className='m4y-promo-pill is-accent'>
-											<Icon icon='Storefront' size='sm' />
+											<Icon icon='Inventory2' size='sm' />
 											<span>Kho Tài Nguyên MMO</span>
 										</span>
 										<span className='m4y-promo-pill is-accent'>
-											<Icon icon='AutoAwesome' size='sm' />
+											<Icon icon='Memory' size='sm' />
 											<span>Phần mềm &amp; AI Bản quyền</span>
 										</span>
 									</div>
@@ -1822,7 +1822,7 @@ const LandingPage = () => {
 								{
 									tone: 'cyan',
 									badge: 'KHO TÀI NGUYÊN',
-									icon: 'Storefront',
+									icon: 'Inventory2',
 									title: 'Top Kho Tài Nguyên MMO',
 									desc: 'Sân chơi riêng cho khách mua Via, Clone, BM Ads, Proxy sạch IPv4/IPv6 và tài nguyên tiếp thị giao file .TXT.',
 									prize: 'Thưởng tiền mặt cộng Ví & Proxy IPv4 Tĩnh',
@@ -1830,7 +1830,7 @@ const LandingPage = () => {
 								{
 									tone: 'gold',
 									badge: 'PHẦN MỀM & AI',
-									icon: 'AutoAwesome',
+									icon: 'Memory',
 									title: 'Top Phần Mềm & AI Bản Quyền',
 									desc: 'Dành riêng cho khách mua và gia hạn ChatGPT Plus, Claude Pro, Cursor, Gemini, Canva Pro, Adobe, Netflix 4K và Office.',
 									prize: 'Thưởng tiền mặt cộng Ví & gia hạn gói AI',

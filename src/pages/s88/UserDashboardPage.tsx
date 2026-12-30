@@ -298,7 +298,7 @@ const UserDashboardPage = () => {
 			<SubHeader>
 				<SubHeaderLeft>
 					<div className='d-flex align-items-center gap-2' data-tour='s88-welcome'>
-						<Icon icon='Dashboard' size='2x' color='primary' />
+						<Icon icon='SpaceDashboard' size='2x' color='primary' />
 						<div className='lh-sm'>
 							<div className='fw-bold fs-5'>
 								Xin chào, {user?.full_name || user?.username}!
@@ -1182,7 +1182,7 @@ const UserDashboardPage = () => {
 										},
 										{
 											title: 'Kho Tài Nguyên',
-											icon: 'Storefront' as const,
+											icon: 'Inventory2' as const,
 											tone: 'is-teal',
 											path: '/resources',
 											tourKey: 's88-tile-resources',
@@ -1190,7 +1190,7 @@ const UserDashboardPage = () => {
 										},
 										{
 											title: 'Phần mềm & AI',
-											icon: 'AutoAwesome' as const,
+											icon: 'Memory' as const,
 											tone: 'is-amber',
 											path: '/software',
 											tourKey: 's88-tile-deposit',

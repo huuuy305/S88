@@ -8,10 +8,10 @@ const DefaultFooter = () => {
 			<div className='container-fluid'>
 				<div className='row align-items-center'>
 					<div className='col'>
-						<span className='fw-light text-muted'>
+						<span className='fw-light text-muted' style={{ fontSize: '0.76rem' }}>
 							© {Math.max(2027, new Date().getFullYear())}{' '}
-							<strong className='text-primary'>S88 Social Media</strong> - Hệ sinh
-							thái Dịch vụ MXH, Kho Tài Nguyên &amp; Phần mềm AI tự động.
+							<strong className='text-primary'>S88 Social Media</strong> - Dịch vụ
+							MXH, Kho Tài Nguyên &amp; Phần mềm AI.
 						</span>
 					</div>
 					<div className='col-auto d-flex gap-3'>

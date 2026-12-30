@@ -240,7 +240,7 @@ const VipSubscriptionsPage = () => {
 						<div className='col-lg-6'>
 							<Card className='border-0 shadow-sm'>
 								<CardHeader borderSize={1}>
-									<CardLabel icon='AutoAwesome' iconColor='primary'>
+									<CardLabel icon='Stars' iconColor='primary'>
 										<CardTitle>Đăng ký gói VIP tự động mới</CardTitle>
 										<CardSubTitle>
 											Phù hợp Fanpage bán hàng, KOL, TikToker đăng bài thường

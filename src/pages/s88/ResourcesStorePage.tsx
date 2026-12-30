@@ -231,7 +231,7 @@ const ResourcesStorePage = () => {
 		<PageWrapper title='Kho Tài Nguyên MMO'>
 			<SubHeader>
 				<SubHeaderLeft>
-					<Icon icon='Storefront' size='2x' color='primary' className='me-2' />
+					<Icon icon='Inventory2' size='2x' color='primary' className='me-2' />
 					<div>
 						<div className='fw-bold fs-5'>Kho Tài Nguyên MMO</div>
 						<div className='small text-muted'>
@@ -245,14 +245,14 @@ const ResourcesStorePage = () => {
 					<div className='d-flex align-items-center gap-2'>
 						<Button
 							color='light'
-							icon='AutoAwesome'
+							icon='Memory'
 							className='border fw-semibold s88-subheader-btn'
 							onClick={() => navigate('/software')}>
 							Phần mềm &amp; AI
 						</Button>
 						<Button
 							color='light'
-							icon='ReceiptLong'
+							icon='ShoppingBag'
 							className='border fw-semibold s88-subheader-btn'
 							onClick={() => navigate('/my-resources')}>
 							Tài nguyên đã mua
@@ -268,7 +268,7 @@ const ResourcesStorePage = () => {
 						<div className='col-lg-8'>
 							<div className='d-flex align-items-center gap-2 flex-wrap mb-2'>
 								<span className='s88-store-pill is-cyan'>
-									<Icon icon='Storefront' size='sm' />
+									<Icon icon='Inventory2' size='sm' />
 									<span>KHO NGUYÊN LIỆU MMO &amp; ADS</span>
 								</span>
 								<span className='s88-store-pill'>
@@ -744,7 +744,7 @@ const ResourcesStorePage = () => {
 									</Button>
 									<Button
 										color='success'
-										icon='ReceiptLong'
+										icon='Download'
 										onClick={() =>
 											downloadTextFile(
 												`${deliveredOrder.order_code}.txt`,

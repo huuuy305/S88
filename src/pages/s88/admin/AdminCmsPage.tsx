@@ -294,7 +294,7 @@ const AdminCmsPage = () => {
 		<PageWrapper requireAdmin title='Quản lý Giao diện & Nội dung Web (CMS)'>
 			<SubHeader>
 				<SubHeaderLeft>
-					<Icon icon='Edit' size='2x' color='primary' className='me-2' />
+					<Icon icon='DesignServices' size='2x' color='primary' className='me-2' />
 					<div>
 						<div className='fw-bold fs-5'>
 							Quản lý Giao diện & Nội dung hiển thị (CMS)

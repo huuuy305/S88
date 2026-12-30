@@ -50,7 +50,7 @@ const DashboardHeader = () => {
 					<Button
 						color='light'
 						isLight={!darkModeStatus}
-						icon='Storefront'
+						icon='Inventory2'
 						className='d-none d-md-inline-flex border fw-semibold s88-hdr-btn'
 						onClick={() => navigate('/resources')}>
 						Kho Tài Nguyên
@@ -58,7 +58,7 @@ const DashboardHeader = () => {
 					<Button
 						color='light'
 						isLight={!darkModeStatus}
-						icon='AutoAwesome'
+						icon='Memory'
 						className='d-none d-lg-inline-flex border fw-semibold s88-hdr-btn'
 						onClick={() => navigate('/software')}>
 						Phần mềm &amp; AI

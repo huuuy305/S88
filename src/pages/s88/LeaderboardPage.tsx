@@ -58,14 +58,14 @@ const RACE_ORDER: TLeaderboardCategory[] = ['smm', 'resource', 'ai'];
 const RACE_META: Record<
 	TLeaderboardCategory,
 	{
-		icon: 'TrendingUp' | 'Storefront' | 'AutoAwesome';
+		icon: 'TrendingUp' | 'Inventory2' | 'Memory';
 		tone: 'crimson' | 'cyan' | 'gold';
 		sub: string;
 	}
 > = {
 	smm: { icon: 'TrendingUp', tone: 'crimson', sub: 'Đơn MXH & Gói VIP' },
-	resource: { icon: 'Storefront', tone: 'cyan', sub: 'Via, Clone, BM & Proxy' },
-	ai: { icon: 'AutoAwesome', tone: 'gold', sub: 'AI, Thiết kế & Key bản quyền' },
+	resource: { icon: 'Inventory2', tone: 'cyan', sub: 'Via, Clone, BM & Proxy' },
+	ai: { icon: 'Memory', tone: 'gold', sub: 'AI, Thiết kế & Key bản quyền' },
 };
 
 type TMedalVariant = 'gold' | 'silver' | 'bronze' | 'top5' | 'base';
@@ -432,9 +432,9 @@ const LeaderboardPage = () => {
 						color='primary'
 						icon={
 							category === 'resource'
-								? 'Storefront'
+								? 'Inventory2'
 								: category === 'ai'
-								? 'AutoAwesome'
+								? 'Memory'
 								: 'AddShoppingCart'
 						}
 						className='fw-semibold rounded-pill px-3'

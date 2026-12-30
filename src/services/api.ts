@@ -1057,6 +1057,14 @@ export interface IAffiliateSummary {
 	}[];
 }
 
+export interface ITicketAttachment {
+	url: string;
+	name: string;
+	mime: string;
+	size: number;
+	is_image: boolean;
+}
+
 export interface ITicket {
 	id: number;
 	user_id: number;
@@ -1066,6 +1074,7 @@ export interface ITicket {
 	category: string;
 	subject: string;
 	status: 'open' | 'answered' | 'closed';
+	mode?: 'ai' | 'waiting_staff' | 'staff';
 	message_count?: number;
 	created_at: string;
 	updated_at: string;
@@ -1079,6 +1088,7 @@ export interface ITicketMessage {
 	username: string;
 	full_name: string;
 	message: string;
+	attachments?: ITicketAttachment[];
 	created_at: string;
 }
 

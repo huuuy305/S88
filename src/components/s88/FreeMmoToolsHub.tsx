@@ -503,44 +503,65 @@ const FreeMmoToolsHub: React.FC = () => {
 	};
 
 	return (
-		<div className='s88-free-tools-hub'>
-			{/* Streamlined Compact Single-Bar Pill Dock (Replaces bulky 3x3 grid!) */}
-			<div className='s88-ft-pill-dock mb-3'>
-				{TOOL_LIST.map((tool) => {
-					const isActive = activeTool === tool.id;
-					return (
-						<button
-							key={tool.id}
-							type='button'
-							className={classNames('s88-ft-pill-btn', `is-${tool.tone}`, {
-								'is-active': isActive,
+		<div className='s88-mmo-shell'>
+			{/* Clean Architectural 2-Group Left Tool Rail */}
+			<aside className='s88-mmo-rail' aria-label='Danh sách công cụ MMO'>
+				{[
+					{
+						label: 'Tài khoản & dữ liệu',
+						ids: ['2fa', 'split', 'uid', 'password', 'textclean'] as TFreeToolId[],
+					},
+					{
+						label: 'Marketing & nội dung',
+						ids: ['qr', 'biofont', 'seo', 'utm'] as TFreeToolId[],
+					},
+				].map((group) => (
+					<div key={group.label} className='s88-mmo-rail-group'>
+						<div className='s88-mmo-rail-title'>{group.label}</div>
+						<div className='s88-mmo-rail-list'>
+							{group.ids.map((id) => {
+								const tool = TOOL_LIST.find((t) => t.id === id);
+								if (!tool) return null;
+								const isActive = activeTool === tool.id;
+								return (
+									<button
+										key={tool.id}
+										type='button'
+										className={classNames('s88-mmo-rail-item', {
+											'is-active': isActive,
+										})}
+										onClick={() => setActiveTool(tool.id)}>
+										<span className={`s88-mmo-rail-ico is-${tool.tone}`}>
+											<Icon icon={tool.icon} size='sm' />
+										</span>
+										<span className='text-truncate'>{tool.title}</span>
+									</button>
+								);
 							})}
-							onClick={() => setActiveTool(tool.id)}>
-							<Icon icon={tool.icon} size='sm' />
-							<span>{tool.title}</span>
-							{tool.isNew && <span className='s88-ft-new-dot'>Mới</span>}
-						</button>
-					);
-				})}
-			</div>
+						</div>
+					</div>
+				))}
+			</aside>
 
-			{/* Symmetric 2-Column Workspace Studio */}
-			<div className='s88-ft-studio'>
-				<div className='s88-ft-studio-head'>
+			{/* Right Tool Workspace */}
+			<div className='s88-mmo-main'>
+				<div className='s88-mmo-main-head'>
 					<div className='d-flex align-items-center gap-3 min-w-0'>
 						<span className={`s88-ft-studio-ico is-${currentMeta.tone}`}>
 							<Icon icon={currentMeta.icon} size='lg' />
 						</span>
 						<div className='min-w-0'>
-							<h5 className='fw-bold mb-0' style={{ fontSize: '1.05rem' }}>
+							<h5 className='fw-bold mb-0 text-truncate' style={{ fontSize: '1.02rem' }}>
 								{currentMeta.title}
 							</h5>
-							<div className='small text-muted'>{currentMeta.shortDesc}</div>
+							<div className='small text-muted text-truncate'>
+								{currentMeta.shortDesc}
+							</div>
 						</div>
 					</div>
-					<span className='s88-ft-privacy-pill'>
+					<span className='s88-ft-privacy-pill flex-shrink-0'>
 						<Icon icon='Security' size='sm' color='success' />
-						<span>Xử lý trực tiếp trên máy - Miễn phí 100%</span>
+						<span>Xử lý cục bộ · Miễn phí</span>
 					</span>
 				</div>
 

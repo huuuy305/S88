@@ -220,7 +220,7 @@ const SoftwareStorePage = () => {
 		<PageWrapper title='Phần mềm & AI Bản quyền'>
 			<SubHeader>
 				<SubHeaderLeft>
-					<Icon icon='AutoAwesome' size='2x' color='warning' className='me-2' />
+					<Icon icon='Memory' size='2x' color='warning' className='me-2' />
 					<div>
 						<div className='fw-bold fs-5'>Phần mềm &amp; AI Bản quyền</div>
 						<div className='small text-muted'>
@@ -234,14 +234,14 @@ const SoftwareStorePage = () => {
 					<div className='d-flex align-items-center gap-2'>
 						<Button
 							color='light'
-							icon='Storefront'
+							icon='Inventory2'
 							className='border fw-semibold s88-subheader-btn'
 							onClick={() => navigate('/resources')}>
 							Kho Tài Nguyên MMO
 						</Button>
 						<Button
 							color='light'
-							icon='ReceiptLong'
+							icon='ShoppingBag'
 							className='border fw-semibold s88-subheader-btn'
 							onClick={() => navigate('/my-resources')}>
 							Gói đã mua
@@ -257,7 +257,7 @@ const SoftwareStorePage = () => {
 						<div className='col-lg-8'>
 							<div className='d-flex align-items-center gap-2 flex-wrap mb-2'>
 								<span className='s88-store-pill is-gold'>
-									<Icon icon='AutoAwesome' size='sm' />
+									<Icon icon='Memory' size='sm' />
 									<span>BẢN QUYỀN &amp; SUBSCRIPTION</span>
 								</span>
 								<span className='s88-store-pill'>

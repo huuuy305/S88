@@ -192,7 +192,35 @@ function notifyTicket({ ticketId, username, subject, orderId }) {
 		`🎫 <b>PHIẾU HỖ TRỢ MỚI #${ticketId}</b>`,
 		`• Khách: <b>@${escapeHtml(username)}</b>${orderId ? ` • Đơn #${orderId}` : ''}`,
 		`• Tiêu đề: ${escapeHtml(subject)}`,
+		`👉 Trả lời nhanh tại đây: <code>/traloi ${ticketId} &lt;nội dung&gt;</code>`,
 	].join('\n');
+	fireSafe('telegram_notify_ticket', text);
+}
+
+function notifyStaffHandoff({ ticketId, username, subject, orderId, preview }) {
+	const text = [
+		`🛎️ <b>KHÁCH CẦN NHÂN VIÊN TRỰC TIẾP - PHÒNG #${ticketId}</b>`,
+		`• Khách hàng: <b>@${escapeHtml(username)}</b>${orderId ? ` • Đơn #${orderId}` : ''}`,
+		`• Chủ đề: ${escapeHtml(subject)}`,
+		preview ? `• Nội dung: <i>${escapeHtml(String(preview).slice(0, 260))}</i>` : '',
+		`👉 Vào <b>Admin → Hỗ Trợ &amp; Bảo Hành</b> để chat trực tiếp thay AI, hoặc gõ <code>/traloi ${ticketId} &lt;nội dung&gt;</code> ngay tại đây!`,
+	]
+		.filter(Boolean)
+		.join('\n');
+	fireSafe('telegram_notify_ticket', text);
+}
+
+function notifyTicketCustomerMessage({ ticketId, username, subject, preview, hasAttachments = false }) {
+	const text = [
+		`💬 <b>TIN NHẮN MỚI TỪ KHÁCH - PHÒNG #${ticketId}</b>`,
+		`• Khách hàng: <b>@${escapeHtml(username)}</b>`,
+		subject ? `• Chủ đề: ${escapeHtml(subject)}` : '',
+		preview ? `• Nội dung: <i>${escapeHtml(String(preview).slice(0, 220))}</i>` : '',
+		hasAttachments ? '📎 <i>Khách có gửi kèm ảnh/file đính kèm.</i>' : '',
+		`👉 Trả lời nhanh: <code>/traloi ${ticketId} &lt;nội dung&gt;</code>`,
+	]
+		.filter(Boolean)
+		.join('\n');
 	fireSafe('telegram_notify_ticket', text);
 }
 
@@ -407,6 +435,8 @@ module.exports = {
 	notifyNewOrder,
 	notifyManualResourceOrder,
 	notifyTicket,
+	notifyStaffHandoff,
+	notifyTicketCustomerMessage,
 	notifySystemAlert,
 	notifyFundingNeeded,
 	notifyFundingResumed,

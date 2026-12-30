@@ -1,4 +1,4 @@
-const { all, get, getAllSettings } = require('../db');
+const { all, get, run, getAllSettings } = require('../db');
 const baostarClient = require('./baostarClient');
 const { toVndCost } = require('./pricingEngine');
 const telegramService = require('./telegramService');
@@ -43,6 +43,7 @@ async function registerBotCommands(token) {
 			body: JSON.stringify({
 				commands: [
 					{ command: 'duyet', description: 'Xem hoặc duyệt nhanh phiếu nạp (/duyet <id>)' },
+					{ command: 'traloi', description: 'Trả lời nhanh phiếu hỗ trợ (/traloi <id> <nội dung>)' },
 					{ command: 'sodu', description: 'Xem số dư tất cả nguồn API ngay lúc này' },
 					{ command: 'baocao', description: 'Báo cáo doanh thu, lãi & đơn hàng' },
 					{ command: 'thieuvon', description: 'Kiểm tra đơn đang chờ nạp vốn nguồn' },
@@ -173,6 +174,7 @@ function handleHelpCommand() {
 		'• /sodu - Kiểm tra số dư trực tiếp các nguồn API',
 		'• /baocao - Xem doanh thu, lợi nhuận & đơn hôm nay',
 		'• /thieuvon - Xem đơn khách đang chờ nạp vốn nguồn',
+		'• /traloi &lt;id&gt; &lt;nội dung&gt; - Trả lời trực tiếp phòng hỗ trợ thay AI',
 		'• /backup - Tạo & gửi ngay file sao lưu <code>s88.sqlite</code>',
 		'• /help - Hiện lại hướng dẫn này',
 		'\n<i>Mọi cảnh báo số dư định kỳ đã tắt - bot chỉ chủ động báo khi có phiếu nạp, đơn mới, nguồn thiếu vốn lúc khách mua, chống bán lỗ hoặc backup hằng ngày.</i>',
@@ -222,6 +224,35 @@ async function processIncomingCommand(text) {
 		} catch (err) {
 			await telegramService.sendTelegramMessage(`⚠️ ${escapeHtml(err.message)}`);
 		}
+		return;
+	}
+
+	const replyMatch = raw.match(/^\/traloi(?:@\w+)?\s+#?(\d+)\s+([\s\S]+)$/i);
+	if (replyMatch) {
+		const ticketId = Number(replyMatch[1]);
+		const replyBody = replyMatch[2].trim();
+		const tk = get(
+			`SELECT t.id, t.subject, u.username FROM tickets t JOIN users u ON u.id = t.user_id WHERE t.id = ?`,
+			[ticketId],
+		);
+		if (!tk) {
+			await telegramService.sendTelegramMessage(`⚠️ Không tìm thấy phòng hỗ trợ <b>#${ticketId}</b>.`);
+			return;
+		}
+		const adminUser = get("SELECT id FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1");
+		const senderId = adminUser ? adminUser.id : 1;
+		run(
+			`INSERT INTO ticket_messages (ticket_id, sender_id, sender_role, message, attachments) VALUES (?, ?, 'admin', ?, '[]')`,
+			[ticketId, senderId, replyBody],
+		);
+		run(`UPDATE tickets SET status = 'answered', mode = 'staff', updated_at = datetime('now') WHERE id = ?`, [
+			ticketId,
+		]);
+		await telegramService.sendTelegramMessage(
+			`✅ <b>Đã gửi phản hồi vào Phòng #${ticketId} (@${escapeHtml(tk.username)}) thay AI!</b>\n<i>${escapeHtml(
+				replyBody.slice(0, 220),
+			)}</i>`,
+		);
 		return;
 	}
 

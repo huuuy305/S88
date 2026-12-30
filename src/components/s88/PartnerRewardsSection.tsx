@@ -43,14 +43,15 @@ const formatEndDateShort = (iso: string) => {
 	)}/${d.getFullYear()}`;
 };
 
-const isGoldGift = (g: IRewardGift): boolean =>
-	String(g.slug || '').startsWith('gold-') ||
-	String(g.badge_text || '')
-		.toLowerCase()
-		.includes('vàng') ||
-	String(g.name || '')
-		.toLowerCase()
-		.includes('vàng 9999');
+const isGoldGift = (g: IRewardGift): boolean => {
+	const text = `${g.slug || ''} ${g.badge_text || ''} ${g.name || ''}`.toLowerCase();
+	return (
+		String(g.slug || '').startsWith('gold-') ||
+		text.includes('gold 24k') ||
+		text.includes('24k') ||
+		text.includes('vàng')
+	);
+};
 
 const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 	rewards,
@@ -78,16 +79,18 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 	const deadlineLabel = hasDeadline ? formatEndDateShort(rewards.end_date) : '';
 
 	const resolveGiftImg = (url: string) => {
-		if (!url) return `${publicBase}/assets/s88/rewards/s88-tumbler.jpg?v=9`;
+		if (!url) return `${publicBase}/assets/s88/rewards/s88-tumbler.jpg?v=15`;
 		const base = url.startsWith('/assets/') ? `${publicBase}${url}` : url;
-		return base.includes('/assets/s88/rewards/') && !base.includes('?') ? `${base}?v=9` : base;
+		return base.includes('/assets/s88/rewards/') && !base.includes('?') ? `${base}?v=15` : base;
 	};
 
 	const bannerImg = (() => {
 		const raw = String(rewards.banner_url || '').trim();
-		if (!raw) return `${publicBase}/assets/s88/rewards/quest-hero-banner.jpg?v=9`;
+		if (!raw || raw === '/assets/s88/rewards/quest-hero-banner.jpg') {
+			return `${publicBase}/assets/s88/rewards/quest-hero-banner-zoom.jpg?v=15`;
+		}
 		const base = raw.startsWith('/assets/') ? `${publicBase}${raw}` : raw;
-		return base.includes('/assets/s88/rewards/') && !base.includes('?') ? `${base}?v=9` : base;
+		return base.includes('/assets/s88/rewards/') && !base.includes('?') ? `${base}?v=15` : base;
 	})();
 
 	const openRedeemModal = (gift: IRewardGift) => {
@@ -190,12 +193,10 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 
 	return (
 		<div className='s88-rw-wrap'>
-			{/* Block 1: Refined Luxury Showroom Hero (Full Product Lineup + S88 Brand Mark) */}
-			<div
-				className='s88-rw-hero-lux mb-4'
-				style={{
-					backgroundImage: `linear-gradient(94deg, rgba(20,10,16,0.92) 0%, rgba(20,10,16,0.74) 44%, rgba(20,10,16,0.16) 72%, rgba(20,10,16,0.02) 100%), url(${bannerImg})`,
-				}}>
+			{/* Block 1: Photorealistic Luxury Gift Box Showroom Hero (True Retina Vertical Fit) */}
+			<div className='s88-rw-hero-lux mb-4'>
+				<img src={bannerImg} alt='' aria-hidden='true' className='s88-rw-hero-art' />
+				<div className='s88-rw-hero-scrim' aria-hidden='true' />
 				<div className='s88-rw-hero-lux-inner'>
 					<div className='d-flex flex-wrap align-items-center gap-2 mb-2'>
 						<span className='s88-rw-eyebrow'>
@@ -212,29 +213,39 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 						)}
 					</div>
 					<h3 className='s88-rw-hero-title mb-2'>{rewards.title}</h3>
-					<p className='s88-rw-hero-sub mb-3'>
+					<p className='s88-rw-hero-sub mb-4'>
 						Mỗi <strong>{formatVnd(rewards.vnd_per_point)}</strong> F1 chi tiêu ={' '}
-						<strong>+1 Điểm</strong> · Đổi Vàng 9999, công nghệ VIP &amp; Thẻ Ví S88
-						không trừ Hoa hồng.
+						<strong>+1 Điểm</strong> · Đổi Vàng 24K, công nghệ VIP &amp; Thẻ Số dư
+						chính không trừ Hoa hồng.
 					</p>
 
 					<div className='s88-rw-hero-hud'>
 						<div className='s88-rw-hero-hud-cell'>
 							<span className='s88-rw-hud-lbl'>Điểm khả dụng</span>
-							<span className='s88-rw-hud-val is-gold s88-num'>
+							<span
+								className='s88-rw-hud-val is-gold s88-num'
+								title={formatNumber(rewards.points_available)}>
 								{formatNumber(rewards.points_available)}
 							</span>
 						</div>
 						<div className='s88-rw-hero-hud-cell'>
 							<span className='s88-rw-hud-lbl'>F1 hợp lệ</span>
-							<span className='s88-rw-hud-val s88-num'>
+							<span
+								className='s88-rw-hud-val s88-num'
+								title={formatNumber(activeRefs)}>
 								{formatNumber(activeRefs)}
 							</span>
 						</div>
 						<div className='s88-rw-hero-hud-cell'>
 							<span className='s88-rw-hud-lbl'>Doanh số F1</span>
-							<span className='s88-rw-hud-val s88-num'>
-								{formatVnd(totalF1Spent)}
+							<span
+								className='s88-rw-hud-val s88-num'
+								title={formatVnd(totalF1Spent)}>
+								{totalF1Spent >= 1000000000
+									? `${(totalF1Spent / 1000000000).toFixed(2).replace('.', ',')} Tỷ đ`
+									: totalF1Spent >= 100000000
+									? `${(totalF1Spent / 1000000).toFixed(1).replace('.', ',')} Tr đ`
+									: formatVnd(totalF1Spent)}
 							</span>
 						</div>
 					</div>
@@ -260,7 +271,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 								'is-active': giftFilter === 'gold',
 							})}
 							onClick={() => setGiftFilter('gold')}>
-							Vàng 9999 ({goldGiftCount})
+							Vàng 24K ({goldGiftCount})
 						</button>
 					)}
 					{physicalGiftCount > 0 && (
@@ -295,6 +306,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 					const canRedeem =
 						!outOfStock && !eventEnded && rewards.points_available >= gift.points_cost;
 					const missingPts = Math.max(0, gift.points_cost - rewards.points_available);
+					const displayName = String(gift.name || '').replace(/\s*—\s*/g, ' - ');
 					const progressPct = Math.min(
 						100,
 						Math.max(
@@ -314,14 +326,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 							<div className='s88-gift-media'>
 								<img
 									src={resolveGiftImg(gift.image_url)}
-									alt=''
-									aria-hidden='true'
-									className='s88-gift-bg-blur'
-									loading='lazy'
-								/>
-								<img
-									src={resolveGiftImg(gift.image_url)}
-									alt={gift.name}
+									alt={displayName}
 									className='s88-gift-img'
 									loading='lazy'
 								/>
@@ -332,7 +337,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 											'is-vip': isVip,
 											'is-auto': !isGold && !isVip && isInstant,
 										})}>
-										{isGold ? 'Vàng 9999' : isVip ? 'VIP' : gift.badge_text}
+										{isGold ? 'GOLD 24K' : isVip ? 'VIP' : gift.badge_text}
 									</span>
 								)}
 								{outOfStock && (
@@ -342,8 +347,8 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 								)}
 							</div>
 							<div className='s88-gift-body'>
-								<div className='s88-gift-name mb-1' title={gift.name}>
-									{gift.name}
+								<div className='s88-gift-name mb-1' title={displayName}>
+									{displayName}
 								</div>
 								<div className='d-flex align-items-center justify-content-between gap-2 mb-2'>
 									<span className='s88-gift-pts s88-num'>
@@ -374,16 +379,16 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 										isInstant ? setInstantGift(gift) : openRedeemModal(gift)
 									}>
 									{isInstant && redeemingInstantId === gift.id
-										? 'Đang cộng...'
+										? 'Đang cộng số dư...'
 										: outOfStock
 										? 'Hết suất'
 										: eventEnded
 										? 'Đã kết thúc'
 										: canRedeem
 										? isInstant
-											? 'Đổi cộng ví'
-											: 'Đổi quà'
-										: `Thiếu ${formatNumber(missingPts)} đ`}
+											? 'Đổi cộng số dư'
+											: 'Đổi quà ngay'
+										: `Thiếu ${formatNumber(missingPts)} điểm`}
 								</button>
 							</div>
 						</div>
@@ -861,7 +866,7 @@ const PartnerRewardsSection: React.FC<IPartnerRewardsSectionProps> = ({
 							</div>
 						</div>
 						<div className='small text-muted mt-3'>
-							Quà hiện vật &amp; Vàng 9999 được xác minh trong 24h và bàn giao bảo đảm
+							Quà hiện vật &amp; Vàng 24K được xác minh trong 24h và bàn giao bảo đảm
 							tận nơi (có mã vận đơn theo dõi).
 						</div>
 					</ModalBody>
