@@ -462,7 +462,7 @@ const ProfilePage = () => {
 							</div>
 						)}
 
-						{/* Row 1: Identity (Left) + Next-Rank Progress Meter (Right) */}
+						{/* Row 1: Identity — Rank Pill ABOVE Customer Name (clean open canvas on right for symbolic crest) */}
 						<div className='s88-pm-header'>
 							<div className='d-flex align-items-center gap-3 min-w-0'>
 								<div
@@ -476,7 +476,7 @@ const ProfilePage = () => {
 											avatarInputRef.current?.click();
 										}
 									}}>
-									<UserAvatar user={currentUser} size={80} showTierRing />
+									<UserAvatar user={currentUser} size={74} showTierRing />
 									<span className='s88-avatar-cam-btn' aria-hidden='true'>
 										{uploadingAvatar ? (
 											<Spinner isSmall />
@@ -498,15 +498,7 @@ const ProfilePage = () => {
 								</div>
 
 								<div className='min-w-0'>
-									<div className='mb-1'>
-										<span className='s88-pm-symbol-pill'>
-											{activeSymbol.badge}
-										</span>
-									</div>
-									<div className='d-flex flex-wrap align-items-center gap-2'>
-										<h2 className='s88-pm-name mb-0 text-truncate'>
-											{currentUser?.full_name || currentUser?.username}
-										</h2>
+									<div className='s88-pm-rank-eyebrow'>
 										<span className={`s88-pm-rank-badge is-${rankMeta.rank}`}>
 											<span className='s88-pm-rank-label'>
 												<Icon
@@ -529,6 +521,10 @@ const ProfilePage = () => {
 										</span>
 									</div>
 
+									<h2 className='s88-pm-name mb-0 text-truncate'>
+										{currentUser?.full_name || currentUser?.username}
+									</h2>
+
 									<div className='s88-pm-meta-line mt-1'>
 										<strong>@{currentUser?.username}</strong>
 										<span className='s88-pm-dot'>·</span>
@@ -538,29 +534,90 @@ const ProfilePage = () => {
 									</div>
 								</div>
 							</div>
+						</div>
 
-							{/* Right: Compact Next-Rank Progress % Widget */}
-							<div className='s88-pm-tier-widget'>
-								<div className='s88-pm-tw-head'>
-									<span className='s88-pm-tw-title'>
-										{showUpgradeGauge && tierProgress.nextTier ? (
-											<>
-												Lên {tierProgress.nextTier.label}{' '}
-												<span className='s88-pm-tw-disc s88-num'>
-													(-{tierProgress.nextTier.discountPercent}%)
-												</span>
-											</>
-										) : isAdminAccount ? (
-											'Đặc quyền Quản trị'
-										) : (
-											`${currentUser?.tier_label || 'Nhà phân phối'} · Cao nhất`
-										)}
-									</span>
-									<span className='s88-pm-tw-pct s88-num'>
-										{tierProgress.percent}%
+						{/* Row 2: Open Editorial Financial Metrics + Sleek Slim Integrated Rank-Upgrade Rail */}
+						<div className='s88-pm-stats-dock'>
+							<div className='s88-pm-kpi-row'>
+								<div className='s88-pm-kpi-cell'>
+									<span className='s88-profile-kpi-lbl'>Số dư khả dụng</span>
+									<span className='s88-profile-kpi-val is-balance s88-num'>
+										{formatVnd(currentUser?.balance || 0)}
 									</span>
 								</div>
-								<div className='s88-pm-track'>
+
+								<div className='s88-pm-kpi-cell'>
+									<span className='s88-profile-kpi-lbl'>Tổng đã nạp</span>
+									<span className='s88-profile-kpi-val is-deposit s88-num'>
+										{formatVnd(currentUser?.total_deposited || 0)}
+									</span>
+								</div>
+
+								<div className='s88-pm-kpi-cell'>
+									<span className='s88-profile-kpi-lbl'>Tổng chi tiêu</span>
+									<span className='s88-profile-kpi-val is-spent s88-num'>
+										{formatVnd(currentUser?.total_spent || 0)}
+									</span>
+								</div>
+							</div>
+
+							<div className='s88-pm-upgrade-bar'>
+								<div className='s88-pm-ub-top'>
+									<div className='s88-pm-ub-left'>
+										<span className='s88-pm-ub-title'>
+											{showUpgradeGauge && tierProgress.nextTier ? (
+												<>
+													Lên {tierProgress.nextTier.label}{' '}
+													<strong className='s88-num'>
+														(-{tierProgress.nextTier.discountPercent}%)
+													</strong>
+												</>
+											) : isAdminAccount ? (
+												<strong>Đặc quyền Quản trị</strong>
+											) : (
+												<strong>
+													{currentUser?.tier_label || 'Nhà phân phối'} ·
+													Cao nhất
+												</strong>
+											)}
+										</span>
+										<span className='s88-pm-ub-sep' aria-hidden='true'>
+											·
+										</span>
+										<span className='s88-pm-ub-sub s88-num'>
+											{showUpgradeGauge && tierProgress.nextTier ? (
+												tierProgress.remaining > 0 ? (
+													<>
+														Còn thiếu{' '}
+														<strong>
+															{formatVnd(tierProgress.remaining)}
+														</strong>
+													</>
+												) : (
+													<strong>Đã đạt mốc nâng hạng</strong>
+												)
+											) : (
+												'Đã mở khóa toàn bộ đặc quyền'
+											)}
+										</span>
+									</div>
+
+									<div className='s88-pm-ub-right'>
+										<span className='s88-pm-ub-pct s88-num'>
+											{tierProgress.percent}%
+										</span>
+										{showUpgradeGauge && tierProgress.nextTier && (
+											<button
+												type='button'
+												className='s88-pm-ub-cta'
+												onClick={() => navigate('/deposit')}>
+												Nạp ngay →
+											</button>
+										)}
+									</div>
+								</div>
+
+								<div className='s88-pm-track is-slim'>
 									<div
 										className={`s88-pm-fill ${
 											showUpgradeGauge ? 'is-upgrade' : 'is-ok'
@@ -568,101 +625,45 @@ const ProfilePage = () => {
 										style={{ width: `${tierProgress.percent}%` }}
 									/>
 								</div>
-								<div className='s88-pm-tw-foot'>
-									{showUpgradeGauge && tierProgress.nextTier ? (
-										<>
-											<span className='s88-num'>
-												Còn thiếu{' '}
-												<strong>{formatVnd(tierProgress.remaining)}</strong>
-											</span>
-											<button
-												type='button'
-												className='s88-pm-tw-link'
-												onClick={() => navigate('/deposit')}>
-												Nạp ngay →
-											</button>
-										</>
-									) : (
-										<span>Đã mở khóa toàn bộ đặc quyền chiết khấu</span>
-									)}
-								</div>
 							</div>
 						</div>
 
-						{/* Row 2: 3 Harmonized Frosted-Glass Financial Metrics */}
-						<div className='s88-profile-kpi-strip'>
-							<div className='s88-profile-kpi-item'>
-								<span className='s88-profile-kpi-lbl'>Số dư khả dụng</span>
-								<span className='s88-profile-kpi-val is-balance s88-num'>
-									{formatVnd(currentUser?.balance || 0)}
-								</span>
-							</div>
-							<div className='s88-profile-kpi-item'>
-								<span className='s88-profile-kpi-lbl'>Tổng đã nạp</span>
-								<span className='s88-profile-kpi-val is-deposit s88-num'>
-									{formatVnd(currentUser?.total_deposited || 0)}
-								</span>
-							</div>
-							<div className='s88-profile-kpi-item'>
-								<span className='s88-profile-kpi-lbl'>Tổng chi tiêu</span>
-								<span className='s88-profile-kpi-val is-spent s88-num'>
-									{formatVnd(currentUser?.total_spent || 0)}
-								</span>
-							</div>
-						</div>
-
-						{/* Row 3: Slim 6-Month Review & Retention Footer Strip */}
-						<div className='s88-pm-vip-strip'>
-							{showCycleGauge && tierRetention ? (
-								<div className='s88-pm-gauge-item'>
-									<div className='s88-pm-gauge-head'>
-										<span className='s88-pm-gauge-lbl'>
-											Duy trì hạng kỳ này
-											<span className='s88-pm-days-tag s88-num'>
-												Còn {daysRemaining} ngày
+						{/* Row 3: Grounded Corner Footer — Retention Status (Bottom-Left) + Next Cycle Update (Bottom-Right) */}
+						<div className='s88-pm-corner-footer'>
+							<div className='s88-pm-corner-left'>
+								{showCycleGauge && tierRetention ? (
+									<div className='s88-pm-cycle-inline'>
+										<span className='s88-pm-verified-badge'>
+											<Icon icon='VerifiedUser' size='sm' />
+											<span>
+												Duy trì kỳ này:{' '}
+												<strong className='s88-num'>
+													{formatVnd(tierRetention.cycle_activity)}
+												</strong>{' '}
+												/{' '}
+												<span className='s88-num'>
+													{formatVnd(tierRetention.required_amount)}
+												</span>{' '}
+												({keepRatio}%)
 											</span>
 										</span>
-										<span className='s88-pm-gauge-val s88-num'>
-											<strong>
-												{formatVnd(tierRetention.cycle_activity)}
-											</strong>{' '}
-											/ {formatVnd(tierRetention.required_amount)} (
-											{keepRatio}%)
-										</span>
-									</div>
-									<div className='s88-pm-track'>
-										<div
-											className={`s88-pm-fill ${
-												tierRetention.qualified ? 'is-ok' : 'is-cycle'
-											}`}
-											style={{
-												width: `${Math.max(
-													tierRetention.cycle_activity > 0 ? 4 : 0,
-													tierRetention.progress_percent,
-												)}%`,
-											}}
-										/>
-									</div>
-									<div className='s88-pm-gauge-foot'>
-										<span>
-											Thứ hạng sẽ được cập nhật lại sau {endDateLabel}
+										<span className='s88-pm-days-tag s88-num'>
+											Còn {daysRemaining} ngày
 										</span>
 										<span
-											className={
+											className={`s88-pm-cycle-pill ${
 												tierRetention.qualified
 													? 's88-pm-ok-txt'
 													: 's88-pm-warn-txt'
-											}>
+											}`}>
 											{tierRetention.qualified
-												? `Đủ điều kiện giữ hạng cho ${nextResetLabel}`
-												: `Cần thêm ${formatVnd(
+												? `Đủ giữ hạng ${nextResetLabel}`
+												: `Thiếu ${formatVnd(
 														tierRetention.remaining_amount,
-												  )} để giữ hạng`}
+												  )}`}
 										</span>
 									</div>
-								</div>
-							) : (
-								<div className='s88-pm-locked-line'>
+								) : (
 									<span className='s88-pm-verified-badge'>
 										<Icon icon='VerifiedUser' size='sm' />
 										<span>
@@ -673,11 +674,14 @@ const ProfilePage = () => {
 												: 'Hạng khởi điểm · Không áp dụng hạ bậc'}
 										</span>
 									</span>
-									{cycleEnabled && (
-										<span className='s88-pm-cycle-note s88-num'>
-											Thứ hạng sẽ được cập nhật lại sau {endDateLabel}
-										</span>
-									)}
+								)}
+							</div>
+
+							{cycleEnabled && (
+								<div className='s88-pm-corner-right'>
+									<span className='s88-pm-cycle-note s88-num'>
+										Thứ hạng sẽ được cập nhật lại sau {endDateLabel}
+									</span>
 								</div>
 							)}
 						</div>
@@ -1328,7 +1332,7 @@ const ProfilePage = () => {
 						member: { material: RANK_TOTEM_META.member.roleTitle, code: 'HẠNG 01' },
 						ctv: { material: RANK_TOTEM_META.ctv.roleTitle, code: 'HẠNG 02' },
 						agency: { material: RANK_TOTEM_META.agency.roleTitle, code: 'HẠNG 03' },
-						npp: { material: RANK_TOTEM_META.npp.roleTitle, code: 'HẠNG 04' },
+						npp: { material: RANK_TOTEM_META.npp.roleTitle, code: 'TOP VIP' },
 					};
 
 					return (

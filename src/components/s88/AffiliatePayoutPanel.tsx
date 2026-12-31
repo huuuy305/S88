@@ -716,57 +716,202 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 				{/* RIGHT COLUMN (5/12): Commission Card + Mode-Tailored Policy Card */}
 				<div className='col-lg-5'>
 					<div className='w-100 d-flex flex-column gap-3'>
-					{/* Executive ATM-Style Commission Card with Subtle Guilloché & Chip */}
+					{/* Vietnamese Heritage Obsidian-Gold VIP Partner Card with Authentic Trống Đồng Đông Sơn */}
 					<div className='s88-comm-card'>
-						{/* Decorative ATM Guilloché Wave & Concentric Security Arcs */}
+						{/* Authentic Trống Đồng Ngọc Lũ Engraving (14-Ray Sun + V-Chevrons + Sawtooth + 8 5-Pointed Stars) */}
 						<svg
 							className='s88-comm-pattern'
-							viewBox='0 0 420 240'
+							viewBox='0 0 420 250'
 							fill='none'
-							preserveAspectRatio='xMidYMid slice'
+							preserveAspectRatio='xMaxYMid slice'
 							aria-hidden='true'>
-							<circle
-								cx='360'
-								cy='30'
-								r='130'
-								stroke='rgba(255,255,255,0.065)'
-								strokeWidth='1'
-							/>
-							<circle
-								cx='360'
-								cy='30'
-								r='96'
-								stroke='rgba(255,255,255,0.055)'
-								strokeWidth='1'
-							/>
-							<circle
-								cx='360'
-								cy='30'
-								r='64'
-								stroke='rgba(253,230,138,0.09)'
+							<defs>
+								<radialGradient id='s88CommDrumFade' cx='82%' cy='46%' r='62%'>
+									<stop offset='0%' stopColor='#ffffff' stopOpacity='0.95' />
+									<stop offset='56%' stopColor='#ffffff' stopOpacity='0.65' />
+									<stop offset='100%' stopColor='#000000' stopOpacity='0' />
+								</radialGradient>
+								<mask id='s88CommDrumMask'>
+									<rect
+										x='0'
+										y='0'
+										width='420'
+										height='250'
+										fill='url(#s88CommDrumFade)'
+									/>
+								</mask>
+							</defs>
+
+							{/* Fine Gold Silk Waves Along Bottom Edge */}
+							<path
+								d='M-15 206 C85 162, 185 232, 300 182 C360 156, 398 164, 442 138'
+								stroke='rgba(246, 206, 120, 0.14)'
 								strokeWidth='1'
 							/>
 							<path
-								d='M-20 185 C 75 130, 175 215, 290 155 C 355 122, 395 135, 445 105'
-								stroke='rgba(255,255,255,0.075)'
-								strokeWidth='1.1'
+								d='M-15 222 C92 178, 195 244, 310 196 C368 172, 405 178, 442 156'
+								stroke='rgba(255, 255, 255, 0.08)'
+								strokeWidth='0.85'
 							/>
-							<path
-								d='M-20 205 C 85 150, 185 232, 305 172 C 365 142, 405 152, 445 125'
-								stroke='rgba(253,230,138,0.08)'
-								strokeWidth='1'
-							/>
-							<path
-								d='M-20 225 C 95 172, 195 245, 315 190 C 375 162, 415 170, 445 146'
-								stroke='rgba(255,255,255,0.05)'
-								strokeWidth='0.9'
-							/>
+
+							{/* Authentic Trống Đồng Đông Sơn Medallion Centered on Right */}
+							<g
+								mask='url(#s88CommDrumMask)'
+								stroke='#f6ce78'
+								strokeLinecap='round'
+								strokeLinejoin='round'>
+								{/* Solar Boss */}
+								<circle cx='348' cy='116' r='17' strokeWidth='1.15' opacity='0.44' />
+								<circle cx='348' cy='116' r='9' strokeWidth='0.9' opacity='0.4' />
+								<circle
+									cx='348'
+									cy='116'
+									r='3.6'
+									fill='#f6ce78'
+									stroke='none'
+									opacity='0.46'
+								/>
+
+								{/* 14-Ray Central Solar Star + Nested Inter-Ray V Chevrons */}
+								{Array.from({ length: 14 }, (_, i) => {
+									const step = 360 / 14;
+									const a0 = ((i * step - step * 0.34) * Math.PI) / 180;
+									const aT = (i * step * Math.PI) / 180;
+									const a1 = ((i * step + step * 0.34) * Math.PI) / 180;
+									const aM = ((i * step + step * 0.5) * Math.PI) / 180;
+									const sp = (8.5 * Math.PI) / 180;
+									const cx = 348;
+									const cy = 116;
+									const rIn = 19;
+									const rOut = 52;
+									const rA = 33;
+									const rB = 45;
+									return (
+										<g key={`ray-${i}`}>
+											<path
+												d={`M${(cx + rIn * Math.cos(a0)).toFixed(1)} ${(
+													cy +
+													rIn * Math.sin(a0)
+												).toFixed(1)}L${(cx + rOut * Math.cos(aT)).toFixed(
+													1,
+												)} ${(cy + rOut * Math.sin(aT)).toFixed(1)}L${(
+													cx +
+													rIn * Math.cos(a1)
+												).toFixed(1)} ${(cy + rIn * Math.sin(a1)).toFixed(
+													1,
+												)}`}
+												strokeWidth='1'
+												opacity='0.38'
+											/>
+											<path
+												d={`M${(cx + rB * Math.cos(aM - sp)).toFixed(1)} ${(
+													cy +
+													rB * Math.sin(aM - sp)
+												).toFixed(1)}L${(cx + rA * Math.cos(aM)).toFixed(
+													1,
+												)} ${(cy + rA * Math.sin(aM)).toFixed(1)}L${(
+													cx +
+													rB * Math.cos(aM + sp)
+												).toFixed(1)} ${(cy + rB * Math.sin(aM + sp)).toFixed(
+													1,
+												)}`}
+												strokeWidth='0.75'
+												opacity='0.28'
+											/>
+										</g>
+									);
+								})}
+
+								{/* Sawtooth Band (Hoa văn răng lược) */}
+								<circle cx='348' cy='116' r='56' strokeWidth='0.9' opacity='0.36' />
+								{Array.from({ length: 32 }, (_, i) => {
+									const step = 360 / 32;
+									const al = ((i * step - step * 0.42) * Math.PI) / 180;
+									const am = (i * step * Math.PI) / 180;
+									const ar = ((i * step + step * 0.42) * Math.PI) / 180;
+									const cx = 348;
+									const cy = 116;
+									return (
+										<path
+											key={`saw-${i}`}
+											d={`M${(cx + 59 * Math.cos(al)).toFixed(1)} ${(
+												cy +
+												59 * Math.sin(al)
+											).toFixed(1)}L${(cx + 68 * Math.cos(am)).toFixed(
+												1,
+											)} ${(cy + 68 * Math.sin(am)).toFixed(1)}L${(
+												cx +
+												59 * Math.cos(ar)
+											).toFixed(1)} ${(cy + 59 * Math.sin(ar)).toFixed(1)}`}
+											strokeWidth='0.72'
+											opacity='0.28'
+										/>
+									);
+								})}
+								<circle cx='348' cy='116' r='72' strokeWidth='0.9' opacity='0.34' />
+
+								{/* 8 Crisp 5-Pointed Vietnamese Stars Orbit Band */}
+								{Array.from({ length: 8 }, (_, i) => {
+									const deg = i * 45;
+									const rad = (deg * Math.PI) / 180;
+									const bx = (348 + 90 * Math.cos(rad)).toFixed(1);
+									const by = (116 + 90 * Math.sin(rad)).toFixed(1);
+									return (
+										<path
+											key={`st-${i}`}
+											d='M0 -7.2 L2.1 -2.1 L7.4 -2.2 L3.1 1.2 L4.6 6.4 L0 3.3 L-4.6 6.4 L-3.1 1.2 L-7.4 -2.2 L-2.1 -2.1 Z'
+											fill='#f6ce78'
+											fillOpacity='0.28'
+											stroke='#fde68a'
+											strokeWidth='0.6'
+											strokeOpacity='0.44'
+											transform={`translate(${bx} ${by}) rotate(${deg + 90})`}
+										/>
+									);
+								})}
+
+								{/* Outer Tangent Circle-Dot Ring */}
+								<circle cx='348' cy='116' r='108' strokeWidth='0.85' opacity='0.3' />
+								<circle
+									cx='348'
+									cy='116'
+									r='126'
+									strokeWidth='0.8'
+									strokeDasharray='3 6'
+									opacity='0.24'
+								/>
+								{Array.from({ length: 20 }, (_, i) => {
+									const ang = (i * 18 * Math.PI) / 180;
+									const cx = (348 + 117 * Math.cos(ang)).toFixed(1);
+									const cy = (116 + 117 * Math.sin(ang)).toFixed(1);
+									return (
+										<g key={`dot-${i}`} opacity='0.32'>
+											<circle cx={cx} cy={cy} r='4.2' strokeWidth='0.75' />
+											<circle
+												cx={cx}
+												cy={cy}
+												r='1.2'
+												fill='#fde68a'
+												stroke='none'
+											/>
+										</g>
+									);
+								})}
+							</g>
 						</svg>
 
 						<div className='s88-comm-card-head'>
 							<div className='d-flex align-items-center gap-2'>
-								<span className='s88-comm-brand'>S88 PARTNER</span>
-								<span className='s88-comm-tier-pill'>
+								<span className='s88-comm-logo-mark'>
+									<img src='/assets/s88/s88-logo.png' alt='S88' />
+								</span>
+								<div className='lh-1'>
+									<span className='s88-comm-brand d-block'>S88 PARTNER</span>
+									<span className='s88-comm-brand-sub'>
+										THẺ ĐỐI TÁC ĐẶC QUYỀN
+									</span>
+								</div>
+								<span className='s88-comm-tier-pill ms-1'>
 									LV.{affiliate?.current_level?.level || 1} ·{' '}
 									{affiliate?.current_level?.percent || 5}%
 								</span>
@@ -791,25 +936,25 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 						<div className='s88-comm-card-mid'>
 							{/* Brushed-Gold ATM EMV Smart Chip */}
 							<svg
-								width='38'
-								height='28'
-								viewBox='0 0 38 28'
+								width='40'
+								height='30'
+								viewBox='0 0 40 30'
 								fill='none'
-								className='flex-shrink-0'
+								className='flex-shrink-0 s88-comm-chip'
 								aria-hidden='true'>
 								<rect
 									x='0.75'
 									y='0.75'
-									width='36.5'
-									height='26.5'
-									rx='5.5'
+									width='38.5'
+									height='28.5'
+									rx='6'
 									fill='url(#s88AtmChip)'
-									stroke='rgba(255,255,255,0.42)'
-									strokeWidth='0.9'
+									stroke='rgba(255,249,219,0.58)'
+									strokeWidth='0.95'
 								/>
 								<path
-									d='M13 1V27M25 1V27M1 9.5H13M25 9.5H37M1 18.5H13M25 18.5H37M13 14H25'
-									stroke='rgba(92,58,10,0.45)'
+									d='M13.5 1V29M26.5 1V29M1 10H13.5M26.5 10H39M1 20H13.5M26.5 20H39M13.5 15H26.5'
+									stroke='rgba(92,58,10,0.48)'
 									strokeWidth='0.9'
 								/>
 								<defs>
@@ -817,12 +962,12 @@ const AffiliatePayoutPanel: React.FC<IAffiliatePayoutPanelProps> = ({
 										id='s88AtmChip'
 										x1='0'
 										y1='0'
-										x2='38'
-										y2='28'
+										x2='40'
+										y2='30'
 										gradientUnits='userSpaceOnUse'>
-										<stop stopColor='#fef9c3' />
-										<stop offset='0.48' stopColor='#f59e0b' />
-										<stop offset='1' stopColor='#b45309' />
+										<stop stopColor='#fffbeb' />
+										<stop offset='0.44' stopColor='#f5c451' />
+										<stop offset='1' stopColor='#9a5d0c' />
 									</linearGradient>
 								</defs>
 							</svg>

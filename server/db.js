@@ -5815,6 +5815,205 @@ async function migrateShopeeTierCycleDefault() {
 			});
 			setSetting('clean_duatop_copy_v1', '1', { skipSave: true });
 		}
+
+		// Upgrade starter Shared Free Tools into full readable Blog Guides + ready-to-copy templates/scripts
+		const doneBlogUpgrade = get("SELECT value FROM settings WHERE key = 'shared_tools_blog_v2'");
+		if (!doneBlogUpgrade || doneBlogUpgrade.value !== '1') {
+			const blogUpgrades = [
+				{
+					matchTitle: 'Extension Lấy Cookie & 2FA Nhanh',
+					title: 'Hướng dẫn Đăng nhập VIA / Clone bằng Cookie & 2FA an toàn',
+					category: 'Tài liệu & Kịch bản',
+					platform: 'Chrome / GPM / AdsPower',
+					download_url: '',
+					badge: 'Hướng dẫn chuẩn',
+					guide_note: `### 1. Vì sao nên đăng nhập bằng Cookie + 2FA thay vì mật khẩu thuần?
+- Đăng nhập trực tiếp bằng UID|PASS trên IP lạ rất dễ bị Checkpoint 956 hoặc khóa phiên xác minh ảnh.
+- Sử dụng **Cookie chuẩn JSON** kết hợp **Proxy dân cư sạch** giúp giữ phiên đăng nhập tự nhiên như thiết bị gốc.
+
+### 2. Quy trình 4 bước đăng nhập an toàn sau khi mua tại Kho Tài Nguyên S88
+1. **Tách định dạng file .TXT:** Mở tab **Công cụ Web → Tách cột Tài nguyên** để tách riêng \`UID\`, \`2FA\` và \`Cookie\`.
+2. **Chuyển Cookie sang JSON:** Dán chuỗi \`c_user=...; xs=...\` vào công cụ **Chuyển đổi Cookie** ngay trên S88 để lấy mảng JSON chuẩn cho Cookie-Editor hoặc GPM/AdsPower.
+3. **Gán Proxy trước khi mở profile:** Dùng công cụ **Chuẩn hóa Proxy** chuyển về chuẩn \`IP:PORT:USER:PASS\`, gắn vào trình duyệt antidetect rồi mới nạp Cookie.
+4. **Lấy mã 2FA (nếu yêu cầu):** Dán mã Secret vào mục **Lấy mã 2FA (TOTP)** để lấy mã 6 số trực tiếp mà không lo lộ key.
+
+> Mẹo nhỏ: Sau khi đăng nhập ổn định khoảng 24–48 giờ trên cùng 1 IP sạch mới nên đổi mật khẩu hoặc thêm email khôi phục để tránh bị checkpoint bất thường.`,
+				},
+				{
+					matchTitle: 'Bảng Tính Lợi Nhuận Ads & Giá Đại Lý 2027',
+					title: 'Công thức Tính Giá Bán Lẻ Dịch vụ MXH & Biên Lợi Nhuận Đại Lý',
+					category: 'Template & Sheet',
+					platform: 'Áp dụng cho CTV / Đại lý / NPP',
+					download_url: '',
+					badge: 'Phổ biến',
+					guide_note: `### 1. Bảng tham chiếu chiết khấu tự động 4 cấp bậc tại S88
+- **Thành viên (0%):** Giá gốc tiêu chuẩn trên hệ thống.
+- **Cộng tác viên (-3%):** Đạt tổng nạp tích lũy từ \`1.000.000 đ\`.
+- **Đại lý (-6%):** Đạt tổng nạp tích lũy từ \`5.000.000 đ\`.
+- **Nhà phân phối (-10%):** Đạt tổng nạp tích lũy từ \`20.000.000 đ\`.
+
+### 2. Công thức tính giá bán lẻ gợi ý (biên lãi 25% – 45%)
+\`\`\`text
+Giá nhập thực tế = Giá gốc S88 × (1 - % Chiết khấu VIP)
+Giá bán đề xuất  = Giá nhập thực tế × 1.35   (lãi ròng ~35%)
+Lãi / 1.000 đơn  = (Giá bán - Giá nhập) × Số lượng (nghìn)
+\`\`\`
+
+### 3. Mẹo tối ưu doanh thu cho CTV & Chủ Web Con
+1. **Gom gói Combo theo tháng:** Thay vì bán lẻ từng đơn 100 like, hãy đóng gói *"Gói chăm sóc Fanpage / TikTok 30 ngày"* gồm Like + View + Comment tự nhiên để tăng giá trị mỗi khách lên gấp 5–8 lần.
+2. **Kết hợp hoa hồng giới thiệu F1:** Mời các bạn làm dịch vụ khác đăng ký qua link đối tác để nhận thêm hoa hồng nạp tự động song song với lãi bán lẻ.
+
+> Lưu ý: Luôn ưu tiên các server có nhãn **Bảo hành (Refill)** khi báo giá cho khách doanh nghiệp để đảm bảo uy tín lâu dài.`,
+				},
+				{
+					matchTitle: 'Bộ 120+ Kịch Bản Seeding & Comment Bán Hàng',
+					title: 'Bộ Kịch Bản Seeding & Comment Tự Nhiên Tăng Tỷ Lệ Chốt Đơn',
+					category: 'Tài liệu & Kịch bản',
+					platform: 'TikTok / Facebook / Reels',
+					download_url: '',
+					badge: 'Thực chiến',
+					guide_note: `### 1. Nguyên tắc vàng khi chạy Comment Seeding
+- **Không khen quá lố cùng 1 kiểu câu:** Trộn đều 3 nhóm: *Hỏi giá/chi tiết (40%)* — *Feedback đã mua thật (35%)* — *Tag bạn bè / hỏi địa chỉ (25%)*.
+- **Độ dài đa dạng:** Xen kẽ câu ngắn 4–7 chữ và câu chi tiết 15–25 chữ, hạn chế lặp emoji giống nhau liên tiếp.
+
+### 2. Mẫu Comment sẵn dùng — Ngành Thời Trang / Mỹ Phẩm
+\`\`\`text
+Shop check tin nhắn mình hỏi size M mẫu này với ạ
+Mình mới nhận hàng hôm qua, chất vải mát hơn tưởng tượng nhiều luôn
+Mẫu này còn màu be không shop ơi?
+Chốt đơn lần 2 rồi vẫn ưng cái đóng gói cẩn thận của shop
+Inbox giá sỉ giúp mình nha
+@Linh đẹp quá nè đặt chung đỡ phí ship đi bà
+\`\`\`
+
+### 3. Mẫu Comment sẵn dùng — Ngành F&B / Dịch Vụ / Công Nghệ
+\`\`\`text
+Cuối tuần ghé thử liền mới được, nhìn hấp dẫn quá
+Bên mình làm việc tới mấy giờ vậy shop?
+Đã dùng thử tuần trước, nhân viên tư vấn cực kỳ nhiệt tình
+Cho mình xin bảng giá gói cơ bản với ạ
+Quán này gần nhà mình, ăn mấy lần rồi vị vẫn giữ chuẩn
+\`\`\`
+
+> Mẹo chạy mượt: Dùng công cụ **Lọc trùng & Trộn ngẫu nhiên** trong tab Công cụ Web để xáo trộn thứ tự mẫu comment trước khi dán vào đơn hàng.`,
+				},
+				{
+					matchTitle: 'Bộ Khung Ảnh Bìa & Avatar Chuẩn Tỉ Lệ MXH',
+					title: 'Cẩm Nang Kích Thước Ảnh Bìa, Avatar & Video Chuẩn MXH 2027',
+					category: 'Template & Sheet',
+					platform: 'Facebook / TikTok / YouTube / Zalo',
+					download_url: '',
+					badge: 'Miễn phí',
+					guide_note: `### 1. Bảng kích thước chuẩn hiển thị sắc nét (không bị cắt viền Mobile/PC)
+\`\`\`text
+Facebook Avatar      : 1080 × 1080 px (vùng an toàn hình tròn giữa 85%)
+Facebook Ảnh bìa     : 1640 × 624 px  (giữ chữ & logo trong khung giữa 1280 × 520 px)
+Facebook Bài viết    : 1200 × 1200 px (vuông) hoặc 1080 × 1350 px (dọc 4:5 đẹp trên mobile)
+TikTok / Reels Video : 1080 × 1920 px (tỉ lệ 9:16 — chừa trống 220px đáy cho mô tả)
+YouTube Thumbnail    : 1280 × 720 px  (tỉ lệ 16:9, dung lượng < 2MB)
+Zalo OA Ảnh bìa      : 1280 × 720 px  (tập trung nội dung trong vùng an toàn giữa)
+\`\`\`
+
+### 2. Lưu ý xuất file để giữ độ nét căng trên mạng xã hội
+- Xuất định dạng **PNG** cho ảnh có nhiều chữ/logo vector và **JPG chất lượng 90%** cho ảnh chụp sản phẩm để tránh bị Facebook nén mờ.
+- Luôn kiểm tra vùng che khuất bởi **nút Like/Comment bên phải** trên TikTok & Reels trước khi đặt chữ CTA.`,
+				},
+				{
+					matchTitle: 'Checklist Kháng Bóp Tương Tác & Chạy Drip-Feed',
+					title: 'Checklist Kháng Bóp Tương Tác & Tỉ Lệ Chạy Drip-Feed Chuẩn Đề Xuất',
+					category: 'Tài liệu & Kịch bản',
+					platform: 'TikTok / Reels / Facebook',
+					download_url: '',
+					badge: 'Khuyên đọc',
+					guide_note: `### 1. Tỉ lệ tương tác tự nhiên giúp video dễ lọt đề xuất
+- **View : Like:** Giữ tỉ lệ hợp lý khoảng **10 : 1 đến 15 : 1** (VD: 5.000 View kèm 300–500 Like).
+- **Like : Comment / Share / Save:** Khoảng **100 Like kèm 3–8 Comment & 5–12 Save** để thuật toán đánh giá nội dung giữ chân người xem.
+
+### 2. Quy tắc chia nhịp tăng tốc 3 giai đoạn (Drip-Feed)
+1. **30 phút đầu sau đăng:** Chạy mồi nhẹ 300–500 View + 30–50 Like + 3–5 Comment tự nhiên.
+2. **Giờ thứ 2 – 4:** Nếu video bắt đầu có lượt xem tự nhiên tăng, tiếp tục bơm đợt 2 gấp 2–3 lần để đẩy đà viral.
+3. **Sau 24 giờ:** Duy trì nhịp nhẹ nếu muốn giữ bài đăng nổi bật lâu trên trang cá nhân/Fanpage.
+
+### 3. Những lỗi khiến bài dễ tụt reach cần tránh
+- Không chạy cùng lúc 2 đơn giống nhau trên cùng 1 link khi đơn đầu chưa hoàn tất.
+- Luôn mở chế độ **Công khai (Public)** và không đổi \`@username\` trong thời gian hệ thống đang chạy đơn.`,
+				},
+				{
+					matchTitle: 'Script Lọc Proxy Live & Check Tốc Độ (Python)',
+					title: 'Script Python Kiểm Tra Proxy Live & Đo Ping Đa Luồng (Copy Chạy Ngay)',
+					category: 'Script / Utility',
+					platform: 'Windows / macOS / Python 3.9+',
+					download_url: '',
+					badge: 'Code mẫu',
+					guide_note: `### 1. Chuẩn bị nhanh
+1. Cài Python 3.9+ và thư viện requests: \`pip install requests pysocks\`
+2. Dùng công cụ **Chuẩn hóa Proxy** trong tab Công cụ Web để xuất danh sách dạng \`http://user:pass@ip:port\` lưu thành file \`proxies.txt\`.
+3. Tạo file \`check_proxy.py\` cùng thư mục rồi dán đoạn mã bên dưới và chạy lệnh \`python check_proxy.py\`.
+
+### 2. Mã nguồn Python đa luồng (20 luồng, xuất live_proxies.txt)
+\`\`\`python
+import time
+from concurrent.futures import ThreadPoolExecutor
+import requests
+
+TEST_URL = "https://api.ipify.org?format=json"
+TIMEOUT = 6
+
+def check_one(proxy: str):
+    p = proxy.strip()
+    if not p:
+        return None
+    url = p if "://" in p else f"http://{p}"
+    t0 = time.perf_counter()
+    try:
+        r = requests.get(TEST_URL, proxies={"http": url, "https": url}, timeout=TIMEOUT)
+        if r.status_code == 200:
+            ms = int((time.perf_counter() - t0) * 1000)
+            print(f"[LIVE {ms}ms] {p}")
+            return p
+    except Exception:
+        pass
+    print(f"[DEAD] {p}")
+    return None
+
+if __name__ == "__main__":
+    with open("proxies.txt", "r", encoding="utf-8") as f:
+        lines = [line.strip() for line in f if line.strip()]
+    with ThreadPoolExecutor(max_workers=20) as ex:
+        live = [res for res in ex.map(check_one, lines) if res]
+    with open("live_proxies.txt", "w", encoding="utf-8") as out:
+        out.write("\\n".join(live))
+    print(f"Hoan tat: {len(live)}/{len(lines)} proxy LIVE -> live_proxies.txt")
+\`\`\`
+
+> Mẹo: Nếu bạn kiểm tra Proxy SOCKS5, chỉ cần chuyển định dạng sang \`socks5://user:pass@ip:port\` bằng công cụ **Chuẩn hóa Proxy** trước khi chạy script.`,
+				},
+			];
+
+			blogUpgrades.forEach((u) => {
+				const existing = get('SELECT id, guide_note FROM shared_free_tools WHERE title = ?', [
+					u.matchTitle,
+				]);
+				if (existing && String(existing.guide_note || '').length < 220) {
+					run(
+						`UPDATE shared_free_tools
+						 SET title = ?, category = ?, platform = ?, download_url = ?, badge = ?, guide_note = ?, updated_at = datetime('now')
+						 WHERE id = ?`,
+						[
+							u.title,
+							u.category,
+							u.platform,
+							u.download_url,
+							u.badge,
+							u.guide_note,
+							existing.id,
+						],
+						{ skipSave: true },
+					);
+				}
+			});
+			setSetting('shared_tools_blog_v2', '1', { skipSave: true });
+		}
 	} catch (err) {
 		console.error('[S88 DB] migrateShopeeTierCycleDefault error:', err.message);
 	}

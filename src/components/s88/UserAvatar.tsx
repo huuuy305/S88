@@ -62,9 +62,9 @@ export const getAvatarRankMeta = (user?: IAvatarUserLike | null): IAvatarRankMet
 			return {
 				rank,
 				label: 'Đại lý',
-				frameName: 'Viền Tím Violet',
-				accentColor: '#7c3aed',
-				gradient: 'linear-gradient(145deg, #1e1338 0%, #5b21b6 62%, #7c3aed 100%)',
+				frameName: 'Viền Đỏ Ruby',
+				accentColor: '#be123c',
+				gradient: 'linear-gradient(145deg, #2b0916 0%, #9f1239 62%, #e11d48 100%)',
 			};
 		case 'ctv':
 			return {
@@ -198,11 +198,11 @@ const RANK_PALETTES: Record<Exclude<TAvatarRank, 'unfunded'>, IRingPalette> = {
 		filigree: 'rgba(56, 189, 248, 0.65)',
 	},
 	agency: {
-		outerStops: ['#f5d0fe', '#a855f7', '#5b21b6', '#e9d5ff'],
-		innerStroke: 'rgba(233, 213, 255, 0.85)',
-		gemFill: '#c084fc',
-		gemStroke: '#faf5ff',
-		filigree: 'rgba(192, 132, 252, 0.72)',
+		outerStops: ['#ffe4e6', '#fb7185', '#9f1239', '#fecdd3'],
+		innerStroke: 'rgba(254, 205, 211, 0.88)',
+		gemFill: '#fb7185',
+		gemStroke: '#fff1f2',
+		filigree: 'rgba(244, 63, 94, 0.72)',
 	},
 	npp: {
 		outerStops: ['#fef9c3', '#f59e0b', '#92400e', '#fde68a'],
@@ -409,14 +409,14 @@ const PrecisionVipFrame: React.FC<{
 				<g>
 					<path
 						d='M 47 7.5 Q 53.5 3.5 60 5.5 Q 66.5 3.5 73 7.5'
-						stroke='#e9d5ff'
+						stroke='#fecdd3'
 						strokeWidth='1.4'
 						strokeLinecap='round'
 					/>
 					<polygon
 						points='60,-2.5 67,5.2 60,12.5 53,5.2'
 						fill={`url(#${gradOuter})`}
-						stroke='#faf5ff'
+						stroke='#fff1f2'
 						strokeWidth='1.4'
 					/>
 					<polygon points='60,1.2 63.2,5.2 60,8.8 56.8,5.2' fill='#ffffff' opacity='0.88' />

@@ -261,6 +261,374 @@ const ChampionAvatarFrame: React.FC<{
 	);
 };
 
+// 100% Authentic Vietnamese Trống Đồng Ngọc Lũ (Đông Sơn) Geometry:
+// 14-Ray Central Sun Star + Inter-Ray Nested V Feather Chevrons + Sawtooth Band + 8 Flying Chim Lạc + Tangent Circles
+const NGOC_LU_SUN_RAYS = Array.from({ length: 14 }, (_, idx) => {
+	const step = 360 / 14;
+	const a0 = ((idx * step - step * 0.34) * Math.PI) / 180;
+	const aTip = (idx * step * Math.PI) / 180;
+	const a1 = ((idx * step + step * 0.34) * Math.PI) / 180;
+	const aMid = ((idx * step + step * 0.5) * Math.PI) / 180;
+	return { a0, aTip, a1, aMid };
+});
+
+const NGOC_LU_SAWTOOTH = Array.from({ length: 32 }, (_, idx) => {
+	const step = 360 / 32;
+	const aL = ((idx * step - step * 0.42) * Math.PI) / 180;
+	const aM = (idx * step * Math.PI) / 180;
+	const aR = ((idx * step + step * 0.42) * Math.PI) / 180;
+	return { aL, aM, aR };
+});
+
+const NGOC_LU_STARS = Array.from({ length: 8 }, (_, idx) => idx * 45);
+const NGOC_LU_TANGENT_DOTS = Array.from({ length: 20 }, (_, idx) => (idx * 18 * Math.PI) / 180);
+
+// Crisp Symmetrical 5-Pointed Vietnamese Star (Golden-ratio R=5.8, r=2.25)
+const VN_FIVE_STAR_PATH = (() => {
+	const pts: string[] = [];
+	const outerR = 5.8;
+	const innerR = 2.28;
+	for (let i = 0; i < 10; i += 1) {
+		const r = i % 2 === 0 ? outerR : innerR;
+		const ang = ((-90 + i * 36) * Math.PI) / 180;
+		pts.push(`${(r * Math.cos(ang)).toFixed(2)} ${(r * Math.sin(ang)).toFixed(2)}`);
+	}
+	return `M${pts[0]} L${pts.slice(1).join(' L')} Z`;
+})();
+
+function buildNgocLuSunPaths(cx: number, cy: number, rIn: number, rOut: number) {
+	const rays = NGOC_LU_SUN_RAYS.map(({ a0, aTip, a1 }) => {
+		const x0 = (cx + rIn * Math.cos(a0)).toFixed(1);
+		const y0 = (cy + rIn * Math.sin(a0)).toFixed(1);
+		const xt = (cx + rOut * Math.cos(aTip)).toFixed(1);
+		const yt = (cy + rOut * Math.sin(aTip)).toFixed(1);
+		const x1 = (cx + rIn * Math.cos(a1)).toFixed(1);
+		const y1 = (cy + rIn * Math.sin(a1)).toFixed(1);
+		return `M${x0} ${y0}L${xt} ${yt}L${x1} ${y1}`;
+	}).join(' ');
+
+	// Nested Đông Sơn V-chevrons ("họa tiết lông công / chữ V lồng") between each pair of rays
+	const rChevA = rIn + (rOut - rIn) * 0.42;
+	const rChevB = rIn + (rOut - rIn) * 0.72;
+	const chevrons = NGOC_LU_SUN_RAYS.map(({ aMid }) => {
+		const spread = (8.5 * Math.PI) / 180;
+		const xL1 = (cx + rChevB * Math.cos(aMid - spread)).toFixed(1);
+		const yL1 = (cy + rChevB * Math.sin(aMid - spread)).toFixed(1);
+		const xM1 = (cx + rChevA * Math.cos(aMid)).toFixed(1);
+		const yM1 = (cy + rChevA * Math.sin(aMid)).toFixed(1);
+		const xR1 = (cx + rChevB * Math.cos(aMid + spread)).toFixed(1);
+		const yR1 = (cy + rChevB * Math.sin(aMid + spread)).toFixed(1);
+		return `M${xL1} ${yL1}L${xM1} ${yM1}L${xR1} ${yR1}`;
+	}).join(' ');
+
+	return { rays, chevrons };
+}
+
+function buildNgocLuSawtooth(cx: number, cy: number, rIn: number, rOut: number) {
+	return NGOC_LU_SAWTOOTH.map(({ aL, aM, aR }) => {
+		const xl = (cx + rIn * Math.cos(aL)).toFixed(1);
+		const yl = (cy + rIn * Math.sin(aL)).toFixed(1);
+		const xm = (cx + rOut * Math.cos(aM)).toFixed(1);
+		const ym = (cy + rOut * Math.sin(aM)).toFixed(1);
+		const xr = (cx + rIn * Math.cos(aR)).toFixed(1);
+		const yr = (cy + rIn * Math.sin(aR)).toFixed(1);
+		return `M${xl} ${yl}L${xm} ${ym}L${xr} ${yr}`;
+	}).join(' ');
+}
+
+// 100% Authentic Vietnamese Trống Đồng Đông Sơn (Ngọc Lũ) Motif for the 3 Race Switcher Cards
+const RaceCardBackdrop: React.FC<{ raceKey: TLeaderboardCategory }> = ({ raceKey }) => {
+	const cx = 238;
+	const cy = 48;
+	const fadeId = `s88DsRaceFade_${raceKey}`;
+	const maskId = `s88DsRaceMask_${raceKey}`;
+	const { rays, chevrons } = buildNgocLuSunPaths(cx, cy, 10, 27);
+	const sawPath = buildNgocLuSawtooth(cx, cy, 31, 36);
+
+	return (
+		<svg
+			className={`s88-race-bg-svg is-${raceKey}`}
+			viewBox='0 0 280 96'
+			preserveAspectRatio='xMaxYMid slice'
+			fill='none'
+			aria-hidden='true'>
+			<defs>
+				<linearGradient id={fadeId} x1='0%' y1='0%' x2='100%' y2='0%'>
+					<stop offset='0%' stopColor='#000' />
+					<stop offset='34%' stopColor='#000' />
+					<stop offset='66%' stopColor='#fff' stopOpacity='0.78' />
+					<stop offset='100%' stopColor='#fff' />
+				</linearGradient>
+				<mask id={maskId}>
+					<rect x='0' y='0' width='280' height='96' fill={`url(#${fadeId})`} />
+				</mask>
+			</defs>
+
+			{/* Subtle Antique Corner Hairlines */}
+			<path
+				d='M262 8 H272 V18 M262 88 H272 V78'
+				stroke='currentColor'
+				strokeWidth='1.1'
+				strokeLinecap='round'
+				opacity='0.44'
+			/>
+
+			{/* Authentic Trống Đồng Ngọc Lũ: 14-Ray Sun + V-Chevrons + Sawtooth + Chim Lạc Ring + Tangent Circles */}
+			<g mask={`url(#${maskId})`} stroke='currentColor' strokeLinecap='round' strokeLinejoin='round'>
+				{/* Raised Solar Boss + 14-Ray Sun Star + Inter-Ray Feather Chevrons */}
+				<circle cx={cx} cy={cy} r='8.5' strokeWidth='1.1' opacity='0.52' />
+				<circle cx={cx} cy={cy} r='4.2' strokeWidth='0.85' opacity='0.46' />
+				<circle cx={cx} cy={cy} r='1.8' fill='currentColor' stroke='none' opacity='0.52' />
+				<path d={rays} strokeWidth='0.92' opacity='0.44' />
+				<path d={chevrons} strokeWidth='0.72' opacity='0.34' />
+
+				{/* Concentric Sawtooth / Comb Band (Hoa văn răng lược) */}
+				<circle cx={cx} cy={cy} r='29.5' strokeWidth='0.82' opacity='0.38' />
+				<path d={sawPath} strokeWidth='0.72' opacity='0.32' />
+				<circle cx={cx} cy={cy} r='38' strokeWidth='0.82' opacity='0.36' />
+
+				{/* Crisp 5-Pointed Vietnamese Star Orbit Band */}
+				{NGOC_LU_STARS.map((deg) => {
+					const rad = (deg * Math.PI) / 180;
+					const bx = (cx + 49 * Math.cos(rad)).toFixed(1);
+					const by = (cy + 49 * Math.sin(rad)).toFixed(1);
+					return (
+						<path
+							key={deg}
+							d={VN_FIVE_STAR_PATH}
+							fill='currentColor'
+							fillOpacity='0.34'
+							stroke='currentColor'
+							strokeWidth='0.5'
+							strokeOpacity='0.52'
+							transform={`translate(${bx} ${by}) rotate(${deg + 90}) scale(1.05)`}
+						/>
+					);
+				})}
+
+				{/* Outer Tangent Circle-Dot Band (Vòng tròn tiếp tuyến có chấm tâm) */}
+				<circle cx={cx} cy={cy} r='60' strokeWidth='0.8' opacity='0.32' />
+				<circle cx={cx} cy={cy} r='72' strokeWidth='0.75' opacity='0.26' />
+				{NGOC_LU_TANGENT_DOTS.map((ang, i) => {
+					const x = (cx + 66 * Math.cos(ang)).toFixed(1);
+					const y = (cy + 66 * Math.sin(ang)).toFixed(1);
+					return (
+						<g key={i} opacity='0.34'>
+							<circle cx={x} cy={y} r='3.3' strokeWidth='0.7' />
+							<circle cx={x} cy={y} r='1' fill='currentColor' stroke='none' />
+						</g>
+					);
+				})}
+			</g>
+		</svg>
+	);
+};
+
+// 100% Authentic Trống Đồng Ngọc Lũ + 5-Pointed Stars Lacquer Backdrop for #1 Gold, #2 Silver, #3 Bronze Trophy Cards
+const PodiumCardBackdrop: React.FC<{ variant: 'gold' | 'silver' | 'bronze' }> = ({ variant }) => {
+	const cx = 160;
+	const cy = 104;
+	const { rays, chevrons } = buildNgocLuSunPaths(cx, cy, 42, 70);
+	const sawPath = buildNgocLuSawtooth(cx, cy, 76, 83);
+	const ringOpacity = variant === 'gold' ? 0.36 : 0.28;
+
+	return (
+		<svg
+			className={`s88-podium-bg-svg is-${variant}`}
+			viewBox='0 0 320 260'
+			preserveAspectRatio='xMidYMin slice'
+			fill='none'
+			aria-hidden='true'>
+			{/* Antique Corner Hairline Framing Brackets */}
+			<path
+				d='M14 26 V14 H26 M294 14 H306 V26'
+				stroke='currentColor'
+				strokeWidth='1.15'
+				strokeLinecap='round'
+				opacity={variant === 'gold' ? '0.48' : '0.36'}
+			/>
+
+			{/* Centered 14-Ray Ngọc Lũ Sunburst + Sawtooth + 5-Pointed Star Ring */}
+			<g stroke='currentColor' strokeLinecap='round' strokeLinejoin='round'>
+				<path d={rays} strokeWidth='0.95' opacity={ringOpacity} />
+				<path d={chevrons} strokeWidth='0.75' opacity={ringOpacity * 0.78} />
+				<circle cx={cx} cy={cy} r='73' strokeWidth='0.85' opacity={ringOpacity} />
+				<path d={sawPath} strokeWidth='0.72' opacity={ringOpacity * 0.82} />
+				<circle cx={cx} cy={cy} r='86' strokeWidth='0.8' opacity={ringOpacity * 0.85} />
+
+				{NGOC_LU_STARS.map((deg) => {
+					const rad = (deg * Math.PI) / 180;
+					const bx = (cx + 101 * Math.cos(rad)).toFixed(1);
+					const by = (cy + 101 * Math.sin(rad)).toFixed(1);
+					return (
+						<path
+							key={deg}
+							d={VN_FIVE_STAR_PATH}
+							fill='currentColor'
+							fillOpacity={variant === 'gold' ? '0.34' : '0.24'}
+							stroke='currentColor'
+							strokeWidth='0.52'
+							strokeOpacity={ringOpacity}
+							transform={`translate(${bx} ${by}) rotate(${deg + 90}) scale(1.12)`}
+						/>
+					);
+				})}
+
+				<circle
+					cx={cx}
+					cy={cy}
+					r='117'
+					strokeWidth='0.75'
+					strokeDasharray='3 6'
+					opacity={ringOpacity * 0.65}
+				/>
+			</g>
+		</svg>
+	);
+};
+
+// Sculpted VIP Foil Reward Certificate Embedded Directly on Top 1-2-3 Podium Cards
+const PodiumRewardCardVisual: React.FC<{
+	variant: 'gold' | 'silver' | 'bronze';
+	rankNum: 1 | 2 | 3;
+	category: TLeaderboardCategory;
+	rewardVal: number;
+	giftText: string;
+	statusNode: React.ReactNode;
+}> = ({ variant, rankNum, category, rewardVal, giftText, statusNode }) => {
+	const uid = useId().replace(/:/g, '');
+	const sealGradId = `s88-seal-${variant}-${uid}`;
+	const giftIcon =
+		category === 'resource' ? 'Dns' : category === 'ai' ? 'Memory' : 'CardGiftcard';
+	const categoryTag =
+		category === 'resource'
+			? 'GIẢI KHO TÀI NGUYÊN'
+			: category === 'ai'
+			? 'GIẢI PHẦN MỀM & AI'
+			: 'GIẢI DỊCH VỤ MXH';
+
+	const sealStops =
+		variant === 'gold'
+			? ['#fffbeb', '#fde047', '#ca8a04', '#713f12']
+			: variant === 'silver'
+			? ['#ffffff', '#e2e8f0', '#94a3b8', '#475569']
+			: ['#ffedd5', '#fdba74', '#c2410c', '#6c240a'];
+
+	return (
+		<div className={`s88-trophy-reward-card is-${variant}`}>
+			{/* Delicate Guilloche Foil Wave + Corner Certificate Hairlines */}
+			<svg
+				className='s88-trophy-reward-wave'
+				viewBox='0 0 300 132'
+				preserveAspectRatio='none'
+				fill='none'
+				aria-hidden='true'>
+				<path
+					d='M-10 96 C64 42, 145 124, 228 56 C268 24, 290 36, 312 16'
+					stroke='currentColor'
+					strokeWidth='0.95'
+					opacity='0.24'
+				/>
+				<path
+					d='M-10 110 C72 56, 152 134, 236 68 C274 38, 294 50, 312 30'
+					stroke='currentColor'
+					strokeWidth='0.8'
+					opacity='0.16'
+				/>
+			</svg>
+
+			{/* Top Header: S88 Brand Seal + Category Label + Qualification Badge */}
+			<div className='s88-trophy-reward-head'>
+				<div className='d-flex align-items-center gap-2 min-w-0'>
+					<span className={`s88-trophy-reward-logo is-${variant}`}>
+						<img src='/assets/s88/s88-logo.png' alt='S88' />
+					</span>
+					<span className='s88-trophy-reward-kicker text-truncate'>{categoryTag}</span>
+				</div>
+				{statusNode}
+			</div>
+
+			{/* Center VIP Ticket Body: Sculpted Coin Seal + Cash Prize Left | Perforated Rank Stub Right */}
+			<div className='s88-trophy-ticket-mid'>
+				<div className='d-flex align-items-center gap-2 min-w-0 flex-grow-1'>
+					<svg
+						width='38'
+						height='38'
+						viewBox='0 0 40 40'
+						fill='none'
+						className='s88-trophy-seal-svg flex-shrink-0'
+						aria-hidden='true'>
+						<defs>
+							<linearGradient
+								id={sealGradId}
+								x1='4'
+								y1='4'
+								x2='36'
+								y2='36'
+								gradientUnits='userSpaceOnUse'>
+								<stop offset='0%' stopColor={sealStops[0]} />
+								<stop offset='40%' stopColor={sealStops[1]} />
+								<stop offset='78%' stopColor={sealStops[2]} />
+								<stop offset='100%' stopColor={sealStops[3]} />
+							</linearGradient>
+						</defs>
+						<circle
+							cx='20'
+							cy='20'
+							r='18'
+							fill={`url(#${sealGradId})`}
+							fillOpacity='0.22'
+							stroke={`url(#${sealGradId})`}
+							strokeWidth='1.35'
+						/>
+						<circle
+							cx='20'
+							cy='20'
+							r='13.5'
+							stroke={`url(#${sealGradId})`}
+							strokeWidth='0.8'
+							strokeDasharray='2.2 2.2'
+							opacity='0.8'
+						/>
+						<path
+							d={VN_FIVE_STAR_PATH}
+							fill={`url(#${sealGradId})`}
+							transform='translate(20 20) scale(1.42)'
+						/>
+					</svg>
+
+					<div className='min-w-0 text-start lh-sm'>
+						<div className='s88-trophy-cash-lbl'>Thưởng tiền mặt ví S88</div>
+						<div className={`s88-trophy-reward-cash s88-num is-${variant}`}>
+							+{formatVnd(rewardVal)}
+						</div>
+					</div>
+				</div>
+
+				<div className={`s88-trophy-ticket-stub is-${variant}`} aria-hidden='true'>
+					<span className='s88-trophy-stub-top'>TOP</span>
+					<span className='s88-trophy-stub-num s88-num'>0{rankNum}</span>
+				</div>
+			</div>
+
+			{/* Bottom Highlighted Gift Bonus Strip with Sculpted Icon Tile */}
+			{giftText && (
+				<div className={`s88-trophy-reward-gift is-${variant}`}>
+					<span className={`s88-trophy-gift-ico is-${variant}`}>
+						<Icon icon={giftIcon} size='sm' />
+					</span>
+					<div className='min-w-0 text-start lh-sm flex-grow-1'>
+						<div className='s88-trophy-gift-sub'>Quà tặng kèm theo giải</div>
+						<div className='s88-trophy-gift-name text-truncate' title={giftText}>
+							{giftText}
+						</div>
+					</div>
+				</div>
+			)}
+		</div>
+	);
+};
+
 // Sleek Razor-Thin Metallic Rank Shield for Table & Prize Ladder
 const RankShieldBadge: React.FC<{ rank: number; compact?: boolean; rangeEnd?: number }> = ({
 	rank,
@@ -492,6 +860,7 @@ const LeaderboardPage = () => {
 											{ 'is-active': isActive },
 										)}
 										onClick={() => setCategory(cat.key)}>
+										<RaceCardBackdrop raceKey={cat.key} />
 										<span className={`s88-race-ico is-${meta.tone}`}>
 											<Icon icon={meta.icon} />
 										</span>
@@ -517,7 +886,7 @@ const LeaderboardPage = () => {
 						{/* ============================================================
 						 * 2. CINEMATIC OBSIDIAN CHAMPIONSHIP STAGE (REAL DEPTH + FLOOR + SPARKS)
 						 * ============================================================ */}
-						<div className='s88-podium-arena mb-4'>
+						<div className={`s88-podium-arena is-race-${category} mb-4`}>
 							{/* Architectural Volumetric Beams + Reflective Floor Grid + Drifting Embers */}
 							<div className='s88-stage-beams' aria-hidden='true' />
 							<div className='s88-stage-floor' aria-hidden='true' />
@@ -574,28 +943,67 @@ const LeaderboardPage = () => {
 								)}
 							</div>
 
-							{/* 3 Anodized Metallic Podium Plaques (Silver #2 | Gold #1 | Bronze #3) */}
-							<div className='row g-3 g-lg-4 align-items-end pt-md-3 position-relative' style={{ zIndex: 2 }}>
+							{/* Signature Sculpted Top 1-2-3 Championship Trophy Cards with Embedded S88 Prize Art */}
+							<div
+								className='row g-3 g-lg-4 align-items-end pt-md-2 position-relative s88-podium-stage-row'
+								style={{ zIndex: 2 }}>
 								{podiumSlots.map((slot) => {
 									const e = slot.entry;
 									const rewardVal = e
 										? e.projected_reward
 										: slot.tier?.reward || 0;
-									const giftText = e ? e.gift_item : slot.tier?.gift_item || '';
+									const giftText =
+										(e ? e.gift_item : slot.tier?.gift_item) || '';
+									const plinthSub =
+										slot.rankNum === 1
+											? 'QUÁN QUÂN'
+											: slot.rankNum === 2
+											? 'Á QUÂN'
+											: 'HẠNG BA';
+
+									const statusChip = e ? (
+										<span
+											className={classNames('s88-trophy-status', {
+												'is-ok': e.awarded || e.qualified,
+												'is-warn': !e.awarded && !e.qualified,
+											})}>
+											{e.awarded
+												? 'Đã trao'
+												: e.qualified
+												? 'Đủ mốc ✓'
+												: `Thiếu ${formatMetric(
+														e.shortfall_to_qualify,
+														unit,
+												  )}`}
+										</span>
+									) : null;
 
 									return (
 										<div className={slot.colCls} key={slot.rankNum}>
 											<div
-												className={`s88-podium-card is-${slot.variant}`}
+												className={`s88-trophy-card is-${slot.variant}`}
 												onMouseMove={handleCardSpot}>
+												<PodiumCardBackdrop variant={slot.variant} />
 												<span
 													className={`s88-podium-sheen is-${slot.variant}`}
 													aria-hidden='true'
 												/>
-												<div className='s88-podium-top'>
+
+												{/* Subtle Sculpted Rank Number Watermark */}
+												<span
+													className={`s88-trophy-watermark is-${slot.variant} s88-num`}
+													aria-hidden='true'>
+													0{slot.rankNum}
+												</span>
+
+												{/* Upper Metallic Champion Identity Zone */}
+												<div className='s88-trophy-head'>
 													<span
-														className={`s88-podium-rank-pill is-${slot.variant}`}>
-														{slot.medalLabel}
+														className={`s88-trophy-rank-pill is-${slot.variant}`}>
+														<span className='s88-trophy-rank-dot' />
+														<span>
+															TOP 0{slot.rankNum} · {plinthSub}
+														</span>
 													</span>
 
 													<ChampionAvatarFrame
@@ -606,18 +1014,16 @@ const LeaderboardPage = () => {
 														}
 													/>
 
-													<div className='s88-podium-name text-truncate'>
+													<div className='s88-trophy-name text-truncate'>
 														{e ? e.display_name : 'Đang chờ chủ nhân'}
 													</div>
 
 													<div
-														className={`s88-podium-score s88-num is-${slot.variant}`}>
-														{e
-															? formatMetric(e.metric_value, unit)
-															: '—'}
+														className={`s88-trophy-score s88-num is-${slot.variant}`}>
+														{e ? formatMetric(e.metric_value, unit) : '—'}
 													</div>
 
-													<div className='s88-podium-meta'>
+													<div className='s88-trophy-meta'>
 														{e
 															? `${formatNumber(
 																	e.completed_orders,
@@ -629,51 +1035,27 @@ const LeaderboardPage = () => {
 													</div>
 												</div>
 
-												{/* Sleek Smoked-Glass Reward Strip */}
-												<div className={`s88-prize-box is-${slot.variant}`}>
-													<div className='d-flex align-items-center justify-content-between gap-2'>
-														<span className='s88-prize-cash s88-num'>
-															+{formatVnd(rewardVal)}
-														</span>
-														{e && (
-															<span
-																className={classNames(
-																	's88-lb-status-chip',
-																	{
-																		'is-ok':
-																			e.awarded ||
-																			e.qualified,
-																		'is-warn':
-																			!e.awarded &&
-																			!e.qualified,
-																	},
-																)}>
-																{e.awarded
-																	? 'Đã trao'
-																	: e.qualified
-																	? 'Đủ mốc'
-																	: `Thiếu ${formatMetric(
-																			e.shortfall_to_qualify,
-																			unit,
-																	  )}`}
-															</span>
-														)}
-													</div>
-													{giftText && (
-														<div className='s88-prize-gift'>
-															<Icon icon='CardGiftcard' size='sm' />
-															<span className='text-truncate'>
-																{giftText}
-															</span>
-														</div>
-													)}
-												</div>
-
-												{/* Physical 3D Stepped Championship Pedestal Rim */}
-												<div
-													className={`s88-podium-pedestal is-${slot.variant}`}
-													aria-hidden='true'
+												{/* Embedded Visual S88 Metallic Prize Card */}
+												<PodiumRewardCardVisual
+													variant={slot.variant}
+													rankNum={slot.rankNum}
+													category={category}
+													rewardVal={rewardVal}
+													giftText={giftText}
+													statusNode={statusChip}
 												/>
+
+												{/* Integrated Brushed Metallic Pedestal Base Strip */}
+												<div
+													className={`s88-trophy-base-bar is-${slot.variant}`}
+													aria-hidden='true'>
+													<span className='s88-trophy-base-rank s88-num'>
+														#0{slot.rankNum}
+													</span>
+													<span className='s88-trophy-base-tag'>
+														{slot.medalLabel}
+													</span>
+												</div>
 											</div>
 										</div>
 									);

@@ -10,7 +10,8 @@ import AuthContext from '../../contexts/authContext';
 import useDarkMode from '../../hooks/useDarkMode';
 import BrandLogo, { inferResourceBrand } from '../../components/s88/BrandLogo';
 import { CountryBadge, inferServiceOrigin } from '../../components/s88/CountryFlag';
-import UserAvatar from '../../components/s88/UserAvatar';
+import UserAvatar, { TAvatarRank } from '../../components/s88/UserAvatar';
+import { RANK_TOTEM_META, RankTotemGlyph } from '../../components/s88/RankTotemArt';
 import AnniversaryCrest from '../../components/s88/AnniversaryCrest';
 import PromoPercent3D from '../../components/s88/PromoPercent3D';
 import PaymentBrandLogo, { TPaymentLogoId } from '../../components/s88/PaymentBrandLogo';
@@ -218,10 +219,10 @@ const DEFAULT_REWARD_SHOWCASE = [
 ];
 
 const TIER_FRAME_META: Record<string, { frameLabel: string; accent: string }> = {
-	member: { frameLabel: 'Viền Xanh Emerald', accent: '#10b981' },
-	ctv: { frameLabel: 'Viền Xanh Cobalt', accent: '#3b82f6' },
-	agency: { frameLabel: 'Viền Tím Violet', accent: '#a855f7' },
-	npp: { frameLabel: 'Viền Vàng Champagne', accent: '#f59e0b' },
+	member: { frameLabel: RANK_TOTEM_META.member.roleTitle, accent: '#059669' },
+	ctv: { frameLabel: RANK_TOTEM_META.ctv.roleTitle, accent: '#2563eb' },
+	agency: { frameLabel: RANK_TOTEM_META.agency.roleTitle, accent: '#be123c' },
+	npp: { frameLabel: RANK_TOTEM_META.npp.roleTitle, accent: '#f5c451' },
 };
 
 const isAiPremiumProduct = (r: IResourceProduct): boolean =>
@@ -1676,7 +1677,11 @@ const LandingPage = () => {
 												},
 											)}
 											onMouseMove={handleSpotlightMove}>
-											<div className='d-flex flex-column h-100'>
+											<RankTotemGlyph
+												rank={(t.key as TAvatarRank) || 'member'}
+												className='m4y-tier-card-totem'
+											/>
+											<div className='d-flex flex-column h-100 position-relative' style={{ zIndex: 2 }}>
 												<div className='d-flex align-items-center justify-content-between mb-3'>
 													<UserAvatar
 														user={{

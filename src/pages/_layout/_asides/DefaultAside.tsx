@@ -55,6 +55,30 @@ const DefaultAside = () => {
 						role='presentation'
 						onClick={() => navigate('/deposit')}
 						className='s88-aside-wallet cursor-pointer'>
+						<svg
+							className='s88-aside-wallet-art'
+							viewBox='0 0 240 124'
+							preserveAspectRatio='xMaxYMid slice'
+							fill='none'
+							aria-hidden='true'>
+							<path
+								d='M-10 112 C56 88, 120 114, 178 60 C206 34, 224 24, 250 10'
+								stroke='rgba(246, 221, 160, 0.24)'
+								strokeWidth='1'
+							/>
+							<path
+								d='M10 126 C78 98, 134 120, 194 70 C218 46, 234 40, 252 26'
+								stroke='rgba(246, 221, 160, 0.14)'
+								strokeWidth='0.85'
+							/>
+							<circle
+								cx='212'
+								cy='22'
+								r='48'
+								stroke='rgba(246, 221, 160, 0.11)'
+								strokeWidth='0.85'
+							/>
+						</svg>
 						<div className='s88-aside-wallet-head'>
 							<div className='s88-aside-wallet-label'>
 								<span className='s88-aside-wallet-ico'>
@@ -66,22 +90,23 @@ const DefaultAside = () => {
 								className='s88-aside-wallet-chip'
 								aria-hidden='true'
 								title='Ví thanh toán S88'>
-								<svg width='22' height='16' viewBox='0 0 22 16' fill='none'>
+								<svg width='24' height='17' viewBox='0 0 24 17' fill='none'>
 									<rect
-										x='0.75'
-										y='0.75'
-										width='20.5'
-										height='14.5'
-										rx='3.25'
+										x='0.6'
+										y='0.6'
+										width='22.8'
+										height='15.8'
+										rx='3.4'
+										fill='rgba(246, 214, 138, 0.12)'
 										stroke='currentColor'
-										strokeOpacity='0.55'
-										strokeWidth='1.1'
+										strokeOpacity='0.62'
+										strokeWidth='1'
 									/>
 									<path
-										d='M7.5 1V15M14.5 1V15M1 6H7.5M14.5 6H21M1 10.5H7.5M14.5 10.5H21'
+										d='M8 1V16M16 1V16M1 6.2H8M16 6.2H23M1 11H8M16 11H23'
 										stroke='currentColor'
-										strokeOpacity='0.45'
-										strokeWidth='0.95'
+										strokeOpacity='0.48'
+										strokeWidth='0.9'
 									/>
 								</svg>
 							</span>

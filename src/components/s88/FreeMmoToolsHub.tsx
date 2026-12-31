@@ -1,12 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import classNames from 'classnames';
-import Button from '../bootstrap/Button';
 import Icon from '../icon/Icon';
 import Input from '../bootstrap/forms/Input';
 import showNotification from '../extras/showNotification';
-import { copyTextToClipboard, downloadTextFile } from '../../services/api';
+import { apiRequest, copyTextToClipboard, downloadTextFile } from '../../services/api';
 
-// ==================== PURE BROWSER RFC-6238 TOTP (2FA) ENGINE ====================
+// ==================== 1. PURE BROWSER RFC-6238 TOTP (2FA) ENGINE ====================
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 function decodeBase32(raw: string): Uint8Array {
@@ -66,157 +65,634 @@ async function generateTotpCode(secretBase32: string, stepSeconds = 30): Promise
 	return String(binary % 1000000).padStart(6, '0');
 }
 
-// ==================== SOCIAL LINK -> UID / HANDLE EXTRACTOR ====================
-function extractSocialIdentifier(rawLine: string): { platform: string; value: string } | null {
+// ==================== 2. COOKIE PARSER & CONVERTER (HEADER <-> JSON <-> NETSCAPE) ====================
+interface ICookieItem {
+	name: string;
+	value: string;
+	domain: string;
+	path: string;
+	secure: boolean;
+	httpOnly: boolean;
+	expirationDate?: number;
+}
+
+function parseCookiesAuto(raw: string, fallbackDomain: string): {
+	detected: 'json' | 'netscape' | 'header' | 'empty';
+	items: ICookieItem[];
+} {
+	const txt = raw.trim();
+	if (!txt) return { detected: 'empty', items: [] };
+
+	// 1. Try JSON array (EditThisCookie / Cookie-Editor / GPM / AdsPower)
+	if (txt.startsWith('[') || txt.startsWith('{')) {
+		try {
+			const parsed = JSON.parse(txt);
+			const arr = Array.isArray(parsed)
+				? parsed
+				: Array.isArray(parsed?.cookies)
+				? parsed.cookies
+				: [];
+			if (arr.length > 0) {
+				const items: ICookieItem[] = arr
+					.filter((x: any) => x && typeof x.name === 'string' && x.name.trim())
+					.map((x: any) => ({
+						name: String(x.name).trim(),
+						value: String(x.value ?? ''),
+						domain: String(x.domain || fallbackDomain || '.facebook.com'),
+						path: String(x.path || '/'),
+						secure: x.secure !== false,
+						httpOnly: Boolean(x.httpOnly),
+						expirationDate:
+							typeof x.expirationDate === 'number'
+								? x.expirationDate
+								: Math.floor(Date.now() / 1000) + 86400 * 365,
+					}));
+				if (items.length > 0) return { detected: 'json', items };
+			}
+		} catch {
+			// fall through
+		}
+	}
+
+	// 2. Try Netscape tab-separated format (7 columns)
+	const lines = txt.split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
+	const tabLines = lines.filter((l) => l.split('\t').length >= 7);
+	if (tabLines.length >= Math.max(1, Math.floor(lines.length * 0.6))) {
+		const items: ICookieItem[] = tabLines.map((l) => {
+			const cols = l.split('\t');
+			return {
+				domain: cols[0] || fallbackDomain || '.facebook.com',
+				path: cols[2] || '/',
+				secure: cols[3]?.toUpperCase() === 'TRUE',
+				expirationDate: Number(cols[4]) || Math.floor(Date.now() / 1000) + 86400 * 365,
+				name: cols[5] || '',
+				value: cols.slice(6).join('\t'),
+				httpOnly: false,
+			};
+		});
+		if (items.length > 0) return { detected: 'netscape', items };
+	}
+
+	// 3. Header Cookie string (also handles UID|PASS|2FA|c_user=...; xs=...)
+	let cookieSegment = txt;
+	if (txt.includes('|')) {
+		const parts = txt.split('|');
+		const best = parts.find((p) => p.includes('=') && p.includes(';'));
+		if (best) cookieSegment = best;
+	}
+	const pairs = cookieSegment
+		.replace(/\r?\n/g, ';')
+		.split(';')
+		.map((s) => s.trim())
+		.filter(Boolean);
+	const items: ICookieItem[] = [];
+	const seen = new Set<string>();
+	pairs.forEach((pair) => {
+		const eqIdx = pair.indexOf('=');
+		if (eqIdx <= 0) return;
+		const name = pair.slice(0, eqIdx).trim();
+		const value = pair.slice(eqIdx + 1).trim();
+		if (!name || seen.has(name)) return;
+		seen.add(name);
+		items.push({
+			name,
+			value,
+			domain: fallbackDomain || '.facebook.com',
+			path: '/',
+			secure: true,
+			httpOnly: ['xs', 'fr', 'datr', 'sb'].includes(name.toLowerCase()),
+			expirationDate: Math.floor(Date.now() / 1000) + 86400 * 365,
+		});
+	});
+	return { detected: items.length > 0 ? 'header' : 'empty', items };
+}
+
+// ==================== 3. PROXY PARSER & BATCH FORMATTER ====================
+interface IParsedProxy {
+	raw: string;
+	scheme: string;
+	host: string;
+	port: string;
+	user: string;
+	pass: string;
+	valid: boolean;
+}
+
+function parseProxyLine(rawLine: string): IParsedProxy | null {
+	const raw = rawLine.trim();
+	if (!raw) return null;
+
+	let rest = raw;
+	let scheme = 'http';
+	const schemeMatch = rest.match(/^(https?|socks4|socks5):\/\//i);
+	if (schemeMatch) {
+		scheme = schemeMatch[1].toLowerCase();
+		rest = rest.slice(schemeMatch[0].length);
+	}
+
+	let host = '';
+	let port = '';
+	let user = '';
+	let pass = '';
+
+	// Case A: user:pass@host:port
+	if (rest.includes('@')) {
+		const [authPart, hostPart] = rest.split('@');
+		const hp = hostPart.split(':');
+		host = (hp[0] || '').trim();
+		port = (hp[1] || '').trim();
+		const ap = authPart.split(':');
+		user = (ap[0] || '').trim();
+		pass = ap.slice(1).join(':').trim();
+	} else {
+		// Case B: delimited by : or | or ; or whitespace
+		const sep = rest.includes('|') ? '|' : rest.includes(';') ? ';' : ':';
+		const parts = rest.split(sep).map((p) => p.trim());
+		if (parts.length >= 4) {
+			[host, port, user] = parts;
+			pass = parts.slice(3).join(sep);
+		} else if (parts.length === 2) {
+			[host, port] = parts;
+		} else if (parts.length === 3) {
+			[host, port, user] = parts;
+		}
+	}
+
+	const portNum = Number(port);
+	const hostOk =
+		/^(\d{1,3}\.){3}\d{1,3}$/.test(host) ||
+		/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(host);
+	const portOk = Number.isInteger(portNum) && portNum >= 1 && portNum <= 65535;
+	return { raw, scheme, host, port, user, pass, valid: hostOk && portOk };
+}
+
+// ==================== 4. SOCIAL POST & PROFILE UID EXTRACTOR (ALL PLATFORMS) ====================
+const IG_SC_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+function igShortcodeToNumericId(sc: string): string {
+	if (!sc || !/^[A-Za-z0-9_-]{5,24}$/.test(sc)) return '';
+	// Pure ES5-safe base64 -> decimal string conversion (exact 64-bit Instagram Media ID)
+	let digits = [0];
+	for (let i = 0; i < sc.length; i += 1) {
+		const val = IG_SC_ALPHABET.indexOf(sc[i]);
+		if (val < 0) return '';
+		let carry = val;
+		for (let j = 0; j < digits.length; j += 1) {
+			const cur = digits[j] * 64 + carry;
+			digits[j] = cur % 10;
+			carry = Math.floor(cur / 10);
+		}
+		while (carry > 0) {
+			digits.push(carry % 10);
+			carry = Math.floor(carry / 10);
+		}
+	}
+	return digits.reverse().join('');
+}
+
+interface IResolvedUidRow {
+	input: string;
+	platform: string;
+	kind: string;
+	uid: string;
+	secondary_id: string;
+	status: 'public' | 'private' | 'error' | 'offline';
+	status_label: string;
+	reason: string;
+	title?: string;
+	final_url?: string;
+}
+
+function extractSocialIdentifier(rawLine: string): IResolvedUidRow | null {
 	const line = rawLine.trim();
 	if (!line) return null;
 
-	const fbProfileId = line.match(/[?&](?:id|story_fbid|fbid|v)=(\d{6,})/i);
-	if (fbProfileId) return { platform: 'Facebook ID', value: fbProfileId[1] };
-
-	const tiktokHandle = line.match(/tiktok\.com\/@([a-zA-Z0-9._]+)/i);
-	if (tiktokHandle) return { platform: 'TikTok', value: `@${tiktokHandle[1]}` };
-
-	const igHandle = line.match(/instagram\.com\/(?!p\/|reel\/|stories\/)([a-zA-Z0-9._]+)/i);
-	if (igHandle) return { platform: 'Instagram', value: `@${igHandle[1]}` };
-
-	const ytHandle = line.match(/youtube\.com\/(@[a-zA-Z0-9._-]+|channel\/[a-zA-Z0-9_-]+)/i);
-	if (ytHandle) return { platform: 'YouTube', value: ytHandle[1] };
-
-	const tgHandle = line.match(/(?:t\.me|telegram\.me)\/([a-zA-Z0-9_]+)/i);
-	if (tgHandle) return { platform: 'Telegram', value: `@${tgHandle[1]}` };
-
-	const fbSlug = line.match(
-		/(?:facebook\.com|fb\.com)\/(?!watch|groups|share|photo|reel)([a-zA-Z0-9.]+)/i,
-	);
-	if (fbSlug) return { platform: 'Facebook', value: fbSlug[1] };
-
-	const shopeeSlug = line.match(/shopee\.vn\/([a-zA-Z0-9._-]+)/i);
-	if (shopeeSlug) return { platform: 'Shopee', value: shopeeSlug[1] };
-
-	const numericMatch = line.match(/(\d{9,})/);
-	if (numericMatch) return { platform: 'Numeric ID', value: numericMatch[1] };
-
-	return { platform: 'Raw', value: line };
-}
-
-// ==================== RANDOM PASSWORD GENERATOR ====================
-function buildRandomPasswords(
-	count: number,
-	length: number,
-	opts: { upper: boolean; lower: boolean; digits: boolean; symbols: boolean },
-): string[] {
-	let chars = '';
-	if (opts.upper) chars += 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-	if (opts.lower) chars += 'abcdefghijkmnopqrstuvwxyz';
-	if (opts.digits) chars += '23456789';
-	if (opts.symbols) chars += '!@#$%^&*_-';
-	if (!chars) chars = 'abcdefghijkmnopqrstuvwxyz23456789';
-
-	const list: string[] = [];
-	const buf = new Uint32Array(length);
-	for (let i = 0; i < count; i += 1) {
-		window.crypto.getRandomValues(buf);
-		let pw = '';
-		for (let j = 0; j < length; j += 1) {
-			pw += chars[buf[j] % chars.length];
-		}
-		list.push(pw);
+	if (/^\d{7,22}$/.test(line)) {
+		return {
+			input: line,
+			platform: 'UID gốc',
+			kind: 'ID số',
+			uid: line,
+			secondary_id: '',
+			status: 'offline',
+			status_label: 'Nhận diện nhanh',
+			reason: 'Chuỗi UID số trực tiếp',
+		};
 	}
-	return list;
+
+	let candidate = line;
+	if (!/^https?:\/\//i.test(candidate) && /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/|$|\?)/.test(candidate)) {
+		candidate = `https://${candidate}`;
+	}
+
+	let u: URL | null = null;
+	try {
+		u = new URL(candidate);
+	} catch {
+		return {
+			input: line,
+			platform: 'Không xác định',
+			kind: 'Sai định dạng',
+			uid: '',
+			secondary_id: '',
+			status: 'error',
+			status_label: 'Link lỗi',
+			reason: 'Đường dẫn không đúng cú pháp URL',
+		};
+	}
+
+	const host = u.hostname.toLowerCase();
+	const path = u.pathname || '/';
+	const full = u.href;
+
+	// Facebook (Post, Reel, Video, Photo, Group Post, Share, Profile)
+	if (/(^|\.)(facebook\.com|fb\.com|fb\.watch)$/i.test(host)) {
+		const storyFbid = u.searchParams.get('story_fbid');
+		const qId = u.searchParams.get('id');
+		const fbid = u.searchParams.get('fbid');
+		const vId = u.searchParams.get('v');
+		if (storyFbid) {
+			return {
+				input: line,
+				platform: 'Facebook',
+				kind: 'Bài viết',
+				uid: storyFbid,
+				secondary_id: qId || '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Bấm "Kiểm tra công khai" để xác minh trạng thái bài viết',
+			};
+		}
+		if (fbid) {
+			return {
+				input: line,
+				platform: 'Facebook',
+				kind: 'Ảnh / Bài viết',
+				uid: fbid,
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Ảnh / bài viết Facebook',
+			};
+		}
+		if (vId && /^\d+$/.test(vId)) {
+			return {
+				input: line,
+				platform: 'Facebook',
+				kind: 'Video',
+				uid: vId,
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Video Facebook Watch',
+			};
+		}
+		const grp = path.match(/\/groups\/([^/]+)\/(?:posts|permalink)\/([^/?#]+)/i);
+		if (grp) {
+			return {
+				input: line,
+				platform: 'Facebook',
+				kind: 'Bài viết Nhóm',
+				uid: grp[2],
+				secondary_id: grp[1],
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Bài viết trong Nhóm Facebook',
+			};
+		}
+		const post = path.match(/\/([^/]+)\/posts\/([^/?#]+)/i);
+		if (post) {
+			return {
+				input: line,
+				platform: 'Facebook',
+				kind: 'Bài viết',
+				uid: post[2],
+				secondary_id: post[1],
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Bấm "Kiểm tra công khai" để đổi pfbid & kiểm tra quyền xem',
+			};
+		}
+		const reel = path.match(/\/reels?\/(\d+)/i);
+		if (reel) {
+			return {
+				input: line,
+				platform: 'Facebook',
+				kind: 'Reel / Video',
+				uid: reel[1],
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Facebook Reel',
+			};
+		}
+		const vid = path.match(/\/videos\/(?:[^/]+\/)?(\d+)/i);
+		if (vid) {
+			return {
+				input: line,
+				platform: 'Facebook',
+				kind: 'Video',
+				uid: vid[1],
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Facebook Video',
+			};
+		}
+		const sh = path.match(/\/share\/(p|v|r)\/([^/?#]+)/i);
+		if (sh || host.includes('fb.watch')) {
+			return {
+				input: line,
+				platform: 'Facebook',
+				kind: 'Link Share rút gọn',
+				uid: sh ? sh[2] : path.replace(/^\/+|\/+$/g, ''),
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Cần giải mã',
+				reason: 'Bấm "Kiểm tra công khai" để giải link rút gọn lấy UID bài viết',
+			};
+		}
+		if (qId && /^\d{6,}$/.test(qId)) {
+			return {
+				input: line,
+				platform: 'Facebook',
+				kind: 'Profile / Fanpage',
+				uid: qId,
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Trang cá nhân / Fanpage',
+			};
+		}
+		const prof = path.match(/^\/(?!watch|groups|share|photo|reel)([a-zA-Z0-9.]+)/i);
+		if (prof) {
+			return {
+				input: line,
+				platform: 'Facebook',
+				kind: 'Profile / Fanpage',
+				uid: prof[1],
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Bấm "Kiểm tra công khai" để dò UID số',
+			};
+		}
+	}
+
+	// TikTok (Video, Photo, Shortlink, Channel)
+	if (/(^|\.)tiktok\.com$/i.test(host)) {
+		const vid = path.match(/\/@([^/]+)\/(video|photo)\/(\d+)/i);
+		if (vid) {
+			return {
+				input: line,
+				platform: 'TikTok',
+				kind: vid[2].toLowerCase() === 'photo' ? 'Bài viết Ảnh' : 'Video TikTok',
+				uid: vid[3],
+				secondary_id: `@${vid[1]}`,
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: `Kênh @${vid[1]}`,
+			};
+		}
+		const handle = path.match(/\/@([a-zA-Z0-9._]+)/i);
+		if (handle) {
+			return {
+				input: line,
+				platform: 'TikTok',
+				kind: 'Kênh TikTok',
+				uid: `@${handle[1]}`,
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Trang kênh TikTok',
+			};
+		}
+		return {
+			input: line,
+			platform: 'TikTok',
+			kind: 'Link rút gọn TikTok',
+			uid: path.replace(/^\/+|\/+$/g, ''),
+			secondary_id: '',
+			status: 'offline',
+			status_label: 'Cần giải mã',
+			reason: 'Bấm "Kiểm tra công khai" để mở link rút gọn lấy ID video',
+		};
+	}
+
+	// Instagram (Post, Reel, Story, Profile — converts Shortcode -> Numeric Media ID)
+	if (/(^|\.)(instagram\.com|instagr\.am)$/i.test(host)) {
+		const post = path.match(/\/(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
+		if (post) {
+			const num = igShortcodeToNumericId(post[2]);
+			return {
+				input: line,
+				platform: 'Instagram',
+				kind: post[1].toLowerCase().startsWith('reel') ? 'Instagram Reel' : 'Bài viết IG',
+				uid: num || post[2],
+				secondary_id: num ? post[2] : '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: num ? `Shortcode: ${post[2]}` : 'Bài viết Instagram',
+			};
+		}
+		const st = path.match(/\/stories\/([^/]+)\/(\d+)/i);
+		if (st) {
+			return {
+				input: line,
+				platform: 'Instagram',
+				kind: 'Story IG',
+				uid: st[2],
+				secondary_id: `@${st[1]}`,
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: `Story của @${st[1]}`,
+			};
+		}
+		const usr = path.match(/^\/(?!explore|accounts|direct|reels|p|tv)([a-zA-Z0-9._]+)/i);
+		if (usr) {
+			return {
+				input: line,
+				platform: 'Instagram',
+				kind: 'Trang cá nhân IG',
+				uid: `@${usr[1]}`,
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Tài khoản Instagram',
+			};
+		}
+	}
+
+	// YouTube (Video, Shorts, Live, Community Post, Channel)
+	if (/(^|\.)(youtube\.com|youtu\.be)$/i.test(host)) {
+		const v = u.searchParams.get('v');
+		const sh = path.match(/\/(shorts|live|embed)\/([A-Za-z0-9_-]{8,15})/i);
+		const pst = path.match(/\/post\/([A-Za-z0-9_-]+)/i);
+		if (v) {
+			return {
+				input: line,
+				platform: 'YouTube',
+				kind: 'Video YouTube',
+				uid: v,
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Video YouTube',
+			};
+		}
+		if (host.includes('youtu.be')) {
+			const id = path.replace(/^\/+|\/+$/g, '').split('/')[0];
+			if (id) {
+				return {
+					input: line,
+					platform: 'YouTube',
+					kind: 'Video YouTube',
+					uid: id,
+					secondary_id: '',
+					status: 'offline',
+					status_label: 'Chưa kiểm tra',
+					reason: 'Video YouTube',
+				};
+			}
+		}
+		if (sh) {
+			return {
+				input: line,
+				platform: 'YouTube',
+				kind: sh[1].toLowerCase() === 'shorts' ? 'YouTube Shorts' : 'Video / Live YT',
+				uid: sh[2],
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Video YouTube',
+			};
+		}
+		if (pst) {
+			return {
+				input: line,
+				platform: 'YouTube',
+				kind: 'Bài viết Cộng đồng YT',
+				uid: pst[1],
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Bài đăng cộng đồng',
+			};
+		}
+		const ch = path.match(/\/(@[A-Za-z0-9._-]+|channel\/UC[A-Za-z0-9_-]+)/i);
+		if (ch) {
+			return {
+				input: line,
+				platform: 'YouTube',
+				kind: 'Kênh YouTube',
+				uid: ch[1].replace(/^channel\//, ''),
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Kênh YouTube',
+			};
+		}
+	}
+
+	// Threads
+	if (/(^|\.)(threads\.net|threads\.com)$/i.test(host)) {
+		const pst = path.match(/\/@([^/]+)\/post\/([A-Za-z0-9_-]+)/i);
+		if (pst) {
+			const num = igShortcodeToNumericId(pst[2]);
+			return {
+				input: line,
+				platform: 'Threads',
+				kind: 'Bài viết Threads',
+				uid: num || pst[2],
+				secondary_id: `@${pst[1]}`,
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: `Bài viết của @${pst[1]}`,
+			};
+		}
+	}
+
+	// X / Twitter
+	if (/(^|\.)(x\.com|twitter\.com)$/i.test(host)) {
+		const st = path.match(/\/([^/]+)\/status(?:es)?\/(\d+)/i);
+		if (st) {
+			return {
+				input: line,
+				platform: 'X / Twitter',
+				kind: 'Bài viết X',
+				uid: st[2],
+				secondary_id: `@${st[1]}`,
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: `Bài viết của @${st[1]}`,
+			};
+		}
+	}
+
+	// Telegram
+	if (/(^|\.)(t\.me|telegram\.me)$/i.test(host)) {
+		const msg = path.match(/^\/(?:s\/)?([A-Za-z0-9_]+)\/(\d+)/i);
+		if (msg) {
+			return {
+				input: line,
+				platform: 'Telegram',
+				kind: 'Bài viết Telegram',
+				uid: `${msg[1]}/${msg[2]}`,
+				secondary_id: msg[2],
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: `Kênh @${msg[1]} · Bài #${msg[2]}`,
+			};
+		}
+		const ch = path.match(/^\/(?:s\/)?([A-Za-z0-9_]+)/i);
+		if (ch) {
+			return {
+				input: line,
+				platform: 'Telegram',
+				kind: 'Kênh Telegram',
+				uid: `@${ch[1]}`,
+				secondary_id: '',
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Kênh / Nhóm Telegram',
+			};
+		}
+	}
+
+	// Shopee
+	if (/(^|\.)shopee\.vn$/i.test(host)) {
+		const item = path.match(/-i\.(\d+)\.(\d+)/i) || path.match(/\/product\/(\d+)\/(\d+)/i);
+		if (item) {
+			return {
+				input: line,
+				platform: 'Shopee',
+				kind: 'Sản phẩm Shopee',
+				uid: `${item[1]}.${item[2]}`,
+				secondary_id: item[2],
+				status: 'offline',
+				status_label: 'Chưa kiểm tra',
+				reason: 'Shop ID . Item ID',
+			};
+		}
+	}
+
+	// Generic post / website link
+	const numId = full.match(/(?:post|status|article|item|video|id|p)[=/_-](\d{5,})/i) ||
+		path.match(/\/(\d{6,})(?:\/|$)/);
+	const segs = path.split('/').filter(Boolean);
+	return {
+		input: line,
+		platform: host.replace(/^www\./, ''),
+		kind: numId ? 'Bài viết / ID' : 'Liên kết Web',
+		uid: numId ? numId[1] : segs[segs.length - 1] || host,
+		secondary_id: '',
+		status: 'offline',
+		status_label: 'Chưa kiểm tra',
+		reason: 'Bấm "Kiểm tra công khai" để xác minh liên kết',
+	};
 }
 
-// ==================== UNICODE BIO & CAPTION FONT STYLER ====================
-const PLAIN_UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const PLAIN_LOWER = 'abcdefghijklmnopqrstuvwxyz';
-const PLAIN_DIGITS = '0123456789';
-
-const FONT_STYLES: {
-	id: string;
-	label: string;
-	upper?: string[];
-	lower?: string[];
-	digits?: string[];
-	custom?: (text: string) => string;
-}[] = [
-	{
-		id: 'bold-sans',
-		label: 'In đậm hiện đại (Sans Bold)',
-		upper: Array.from('𝗔𝗕𝗖𝗗𝗘𝗙𝗚𝗛𝗜𝗝𝗞𝗟𝗠𝗡𝗢𝗣𝗤𝗥𝗦𝗧𝗨𝗩𝗪𝗫𝗬𝗭'),
-		lower: Array.from('𝗮𝗯𝗰𝗱𝗲𝗳𝗴𝗵𝗶𝗷𝗸𝗹𝗺𝗻𝗼𝗽𝗾𝗿𝘀𝘁𝘂𝘃𝘄𝘅𝘆𝘇'),
-		digits: Array.from('𝟬𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴𝟵'),
-	},
-	{
-		id: 'bold-serif',
-		label: 'In đậm sang trọng (Serif Bold)',
-		upper: Array.from('𝐀𝐁𝐂𝐃𝐄𝐅𝐆𝐇𝐈𝐉𝐊𝐋𝐌𝐍𝐎𝐏𝐐𝐑𝐒𝐓𝐔𝐕𝐖𝐗𝐘𝐙'),
-		lower: Array.from('𝐚𝐛𝐜𝐝𝐞𝐟𝐠𝐡𝐢𝐣𝐤𝐥𝐦𝐧𝐨𝐩𝐪𝐫𝐬𝐭𝐮𝐯𝐰𝐱𝐲𝐳'),
-		digits: Array.from('𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗'),
-	},
-	{
-		id: 'italic-bold',
-		label: 'Nghiêng đậm nổi bật',
-		upper: Array.from('𝘼𝘽𝘾𝘿𝙀𝙁𝙂𝙃𝙄𝙅𝙆𝙇𝙈𝙉𝙊𝙋𝙌𝙍𝙎𝙏𝙐𝙑𝙒𝙓𝙔𝙕'),
-		lower: Array.from('𝙖𝙗𝙘𝙙𝙚𝙛𝙜𝙝𝙞𝙟𝙠𝙡𝙢𝙣𝙤𝙥𝙦𝙧𝙨𝙩𝙪𝙫𝙬𝙭𝙮𝙯'),
-		digits: Array.from('𝟬𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴𝟵'),
-	},
-	{
-		id: 'mono',
-		label: 'Phong cách Tech (Monospace)',
-		upper: Array.from('𝙰𝙱𝙲𝙳𝙴𝙵𝙶𝙷𝙸𝙹𝙺𝙻𝙼𝙽𝙾𝙿𝚀𝚁𝚂𝚃𝚄𝚅𝚆𝚇𝚈𝚉'),
-		lower: Array.from('𝚊𝚋𝚌𝚍𝚎𝚏𝚐𝚑𝚒𝚓𝚔𝚕𝚖𝚗𝚘𝚙𝚚𝚛𝚜𝚝𝚞𝚟𝚠𝚡𝚢𝚣'),
-		digits: Array.from('𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿'),
-	},
-	{
-		id: 'small-caps',
-		label: 'Chữ hoa nhỏ (Small Caps)',
-		lower: Array.from('ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ'),
-	},
-	{
-		id: 'bubble',
-		label: 'Chữ bong bóng tròn',
-		upper: Array.from('ⒶⒷⒸⒹⒺⒻⒼⒽⒾⒿⓀⓁⓂⓃⓄⓅⓆⓇⓈⓉⓊⓋⓌⓍⓎⓏ'),
-		lower: Array.from('ⓐⓑⓒⓓⓔⓕⓖⓗⓘⓙⓚⓛⓜⓝⓞⓟⓠⓡⓢⓣⓤⓥⓦⓧⓨⓩ'),
-		digits: Array.from('⓪①②③④⑤⑥⑦⑧⑨'),
-	},
-	{
-		id: 'framed',
-		label: 'Khung trang trí Bio',
-		custom: (txt) => `『 ${txt.trim()} 』`,
-	},
-	{
-		id: 'sparkle',
-		label: 'Nhấn sao nổi bật',
-		custom: (txt) => `✦ ${txt.trim()} ✦`,
-	},
-];
-
-function applyUnicodeStyle(text: string, style: (typeof FONT_STYLES)[number]): string {
-	if (!text.trim()) return '';
-	if (style.custom) return style.custom(text);
-	return Array.from(text)
-		.map((ch) => {
-			const uIdx = PLAIN_UPPER.indexOf(ch);
-			if (uIdx >= 0 && style.upper) return style.upper[uIdx] || ch;
-			const lIdx = PLAIN_LOWER.indexOf(ch);
-			if (lIdx >= 0 && style.lower) return style.lower[lIdx] || ch;
-			const dIdx = PLAIN_DIGITS.indexOf(ch);
-			if (dIdx >= 0 && style.digits) return style.digits[dIdx] || ch;
-			return ch;
-		})
-		.join('');
-}
-
-export type TFreeToolId =
-	| '2fa'
-	| 'split'
-	| 'uid'
-	| 'password'
-	| 'textclean'
-	| 'qr'
-	| 'biofont'
-	| 'seo'
-	| 'utm';
+export type TFreeToolId = '2fa' | 'split' | 'cookie' | 'proxy' | 'uid' | 'dedup';
 
 interface IToolDef {
 	id: TFreeToolId;
@@ -224,277 +700,375 @@ interface IToolDef {
 	shortDesc: string;
 	icon: string;
 	tone: 'crimson' | 'emerald' | 'cyan' | 'amber' | 'indigo';
-	isNew?: boolean;
 }
 
 const TOOL_LIST: IToolDef[] = [
 	{
 		id: '2fa',
 		title: 'Lấy mã 2FA (TOTP)',
-		shortDesc: 'Tạo mã 6 số trực tiếp & hàng loạt',
+		shortDesc: 'Tạo mã 6 số trực tiếp & trích tự động từ chuỗi UID|PASS|2FA',
 		icon: 'PhonelinkLock',
 		tone: 'crimson',
 	},
 	{
 		id: 'split',
 		title: 'Tách cột Tài nguyên',
-		shortDesc: 'Tách UID|PASS|2FA|EMAIL theo cột',
+		shortDesc: 'Lọc, đảo thứ tự & đổi dấu ngăn cách file VIA / Clone / Mail',
 		icon: 'TableChart',
 		tone: 'indigo',
 	},
 	{
-		id: 'uid',
-		title: 'Tách UID / Link MXH',
-		shortDesc: 'Lấy UID Facebook, @TikTok, IG, Tele',
-		icon: 'Link',
-		tone: 'cyan',
-	},
-	{
-		id: 'password',
-		title: 'Tạo Mật khẩu mạnh',
-		shortDesc: 'Sinh hàng loạt mật khẩu bảo mật cao',
-		icon: 'VpnKey',
-		tone: 'emerald',
-	},
-	{
-		id: 'textclean',
-		title: 'Lọc & Làm sạch Text',
-		shortDesc: 'Xóa trùng, sắp xếp, thêm tiền/hậu tố',
-		icon: 'CleaningServices',
+		id: 'cookie',
+		title: 'Chuyển đổi Cookie',
+		shortDesc: 'Đổi qua lại Header String ↔ JSON (Cookie-Editor) ↔ Netscape',
+		icon: 'SwapHoriz',
 		tone: 'amber',
 	},
 	{
-		id: 'qr',
-		title: 'Tạo mã QR đa năng',
-		shortDesc: 'Tạo & tải ảnh QR cho Link, Zalo, SĐT',
-		icon: 'QrCode2',
-		tone: 'crimson',
-	},
-	{
-		id: 'biofont',
-		title: 'Font chữ Bio & Caption',
-		shortDesc: 'Đổi chữ đẹp cho tiểu sử FB, TikTok, IG',
-		icon: 'TextFields',
-		tone: 'indigo',
-		isNew: true,
-	},
-	{
-		id: 'seo',
-		title: 'Đếm ký tự & SEO MXH',
-		shortDesc: 'Kiểm tra chuẩn độ dài 6 nền tảng',
-		icon: 'Analytics',
-		tone: 'emerald',
-		isNew: true,
-	},
-	{
-		id: 'utm',
-		title: 'Tạo Link Zalo / UTM',
-		shortDesc: 'Tạo link chat nhanh & link đo chiến dịch',
-		icon: 'Share',
+		id: 'proxy',
+		title: 'Chuẩn hóa Proxy',
+		shortDesc: 'Kiểm tra cú pháp & đổi chuẩn IP:PORT:USER:PASS / HTTP / SOCKS5',
+		icon: 'Dns',
 		tone: 'cyan',
-		isNew: true,
+	},
+	{
+		id: 'uid',
+		title: 'Lấy UID Bài viết & Link',
+		shortDesc: 'Trích UID bài viết, video, reel đa nền tảng & kiểm tra link lỗi / riêng tư',
+		icon: 'Link',
+		tone: 'emerald',
+	},
+	{
+		id: 'dedup',
+		title: 'Lọc trùng & Trừ danh sách',
+		shortDesc: 'Loại trùng, trừ tập đã chạy (A − B), thêm tiền tố & chia lô',
+		icon: 'FilterAlt',
+		tone: 'indigo',
 	},
 ];
 
-interface ITotpResult {
-	label: string;
-	secret: string;
-	code: string;
-}
-
 const FreeMmoToolsHub: React.FC = () => {
 	const [activeTool, setActiveTool] = useState<TFreeToolId>('2fa');
+	const [railQuery, setRailQuery] = useState<string>('');
 
-	// Tool 1: 2FA Authenticator
+	// 1. 2FA TOTP state
 	const [totpInput, setTotpInput] = useState<string>('JBSWY3DPEHPK3PXP');
-	const [totpResults, setTotpResults] = useState<ITotpResult[]>([]);
-	const [secondsLeft, setSecondsLeft] = useState<number>(
-		() => 30 - (Math.floor(Date.now() / 1000) % 30),
+	const [totpResults, setTotpResults] = useState<
+		{ raw: string; label: string; secret: string; code: string }[]
+	>([]);
+	const [secondsLeft, setSecondsLeft] = useState<number>(30 - (Math.floor(Date.now() / 1000) % 30));
+
+	// 2. Column Splitter state
+	const [splitInput, setSplitInput] = useState<string>(
+		'100088991122|MatKhau123|JBSWY3DPEHPK3PXP|mail01@domain.com|PassMail1\n100088993344|MatKhau456|KRSXG5CTMVRXEZLU|mail02@domain.com|PassMail2',
 	);
+	const [splitInDelim, setSplitInDelim] = useState<string>('|');
+	const [splitOutDelim, setSplitOutDelim] = useState<string>('|');
+	const [selectedCols, setSelectedCols] = useState<number[]>([0, 1, 2]);
 
-	// Tool 2: Resource Format Splitter
-	const [splitRaw, setSplitRaw] = useState<string>(
-		'100088991122334|S88Pass@123|JBSWY3DPEHPK3PXP|user1@email.com\n100088991122335|S88Pass@456|KRSXG5CTMVRXEZLU|user2@email.com',
+	// 3. Cookie Converter state
+	const [cookieInput, setCookieInput] = useState<string>(
+		'c_user=100088991122334; xs=42%3AabcXYZ987%3A2%3A1735600000; datr=AbCdEfGhIjKlMnOp; fr=0x1234567890abcdef',
 	);
-	const [splitDelim, setSplitDelim] = useState<string>('|');
-	const [splitCols, setSplitCols] = useState<string>('1,2');
-	const [splitJoinDelim, setSplitJoinDelim] = useState<string>('|');
-	const [splitDedupe, setSplitDedupe] = useState<boolean>(true);
+	const [cookieDomain, setCookieDomain] = useState<string>('.facebook.com');
+	const [cookieOutFormat, setCookieOutFormat] = useState<'json' | 'header' | 'netscape'>('json');
 
-	// Tool 3: Link -> UID Extractor
-	const [linkRaw, setLinkRaw] = useState<string>(
-		'https://www.facebook.com/profile.php?id=100088123456789\nhttps://www.tiktok.com/@s88socialmedia/video/7399123456789\nhttps://t.me/s88support',
+	// 4. Proxy Formatter state
+	const [proxyInput, setProxyInput] = useState<string>(
+		'103.142.24.18:8080:user01:pass01\nhttp://user02:pass02@45.119.82.44:3128\n171.244.10.5|9000|user03|pass03',
 	);
+	const [proxyOutFormat, setProxyOutFormat] = useState<
+		'ip_port_user_pass' | 'user_pass_at_ip_port' | 'http_url' | 'socks5_url' | 'ip_port'
+	>('ip_port_user_pass');
+	const [proxyOnlyValid, setProxyOnlyValid] = useState<boolean>(true);
 
-	// Tool 4: Batch Password Generator
-	const [pwCount, setPwCount] = useState<number>(10);
-	const [pwLength, setPwLength] = useState<number>(14);
-	const [pwUpper, setPwUpper] = useState<boolean>(true);
-	const [pwLower, setPwLower] = useState<boolean>(true);
-	const [pwDigits, setPwDigits] = useState<boolean>(true);
-	const [pwSymbols, setPwSymbols] = useState<boolean>(true);
-	const [pwSeed, setPwSeed] = useState<number>(1);
-
-	// Tool 5: Text Cleaner
-	const [cleanInput, setCleanInput] = useState<string>(
-		'Dịch vụ tăng tương tác uy tín\nDịch vụ tăng tương tác uy tín\nGiao hàng tự động siêu tốc\n\nHỗ trợ nhanh chóng',
+	// 5. Post & Profile UID Extractor + Live Public/Error Checker state
+	const [uidInput, setUidInput] = useState<string>(
+		'https://www.facebook.com/s88social/posts/pfbid02xSamplePostId123456\nhttps://www.tiktok.com/@tiktok/video/7345678901234567890\nhttps://www.instagram.com/p/C8abc123XYZ/\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ\nhttps://t.me/telegram/215',
 	);
-	const [cleanDedupe, setCleanDedupe] = useState<boolean>(true);
-	const [cleanSort, setCleanSort] = useState<boolean>(false);
-	const [cleanPrefix, setCleanPrefix] = useState<string>('');
-	const [cleanSuffix, setCleanSuffix] = useState<string>('');
+	const [uidViewMode, setUidViewMode] = useState<'detail' | 'text'>('detail');
+	const [uidOnlyValid, setUidOnlyValid] = useState<boolean>(true);
+	const [uidChecking, setUidChecking] = useState<boolean>(false);
+	const [uidLiveRows, setUidLiveRows] = useState<IResolvedUidRow[] | null>(null);
 
-	// Tool 6: QR Code
-	const [qrText, setQrText] = useState<string>(() => window.location.origin);
-	const [qrSize, setQrSize] = useState<number>(240);
+	// 6. Dedup & List Diff (A - B) state
+	const [dedupMode, setDedupMode] = useState<'clean' | 'diff'>('clean');
+	const [dedupInputA, setDedupInputA] = useState<string>('');
+	const [dedupInputB, setDedupInputB] = useState<string>('');
+	const [diffOp, setDiffOp] = useState<'sub' | 'intersect'>('sub');
+	const [dedupPrefix, setDedupPrefix] = useState<string>('');
+	const [dedupSuffix, setDedupSuffix] = useState<string>('');
+	const [dedupSort, setDedupSort] = useState<'keep' | 'az' | 'shuffle'>('keep');
+	const [shuffleSeed, setShuffleSeed] = useState<number>(0);
 
-	// Tool 7: Bio & Caption Font Styler
-	const [bioText, setBioText] = useState<string>('S88 Social Media - Official');
-
-	// Tool 8: Social Character & SEO Counter
-	const [seoText, setSeoText] = useState<string>(
-		'Bí quyết tăng tương tác tự nhiên cho kênh TikTok & Facebook bán hàng hiệu quả! #s88 #marketing #tiktok',
-	);
-
-	// Tool 9: Direct Chat & UTM Link Builder
-	const [linkBuilderMode, setLinkBuilderMode] = useState<'chat' | 'utm'>('chat');
-	const [chatChannel, setChatChannel] = useState<'zalo' | 'messenger' | 'telegram' | 'whatsapp'>(
-		'zalo',
-	);
-	const [chatTarget, setChatTarget] = useState<string>('0988888888');
-	const [utmBaseUrl, setUtmBaseUrl] = useState<string>(() => window.location.origin);
-	const [utmSource, setUtmSource] = useState<string>('facebook');
-	const [utmMedium, setUtmMedium] = useState<string>('social');
-	const [utmCampaign, setUtmCampaign] = useState<string>('khuyen_mai_thang');
-
-	// Live TOTP clock (only ticks when 2FA tool is open!)
+	// Live TOTP refresh every 1s
 	useEffect(() => {
 		if (activeTool !== '2fa') return undefined;
 		let alive = true;
-
-		const computeAll = async () => {
+		const compute = async () => {
+			const nowSec = Math.floor(Date.now() / 1000);
+			if (alive) setSecondsLeft(30 - (nowSec % 30));
 			const lines = totpInput
 				.split(/\r?\n/)
 				.map((l) => l.trim())
-				.filter(Boolean);
-			const next: ITotpResult[] = [];
-			for (let i = 0; i < lines.length; i += 1) {
-				const rawLine = lines[i];
-				const secret = extractBase32Secret(rawLine);
-				const label = rawLine.includes('|')
-					? rawLine.split('|')[0].trim()
-					: `Key #${i + 1}`;
-				// eslint-disable-next-line no-await-in-loop
-				const code = secret ? await generateTotpCode(secret) : '';
-				next.push({ label, secret, code });
-			}
+				.filter(Boolean)
+				.slice(0, 100);
+			const next = await Promise.all(
+				lines.map(async (raw, idx) => {
+					const secret = extractBase32Secret(raw);
+					const code = secret ? await generateTotpCode(secret) : '';
+					const label = raw.includes('|') ? raw.split('|')[0].trim() : `Key #${idx + 1}`;
+					return { raw, label, secret, code };
+				}),
+			);
 			if (alive) setTotpResults(next);
 		};
-
-		computeAll();
-		const timer = window.setInterval(() => {
-			const left = 30 - (Math.floor(Date.now() / 1000) % 30);
-			setSecondsLeft(left);
-			if (left === 30) computeAll();
-		}, 1000);
-
+		compute();
+		const id = window.setInterval(compute, 1000);
 		return () => {
 			alive = false;
-			window.clearInterval(timer);
+			window.clearInterval(id);
 		};
-	}, [totpInput, activeTool]);
+	}, [activeTool, totpInput]);
+
+	// 2. Column splitter computed
+	const splitMaxCols = useMemo(() => {
+		const lines = splitInput.split(/\r?\n/).filter((l) => l.trim());
+		let mx = 0;
+		const sep = splitInDelim === '\\t' ? '\t' : splitInDelim;
+		lines.slice(0, 50).forEach((l) => {
+			const c = l.split(sep).length;
+			if (c > mx) mx = c;
+		});
+		return Math.min(Math.max(mx, 5), 12);
+	}, [splitInput, splitInDelim]);
 
 	const splitOutput = useMemo(() => {
-		const delim = splitDelim || '|';
-		const colIndices = splitCols
-			.split(',')
-			.map((n) => parseInt(n.trim(), 10) - 1)
-			.filter((n) => Number.isFinite(n) && n >= 0);
-		if (colIndices.length === 0) return [];
-		const rows = splitRaw
-			.split(/\r?\n/)
-			.map((l) => l.trim())
-			.filter(Boolean)
-			.map((line) => {
-				const parts = line.split(delim);
-				return colIndices.map((idx) => (parts[idx] || '').trim()).join(splitJoinDelim);
+		const lines = splitInput.split(/\r?\n/).filter((l) => l.trim());
+		const inSep = splitInDelim === '\\t' ? '\t' : splitInDelim;
+		const outSep = splitOutDelim === '\\t' ? '\t' : splitOutDelim;
+		return lines
+			.map((l) => {
+				const parts = l.split(inSep);
+				return selectedCols.map((idx) => (parts[idx] ?? '').trim()).join(outSep);
 			})
-			.filter(Boolean);
-		return splitDedupe ? Array.from(new Set(rows)) : rows;
-	}, [splitRaw, splitDelim, splitCols, splitJoinDelim, splitDedupe]);
+			.join('\n');
+	}, [splitInput, splitInDelim, splitOutDelim, selectedCols]);
 
-	const extractedLinks = useMemo(
-		() =>
-			linkRaw
-				.split(/\r?\n/)
-				.map(extractSocialIdentifier)
-				.filter((x): x is { platform: string; value: string } => Boolean(x)),
-		[linkRaw],
+	// 3. Cookie parsed & formatted
+	const cookieParsed = useMemo(
+		() => parseCookiesAuto(cookieInput, cookieDomain),
+		[cookieInput, cookieDomain],
 	);
 
-	const generatedPasswords = useMemo(() => {
-		const safeCount = Math.max(1, Math.min(50, Number(pwCount) || 10));
-		const safeLen = Math.max(6, Math.min(36, Number(pwLength) || 14));
-		return buildRandomPasswords(safeCount, safeLen, {
-			upper: pwUpper,
-			lower: pwLower,
-			digits: pwDigits,
-			symbols: pwSymbols,
-		});
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [pwCount, pwLength, pwUpper, pwLower, pwDigits, pwSymbols, pwSeed]);
+	const cookieMeta = useMemo(() => {
+		const map = new Map<string, string>();
+		cookieParsed.items.forEach((c) => map.set(c.name.toLowerCase(), c.value));
+		return {
+			uid: map.get('c_user') || '',
+			hasXs: Boolean(map.get('xs')),
+			hasDatr: Boolean(map.get('datr')),
+			count: cookieParsed.items.length,
+		};
+	}, [cookieParsed]);
 
-	const cleanedLines = useMemo(() => {
-		let lines = cleanInput
+	const cookieOutput = useMemo(() => {
+		if (cookieParsed.items.length === 0) return '';
+		if (cookieOutFormat === 'header') {
+			return cookieParsed.items.map((c) => `${c.name}=${c.value}`).join('; ');
+		}
+		if (cookieOutFormat === 'netscape') {
+			const header = '# Netscape HTTP Cookie File\n# Generated locally by S88 MMO Tools\n';
+			const rows = cookieParsed.items.map((c) =>
+				[
+					c.domain,
+					c.domain.startsWith('.') ? 'TRUE' : 'FALSE',
+					c.path || '/',
+					c.secure ? 'TRUE' : 'FALSE',
+					c.expirationDate || 0,
+					c.name,
+					c.value,
+				].join('\t'),
+			);
+			return header + rows.join('\n');
+		}
+		return JSON.stringify(cookieParsed.items, null, 2);
+	}, [cookieParsed, cookieOutFormat]);
+
+	// 4. Proxy batch parsed & formatted
+	const proxyParsedList = useMemo(() => {
+		return proxyInput
+			.split(/\r?\n/)
+			.map((l) => parseProxyLine(l))
+			.filter((x): x is IParsedProxy => Boolean(x));
+	}, [proxyInput]);
+
+	const proxyStats = useMemo(() => {
+		const valid = proxyParsedList.filter((p) => p.valid).length;
+		return { total: proxyParsedList.length, valid, invalid: proxyParsedList.length - valid };
+	}, [proxyParsedList]);
+
+	const proxyOutput = useMemo(() => {
+		const target = proxyOnlyValid ? proxyParsedList.filter((p) => p.valid) : proxyParsedList;
+		return target
+			.map((p) => {
+				const hasAuth = Boolean(p.user || p.pass);
+				if (proxyOutFormat === 'ip_port') return `${p.host}:${p.port}`;
+				if (proxyOutFormat === 'user_pass_at_ip_port') {
+					return hasAuth ? `${p.user}:${p.pass}@${p.host}:${p.port}` : `${p.host}:${p.port}`;
+				}
+				if (proxyOutFormat === 'http_url') {
+					return hasAuth
+						? `http://${p.user}:${p.pass}@${p.host}:${p.port}`
+						: `http://${p.host}:${p.port}`;
+				}
+				if (proxyOutFormat === 'socks5_url') {
+					return hasAuth
+						? `socks5://${p.user}:${p.pass}@${p.host}:${p.port}`
+						: `socks5://${p.host}:${p.port}`;
+				}
+				return hasAuth ? `${p.host}:${p.port}:${p.user}:${p.pass}` : `${p.host}:${p.port}`;
+			})
+			.join('\n');
+	}, [proxyParsedList, proxyOnlyValid, proxyOutFormat]);
+
+	// 5. Post & Profile UID Extractor computed (Instant Offline + Live Checked Override)
+	const uidOfflineRows = useMemo(() => {
+		return uidInput
+			.split(/\r?\n/)
+			.map((l) => extractSocialIdentifier(l))
+			.filter((x): x is IResolvedUidRow => Boolean(x));
+	}, [uidInput]);
+
+	const uidDisplayRows = uidLiveRows ?? uidOfflineRows;
+
+	const uidSummary = useMemo(() => {
+		return {
+			total: uidDisplayRows.length,
+			publicCount: uidDisplayRows.filter((r) => r.status === 'public').length,
+			privateCount: uidDisplayRows.filter((r) => r.status === 'private').length,
+			errorCount: uidDisplayRows.filter((r) => r.status === 'error').length,
+			hasChecked: uidLiveRows !== null,
+		};
+	}, [uidDisplayRows, uidLiveRows]);
+
+	const uidOutputText = useMemo(() => {
+		const target = uidOnlyValid
+			? uidDisplayRows.filter(
+					(r) => r.uid && (uidLiveRows ? r.status === 'public' : r.status !== 'error'),
+			  )
+			: uidDisplayRows.filter((r) => r.uid);
+		return target.map((r) => r.uid).join('\n');
+	}, [uidDisplayRows, uidOnlyValid, uidLiveRows]);
+
+	const handleLiveCheckUids = async () => {
+		const links = uidInput
+			.split(/\r?\n/)
+			.map((x) => x.trim())
+			.filter(Boolean)
+			.slice(0, 25);
+		if (links.length === 0) {
+			showNotification('Chưa có đường dẫn', 'Vui lòng dán ít nhất 1 link bài viết hoặc trang.', 'warning');
+			return;
+		}
+		setUidChecking(true);
+		try {
+			const res = await apiRequest<{
+				results: IResolvedUidRow[];
+				summary: { total: number; public: number; private: number; error: number };
+			}>('/api/growth/tools/resolve-uid', {
+				method: 'POST',
+				body: { links },
+			});
+			setUidLiveRows(res.results || []);
+			const s = res.summary;
+			if (s) {
+				showNotification(
+					'Hoàn tất kiểm tra liên kết',
+					`Công khai: ${s.public} · Riêng tư/Hạn chế: ${s.private} · Link lỗi: ${s.error}`,
+					s.error > 0 || s.private > 0 ? 'warning' : 'success',
+				);
+			}
+		} catch (err: any) {
+			showNotification('Không thể kiểm tra trực tiếp', err.message, 'danger');
+		} finally {
+			setUidChecking(false);
+		}
+	};
+
+	// 6. Dedup & Diff computed
+	const dedupResult = useMemo(() => {
+		const listA = dedupInputA
 			.split(/\r?\n/)
 			.map((l) => l.trim())
 			.filter(Boolean);
-		if (cleanDedupe) lines = Array.from(new Set(lines));
-		if (cleanSort) lines = [...lines].sort((a, b) => a.localeCompare(b, 'vi'));
-		return lines.map((l) => `${cleanPrefix}${l}${cleanSuffix}`);
-	}, [cleanInput, cleanDedupe, cleanSort, cleanPrefix, cleanSuffix]);
+		const uniqueA = Array.from(new Set(listA));
 
-	const qrImageUrl = useMemo(() => {
-		const content = qrText.trim() || window.location.origin;
-		return `https://api.qrserver.com/v1/create-qr-code/?size=${qrSize}x${qrSize}&margin=12&data=${encodeURIComponent(
-			content,
-		)}`;
-	}, [qrText, qrSize]);
-
-	const seoStats = useMemo(() => {
-		const chars = seoText.length;
-		const words = seoText.trim() ? seoText.trim().split(/\s+/).length : 0;
-		const lines = seoText ? seoText.split(/\r?\n/).length : 0;
-		const hashtags = (seoText.match(/#[\p{L}\p{N}_]+/gu) || []).length;
-		const mentions = (seoText.match(/@[a-zA-Z0-9._]+/g) || []).length;
-		return { chars, words, lines, hashtags, mentions };
-	}, [seoText]);
-
-	const builtLink = useMemo(() => {
-		if (linkBuilderMode === 'chat') {
-			const clean = chatTarget.trim().replace(/\s+/g, '');
-			if (!clean) return '';
-			if (chatChannel === 'zalo') return `https://zalo.me/${clean.replace(/^\+/, '')}`;
-			if (chatChannel === 'messenger') return `https://m.me/${clean.replace(/^@/, '')}`;
-			if (chatChannel === 'telegram') return `https://t.me/${clean.replace(/^@/, '')}`;
-			const digits = clean.replace(/[^\d]/g, '');
-			const intl = digits.startsWith('0') ? `84${digits.slice(1)}` : digits;
-			return `https://wa.me/${intl}`;
+		let rows = uniqueA;
+		if (dedupMode === 'diff') {
+			const setB = new Set(
+				dedupInputB
+					.split(/\r?\n/)
+					.map((l) => l.trim())
+					.filter(Boolean),
+			);
+			rows =
+				diffOp === 'sub'
+					? uniqueA.filter((x) => !setB.has(x))
+					: uniqueA.filter((x) => setB.has(x));
 		}
-		const base = utmBaseUrl.trim();
-		if (!base) return '';
-		try {
-			const u = new URL(/^https?:\/\//i.test(base) ? base : `https://${base}`);
-			if (utmSource.trim()) u.searchParams.set('utm_source', utmSource.trim());
-			if (utmMedium.trim()) u.searchParams.set('utm_medium', utmMedium.trim());
-			if (utmCampaign.trim()) u.searchParams.set('utm_campaign', utmCampaign.trim());
-			return u.toString();
-		} catch (_e) {
-			return base;
+
+		if (dedupSort === 'az') {
+			rows = [...rows].sort((a, b) => a.localeCompare(b));
+		} else if (dedupSort === 'shuffle') {
+			const copy = [...rows];
+			let s = shuffleSeed + 1;
+			for (let i = copy.length - 1; i > 0; i -= 1) {
+				s = (s * 16807) % 2147483647;
+				const j = s % (i + 1);
+				[copy[i], copy[j]] = [copy[j], copy[i]];
+			}
+			rows = copy;
 		}
-	}, [linkBuilderMode, chatChannel, chatTarget, utmBaseUrl, utmSource, utmMedium, utmCampaign]);
+
+		const formatted = rows.map((r) => `${dedupPrefix}${r}${dedupSuffix}`);
+		return {
+			inputCount: listA.length,
+			removedDup: listA.length - uniqueA.length,
+			outputCount: formatted.length,
+			text: formatted.join('\n'),
+		};
+	}, [dedupMode, dedupInputA, dedupInputB, diffOp, dedupPrefix, dedupSuffix, dedupSort, shuffleSeed]);
 
 	const currentMeta = TOOL_LIST.find((t) => t.id === activeTool) || TOOL_LIST[0];
+
+	const toolGroups = useMemo(() => {
+		const q = railQuery.trim().toLowerCase();
+		return [
+			{
+				label: 'Tài khoản & Bảo mật',
+				ids: ['2fa', 'split', 'cookie'] as TFreeToolId[],
+			},
+			{
+				label: 'Proxy & Xử lý đơn MXH',
+				ids: ['proxy', 'uid', 'dedup'] as TFreeToolId[],
+			},
+		]
+			.map((group) => ({
+				...group,
+				items: group.ids
+					.map((id) => TOOL_LIST.find((t) => t.id === id))
+					.filter((t): t is IToolDef => {
+						if (!t) return false;
+						if (!q) return true;
+						return (
+							t.title.toLowerCase().includes(q) ||
+							t.shortDesc.toLowerCase().includes(q)
+						);
+					}),
+			}))
+			.filter((g) => g.items.length > 0);
+	}, [railQuery]);
 
 	const handleCopy = async (label: string, val: string) => {
 		if (!val) return;
@@ -502,56 +1076,94 @@ const FreeMmoToolsHub: React.FC = () => {
 		showNotification('Đã sao chép', label, 'success');
 	};
 
+	const toggleSplitCol = (idx: number) => {
+		setSelectedCols((prev) =>
+			prev.includes(idx) ? prev.filter((c) => c !== idx) : [...prev, idx],
+		);
+	};
+
 	return (
 		<div className='s88-mmo-shell'>
-			{/* Clean Architectural 2-Group Left Tool Rail */}
+			{/* Clean 2-Group Left Tool Rail (6 High-Utility MMO Power Tools) */}
 			<aside className='s88-mmo-rail' aria-label='Danh sách công cụ MMO'>
-				{[
-					{
-						label: 'Tài khoản & dữ liệu',
-						ids: ['2fa', 'split', 'uid', 'password', 'textclean'] as TFreeToolId[],
-					},
-					{
-						label: 'Marketing & nội dung',
-						ids: ['qr', 'biofont', 'seo', 'utm'] as TFreeToolId[],
-					},
-				].map((group) => (
-					<div key={group.label} className='s88-mmo-rail-group'>
-						<div className='s88-mmo-rail-title'>{group.label}</div>
-						<div className='s88-mmo-rail-list'>
-							{group.ids.map((id) => {
-								const tool = TOOL_LIST.find((t) => t.id === id);
-								if (!tool) return null;
-								const isActive = activeTool === tool.id;
-								return (
-									<button
-										key={tool.id}
-										type='button'
-										className={classNames('s88-mmo-rail-item', {
-											'is-active': isActive,
-										})}
-										onClick={() => setActiveTool(tool.id)}>
-										<span className={`s88-mmo-rail-ico is-${tool.tone}`}>
-											<Icon icon={tool.icon} size='sm' />
-										</span>
-										<span className='text-truncate'>{tool.title}</span>
-									</button>
-								);
-							})}
+				<div className='s88-mmo-rail-search'>
+					<Icon icon='Search' size='sm' className='s88-mmo-rail-search-ico' />
+					<input
+						type='text'
+						className='s88-mmo-rail-search-input'
+						placeholder='Tìm nhanh công cụ...'
+						value={railQuery}
+						onChange={(e) => setRailQuery(e.target.value)}
+						aria-label='Tìm nhanh công cụ MMO'
+					/>
+					{railQuery && (
+						<button
+							type='button'
+							className='s88-mmo-rail-search-clear'
+							onClick={() => setRailQuery('')}
+							aria-label='Xóa từ khóa tìm kiếm'>
+							<Icon icon='Close' size='sm' />
+						</button>
+					)}
+				</div>
+
+				{toolGroups.length === 0 ? (
+					<div className='s88-mmo-rail-empty'>Không tìm thấy công cụ phù hợp</div>
+				) : (
+					toolGroups.map((group) => (
+						<div key={group.label} className='s88-mmo-rail-group'>
+							<div className='s88-mmo-rail-title'>{group.label}</div>
+							<div className='s88-mmo-rail-list'>
+								{group.items.map((tool) => {
+									const isActive = activeTool === tool.id;
+									return (
+										<button
+											key={tool.id}
+											type='button'
+											className={classNames(
+												's88-mmo-rail-item',
+												`is-${tool.tone}`,
+												{ 'is-active': isActive },
+											)}
+											onClick={() => setActiveTool(tool.id)}>
+											<span className={`s88-mmo-rail-ico is-${tool.tone}`}>
+												<Icon icon={tool.icon} size='sm' />
+											</span>
+											<span className='min-w-0 flex-grow-1'>
+												<span className='s88-mmo-rail-name text-truncate d-block'>
+													{tool.title}
+												</span>
+											</span>
+											{isActive && (
+												<Icon
+													icon='ChevronRight'
+													size='sm'
+													className='s88-mmo-rail-chev flex-shrink-0'
+												/>
+											)}
+										</button>
+									);
+								})}
+							</div>
 						</div>
-					</div>
-				))}
+					))
+				)}
+
+				<div className='s88-mmo-rail-foot'>
+					<Icon icon='VerifiedUser' size='sm' className='text-success flex-shrink-0' />
+					<span>Xử lý 100% tại trình duyệt · Không lưu dữ liệu lên máy chủ</span>
+				</div>
 			</aside>
 
 			{/* Right Tool Workspace */}
 			<div className='s88-mmo-main'>
-				<div className='s88-mmo-main-head'>
+				<div className={`s88-mmo-main-head is-tone-${currentMeta.tone}`}>
 					<div className='d-flex align-items-center gap-3 min-w-0'>
 						<span className={`s88-ft-studio-ico is-${currentMeta.tone}`}>
 							<Icon icon={currentMeta.icon} size='lg' />
 						</span>
 						<div className='min-w-0'>
-							<h5 className='fw-bold mb-0 text-truncate' style={{ fontSize: '1.02rem' }}>
+							<h5 className='fw-bold mb-0 text-truncate' style={{ fontSize: '1.05rem' }}>
 								{currentMeta.title}
 							</h5>
 							<div className='small text-muted text-truncate'>
@@ -560,890 +1172,1039 @@ const FreeMmoToolsHub: React.FC = () => {
 						</div>
 					</div>
 					<span className='s88-ft-privacy-pill flex-shrink-0'>
-						<Icon icon='Security' size='sm' color='success' />
-						<span>Xử lý cục bộ · Miễn phí</span>
+						<span className='s88-ft-live-dot' aria-hidden='true' />
+						<span>Trực tiếp trên trình duyệt · Miễn phí</span>
 					</span>
 				</div>
 
 				<div className='s88-ft-studio-body'>
-					{/* 1. 2FA TOTP */}
+					{/* 1. 2FA TOTP LIVE & BATCH */}
 					{activeTool === '2fa' && (
-						<div className='row g-4 align-items-stretch'>
-							<div className='col-lg-6 d-flex flex-column'>
-								<div className='d-flex justify-content-between align-items-center mb-2'>
-									<label htmlFor='ft-2fa-in' className='form-label fw-bold small mb-0'>
-										Nhập khóa 2FA (mỗi dòng 1 mã hoặc chuỗi UID|PASS|2FA)
-									</label>
-									<button
-										type='button'
-										className='btn btn-link btn-sm p-0 text-muted text-decoration-none'
-										onClick={() => setTotpInput('')}>
-										Xóa trắng
-									</button>
-								</div>
-								<textarea
-									id='ft-2fa-in'
-									className='form-control font-monospace flex-grow-1 s88-ft-textarea'
-									rows={7}
-									placeholder='VD: JBSWY3DPEHPK3PXP hoặc 10008899|Pass123|JBSWY3DPEHPK3PXP'
-									value={totpInput}
-									onChange={(e) => setTotpInput(e.target.value)}
-								/>
-							</div>
-
-							<div className='col-lg-6 d-flex flex-column'>
-								<div className='d-flex justify-content-between align-items-center mb-2'>
-									<span className='fw-bold small'>
-										Mã 6 số trực tiếp ({totpResults.length})
-									</span>
-									<span
-										className={classNames('badge rounded-pill px-2 py-1', {
-											'bg-l10-success text-success': secondsLeft > 7,
-											'bg-l10-danger text-danger': secondsLeft <= 7,
-										})}>
-										Đổi mã sau {secondsLeft}s
-									</span>
-								</div>
-								<div className='progress rounded-pill mb-3' style={{ height: 5 }}>
-									<div
-										className={`progress-bar rounded-pill ${
-											secondsLeft <= 7 ? 'bg-danger' : 'bg-success'
-										}`}
-										style={{
-											width: `${(secondsLeft / 30) * 100}%`,
-											transition: 'width 0.9s linear',
-										}}
-									/>
-								</div>
-								<div className='s88-ft-result-box flex-grow-1 d-flex flex-column gap-2'>
-									{totpResults.length === 0 ? (
-										<div className='text-muted small text-center my-auto py-4'>
-											Dán khóa Secret 2FA bên trái để lấy mã 6 số ngay.
+						<div className='row g-3 align-items-stretch'>
+							<div className='col-lg-6 d-flex'>
+								<div className='s88-ft-pane w-100'>
+									<div className='s88-ft-pane-head'>
+										<div className='d-flex align-items-center gap-2 min-w-0'>
+											<label
+												htmlFor='ft-2fa-in'
+												className='s88-ft-pane-title mb-0 text-truncate'>
+												Khóa 2FA đầu vào
+											</label>
+											<span className='s88-ft-pane-cnt s88-num'>
+												{totpResults.length} dòng
+											</span>
 										</div>
-									) : (
-										totpResults.map((r, idx) => (
-											<div
-												key={`${r.secret}-${idx}`}
-												className='s88-ft-2fa-row'>
-												<div className='min-w-0'>
-													<div className='small fw-semibold text-truncate'>
-														{r.label}
-													</div>
-													<div
-														className='text-muted font-monospace text-truncate'
-														style={{ fontSize: '0.72rem' }}>
-														{r.secret || 'Khóa chưa hợp lệ'}
-													</div>
-												</div>
-												<div className='d-flex align-items-center gap-2 flex-shrink-0'>
-													<span className='s88-ft-2fa-code s88-num'>
-														{r.code
-															? `${r.code.slice(0, 3)} ${r.code.slice(
-																	3,
-															  )}`
-															: '------'}
-													</span>
-													{r.code && (
-														<Button
-															size='sm'
-															color='primary'
-															isLight
-															icon='ContentCopy'
-															onClick={() =>
-																handleCopy(
-																	`Mã 2FA ${r.code}`,
-																	r.code,
-																)
-															}>
-															Copy
-														</Button>
-													)}
-												</div>
-											</div>
-										))
-									)}
-								</div>
-							</div>
-						</div>
-					)}
-
-					{/* 2. RESOURCE FORMAT SPLITTER */}
-					{activeTool === 'split' && (
-						<div className='row g-4 align-items-stretch'>
-							<div className='col-lg-6 d-flex flex-column gap-3'>
-								<div>
-									<label htmlFor='ft-split-in' className='form-label fw-bold small'>
-										Danh sách tài nguyên gốc
-									</label>
-									<textarea
-										id='ft-split-in'
-										className='form-control font-monospace s88-ft-textarea'
-										rows={6}
-										value={splitRaw}
-										onChange={(e) => setSplitRaw(e.target.value)}
-									/>
-								</div>
-								<div className='row g-2'>
-									<div className='col-4'>
-										<label htmlFor='ft-split-d' className='form-label small text-muted mb-1'>
-											Dấu ngăn cách
-										</label>
-										<Input
-											id='ft-split-d'
-											value={splitDelim}
-											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-												setSplitDelim(e.target.value)
-											}
-										/>
-									</div>
-									<div className='col-4'>
-										<label htmlFor='ft-split-c' className='form-label small text-muted mb-1'>
-											Cột cần lấy
-										</label>
-										<Input
-											id='ft-split-c'
-											placeholder='1,2'
-											value={splitCols}
-											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-												setSplitCols(e.target.value)
-											}
-										/>
-									</div>
-									<div className='col-4'>
-										<label htmlFor='ft-split-j' className='form-label small text-muted mb-1'>
-											Nối kết quả bằng
-										</label>
-										<Input
-											id='ft-split-j'
-											value={splitJoinDelim}
-											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-												setSplitJoinDelim(e.target.value)
-											}
-										/>
-									</div>
-								</div>
-								<div className='d-flex flex-wrap align-items-center justify-content-between gap-2'>
-									<div className='d-flex flex-wrap gap-1'>
-										{[
-											{ lbl: 'UID|PASS', cols: '1,2' },
-											{ lbl: 'Chỉ UID', cols: '1' },
-											{ lbl: 'Chỉ 2FA', cols: '3' },
-											{ lbl: 'Chỉ Email', cols: '4' },
-										].map((preset) => (
+										<div className='d-flex align-items-center gap-1 flex-shrink-0'>
 											<button
-												key={preset.lbl}
 												type='button'
-												className={classNames('s88-qf-chip', {
-													'is-active': splitCols === preset.cols,
-												})}
-												onClick={() => setSplitCols(preset.cols)}>
-												{preset.lbl}
-											</button>
-										))}
-									</div>
-									<label
-										htmlFor='ft-split-dedupe'
-										className='form-check d-inline-flex align-items-center gap-2 mb-0 small cursor-pointer'>
-										<input
-											id='ft-split-dedupe'
-											type='checkbox'
-											className='form-check-input mt-0'
-											checked={splitDedupe}
-											onChange={(e) => setSplitDedupe(e.target.checked)}
-										/>
-										<span>Lọc trùng</span>
-									</label>
-								</div>
-							</div>
-
-							<div className='col-lg-6 d-flex flex-column'>
-								<div className='d-flex justify-content-between align-items-center mb-2'>
-									<span className='fw-bold small'>
-										Kết quả ({splitOutput.length} dòng)
-									</span>
-									<div className='d-flex gap-2'>
-										<Button
-											size='sm'
-											color='primary'
-											isLight
-											icon='ContentCopy'
-											isDisable={splitOutput.length === 0}
-											onClick={() =>
-												handleCopy(
-													`Đã sao chép ${splitOutput.length} dòng`,
-													splitOutput.join('\n'),
-												)
-											}>
-											Sao chép
-										</Button>
-										<Button
-											size='sm'
-											color='light'
-											className='border'
-											icon='Download'
-											isDisable={splitOutput.length === 0}
-											onClick={() =>
-												downloadTextFile(
-													's88-tach-cot.txt',
-													splitOutput.join('\n'),
-												)
-											}>
-											Tải .TXT
-										</Button>
-									</div>
-								</div>
-								<textarea
-									readOnly
-									className='form-control font-monospace flex-grow-1 s88-ft-textarea'
-									rows={8}
-									value={splitOutput.join('\n')}
-								/>
-							</div>
-						</div>
-					)}
-
-					{/* 3. UID / LINK EXTRACTOR */}
-					{activeTool === 'uid' && (
-						<div className='row g-4 align-items-stretch'>
-							<div className='col-lg-6 d-flex flex-column'>
-								<label htmlFor='ft-uid-in' className='form-label fw-bold small'>
-									Dán danh sách link Facebook, TikTok, Instagram, YouTube, Telegram
-								</label>
-								<textarea
-									id='ft-uid-in'
-									className='form-control font-monospace flex-grow-1 s88-ft-textarea'
-									rows={7}
-									value={linkRaw}
-									onChange={(e) => setLinkRaw(e.target.value)}
-								/>
-							</div>
-							<div className='col-lg-6 d-flex flex-column'>
-								<div className='d-flex justify-content-between align-items-center mb-2'>
-									<span className='fw-bold small'>
-										Kết quả trích xuất ({extractedLinks.length})
-									</span>
-									<Button
-										size='sm'
-										color='primary'
-										isLight
-										icon='ContentCopy'
-										isDisable={extractedLinks.length === 0}
-										onClick={() =>
-											handleCopy(
-												`Đã sao chép ${extractedLinks.length} mã`,
-												extractedLinks.map((x) => x.value).join('\n'),
-											)
-										}>
-										Copy tất cả
-									</Button>
-								</div>
-								<div className='s88-ft-result-box flex-grow-1 d-flex flex-column gap-2'>
-									{extractedLinks.map((item, idx) => (
-										<div
-											key={`${item.value}-${idx}`}
-											className='s88-ft-2fa-row'>
-											<div className='d-flex align-items-center gap-2 min-w-0'>
-												<span className='badge bg-l10-info text-info flex-shrink-0'>
-													{item.platform}
-												</span>
-												<span className='font-monospace fw-bold small text-truncate'>
-													{item.value}
-												</span>
-											</div>
-											<Button
-												size='sm'
-												color='light'
-												className='border flex-shrink-0'
-												icon='ContentCopy'
+												className='s88-ft-mini-btn'
 												onClick={() =>
-													handleCopy(item.value, item.value)
+													setTotpInput(
+														'100088991122|Pass123|JBSWY3DPEHPK3PXP\nKRSXG5CTMVRXEZLU',
+													)
 												}>
-												Copy
-											</Button>
+												Dán mẫu
+											</button>
+											<button
+												type='button'
+												className='s88-ft-mini-btn is-muted'
+												disabled={!totpInput}
+												onClick={() => setTotpInput('')}>
+												Xóa
+											</button>
 										</div>
-									))}
+									</div>
+									<textarea
+										id='ft-2fa-in'
+										className='s88-ft-pane-textarea font-monospace'
+										placeholder='Mỗi dòng 1 khóa Secret 2FA hoặc chuỗi UID|PASS|2FA...'
+										value={totpInput}
+										onChange={(e) => setTotpInput(e.target.value)}
+									/>
+									<div className='s88-ft-pane-foot'>
+										Hỗ trợ nhập hàng loạt tối đa 100 dòng (tự lọc cột chứa khóa
+										Base32).
+									</div>
 								</div>
 							</div>
-						</div>
-					)}
 
-					{/* 4. PASSWORD GENERATOR */}
-					{activeTool === 'password' && (
-						<div className='row g-4 align-items-stretch'>
-							<div className='col-lg-6 d-flex flex-column gap-3'>
-								<div className='row g-3'>
-									<div className='col-6'>
-										<label htmlFor='ft-pw-len' className='form-label small fw-bold'>
-											Độ dài mật khẩu ({pwLength} ký tự)
-										</label>
-										<input
-											id='ft-pw-len'
-											type='range'
-											className='form-range'
-											min={8}
-											max={32}
-											value={pwLength}
-											onChange={(e) => setPwLength(Number(e.target.value))}
-										/>
-									</div>
-									<div className='col-6'>
-										<label htmlFor='ft-pw-cnt' className='form-label small fw-bold'>
-											Số lượng tạo (1 - 50)
-										</label>
-										<Input
-											id='ft-pw-cnt'
-											type='number'
-											min={1}
-											max={50}
-											value={pwCount}
-											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-												setPwCount(Number(e.target.value))
-											}
-										/>
-									</div>
-								</div>
-
-								<div className='d-flex flex-wrap gap-2'>
-									{[
-										{ id: 'u', lbl: 'Chữ HOA (A-Z)', val: pwUpper, set: setPwUpper },
-										{ id: 'l', lbl: 'Chữ thường (a-z)', val: pwLower, set: setPwLower },
-										{ id: 'd', lbl: 'Số (0-9)', val: pwDigits, set: setPwDigits },
-										{ id: 's', lbl: 'Ký tự đặc biệt (!@#)', val: pwSymbols, set: setPwSymbols },
-									].map((opt) => (
+							<div className='col-lg-6 d-flex'>
+								<div className='s88-ft-pane w-100'>
+									<div className='s88-ft-pane-head'>
+										<div className='d-flex align-items-center gap-2 min-w-0'>
+											<span className='s88-ft-pane-title text-truncate'>
+												Mã 6 số trực tiếp
+											</span>
+											<span
+												className={classNames(
+													's88-ft-pane-cnt s88-num',
+													secondsLeft <= 7 ? 'is-danger' : 'is-success',
+												)}>
+												{secondsLeft}s
+											</span>
+										</div>
 										<button
-											key={opt.id}
 											type='button'
-											className={classNames('s88-qf-chip', {
-												'is-active': opt.val,
-											})}
-											onClick={() => opt.set(!opt.val)}>
-											{opt.lbl}
-										</button>
-									))}
-								</div>
-
-								<div className='mt-auto'>
-									<Button
-										color='primary'
-										icon='Refresh'
-										className='fw-semibold px-4'
-										onClick={() => setPwSeed((s) => s + 1)}>
-										Tạo bộ mật khẩu mới
-									</Button>
-								</div>
-							</div>
-
-							<div className='col-lg-6 d-flex flex-column'>
-								<div className='d-flex justify-content-between align-items-center mb-2'>
-									<span className='fw-bold small'>
-										Danh sách mật khẩu ({generatedPasswords.length})
-									</span>
-									<div className='d-flex gap-2'>
-										<Button
-											size='sm'
-											color='primary'
-											isLight
-											icon='ContentCopy'
+											className='s88-ft-mini-btn is-primary flex-shrink-0'
+											disabled={!totpResults.some((r) => r.code)}
 											onClick={() =>
 												handleCopy(
-													`Đã sao chép ${generatedPasswords.length} mật khẩu`,
-													generatedPasswords.join('\n'),
+													'Tất cả mã 2FA',
+													totpResults
+														.filter((r) => r.code)
+														.map((r) => `${r.label} | ${r.code}`)
+														.join('\n'),
 												)
 											}>
-											Sao chép
-										</Button>
-										<Button
-											size='sm'
-											color='light'
-											className='border'
-											icon='Download'
-											onClick={() =>
-												downloadTextFile(
-													's88-passwords.txt',
-													generatedPasswords.join('\n'),
-												)
-											}>
-											Tải .TXT
-										</Button>
+											<Icon icon='ContentCopy' size='sm' />
+											<span>Copy tất cả</span>
+										</button>
+									</div>
+									<div className='s88-ft-2fa-bar' aria-hidden='true'>
+										<div
+											className={classNames('s88-ft-2fa-bar-fill', {
+												'is-urgent': secondsLeft <= 7,
+											})}
+											style={{ width: `${(secondsLeft / 30) * 100}%` }}
+										/>
+									</div>
+									<div className='s88-ft-pane-scroll s88-slim-scroll'>
+										{totpResults.length === 0 ? (
+											<div className='s88-ft-empty-note'>
+												Dán khóa Secret 2FA bên trái để nhận mã xác thực 6 số
+												tức thì.
+											</div>
+										) : (
+											<div className='d-flex flex-column gap-2'>
+												{totpResults.map((r, idx) => (
+													<div
+														key={`${r.secret}-${idx}`}
+														className='s88-ft-2fa-row'>
+														<div className='min-w-0'>
+															<div className='small fw-bold text-truncate'>
+																{r.label}
+															</div>
+															<div
+																className='text-muted font-monospace text-truncate'
+																style={{ fontSize: '0.72rem' }}>
+																{r.secret || 'Khóa chưa hợp lệ'}
+															</div>
+														</div>
+														<div className='d-flex align-items-center gap-2 flex-shrink-0'>
+															<span className='s88-ft-2fa-code s88-num'>
+																{r.code
+																	? `${r.code.slice(0, 3)} ${r.code.slice(3)}`
+																	: '------'}
+															</span>
+															{r.code && (
+																<button
+																	type='button'
+																	className='s88-ft-copy-chip'
+																	title='Sao chép mã 6 số'
+																	onClick={() =>
+																		handleCopy(
+																			`Mã 2FA ${r.label}`,
+																			r.code,
+																		)
+																	}>
+																	<Icon
+																		icon='ContentCopy'
+																		size='sm'
+																	/>
+																</button>
+															)}
+														</div>
+													</div>
+												))}
+											</div>
+										)}
+									</div>
+									<div className='s88-ft-pane-foot'>
+										Mã tự động cập nhật theo chuẩn RFC-6238 mỗi 30 giây.
 									</div>
 								</div>
-								<textarea
-									readOnly
-									className='form-control font-monospace flex-grow-1 s88-ft-textarea'
-									rows={7}
-									value={generatedPasswords.join('\n')}
-								/>
 							</div>
 						</div>
 					)}
 
-					{/* 5. TEXT CLEANER */}
-					{activeTool === 'textclean' && (
-						<div className='row g-4 align-items-stretch'>
-							<div className='col-lg-6 d-flex flex-column gap-3'>
-								<div>
-									<label htmlFor='ft-cl-in' className='form-label fw-bold small'>
-										Văn bản cần làm sạch
-									</label>
-									<textarea
-										id='ft-cl-in'
-										className='form-control s88-ft-textarea'
-										rows={6}
-										value={cleanInput}
-										onChange={(e) => setCleanInput(e.target.value)}
-									/>
-								</div>
-								<div className='row g-2'>
-									<div className='col-6'>
-										<Input
-											placeholder='Thêm tiền tố đầu dòng...'
-											value={cleanPrefix}
-											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-												setCleanPrefix(e.target.value)
-											}
-										/>
-									</div>
-									<div className='col-6'>
-										<Input
-											placeholder='Thêm hậu tố cuối dòng...'
-											value={cleanSuffix}
-											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-												setCleanSuffix(e.target.value)
-											}
-										/>
-									</div>
-								</div>
-								<div className='d-flex flex-wrap gap-2'>
-									<button
-										type='button'
-										className={classNames('s88-qf-chip', {
-											'is-active': cleanDedupe,
-										})}
-										onClick={() => setCleanDedupe(!cleanDedupe)}>
-										Xóa dòng trùng
-									</button>
-									<button
-										type='button'
-										className={classNames('s88-qf-chip', {
-											'is-active': cleanSort,
-										})}
-										onClick={() => setCleanSort(!cleanSort)}>
-										Sắp xếp A - Z
-									</button>
-								</div>
-							</div>
-
-							<div className='col-lg-6 d-flex flex-column'>
-								<div className='d-flex justify-content-between align-items-center mb-2'>
-									<span className='fw-bold small'>
-										Kết quả ({cleanedLines.length} dòng sạch)
-									</span>
-									<Button
-										size='sm'
-										color='primary'
-										isLight
-										icon='ContentCopy'
-										onClick={() =>
-											handleCopy(
-												`Đã sao chép ${cleanedLines.length} dòng`,
-												cleanedLines.join('\n'),
-											)
-										}>
-										Sao chép
-									</Button>
-								</div>
-								<textarea
-									readOnly
-									className='form-control flex-grow-1 s88-ft-textarea'
-									rows={8}
-									value={cleanedLines.join('\n')}
-								/>
-							</div>
-						</div>
-					)}
-
-					{/* 6. QR CODE GENERATOR */}
-					{activeTool === 'qr' && (
-						<div className='row g-4 align-items-center'>
-							<div className='col-lg-6 d-flex flex-column gap-3'>
-								<div>
-									<label htmlFor='ft-qr-in' className='form-label fw-bold small'>
-										Nhập đường dẫn Website, Zalo, SĐT hoặc văn bản
-									</label>
-									<Input
-										id='ft-qr-in'
-										placeholder='https://...'
-										value={qrText}
-										onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-											setQrText(e.target.value)
-										}
-									/>
-								</div>
-								<div>
-									<div className='form-label small fw-bold mb-2'>
-										Kích thước ảnh QR
-									</div>
-									<div className='d-flex flex-wrap gap-2'>
-										{[180, 240, 320, 420].map((sz) => (
+					{/* 2. COLUMN SPLITTER */}
+					{activeTool === 'split' && (
+						<div className='d-flex flex-column gap-3'>
+							<div className='s88-ft-toolbar'>
+								<div className='s88-ft-toolbar-group'>
+									<span className='s88-ft-toolbar-lbl'>Cột xuất:</span>
+									<div className='d-flex flex-wrap gap-1'>
+										{Array.from({ length: splitMaxCols }, (_, i) => (
 											<button
-												key={sz}
+												key={i}
 												type='button'
-												className={classNames('s88-qf-chip', {
-													'is-active': qrSize === sz,
+												className={classNames('s88-ft-chip-btn', {
+													'is-active': selectedCols.includes(i),
 												})}
-												onClick={() => setQrSize(sz)}>
-												{sz} × {sz} px
+												onClick={() => toggleSplitCol(i)}>
+												Cột {i + 1}
 											</button>
 										))}
 									</div>
 								</div>
-								<div className='d-flex flex-wrap gap-2'>
-									<a
-										href={qrImageUrl}
-										target='_blank'
-										rel='noreferrer'
-										download='s88-qr-code.png'
-										className='btn btn-primary btn-sm px-3 fw-semibold d-inline-flex align-items-center gap-1'>
-										<Icon icon='Download' size='sm' />
-										<span>Mở / Tải ảnh QR</span>
-									</a>
-									<Button
-										size='sm'
-										color='light'
-										className='border'
-										icon='ContentCopy'
-										onClick={() => handleCopy('Link ảnh QR', qrImageUrl)}>
-										Copy link ảnh
-									</Button>
+								<div className='s88-ft-toolbar-group'>
+									<span className='s88-ft-toolbar-lbl'>Ngăn cách:</span>
+									<select
+										aria-label='Ký tự ngăn cách đầu vào'
+										className='form-select form-select-sm s88-ft-select'
+										value={splitInDelim}
+										onChange={(e) => setSplitInDelim(e.target.value)}>
+										<option value='|'>Vào: |</option>
+										<option value=':'>Vào: :</option>
+										<option value=';'>Vào: ;</option>
+										<option value='\t'>Vào: Tab</option>
+									</select>
+									<Icon icon='ArrowForward' size='sm' className='text-muted' />
+									<select
+										aria-label='Ký tự ngăn cách đầu ra'
+										className='form-select form-select-sm s88-ft-select'
+										value={splitOutDelim}
+										onChange={(e) => setSplitOutDelim(e.target.value)}>
+										<option value='|'>Ra: |</option>
+										<option value=':'>Ra: :</option>
+										<option value=';'>Ra: ;</option>
+										<option value='\t'>Ra: Tab</option>
+									</select>
 								</div>
 							</div>
 
-							<div className='col-lg-6 text-center'>
-								<div className='s88-ft-qr-preview'>
-									<div className='s88-qr-paper p-2 rounded-3 d-inline-block'>
-										<img
-											src={qrImageUrl}
-											alt='QR Code Preview'
-											width={Math.min(240, qrSize)}
-											height={Math.min(240, qrSize)}
-											className='rounded-2'
+							<div className='row g-3 align-items-stretch'>
+								<div className='col-lg-6 d-flex'>
+									<div className='s88-ft-pane w-100'>
+										<div className='s88-ft-pane-head'>
+											<div className='d-flex align-items-center gap-2 min-w-0'>
+												<label
+													htmlFor='ft-sp-in'
+													className='s88-ft-pane-title mb-0 text-truncate'>
+													Danh sách tài nguyên gốc
+												</label>
+												<span className='s88-ft-pane-cnt s88-num'>
+													{
+														splitInput
+															.split(/\r?\n/)
+															.filter((l) => l.trim()).length
+													}{' '}
+													dòng
+												</span>
+											</div>
+											<button
+												type='button'
+												className='s88-ft-mini-btn is-muted'
+												disabled={!splitInput}
+												onClick={() => setSplitInput('')}>
+												Xóa
+											</button>
+										</div>
+										<textarea
+											id='ft-sp-in'
+											className='s88-ft-pane-textarea font-monospace'
+											placeholder='Dán danh sách UID|PASS|2FA|MAIL|PASSMAIL...'
+											value={splitInput}
+											onChange={(e) => setSplitInput(e.target.value)}
 										/>
 									</div>
-									<div className='small text-muted mt-2 text-truncate'>
-										{qrText.trim() || window.location.origin}
-									</div>
 								</div>
-							</div>
-						</div>
-					)}
 
-					{/* 7. UNICODE BIO & CAPTION FONT STYLER (NEW!) */}
-					{activeTool === 'biofont' && (
-						<div className='row g-4 align-items-start'>
-							<div className='col-lg-5'>
-								<label htmlFor='ft-bio-in' className='form-label fw-bold small'>
-									Nhập tên kênh, Bio hoặc tiêu đề bài viết
-								</label>
-								<Input
-									id='ft-bio-in'
-									placeholder='VD: S88 Social Media - Official'
-									value={bioText}
-									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-										setBioText(e.target.value)
-									}
-								/>
-								<div className='small text-muted mt-2' style={{ lineHeight: 1.55 }}>
-									Các kiểu chữ sử dụng chuẩn ký tự Unicode hiển thị tốt trên
-									Facebook, TikTok, Instagram, Threads và Telegram. Bấm nút Copy
-									để dán trực tiếp.
-								</div>
-							</div>
-							<div className='col-lg-7'>
-								<div className='d-flex flex-column gap-2'>
-									{FONT_STYLES.map((st) => {
-										const styled = applyUnicodeStyle(bioText, st);
-										return (
-											<div key={st.id} className='s88-ft-2fa-row'>
-												<div className='min-w-0'>
-													<div
-														className='text-muted'
-														style={{ fontSize: '0.72rem' }}>
-														{st.label}
-													</div>
-													<div className='fw-semibold text-truncate mt-1'>
-														{styled || '...'}
-													</div>
-												</div>
-												<Button
-													size='sm'
-													color='primary'
-													isLight
-													className='flex-shrink-0'
-													icon='ContentCopy'
-													isDisable={!styled}
-													onClick={() => handleCopy(st.label, styled)}>
-													Copy
-												</Button>
+								<div className='col-lg-6 d-flex'>
+									<div className='s88-ft-pane w-100'>
+										<div className='s88-ft-pane-head'>
+											<div className='d-flex align-items-center gap-2 min-w-0'>
+												<span className='s88-ft-pane-title text-truncate'>
+													Kết quả tách
+												</span>
+												<span className='s88-ft-pane-cnt s88-num'>
+													{selectedCols
+														.map((c) => `C${c + 1}`)
+														.join(
+															splitOutDelim === '\\t'
+																? ' ⇥ '
+																: splitOutDelim,
+														) || 'Chưa chọn'}
+												</span>
 											</div>
-										);
-									})}
-								</div>
-							</div>
-						</div>
-					)}
-
-					{/* 8. SOCIAL CHARACTER & SEO COUNTER (NEW!) */}
-					{activeTool === 'seo' && (
-						<div className='row g-4 align-items-stretch'>
-							<div className='col-lg-6 d-flex flex-column gap-3'>
-								<div>
-									<label htmlFor='ft-seo-in' className='form-label fw-bold small'>
-										Nhập nội dung bài đăng, mô tả video hoặc tiểu sử (Bio)
-									</label>
-									<textarea
-										id='ft-seo-in'
-										className='form-control s88-ft-textarea'
-										rows={7}
-										value={seoText}
-										onChange={(e) => setSeoText(e.target.value)}
-									/>
-								</div>
-								<div className='row g-2 text-center'>
-									{[
-										{ lbl: 'Ký tự', val: seoStats.chars },
-										{ lbl: 'Số từ', val: seoStats.words },
-										{ lbl: 'Số dòng', val: seoStats.lines },
-										{ lbl: 'Hashtag', val: seoStats.hashtags },
-									].map((st) => (
-										<div key={st.lbl} className='col-3'>
-											<div className='s88-ft-stat-mini'>
-												<div className='fw-bold fs-5 s88-num'>{st.val}</div>
-												<div
-													className='text-muted'
-													style={{ fontSize: '0.72rem' }}>
-													{st.lbl}
-												</div>
-											</div>
-										</div>
-									))}
-								</div>
-							</div>
-							<div className='col-lg-6'>
-								<div className='fw-bold small mb-2'>
-									Giới hạn hiển thị chuẩn trên các nền tảng
-								</div>
-								<div className='s88-ft-result-box d-flex flex-column gap-3'>
-									{[
-										{ name: 'TikTok Bio', max: 80 },
-										{ name: 'YouTube Tiêu đề Video', max: 100 },
-										{ name: 'Instagram Bio', max: 150 },
-										{ name: 'X (Twitter) Bài đăng', max: 280 },
-										{ name: 'Facebook / TikTok / IG Caption', max: 2200 },
-									].map((lim) => {
-										const pct = Math.min(
-											100,
-											Math.round((seoStats.chars / lim.max) * 100),
-										);
-										const over = seoStats.chars > lim.max;
-										return (
-											<div key={lim.name}>
-												<div className='d-flex justify-content-between small mb-1'>
-													<span className='fw-semibold'>{lim.name}</span>
-													<span
-														className={`s88-num fw-bold ${
-															over ? 'text-danger' : 'text-success'
-														}`}>
-														{seoStats.chars} / {lim.max}
-													</span>
-												</div>
-												<div
-													className='progress rounded-pill'
-													style={{ height: 6 }}>
-													<div
-														className={`progress-bar rounded-pill ${
-															over
-																? 'bg-danger'
-																: pct > 80
-																? 'bg-warning'
-																: 'bg-success'
-														}`}
-														style={{ width: `${pct}%` }}
-													/>
-												</div>
-											</div>
-										);
-									})}
-								</div>
-							</div>
-						</div>
-					)}
-
-					{/* 9. DIRECT CHAT & UTM LINK BUILDER (NEW!) */}
-					{activeTool === 'utm' && (
-						<div className='row g-4 align-items-stretch'>
-							<div className='col-lg-6 d-flex flex-column gap-3'>
-								<div className='d-flex gap-2'>
-									<button
-										type='button'
-										className={classNames('s88-qf-chip', {
-											'is-active': linkBuilderMode === 'chat',
-										})}
-										onClick={() => setLinkBuilderMode('chat')}>
-										Link nhắn tin nhanh (Zalo / FB / Tele)
-									</button>
-									<button
-										type='button'
-										className={classNames('s88-qf-chip', {
-											'is-active': linkBuilderMode === 'utm',
-										})}
-										onClick={() => setLinkBuilderMode('utm')}>
-										Link gắn thẻ UTM Marketing
-									</button>
-								</div>
-
-								{linkBuilderMode === 'chat' ? (
-									<>
-										<div className='d-flex flex-wrap gap-2'>
-											{[
-												{ id: 'zalo', lbl: 'Zalo' },
-												{ id: 'messenger', lbl: 'Messenger' },
-												{ id: 'telegram', lbl: 'Telegram' },
-												{ id: 'whatsapp', lbl: 'WhatsApp' },
-											].map((c) => (
+											<div className='d-flex align-items-center gap-1 flex-shrink-0'>
 												<button
-													key={c.id}
 													type='button'
-													className={classNames('s88-qf-chip', {
-														'is-active': chatChannel === c.id,
-													})}
+													className='s88-ft-mini-btn is-primary'
+													disabled={!splitOutput}
 													onClick={() =>
-														setChatChannel(
-															c.id as
-																| 'zalo'
-																| 'messenger'
-																| 'telegram'
-																| 'whatsapp',
+														handleCopy('Danh sách đã tách', splitOutput)
+													}>
+													<Icon icon='ContentCopy' size='sm' />
+													<span>Sao chép</span>
+												</button>
+												<button
+													type='button'
+													className='s88-ft-mini-btn'
+													disabled={!splitOutput}
+													onClick={() =>
+														downloadTextFile(
+															's88-tach-cot.txt',
+															splitOutput,
 														)
 													}>
-													{c.lbl}
+													<Icon icon='Download' size='sm' />
+													<span>.TXT</span>
 												</button>
-											))}
+											</div>
 										</div>
-										<div>
-											<label
-												htmlFor='ft-chat-tgt'
-												className='form-label small fw-bold'>
-												{chatChannel === 'zalo' || chatChannel === 'whatsapp'
-													? 'Số điện thoại'
-													: 'Username trang / tài khoản'}
-											</label>
-											<Input
-												id='ft-chat-tgt'
-												placeholder={
-													chatChannel === 'zalo'
-														? 'VD: 0988888888'
-														: 'VD: s88support'
-												}
-												value={chatTarget}
-												onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-													setChatTarget(e.target.value)
-												}
+										<textarea
+											className='s88-ft-pane-textarea font-monospace is-readonly'
+											readOnly
+											placeholder='Kết quả sau khi tách cột hiển thị tại đây...'
+											value={splitOutput}
+										/>
+									</div>
+								</div>
+							</div>
+						</div>
+					)}
+
+					{/* 3. COOKIE CONVERTER (STRING <-> JSON <-> NETSCAPE) */}
+					{activeTool === 'cookie' && (
+						<div className='d-flex flex-column gap-3'>
+							<div className='s88-ft-toolbar'>
+								<div className='s88-ft-toolbar-group'>
+									<span className='s88-ft-toolbar-lbl'>Xuất định dạng:</span>
+									<div className='d-flex flex-wrap gap-1'>
+										{(
+											[
+												{ id: 'json', label: 'JSON (Cookie-Editor)' },
+												{ id: 'header', label: 'Header String' },
+												{ id: 'netscape', label: 'Netscape (.txt)' },
+											] as const
+										).map((fmt) => (
+											<button
+												key={fmt.id}
+												type='button'
+												className={classNames('s88-ft-chip-btn', {
+													'is-active': cookieOutFormat === fmt.id,
+												})}
+												onClick={() => setCookieOutFormat(fmt.id)}>
+												{fmt.label}
+											</button>
+										))}
+									</div>
+								</div>
+								<div className='s88-ft-toolbar-group'>
+									<span className='s88-ft-toolbar-lbl'>Domain:</span>
+									<Input
+										size='sm'
+										className='s88-ft-inline-input'
+										style={{ width: 148 }}
+										value={cookieDomain}
+										onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+											setCookieDomain(e.target.value)
+										}
+										placeholder='.facebook.com'
+									/>
+								</div>
+							</div>
+
+							<div className='row g-3 align-items-stretch'>
+								<div className='col-lg-6 d-flex'>
+									<div className='s88-ft-pane w-100'>
+										<div className='s88-ft-pane-head'>
+											<div className='d-flex align-items-center gap-2 min-w-0'>
+												<label
+													htmlFor='ft-ck-in'
+													className='s88-ft-pane-title mb-0 text-truncate'>
+													Cookie đầu vào
+												</label>
+												<span className='s88-ft-pane-cnt'>
+													{cookieParsed.detected === 'json'
+														? 'JSON'
+														: cookieParsed.detected === 'netscape'
+														? 'Netscape'
+														: cookieParsed.detected === 'header'
+														? 'Header'
+														: 'Trống'}
+												</span>
+											</div>
+											<button
+												type='button'
+												className='s88-ft-mini-btn is-muted'
+												disabled={!cookieInput}
+												onClick={() => setCookieInput('')}>
+												Xóa
+											</button>
+										</div>
+										<textarea
+											id='ft-ck-in'
+											className='s88-ft-pane-textarea font-monospace'
+											placeholder='Dán String (c_user=...; xs=...), JSON hoặc dòng UID|PASS|COOKIE...'
+											value={cookieInput}
+											onChange={(e) => setCookieInput(e.target.value)}
+										/>
+										<div className='s88-ft-pane-foot d-flex flex-wrap align-items-center justify-content-between gap-2'>
+											<span className='s88-num'>
+												Nhận diện: <strong>{cookieMeta.count}</strong> cặp
+												cookie {cookieMeta.hasXs ? '· Có phiên xs' : ''}
+											</span>
+											{cookieMeta.uid && (
+												<button
+													type='button'
+													className='s88-ft-mini-btn is-success s88-num'
+													onClick={() =>
+														handleCopy(
+															'Facebook UID (c_user)',
+															cookieMeta.uid,
+														)
+													}>
+													UID: {cookieMeta.uid} · Copy
+												</button>
+											)}
+										</div>
+									</div>
+								</div>
+
+								<div className='col-lg-6 d-flex'>
+									<div className='s88-ft-pane w-100'>
+										<div className='s88-ft-pane-head'>
+											<div className='d-flex align-items-center gap-2 min-w-0'>
+												<span className='s88-ft-pane-title text-truncate'>
+													Kết quả chuyển đổi
+												</span>
+												<span className='s88-ft-pane-cnt text-uppercase'>
+													{cookieOutFormat}
+												</span>
+											</div>
+											<div className='d-flex align-items-center gap-1 flex-shrink-0'>
+												<button
+													type='button'
+													className='s88-ft-mini-btn is-primary'
+													disabled={!cookieOutput}
+													onClick={() =>
+														handleCopy(
+															'Cookie đã chuyển đổi',
+															cookieOutput,
+														)
+													}>
+													<Icon icon='ContentCopy' size='sm' />
+													<span>Sao chép</span>
+												</button>
+												<button
+													type='button'
+													className='s88-ft-mini-btn'
+													disabled={!cookieOutput}
+													onClick={() =>
+														downloadTextFile(
+															cookieOutFormat === 'json'
+																? 's88-cookie.json'
+																: 's88-cookie.txt',
+															cookieOutput,
+														)
+													}>
+													<Icon icon='Download' size='sm' />
+													<span>Tải file</span>
+												</button>
+											</div>
+										</div>
+										<textarea
+											className='s88-ft-pane-textarea font-monospace is-readonly'
+											readOnly
+											placeholder='Cookie sau khi chuyển đổi hiển thị tại đây...'
+											value={cookieOutput}
+										/>
+									</div>
+								</div>
+							</div>
+						</div>
+					)}
+
+					{/* 4. PROXY BATCH FORMATTER & VALIDATOR */}
+					{activeTool === 'proxy' && (
+						<div className='d-flex flex-column gap-3'>
+							<div className='s88-ft-toolbar'>
+								<div className='s88-ft-toolbar-group'>
+									<span className='s88-ft-toolbar-lbl'>Xuất chuẩn:</span>
+									<div className='d-flex flex-wrap gap-1'>
+										{(
+											[
+												{
+													id: 'ip_port_user_pass',
+													label: 'IP:PORT:USER:PASS',
+												},
+												{
+													id: 'user_pass_at_ip_port',
+													label: 'USER:PASS@IP:PORT',
+												},
+												{ id: 'http_url', label: 'http://...' },
+												{ id: 'socks5_url', label: 'socks5://...' },
+												{ id: 'ip_port', label: 'Chỉ IP:PORT' },
+											] as const
+										).map((opt) => (
+											<button
+												key={opt.id}
+												type='button'
+												className={classNames(
+													's88-ft-chip-btn font-monospace',
+													{ 'is-active': proxyOutFormat === opt.id },
+												)}
+												onClick={() => setProxyOutFormat(opt.id)}>
+												{opt.label}
+											</button>
+										))}
+									</div>
+								</div>
+								<label className='form-check d-inline-flex align-items-center gap-2 mb-0 flex-shrink-0'>
+									<input
+										type='checkbox'
+										className='form-check-input'
+										checked={proxyOnlyValid}
+										onChange={(e) => setProxyOnlyValid(e.target.checked)}
+									/>
+									<span className='small fw-semibold'>Loại dòng lỗi</span>
+								</label>
+							</div>
+
+							<div className='row g-3 align-items-stretch'>
+								<div className='col-lg-6 d-flex'>
+									<div className='s88-ft-pane w-100'>
+										<div className='s88-ft-pane-head'>
+											<div className='d-flex align-items-center gap-2 min-w-0'>
+												<label
+													htmlFor='ft-px-in'
+													className='s88-ft-pane-title mb-0 text-truncate'>
+													Danh sách Proxy gốc
+												</label>
+												<span className='s88-ft-pane-cnt s88-num'>
+													{proxyStats.total} dòng
+												</span>
+											</div>
+											<button
+												type='button'
+												className='s88-ft-mini-btn is-muted'
+												disabled={!proxyInput}
+												onClick={() => setProxyInput('')}>
+												Xóa
+											</button>
+										</div>
+										<textarea
+											id='ft-px-in'
+											className='s88-ft-pane-textarea font-monospace'
+											placeholder='ip:port:user:pass hoặc http://user:pass@ip:port hoặc ip|port|user|pass'
+											value={proxyInput}
+											onChange={(e) => setProxyInput(e.target.value)}
+										/>
+										<div className='s88-ft-pane-foot d-flex align-items-center gap-3 s88-num'>
+											<span className='text-success fw-semibold'>
+												Hợp lệ: {proxyStats.valid}
+											</span>
+											{proxyStats.invalid > 0 && (
+												<span className='text-danger fw-semibold'>
+													Sai cú pháp: {proxyStats.invalid}
+												</span>
+											)}
+										</div>
+									</div>
+								</div>
+
+								<div className='col-lg-6 d-flex'>
+									<div className='s88-ft-pane w-100'>
+										<div className='s88-ft-pane-head'>
+											<div className='d-flex align-items-center gap-2 min-w-0'>
+												<span className='s88-ft-pane-title text-truncate'>
+													Kết quả chuẩn hóa
+												</span>
+												<span className='s88-ft-pane-cnt is-success s88-num'>
+													{proxyOnlyValid
+														? proxyStats.valid
+														: proxyStats.total}{' '}
+													proxy
+												</span>
+											</div>
+											<div className='d-flex align-items-center gap-1 flex-shrink-0'>
+												<button
+													type='button'
+													className='s88-ft-mini-btn is-primary'
+													disabled={!proxyOutput}
+													onClick={() =>
+														handleCopy('Danh sách Proxy', proxyOutput)
+													}>
+													<Icon icon='ContentCopy' size='sm' />
+													<span>Sao chép</span>
+												</button>
+												<button
+													type='button'
+													className='s88-ft-mini-btn'
+													disabled={!proxyOutput}
+													onClick={() =>
+														downloadTextFile(
+															's88-proxies.txt',
+															proxyOutput,
+														)
+													}>
+													<Icon icon='Download' size='sm' />
+													<span>.TXT</span>
+												</button>
+											</div>
+										</div>
+										<textarea
+											className='s88-ft-pane-textarea font-monospace is-readonly'
+											readOnly
+											placeholder='Proxy đã chuẩn hóa hiển thị tại đây...'
+											value={proxyOutput}
+										/>
+									</div>
+								</div>
+							</div>
+						</div>
+					)}
+
+					{/* 5. POST & PROFILE UID EXTRACTOR + LIVE PUBLIC/ERROR CHECKER */}
+					{activeTool === 'uid' && (
+						<div className='d-flex flex-column gap-3'>
+							<div className='s88-ft-toolbar'>
+								<div className='s88-ft-toolbar-group'>
+									<button
+										type='button'
+										className='s88-ft-check-btn'
+										disabled={uidChecking || uidOfflineRows.length === 0}
+										onClick={handleLiveCheckUids}>
+										<Icon icon={uidChecking ? 'Sync' : 'VerifiedUser'} size='sm' />
+										<span>
+											{uidChecking
+												? 'Đang kiểm tra link...'
+												: 'Kiểm tra công khai & Lấy UID chuẩn'}
+										</span>
+									</button>
+									<div className='d-flex flex-wrap gap-1'>
+										<button
+											type='button'
+											className={classNames('s88-ft-chip-btn', {
+												'is-active': uidViewMode === 'detail',
+											})}
+											onClick={() => setUidViewMode('detail')}>
+											Chi tiết trạng thái
+										</button>
+										<button
+											type='button'
+											className={classNames('s88-ft-chip-btn', {
+												'is-active': uidViewMode === 'text',
+											})}
+											onClick={() => setUidViewMode('text')}>
+											Danh sách UID sạch
+										</button>
+									</div>
+								</div>
+
+								<label className='form-check d-inline-flex align-items-center gap-2 mb-0 flex-shrink-0'>
+									<input
+										type='checkbox'
+										className='form-check-input'
+										checked={uidOnlyValid}
+										onChange={(e) => setUidOnlyValid(e.target.checked)}
+									/>
+									<span className='small fw-semibold'>
+										Chỉ copy link hợp lệ / công khai
+									</span>
+								</label>
+							</div>
+
+							<div className='row g-3 align-items-stretch'>
+								<div className='col-lg-5 d-flex'>
+									<div className='s88-ft-pane w-100'>
+										<div className='s88-ft-pane-head'>
+											<div className='d-flex align-items-center gap-2 min-w-0'>
+												<label
+													htmlFor='ft-uid-in'
+													className='s88-ft-pane-title mb-0 text-truncate'>
+													Link bài viết / Video / Profile
+												</label>
+												<span className='s88-ft-pane-cnt s88-num'>
+													{uidOfflineRows.length}/25
+												</span>
+											</div>
+											<button
+												type='button'
+												className='s88-ft-mini-btn is-muted'
+												disabled={!uidInput}
+												onClick={() => {
+													setUidInput('');
+													setUidLiveRows(null);
+												}}>
+												Xóa
+											</button>
+										</div>
+										<textarea
+											id='ft-uid-in'
+											className='s88-ft-pane-textarea font-monospace'
+											placeholder='Dán mỗi dòng 1 link bài viết, Reel, Video, Short, Share (Facebook, TikTok, IG, YouTube, Threads, X, Telegram, Shopee...)'
+											value={uidInput}
+											onChange={(e) => {
+												setUidInput(e.target.value);
+												if (uidLiveRows) setUidLiveRows(null);
+											}}
+										/>
+										<div className='s88-ft-pane-foot'>
+											Hỗ trợ mọi nền tảng (FB, TikTok, IG, YT, Threads, X,
+											Telegram, Shopee...) &amp; tự giải mã link rút gọn.
+										</div>
+									</div>
+								</div>
+
+								<div className='col-lg-7 d-flex'>
+									<div className='s88-ft-pane w-100'>
+										<div className='s88-ft-pane-head'>
+											<div className='d-flex align-items-center gap-2 flex-wrap min-w-0'>
+												<span className='s88-ft-pane-title text-truncate'>
+													Kết quả lấy UID
+												</span>
+												{uidSummary.hasChecked ? (
+													<div className='d-flex align-items-center gap-1 flex-wrap'>
+														<span className='s88-ft-pane-cnt is-success s88-num'>
+															Công khai: {uidSummary.publicCount}
+														</span>
+														{uidSummary.privateCount > 0 && (
+															<span className='s88-ft-pane-cnt is-warn s88-num'>
+																Riêng tư: {uidSummary.privateCount}
+															</span>
+														)}
+														{uidSummary.errorCount > 0 && (
+															<span className='s88-ft-pane-cnt is-danger s88-num'>
+																Lỗi: {uidSummary.errorCount}
+															</span>
+														)}
+													</div>
+												) : (
+													<span className='s88-ft-pane-cnt s88-num'>
+														{uidSummary.total} liên kết
+													</span>
+												)}
+											</div>
+											<div className='d-flex align-items-center gap-1 flex-shrink-0'>
+												<button
+													type='button'
+													className='s88-ft-mini-btn is-primary'
+													disabled={!uidOutputText}
+													onClick={() =>
+														handleCopy(
+															'Danh sách UID bài viết',
+															uidOutputText,
+														)
+													}>
+													<Icon icon='ContentCopy' size='sm' />
+													<span>Copy UID</span>
+												</button>
+												<button
+													type='button'
+													className='s88-ft-mini-btn'
+													disabled={!uidOutputText}
+													onClick={() =>
+														downloadTextFile(
+															's88-uid-bai-viet.txt',
+															uidOutputText,
+														)
+													}>
+													<Icon icon='Download' size='sm' />
+													<span>.TXT</span>
+												</button>
+											</div>
+										</div>
+
+										{uidViewMode === 'text' ? (
+											<textarea
+												className='s88-ft-pane-textarea font-monospace is-readonly'
+												readOnly
+												placeholder='Danh sách UID sạch sẽ hiển thị tại đây...'
+												value={uidOutputText}
 											/>
+										) : (
+											<div className='s88-ft-pane-scroll s88-slim-scroll'>
+												{uidDisplayRows.length === 0 ? (
+													<div className='s88-ft-empty-note'>
+														Dán đường dẫn bài viết hoặc trang cá nhân
+														bên trái, sau đó bấm{' '}
+														<strong>Kiểm tra công khai</strong> để lấy
+														UID chuẩn &amp; phát hiện link lỗi / riêng
+														tư.
+													</div>
+												) : (
+													<div className='d-flex flex-column gap-2'>
+														{uidDisplayRows.map((row, idx) => (
+															<div
+																key={`${row.input}-${idx}`}
+																className={`s88-uid-row is-${row.status}`}>
+																<div className='min-w-0 flex-grow-1'>
+																	<div className='d-flex align-items-center gap-2 flex-wrap mb-1'>
+																		<span className='s88-uid-plat'>
+																			{row.platform}
+																		</span>
+																		<span className='s88-uid-kind'>
+																			{row.kind}
+																		</span>
+																		<span
+																			className={`s88-uid-status is-${row.status}`}>
+																			{row.status === 'public'
+																				? '✓ '
+																				: row.status ===
+																				  'private'
+																				? '⚠ '
+																				: row.status ===
+																				  'error'
+																				? '✕ '
+																				: ''}
+																			{row.status_label}
+																		</span>
+																	</div>
+																	<div className='d-flex align-items-center gap-2 flex-wrap'>
+																		{row.uid ? (
+																			<code className='s88-uid-val'>
+																				{row.uid}
+																			</code>
+																		) : (
+																			<span className='small text-danger fw-semibold'>
+																				Không lấy được UID
+																			</span>
+																		)}
+																		{row.secondary_id && (
+																			<span className='s88-uid-sec'>
+																				({row.secondary_id})
+																			</span>
+																		)}
+																	</div>
+																	<div className='s88-uid-reason text-truncate'>
+																		{row.reason}
+																	</div>
+																</div>
+																{row.uid && (
+																	<button
+																		type='button'
+																		className='s88-ft-copy-chip flex-shrink-0'
+																		title='Sao chép UID này'
+																		onClick={() =>
+																			handleCopy(
+																				`UID ${row.platform}`,
+																				row.uid,
+																			)
+																		}>
+																		<Icon
+																			icon='ContentCopy'
+																			size='sm'
+																		/>
+																	</button>
+																)}
+															</div>
+														))}
+													</div>
+												)}
+											</div>
+										)}
+										<div className='s88-ft-pane-foot'>
+											{uidSummary.hasChecked
+												? 'Đã kiểm tra trực tiếp trạng thái công khai & giải mã link rút gọn từ máy chủ.'
+												: 'Mẹo: Bấm "Kiểm tra công khai & Lấy UID chuẩn" để kiểm tra link có bị xóa hay đặt riêng tư không.'}
 										</div>
-									</>
-								) : (
-									<div className='row g-2'>
-										<div className='col-12'>
-											<label
-												htmlFor='ft-utm-url'
-												className='form-label small fw-bold'>
-												Link đích (Website / Landing)
-											</label>
-											<Input
-												id='ft-utm-url'
-												value={utmBaseUrl}
-												onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-													setUtmBaseUrl(e.target.value)
-												}
-											/>
+									</div>
+								</div>
+							</div>
+						</div>
+					)}
+
+					{/* 6. DEDUP & LIST DIFF (A - B) */}
+					{activeTool === 'dedup' && (
+						<div className='d-flex flex-column gap-3'>
+							<div className='s88-ft-toolbar'>
+								<div className='s88-ft-toolbar-group'>
+									<button
+										type='button'
+										className={classNames('s88-ft-chip-btn', {
+											'is-active': dedupMode === 'clean',
+										})}
+										onClick={() => setDedupMode('clean')}>
+										Lọc trùng &amp; Định dạng
+									</button>
+									<button
+										type='button'
+										className={classNames('s88-ft-chip-btn', {
+											'is-active': dedupMode === 'diff',
+										})}
+										onClick={() => setDedupMode('diff')}>
+										Trừ danh sách (A − B)
+									</button>
+									{dedupMode === 'diff' && (
+										<select
+											aria-label='Phép so sánh tập hợp'
+											className='form-select form-select-sm s88-ft-select'
+											value={diffOp}
+											onChange={(e) =>
+												setDiffOp(e.target.value as 'sub' | 'intersect')
+											}>
+											<option value='sub'>Giữ dòng có ở A, không ở B</option>
+											<option value='intersect'>
+												Chỉ giữ dòng trùng cả A &amp; B
+											</option>
+										</select>
+									)}
+								</div>
+
+								<div className='s88-ft-toolbar-group'>
+									<Input
+										size='sm'
+										className='s88-ft-inline-input'
+										style={{ width: 132 }}
+										placeholder='Tiền tố...'
+										value={dedupPrefix}
+										onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+											setDedupPrefix(e.target.value)
+										}
+									/>
+									<Input
+										size='sm'
+										className='s88-ft-inline-input'
+										style={{ width: 108 }}
+										placeholder='Hậu tố...'
+										value={dedupSuffix}
+										onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+											setDedupSuffix(e.target.value)
+										}
+									/>
+									<select
+										aria-label='Thứ tự sắp xếp'
+										className='form-select form-select-sm s88-ft-select'
+										value={dedupSort}
+										onChange={(e) => {
+											const v = e.target.value as 'keep' | 'az' | 'shuffle';
+											setDedupSort(v);
+											if (v === 'shuffle') setShuffleSeed((s) => s + 1);
+										}}>
+										<option value='keep'>Giữ thứ tự</option>
+										<option value='az'>Sắp xếp A→Z</option>
+										<option value='shuffle'>Trộn ngẫu nhiên</option>
+									</select>
+								</div>
+							</div>
+
+							<div className='row g-3 align-items-stretch'>
+								<div
+									className={
+										dedupMode === 'diff'
+											? 'col-lg-4 d-flex'
+											: 'col-lg-6 d-flex'
+									}>
+									<div className='s88-ft-pane w-100'>
+										<div className='s88-ft-pane-head'>
+											<div className='d-flex align-items-center gap-2 min-w-0'>
+												<label
+													htmlFor='ft-dd-a'
+													className='s88-ft-pane-title mb-0 text-truncate'>
+													{dedupMode === 'diff'
+														? 'Danh sách A (Tập gốc)'
+														: 'Danh sách đầu vào'}
+												</label>
+												<span className='s88-ft-pane-cnt s88-num'>
+													{dedupResult.inputCount}
+												</span>
+											</div>
+											<button
+												type='button'
+												className='s88-ft-mini-btn is-muted'
+												disabled={!dedupInputA}
+												onClick={() => setDedupInputA('')}>
+												Xóa
+											</button>
 										</div>
-										<div className='col-4'>
-											<label
-												htmlFor='ft-utm-s'
-												className='form-label small text-muted mb-1'>
-												Nguồn (source)
-											</label>
-											<Input
-												id='ft-utm-s'
-												value={utmSource}
-												onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-													setUtmSource(e.target.value)
-												}
-											/>
-										</div>
-										<div className='col-4'>
-											<label
-												htmlFor='ft-utm-m'
-												className='form-label small text-muted mb-1'>
-												Kênh (medium)
-											</label>
-											<Input
-												id='ft-utm-m'
-												value={utmMedium}
-												onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-													setUtmMedium(e.target.value)
-												}
-											/>
-										</div>
-										<div className='col-4'>
-											<label
-												htmlFor='ft-utm-c'
-												className='form-label small text-muted mb-1'>
-												Chiến dịch
-											</label>
-											<Input
-												id='ft-utm-c'
-												value={utmCampaign}
-												onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-													setUtmCampaign(e.target.value)
-												}
+										<textarea
+											id='ft-dd-a'
+											className='s88-ft-pane-textarea font-monospace'
+											placeholder='Dán mỗi UID / Link / Mail / Proxy một dòng...'
+											value={dedupInputA}
+											onChange={(e) => setDedupInputA(e.target.value)}
+										/>
+									</div>
+								</div>
+
+								{dedupMode === 'diff' && (
+									<div className='col-lg-4 d-flex'>
+										<div className='s88-ft-pane w-100'>
+											<div className='s88-ft-pane-head'>
+												<label
+													htmlFor='ft-dd-b'
+													className='s88-ft-pane-title mb-0 text-truncate'>
+													Danh sách B (Cần loại trừ)
+												</label>
+												<button
+													type='button'
+													className='s88-ft-mini-btn is-muted'
+													disabled={!dedupInputB}
+													onClick={() => setDedupInputB('')}>
+													Xóa
+												</button>
+											</div>
+											<textarea
+												id='ft-dd-b'
+												className='s88-ft-pane-textarea font-monospace'
+												placeholder='Dán các dòng đã chạy để trừ khỏi tập A...'
+												value={dedupInputB}
+												onChange={(e) => setDedupInputB(e.target.value)}
 											/>
 										</div>
 									</div>
 								)}
-							</div>
 
-							<div className='col-lg-6 d-flex flex-column justify-content-center'>
-								<div className='s88-ft-result-box'>
-									<div className='small text-muted fw-semibold mb-2'>
-										Đường dẫn hoàn chỉnh sẵn sàng chia sẻ:
-									</div>
-									<div
-										className='p-3 rounded-3 border bg-white font-monospace small mb-3'
-										style={{ wordBreak: 'break-all' }}>
-										{builtLink || 'Nhập thông tin bên trái để tạo đường dẫn...'}
-									</div>
-									<div className='d-flex flex-wrap gap-2'>
-										<Button
-											color='primary'
-											size='sm'
-											icon='ContentCopy'
-											isDisable={!builtLink}
-											onClick={() => handleCopy('Đường dẫn', builtLink)}>
-											Sao chép link
-										</Button>
-										<Button
-											color='light'
-											size='sm'
-											className='border'
-											icon='QrCode2'
-											isDisable={!builtLink}
-											onClick={() => {
-												setQrText(builtLink);
-												setActiveTool('qr');
-											}}>
-											Tạo mã QR từ link này
-										</Button>
+								<div
+									className={
+										dedupMode === 'diff'
+											? 'col-lg-4 d-flex'
+											: 'col-lg-6 d-flex'
+									}>
+									<div className='s88-ft-pane w-100'>
+										<div className='s88-ft-pane-head'>
+											<div className='d-flex align-items-center gap-2 min-w-0'>
+												<span className='s88-ft-pane-title text-truncate'>
+													Kết quả
+												</span>
+												<span className='s88-ft-pane-cnt is-success s88-num'>
+													{dedupResult.outputCount} dòng
+												</span>
+											</div>
+											<div className='d-flex align-items-center gap-1 flex-shrink-0'>
+												<button
+													type='button'
+													className='s88-ft-mini-btn is-primary'
+													disabled={!dedupResult.text}
+													onClick={() =>
+														handleCopy(
+															'Danh sách đã lọc',
+															dedupResult.text,
+														)
+													}>
+													<Icon icon='ContentCopy' size='sm' />
+													<span>Copy</span>
+												</button>
+												<button
+													type='button'
+													className='s88-ft-mini-btn'
+													disabled={!dedupResult.text}
+													onClick={() =>
+														downloadTextFile(
+															's88-clean-list.txt',
+															dedupResult.text,
+														)
+													}>
+													<Icon icon='Download' size='sm' />
+													<span>.TXT</span>
+												</button>
+											</div>
+										</div>
+										<textarea
+											className='s88-ft-pane-textarea font-monospace is-readonly'
+											readOnly
+											placeholder='Kết quả đã loại trùng sẽ hiển thị tại đây...'
+											value={dedupResult.text}
+										/>
+										{dedupResult.removedDup > 0 && (
+											<div className='s88-ft-pane-foot text-success fw-semibold s88-num'>
+												Đã tự động loại bỏ {dedupResult.removedDup} dòng
+												trùng lặp.
+											</div>
+										)}
 									</div>
 								</div>
 							</div>

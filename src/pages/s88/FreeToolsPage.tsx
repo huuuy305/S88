@@ -58,14 +58,14 @@ const FreeToolsPage = () => {
 							className={`s88-hub-tab ${activeTab === 'web' ? 'is-active' : ''}`}
 							onClick={() => setActiveTab('web')}>
 							<Icon icon='Bolt' size='sm' />
-							<span>Công cụ Web (9)</span>
+							<span>Công cụ Web (6)</span>
 						</button>
 						<button
 							type='button'
 							className={`s88-hub-tab ${activeTab === 'shared' ? 'is-active' : ''}`}
 							onClick={() => setActiveTab('shared')}>
-							<Icon icon='FolderSpecial' size='sm' />
-							<span>Kho Chia Sẻ Tool ({sharedCount})</span>
+							<Icon icon='MenuBook' size='sm' />
+							<span>Blog &amp; Kho Chia Sẻ ({sharedCount})</span>
 						</button>
 					</div>
 				</SubHeaderRight>
@@ -79,7 +79,7 @@ const FreeToolsPage = () => {
 				)}
 
 				{/* Subtle S88 Ecosystem Cross-Sell Bar */}
-				<div className='s88-mmo-eco-wrap mt-4'>
+				<div className='s88-mmo-eco-wrap mt-4 mb-3'>
 					<div className='s88-mmo-eco-head'>
 						<span className='s88-mmo-eco-kicker'>HỆ SINH THÁI S88 SOCIAL MEDIA</span>
 						<span className='small text-muted'>
@@ -91,7 +91,7 @@ const FreeToolsPage = () => {
 							<button
 								key={card.path}
 								type='button'
-								className='s88-mmo-eco-card'
+								className={`s88-mmo-eco-card ${card.tone}`}
 								onClick={() => navigate(card.path)}>
 								<span className={`s88-ico-sq-40 ${card.tone} flex-shrink-0`}>
 									<Icon icon={card.icon} />

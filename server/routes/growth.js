@@ -5,6 +5,7 @@ const { computeOrderCharge, computeProviderCost } = require('../services/pricing
 const { applyWalletDelta } = require('../services/walletService');
 const telegramService = require('../services/telegramService');
 const leaderboardService = require('../services/leaderboardService');
+const { resolveBatchLinks } = require('../services/uidResolverService');
 const { promoLimiter, getClientIp } = require('../middleware/rateLimit');
 
 const router = express.Router();
@@ -522,7 +523,7 @@ router.get('/shared-tools', optionalAuth, (req, res) => {
 	const tools = all(
 		`SELECT * FROM shared_free_tools
 		 ${includeInactive ? '' : 'WHERE is_active = 1'}
-		 ORDER BY is_featured DESC, sort_order ASC, id DESC`,
+		 ORDER BY downloads_count DESC, sort_order ASC, id DESC`,
 	);
 	return res.json({ tools });
 });
@@ -554,10 +555,10 @@ router.post('/shared-tools', requireAuth, requireAdmin, (req, res) => {
 	const sortOrder = Math.round(Number(req.body.sort_order || 0));
 
 	if (title.length < 3) {
-		return res.status(400).json({ error: 'Tên công cụ chia sẻ phải có ít nhất 3 ký tự.' });
+		return res.status(400).json({ error: 'Tên bài viết / công cụ phải có ít nhất 3 ký tự.' });
 	}
-	if (!downloadUrl || !/^https?:\/\//i.test(downloadUrl)) {
-		return res.status(400).json({ error: 'Đường dẫn tải/mở công cụ phải bắt đầu bằng http:// hoặc https://.' });
+	if (downloadUrl && !/^https?:\/\//i.test(downloadUrl)) {
+		return res.status(400).json({ error: 'Đường dẫn tải/mở (nếu có) phải bắt đầu bằng http:// hoặc https://.' });
 	}
 
 	const r = run(
@@ -591,10 +592,10 @@ router.put('/shared-tools/:id', requireAuth, requireAdmin, (req, res) => {
 	const sortOrder = req.body.sort_order !== undefined ? Math.round(Number(req.body.sort_order || 0)) : existing.sort_order;
 
 	if (title.length < 3) {
-		return res.status(400).json({ error: 'Tên công cụ chia sẻ phải có ít nhất 3 ký tự.' });
+		return res.status(400).json({ error: 'Tên bài viết / công cụ phải có ít nhất 3 ký tự.' });
 	}
-	if (!downloadUrl || !/^https?:\/\//i.test(downloadUrl)) {
-		return res.status(400).json({ error: 'Đường dẫn tải/mở công cụ phải bắt đầu bằng http:// hoặc https://.' });
+	if (downloadUrl && !/^https?:\/\//i.test(downloadUrl)) {
+		return res.status(400).json({ error: 'Đường dẫn tải/mở (nếu có) phải bắt đầu bằng http:// hoặc https://.' });
 	}
 
 	run(
@@ -617,6 +618,26 @@ router.delete('/shared-tools/:id', requireAuth, requireAdmin, (req, res) => {
 	if (!existing) return res.status(404).json({ error: 'Không tìm thấy công cụ cần xóa.' });
 	run('DELETE FROM shared_free_tools WHERE id = ?', [id]);
 	return res.json({ message: 'Đã xóa công cụ khỏi kho chia sẻ.' });
+});
+
+// ==================== 7. MULTI-PLATFORM POST & PROFILE UID RESOLVER + LIVE PRIVACY CHECK ====================
+router.post('/tools/resolve-uid', optionalAuth, async (req, res) => {
+	try {
+		const rawLinks = Array.isArray(req.body?.links)
+			? req.body.links
+			: String(req.body?.text || '')
+					.split(/\r?\n/)
+					.map((x) => x.trim())
+					.filter(Boolean);
+
+		if (rawLinks.length === 0) {
+			return res.status(400).json({ error: 'Vui lòng dán ít nhất 1 đường dẫn bài viết hoặc trang cá nhân.' });
+		}
+		const { results, summary } = await resolveBatchLinks(rawLinks);
+		return res.json({ results, summary });
+	} catch (err) {
+		return res.status(500).json({ error: err.message || 'Không thể kiểm tra liên kết lúc này.' });
+	}
 });
 
 module.exports = router;
